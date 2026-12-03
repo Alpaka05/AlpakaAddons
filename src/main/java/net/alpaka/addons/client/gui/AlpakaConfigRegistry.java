@@ -3,6 +3,7 @@ package net.alpaka.addons.client.gui;
 import java.util.Locale;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.inventorybackground.InventoryBackground;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.damagetags.CustomDamageTagFeature;
 import net.alpaka.addons.features.etherwarp.EtherwarpOverlayFeature;
@@ -509,6 +510,28 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.containerBgFadeInDurationMs = Math.round(v); AlpakaConfig.save(); },
                 50.0f, 1000.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "container background fade speed duration time ms transition container fade speed"));
+
+        OPTIONS.add(new ConfigOption("inventory_background", "Inventory Background",
+                "Shows a picture of your choice behind your inventory and every other container, in place of the dark background.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
+                v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
+                "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
+
+        OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
+                "Pick a PNG or JPG from your computer. A copy is kept in the config folder.",
+                ConfigCategory.VISUALS,
+                "Choose Image",
+                parent -> InventoryBackground.chooseImage(),
+                "inventory background image picture file choose select browse png jpg upload"));
+
+        OPTIONS.add(new ConfigOption("inventory_background_opacity", "Opacity",
+                "How visible the picture is. Lower lets the game show through.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.inventoryBackgroundOpacity * 100.0f,
+                v -> { AlpakaConfig.instance.inventoryBackgroundOpacity = v / 100.0f; AlpakaConfig.save(); },
+                0.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
+                "inventory background image opacity transparency alpha see through visible"));
 
         // The id keeps its old name so existing configs and search links still find the option.
         OPTIONS.add(new ConfigOption("inventory_snow", "Inventory Particles",

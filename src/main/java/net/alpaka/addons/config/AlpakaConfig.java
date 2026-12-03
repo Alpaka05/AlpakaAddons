@@ -362,6 +362,11 @@ public class AlpakaConfig {
      * vanilla pixel font; the default is Poppins.
      */
     public int menuFont = 2;
+    /**
+     * Where the config menu's search looks: 0 in feature names, descriptions and settings (name
+     * matches listed first), 1 in feature names only. Names in {@code ConfigTree.SEARCH_SCOPE_NAMES}.
+     */
+    public int configSearchScope = 0;
     /** The config menu opens with the search it was closed with instead of an empty search box. */
     public boolean configKeepSearch = false;
     /**

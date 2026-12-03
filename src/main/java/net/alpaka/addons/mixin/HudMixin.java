@@ -113,12 +113,13 @@ public class HudMixin implements ChatOverHud.Late {
     }
 
     /**
-     * Chat peek in a menu: the HUD's own chat stays away while the chat is drawn on top of the menu
-     * instead - otherwise the blurred copy would show through the translucent line backgrounds.
+     * Chat peek in a menu, and Chat in Menus: the HUD's own chat stays away while the chat is drawn
+     * on top of the menu instead - otherwise the blurred copy would show through the translucent
+     * line backgrounds.
      */
     @Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
     private void alpaka$hideChatBehindPeekedMenu(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (ChatPeekFeature.hidesHudChat()) {
+        if (ChatPeekFeature.hidesHudChat() || net.alpaka.addons.features.chat.MenuChatFeature.isOpen()) {
             ci.cancel();
         }
     }

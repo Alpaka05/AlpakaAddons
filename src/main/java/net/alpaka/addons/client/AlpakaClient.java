@@ -80,6 +80,7 @@ public class AlpakaClient implements ClientModInitializer {
         ZoomFeature.register();
         net.alpaka.addons.features.viewmodel.ItemInspectFeature.register();
         net.alpaka.addons.features.chat.ChatPeekFeature.register();
+        net.alpaka.addons.features.chat.MenuChatFeature.register();
         // Before ChatOverHud, which hands the player list over as it stands after this replaced it.
         net.alpaka.addons.features.chat.ChatOverHud.register();
         net.alpaka.addons.features.chat.ChatSearchFeature.register();

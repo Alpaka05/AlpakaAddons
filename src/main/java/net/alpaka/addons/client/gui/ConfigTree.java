@@ -163,7 +163,8 @@ public final class ConfigTree {
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
             "Scoreboard", "Scoreboard Style",
-            "Hide Fire Overlay", "Hide Fire Overlay"
+            "Hide Fire Overlay", "Hide Fire Overlay",
+            "Menu Memory", "Menu Memory"
     );
 
     /** What a feature built from a header is about; it has no master option to take it from. */
@@ -173,7 +174,8 @@ public final class ConfigTree {
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Hide Fire Overlay", "Hides the flames on burning mobs, and fades, lowers or stills the fire on your screen while you burn.",
-            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
+            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
+            "Menu Memory", "Whether the config menu opens again with your last search and where you left it, or fresh."
     );
 
     /**
@@ -185,7 +187,7 @@ public final class ConfigTree {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
                             "always_sprint", "hide_inventory_effects", "quick_join", "disable_all_features", "reset_all_settings"},
-                    {"Design", "menu_font", "menu_theme", "#HUD Style", "menu_accent_color", "custom_main_menu", "custom_escape_menu"},
+                    {"Design", "menu_font", "menu_theme", "#HUD Style", "menu_accent_color", "#Menu Memory", "custom_main_menu", "custom_escape_menu"},
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
                             "custom_sound_notification", "custom_sound_player_hurt", "custom_sound_successful_hit",

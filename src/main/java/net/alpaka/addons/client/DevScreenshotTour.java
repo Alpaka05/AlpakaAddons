@@ -682,17 +682,28 @@ public final class DevScreenshotTour {
             new Stop("player-model-pet", () -> {
                 AlpakaConfig.instance.playerModelEnabled = true;
                 AlpakaConfig.instance.playerModelShowPet = true;
-                AlpakaConfig.instance.playerModelScale = 45;
+                AlpakaConfig.instance.playerModelShowPetNameTag = true;
+                AlpakaConfig.instance.playerModelShowEquipment = true;
+                // Stand-ins for SkyBlock's pieces, which only exist on Hypixel; the belt slot empty.
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.List.of(
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HEART_OF_THE_SEA),
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA),
+                        net.minecraft.world.item.ItemStack.EMPTY,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER)));
+                AlpakaConfig.instance.playerModelScale = 40;
                 // Clear of the editor's header and of the other HUDs' previews.
                 AlpakaConfig.instance.playerModelX = 330;
-                AlpakaConfig.instance.playerModelY = 215;
+                AlpakaConfig.instance.playerModelY = 150;
                 Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null));
             }, () -> true, 80),
             new Stop("player-model-pet-bob", () -> {}, () -> true, 26),
-            screen("player-model-pet-config", () -> AlpakaConfigScreen.openOnOption(null, "player_model_show_pet")),
+            screen("player-model-pet-config", () -> AlpakaConfigScreen.openOnOption(null, "player_model_show_equipment")),
             new Stop(null, () -> {
                 AlpakaConfig.instance.playerModelEnabled = false;
                 AlpakaConfig.instance.playerModelShowPet = false;
+                AlpakaConfig.instance.playerModelShowPetNameTag = false;
+                AlpakaConfig.instance.playerModelShowEquipment = false;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(null);
                 AlpakaConfig.instance.playerModelScale = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_SCALE;
                 AlpakaConfig.instance.playerModelX = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_X;
                 AlpakaConfig.instance.playerModelY = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_Y;

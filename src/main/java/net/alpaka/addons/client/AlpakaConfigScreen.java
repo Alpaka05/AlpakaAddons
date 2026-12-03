@@ -213,17 +213,42 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             target = 0;
         }
 
+        /** Straight to a position, no easing; the next frame clamps it to the column's content. */
+        void jumpTo(double position) {
+            current = position;
+            target = position;
+        }
+
         int offset() {
             return (int) Math.round(current);
         }
     }
 
+    /**
+     * How the menu was left the last time it closed, for Keep Last Search and Reopen Where You Left
+     * Off. Kept while the game runs; the tree it points into is built once, so the references stay good.
+     */
+    private static String lastSearch = "";
+    private static boolean lastSearching = false;
+    private static ConfigTree.Section lastSection = null;
+    private static ConfigTree.Feature lastFeature = null;
+    private static double lastSidebarScroll = 0;
+    private static double lastFeatureScroll = 0;
+    private static double lastDetailScroll = 0;
+
     public AlpakaConfigScreen(Screen parent) {
         this(parent, "");
     }
 
-    /** Opens with the search box already filled, for {@code /aa <term>}. */
+    /**
+     * Opens with the search box already filled, for {@code /aa <term>}. Without a term it opens as it
+     * was left, as far as Keep Last Search and Reopen Where You Left Off ask for.
+     */
     public AlpakaConfigScreen(Screen parent, String initialSearch) {
+        this(parent, initialSearch, true);
+    }
+
+    private AlpakaConfigScreen(Screen parent, String initialSearch, boolean restoreLast) {
         super(GuiFont.text("Alpaka Addons Config"));
         this.parent = parent;
         this.search.setText(initialSearch == null ? "" : initialSearch.trim());
@@ -232,11 +257,49 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             selectSection(groups.get(0).sections.get(0));
         }
         if (searching()) selectFirstResult();
+        else if (restoreLast) restoreLastState();
+    }
+
+    /** Puts back the search and the place the menu was closed on, as far as the player wants them. */
+    private void restoreLastState() {
+        AlpakaConfig config = AlpakaConfig.instance;
+        boolean keepSearch = config.configKeepSearch && !lastSearch.isBlank();
+        if (keepSearch) search.setText(lastSearch);
+        if (config.configKeepPosition && lastSection != null) {
+            selectedSection = lastSection;
+            selectedFeature = lastFeature;
+            // Closed while searching but opened without the search: the feature's own section,
+            // as clearing the search box would show it.
+            if (!searching() && selectedFeature != null) selectedSection = selectedFeature.section;
+            if (searching() && !listedFeatures().contains(selectedFeature)) {
+                selectFirstResult();
+            } else {
+                sidebarScroll.jumpTo(lastSidebarScroll);
+                // The middle column only scrolls back to its old spot if it lists the same features;
+                // otherwise the chosen feature is brought into view.
+                if (lastSearching == searching()) featureScroll.jumpTo(lastFeatureScroll);
+                else revealSelected = true;
+                detailScroll.jumpTo(lastDetailScroll);
+            }
+        } else if (keepSearch) {
+            selectFirstResult();
+        }
+    }
+
+    /** Remembers how the menu is left, for the next time it opens. */
+    private void rememberState() {
+        lastSearch = search.getText();
+        lastSearching = searching();
+        lastSection = selectedSection;
+        lastFeature = selectedFeature;
+        lastSidebarScroll = sidebarScroll.target;
+        lastFeatureScroll = featureScroll.target;
+        lastDetailScroll = detailScroll.target;
     }
 
     /** For the screenshot tour: the screen opened on a section, and on a feature in it if given. */
     static AlpakaConfigScreen openOn(String sectionTitle, String featureTitle) {
-        AlpakaConfigScreen screen = new AlpakaConfigScreen(null, "");
+        AlpakaConfigScreen screen = new AlpakaConfigScreen(null, "", false);
         for (ConfigTree.Group group : ConfigTree.groups()) {
             for (ConfigTree.Section section : group.sections) {
                 if (!section.title.equals(sectionTitle)) continue;
@@ -263,7 +326,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                         if (optionId.equals(option.getId())) holds = true;
                     }
                     if (!holds) continue;
-                    AlpakaConfigScreen screen = new AlpakaConfigScreen(parent, "");
+                    AlpakaConfigScreen screen = new AlpakaConfigScreen(parent, "", false);
                     screen.selectSection(section);
                     screen.selectFeature(feature);
                     screen.revealSelected = true;
@@ -1573,6 +1636,8 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         draggedSlider = null;
         listeningKey = null;
         AlpakaConfig.endDeferredSaves();
+        // Also on the way into a picker or dialog; the menu that comes back overwrites it when it closes.
+        rememberState();
         super.removed();
     }
 }

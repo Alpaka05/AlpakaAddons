@@ -271,6 +271,12 @@ public class MarketScreen extends ContainerScreen {
         return CLASSIC.contains(kind);
     }
 
+    /** Whether "/" opens this market's search (see charTyped), so Chat in Menus leaves the key to it. */
+    public boolean takesSlash() {
+        return !classic() && model != null && Markets.hotkeys(kind)
+                && model.controls.get(MarketMenu.Control.SEARCH) != null;
+    }
+
     @Override
     protected void init() {
         super.init();

@@ -64,6 +64,8 @@ class OutboundBytecodeScanTest {
     private static final Map<String, String> ALLOWED = Map.ofEntries(
             Map.entry("compliance/Outbound.command",
                     "the gate for commands: a key press, click or Enter, or an opt-in party chat answer"),
+            Map.entry("compliance/Outbound.chat",
+                    "a chat message the player typed over a menu and sent with Enter"),
             Map.entry("compliance/Outbound.dialogueResponse",
                     "an NPC dialog choice for a key pressed on its prompt"),
             Map.entry("compliance/Outbound.menuClick",

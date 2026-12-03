@@ -104,7 +104,7 @@ public final class ConfigTree {
             "render_hand_third_person", "disable_front_perspective", "zoom",
             "container_bg_opacity", "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar",
             "better_chat", "chat_search", "chat_copy", "expand_chat_history", "compact_chat", "message_filter",
-            "mention_notification", "chat_peek", "chat_tabs",
+            "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
             "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_viewmodel_reset",
@@ -195,7 +195,7 @@ public final class ConfigTree {
                             "#Hide Fire Overlay", "disable_front_perspective", "zoom"},
                     {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "container_bg_opacity",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar", "#Scoreboard"},
-                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "compact_chat",
+                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},
                     {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect",
                             "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},

@@ -21,7 +21,10 @@ public final class TextInputFocus {
     private TextInputFocus() {}
 
     public static boolean isTyping(Screen screen) {
-        return screen != null && typingIn(screen, 0);
+        if (screen == null) return false;
+        // Chat in Menus types over the menu without being one of its fields.
+        if (net.alpaka.addons.features.chat.MenuChatFeature.isTypingOver(screen)) return true;
+        return typingIn(screen, 0);
     }
 
     private static boolean typingIn(ContainerEventHandler container, int depth) {

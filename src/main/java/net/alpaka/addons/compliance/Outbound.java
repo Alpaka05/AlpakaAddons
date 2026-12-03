@@ -52,7 +52,12 @@ public final class Outbound {
          */
         PARTY_CHAT_REQUEST,
         /** Clicked one of the player's own inventory buttons. */
-        INVENTORY_BUTTON
+        INVENTORY_BUTTON,
+        /**
+         * Clicked a line in the chat opened over a menu (Chat in Menus): what a click on that line
+         * sends in the chat screen.
+         */
+        CHAT_CLICK
     }
 
     /** The same command again this soon is taken as a double input and dropped. */
@@ -123,9 +128,24 @@ public final class Outbound {
     }
 
     /**
+     * Sends a chat message the player typed and sent with Enter, for the chat opened over a menu
+     * (Chat in Menus); the chat screen itself sends through vanilla. Returns whether it went out.
+     */
+    public static boolean chat(String message, Cause cause) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.player.connection == null || message == null) return false;
+        if (cause != Cause.CHAT_INPUT) return false;
+        String cleaned = StringUtil.filterText(message).trim();
+        if (cleaned.isEmpty()) return false;
+        AlpakaAddons.LOGGER.debug("Sending a chat message ({})", cause);
+        mc.player.connection.sendChat(cleaned);
+        return true;
+    }
+
+    /**
      * Answers an NPC dialog with one of the choices Hypixel offered in chat, for a key the player
-     * just pressed on the prompt that shows those choices (ChatPromptsFeature). Returns whether it
-     * went out.
+     * just pressed on the prompt that shows those choices (ChatPromptsFeature), or a click on that
+     * choice in the chat opened over a menu. Returns whether it went out.
      *
      * It is the packet vanilla sends when that choice is clicked in chat - the click action's own
      * id and payload, untouched - and one per press. Only for {@link #DIALOGUE_RESPONSE}: no other
@@ -134,7 +154,7 @@ public final class Outbound {
     public static boolean dialogueResponse(ClickEvent.Custom choice, Cause cause) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.connection == null || choice == null) return false;
-        if (cause != Cause.KEY_PRESS) return false;
+        if (cause != Cause.KEY_PRESS && cause != Cause.CHAT_CLICK) return false;
         if (!DIALOGUE_RESPONSE.equals(choice.id())) return false;
 
         long now = System.currentTimeMillis();

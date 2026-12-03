@@ -2,7 +2,7 @@ package net.alpaka.addons.features.inventorybackground;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.fabricmc.loader.api.FabricLoader;
@@ -11,12 +11,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.PointerBuffer;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.sdl.SDL_DialogFileFilter;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.stb.STBImageResize;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +35,7 @@ import java.nio.file.StandardCopyOption;
  * The chosen file is copied into the config folder, so the background stays when the original is
  * moved or deleted. PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own
  * reader takes PNG only. Picking and decoding run off the render thread, because the file dialog
- * blocks until it is closed and a large photo takes a moment to decode.
+ * waits for the player and a large photo takes a moment to decode.
  */
 public final class InventoryBackground {
     private static final Logger LOGGER = LoggerFactory.getLogger("alpaka/inventory-background");
@@ -57,58 +58,88 @@ public final class InventoryBackground {
         return FabricLoader.getInstance().getConfigDir().resolve("alpaka-inventory-background.img");
     }
 
-    /** The name of the chosen picture for the config list, or a hint when there is none. */
-    public static String chosenName() {
-        String name = AlpakaConfig.instance.inventoryBackgroundFileName;
-        return name == null || name.isEmpty() ? "No image chosen" : name;
-    }
-
-    /** Opens the system's file dialog and, once a picture is picked, makes it the background. */
+    /**
+     * Opens the system's file dialog and, once a picture is picked, makes it the background.
+     *
+     * SDL shows the dialog without blocking (on the Mac as a sheet on the game window) and answers
+     * through a callback, possibly on another thread. Called on the render thread, as SDL asks.
+     */
     public static void chooseImage() {
         if (dialogOpen) return;
         dialogOpen = true;
-        Thread thread = new Thread(() -> {
-            try {
-                String picked = openDialog();
-                if (picked == null) return;
-                Path source = Path.of(picked);
-                NativeImage image = decode(Files.readAllBytes(source));
-                if (image == null) {
-                    notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read.");
-                    return;
-                }
-                Path target = storedFile();
-                Files.createDirectories(target.getParent());
-                Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-                String fileName = source.getFileName().toString();
-                Minecraft.getInstance().execute(() -> {
-                    replacePending(image);
-                    AlpakaConfig.instance.inventoryBackgroundFileName = fileName;
-                    AlpakaConfig.instance.inventoryBackgroundEnabled = true;
-                    AlpakaConfig.save();
-                    AlpakaNotifications.send("Inventory Background Set", fileName);
-                });
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Could not set the inventory background", e);
-                notifyOnMainThread("Image Not Loaded", "The file could not be read.");
-            } finally {
-                dialogOpen = false;
+        String[][] types = {{"Images (PNG, JPG)", "png;jpg;jpeg"}};
+        // SDL reads the filters and the start folder until the callback has run, so they live off
+        // the stack and are freed with it.
+        java.util.List<ByteBuffer> strings = new java.util.ArrayList<>();
+        SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(types.length);
+        for (int i = 0; i < types.length; i++) {
+            ByteBuffer name = MemoryUtil.memUTF8(types[i][0]);
+            ByteBuffer pattern = MemoryUtil.memUTF8(types[i][1]);
+            strings.add(name);
+            strings.add(pattern);
+            filters.get(i).name(name).pattern(pattern);
+        }
+        ByteBuffer start = MemoryUtil.memUTF8(System.getProperty("user.home") + java.io.File.separator);
+        strings.add(start);
+        SDL_DialogFileCallback[] callback = new SDL_DialogFileCallback[1];
+        callback[0] = SDL_DialogFileCallback.create((userdata, fileList, filter) -> {
+            String picked = null;
+            if (fileList != MemoryUtil.NULL) {
+                long first = MemoryUtil.memGetAddress(fileList);
+                if (first != MemoryUtil.NULL) picked = MemoryUtil.memUTF8(first);
             }
-        }, "Alpaka Inventory Background");
-        thread.setDaemon(true);
-        thread.start();
+            // The callback is still running, so its stub and the strings are freed afterwards.
+            Minecraft.getInstance().execute(() -> {
+                callback[0].free();
+                filters.free();
+                strings.forEach(MemoryUtil::memFree);
+            });
+            if (picked == null) {
+                dialogOpen = false;
+                return;
+            }
+            Path source = Path.of(picked);
+            Thread thread = new Thread(() -> useFile(source), "Alpaka Inventory Background");
+            thread.setDaemon(true);
+            thread.start();
+        });
+        try {
+            SDLDialog.SDL_ShowOpenFileDialog(callback[0], MemoryUtil.NULL,
+                    Minecraft.getInstance().getWindow().handle(), filters, start, false);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("Could not open the file dialog", e);
+            callback[0].free();
+            filters.free();
+            strings.forEach(MemoryUtil::memFree);
+            dialogOpen = false;
+            AlpakaNotifications.send("No File Dialog", "The file dialog could not be opened.");
+        }
     }
 
-    private static String openDialog() {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            PointerBuffer filters = stack.mallocPointer(3);
-            filters.put(stack.UTF8("*.png"));
-            filters.put(stack.UTF8("*.jpg"));
-            filters.put(stack.UTF8("*.jpeg"));
-            filters.flip();
-            String start = System.getProperty("user.home") + java.io.File.separator;
-            return TinyFileDialogs.tinyfd_openFileDialog("Choose Inventory Background", start, filters,
-                    "Images (PNG, JPG)", false);
+    /** Reads, checks and keeps the picked picture; runs off the render thread. */
+    private static void useFile(Path source) {
+        try {
+            NativeImage image = decode(Files.readAllBytes(source));
+            if (image == null) {
+                notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read.");
+                return;
+            }
+            Path target = storedFile();
+            Files.createDirectories(target.getParent());
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+            String fileName = source.getFileName().toString();
+            Minecraft.getInstance().execute(() -> {
+                replacePending(image);
+                AlpakaConfig.instance.inventoryBackgroundFileName = fileName;
+                AlpakaConfig.instance.inventoryBackgroundEnabled = true;
+                AlpakaConfig.save();
+                AlpakaNotifications.send("Inventory Background Set", fileName);
+            });
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not set the inventory background", e);
+            notifyOnMainThread("Image Not Loaded", "The file could not be read.");
+        } finally {
+            dialogOpen = false;
         }
     }
 

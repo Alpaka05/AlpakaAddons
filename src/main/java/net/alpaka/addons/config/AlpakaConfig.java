@@ -1018,8 +1018,6 @@ public class AlpakaConfig {
     public boolean itemValueEnabled = false;
     /** Which Bazaar price the parts count at: 0 what they cost to buy now, 1 what they sell for now. */
     public int itemValueBazaarPrice = 0;
-    /** Item Search: a window to search everything the player owns; see ItemSearchFeature. */
-    public boolean itemSearchEnabled = true;
     /** The Chest Value panel beside a menu: what everything in it is worth; see ChestValuePanel. Needs allowApiCalls. */
     public boolean chestValueEnabled = false;
     /** Price Tooltip: prices written under SkyBlock items' tooltips; see PriceTooltipFeature. Needs allowApiCalls. */
@@ -1037,10 +1035,6 @@ public class AlpakaConfig {
     public boolean chestValueShown = false;
     /** Whether a chest's panel counts the player's own inventory below it too. */
     public boolean chestValueIncludeInventory = false;
-    /** In the Sack of Sacks: whether the panel values what the sacks hold (as last seen) rather than the sacks themselves. */
-    public boolean chestValueSackContents = true;
-    /** Which sack menu each sack of the Sack of Sacks opens, learned on opening it, by ChestValue.sackKey. */
-    public Map<String, String> chestValueSackMenus = new HashMap<>();
     /** Which side of the menu the panel sits on: 0 left, 1 right (where the item list mods usually are). */
     public int chestValueSide = 0;
     /** How its list is ordered, an index into ChestValue.Sort: value, price each, amount. */
@@ -2048,7 +2042,6 @@ public class AlpakaConfig {
         this.customBazaarEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
-        this.itemSearchEnabled = false;
         this.itemValueEnabled = false;
         this.chestValueEnabled = false;
         this.priceTooltipEnabled = false;

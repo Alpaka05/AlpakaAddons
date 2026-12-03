@@ -65,29 +65,6 @@ public final class DevScreenshotTour {
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))
-    ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
-            // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
-            // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),
-            // items in the pinned preview hovered, a held key's repeat, and the key again letting go.
-            screen("storage-freeze-0-config", () -> AlpakaConfigScreen.openOnOption(null, "storage_preview")),
-            new Stop(null, DevScreenshotTour::enterWorld,
-                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
-            new Stop("storage-freeze-1-hover", () -> {
-                storageFreezeKey();
-                Minecraft.getInstance().gui.setScreen(storageMenu());
-                placeMouseAt(storageSlotCenter(27));
-            }, () -> true, 20),
-            new Stop("storage-freeze-2-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
-            new Stop("storage-freeze-3-other-icon", () -> placeMouseAt(storageSlotCenter(9)), () -> true, 10),
-            new Stop("storage-freeze-4-item", () -> placeMouseAt(
-                    net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(3)), () -> true, 10),
-            new Stop("storage-freeze-5-item", () -> placeMouseAt(
-                    net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(31)), () -> true, 10),
-            new Stop("storage-freeze-6-released", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
-            new Stop(null, () -> placeMouseAt(storageSlotCenter(28)), () -> true, 5),
-            new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
-            new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
-            new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "menu-chat".equals(System.getenv(ENV)) ? List.of(
             // Chat in Menus, through the keyboard handler as real keys arrive: T over a chest opens
             // the chat (its letter not typed), q is typed and drops nothing, Escape closes the chat
@@ -132,6 +109,29 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
+            // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
+            // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),
+            // items in the pinned preview hovered, a held key's repeat, and the key again letting go.
+            screen("storage-freeze-0-config", () -> AlpakaConfigScreen.openOnOption(null, "storage_preview")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("storage-freeze-1-hover", () -> {
+                storageFreezeKey();
+                Minecraft.getInstance().gui.setScreen(storageMenu());
+                placeMouseAt(storageSlotCenter(27));
+            }, () -> true, 20),
+            new Stop("storage-freeze-2-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
+            new Stop("storage-freeze-3-other-icon", () -> placeMouseAt(storageSlotCenter(9)), () -> true, 10),
+            new Stop("storage-freeze-4-item", () -> placeMouseAt(
+                    net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(3)), () -> true, 10),
+            new Stop("storage-freeze-5-item", () -> placeMouseAt(
+                    net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(31)), () -> true, 10),
+            new Stop("storage-freeze-6-released", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
+            new Stop(null, () -> placeMouseAt(storageSlotCenter(28)), () -> true, 5),
+            new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
+            new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
+            new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "sack-value".equals(System.getenv(ENV)) ? List.of(
             // Chest Value in the Sack of Sacks: what the sacks hold, from Item Search's made-up sacks,
             // with the two never opened named above the list; a line pointed at, lighting up its sack;

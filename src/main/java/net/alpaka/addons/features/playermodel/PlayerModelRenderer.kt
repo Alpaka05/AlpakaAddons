@@ -26,7 +26,6 @@ import org.joml.Quaternionf
 import org.joml.Vector3f
 import java.lang.ref.WeakReference
 import kotlin.math.atan
-import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -90,14 +89,6 @@ object PlayerModelRenderer {
      * blocks. Measured on the drawn head.
      */
     private const val PET_HEAD_HEIGHT = 0.93f
-
-    /**
-     * The view of the pet: the one a head has as an item in the inventory (`template_skull`'s
-     * `gui` display), tilted towards the viewer and turned by an eighth, so its face, one side and
-     * the top show. Seen straight from the front, as the avatar is, a head is a flat square.
-     */
-    private const val PET_TILT_DEG = -30.0f
-    private const val PET_TURN_DEG = 45.0f
 
     /** The pet's slow rise and fall, in blocks to either side and the time for one full round. */
     private const val PET_BOB_BLOCKS = 0.09f
@@ -270,6 +261,8 @@ object PlayerModelRenderer {
         // Imaginary cursor position fed through vanilla's look-at math.
         val lookX = x - LOOK_OFFSET_X
         val lookY = y - scale * LOOK_OFFSET_Y_SCALE - LOOK_OFFSET_Y
+        val yaw = atan(((box.x0 + box.x1) / 2.0f - lookX) / LOOK_DIVISOR)
+        val pitch = atan(((box.y0 + box.y1) / 2.0f - lookY) / LOOK_DIVISOR)
 
         try {
             renderAvatar(
@@ -279,13 +272,13 @@ object PlayerModelRenderer {
                 box.x1 + padding,
                 box.y1 + padding,
                 scale,
-                lookX,
-                lookY,
+                yaw,
+                pitch,
                 player
             )
             if (AlpakaConfig.instance.playerModelShowPet) {
                 val head = CurrentPet.head() ?: if (samplePet) CurrentPet.sampleHead() else null
-                if (head != null) renderPet(graphics, x, y, scale, head)
+                if (head != null) renderPet(graphics, x, y, scale, yaw, pitch, head)
             }
         } catch (e: Exception) {
             // Safety catch: an invalid render state must never take the game down with it.
@@ -294,7 +287,8 @@ object PlayerModelRenderer {
 
     /**
      * Reimplementation of vanilla's InventoryScreen.extractEntityInInventoryFollowsMouse that
-     * additionally lets us suppress fields of the extracted render state.
+     * additionally lets us suppress fields of the extracted render state. [yaw] and [pitch] are
+     * the angles of vanilla's look-at math.
      */
     private fun renderAvatar(
         graphics: GuiGraphicsExtractor,
@@ -303,12 +297,10 @@ object PlayerModelRenderer {
         x1: Int,
         y1: Int,
         size: Int,
-        lookX: Float,
-        lookY: Float,
+        yaw: Float,
+        pitch: Float,
         entity: LivingEntity
     ) {
-        val yaw = atan(((x0 + x1) / 2.0f - lookX) / LOOK_DIVISOR)
-        val pitch = atan(((y0 + y1) / 2.0f - lookY) / LOOK_DIVISOR)
         // Allocated fresh on every submission on purpose: GuiGraphicsExtractor.entity stores
         // these by reference in the deferred GuiRenderState queue, so pooling them into fields
         // would let one submission mutate another's transform (the HUD and the editor screen
@@ -384,17 +376,20 @@ object PlayerModelRenderer {
      * Draws the pet beside the avatar as the game draws it in the world: Hypixel's pets are small,
      * invisible armor stands that wear the pet's head. So this is a real armor stand's render state
      * with exactly that set on it, drawn by vanilla's own renderer, and the head comes out in the
-     * size, the shading and the skin it has next to the player. It rises and falls like a pet
-     * following its player, and is seen a little from above and the side ([PET_TILT_DEG]).
+     * size, the shading and the skin it has next to the player. It faces the way the avatar does
+     * and rises and falls like a pet following its player.
      *
-     * It gets a rect of its own beside the avatar's: vanilla draws one entity per rect. Both are
-     * drawn without perspective and in vanilla's full light, so they read as one scene.
+     * It gets a rect of its own beside the avatar's: vanilla draws one entity per rect. The view is
+     * the same for both (no perspective, the same angles, vanilla's full light), so it reads as
+     * one scene.
      */
     private fun renderPet(
         graphics: GuiGraphicsExtractor,
         x: Int,
         y: Int,
         size: Int,
+        yaw: Float,
+        pitch: Float,
         head: ResolvableProfile
     ) {
         val mc = Minecraft.getInstance()
@@ -415,11 +410,10 @@ object PlayerModelRenderer {
         state.headItem.clear()
         state.wornHeadType = SkullBlock.Types.PLAYER
         state.wornHeadProfile = head
-        state.bodyRot = 180.0f + PET_TURN_DEG
+        state.bodyRot = 180.0f + yaw * LOOK_STRENGTH
 
         // Fresh per submission, as in renderAvatar: the queue keeps them by reference.
-        val tilt = PET_TILT_DEG * RAD_PER_DEG
-        val pitchRot = Quaternionf().rotateX(tilt)
+        val pitchRot = Quaternionf().rotateX(pitch * LOOK_STRENGTH * RAD_PER_DEG)
         val bodyFlip = Quaternionf().rotateZ(BODY_FLIP_ANGLE).mul(pitchRot)
 
         // The bob moves the stand inside its rect instead of the rect itself: a rect sits on whole
@@ -433,8 +427,7 @@ object PlayerModelRenderer {
         graphics.entity(
             state,
             size.toFloat(),
-            // The view turns about the stand's feet, so the tilt also brings the head down a little.
-            Vector3f(0.0f, PET_HEAD_HEIGHT * cos(tilt) + bob, 0.0f),
+            Vector3f(0.0f, PET_HEAD_HEIGHT + bob, 0.0f),
             bodyFlip,
             pitchRot,
             centerX - half,

@@ -403,6 +403,10 @@ public class AlpakaConfig {
     public boolean playerModelShowNameTag = true;
     /** The active SkyBlock pet, floating beside the HUD avatar. */
     public boolean playerModelShowPet = false;
+    /** The pet's name tag, "[Lv100] Golden Dragon", above the pet beside the HUD avatar. */
+    public boolean playerModelShowPetNameTag = false;
+    /** The SkyBlock equipment (necklace, cloak, belt, gloves) in a column beside the HUD avatar. */
+    public boolean playerModelShowEquipment = false;
     public boolean playerModelShowInGuis = false;
 
     /**

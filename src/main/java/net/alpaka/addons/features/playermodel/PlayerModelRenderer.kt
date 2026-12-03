@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.playermodel
 
+import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.DeltaTracker
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState
 import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.decoration.ArmorStand
@@ -87,6 +89,30 @@ object PlayerModelRenderer {
      * blocks. Measured on the drawn head.
      */
     private const val PET_HEAD_HEIGHT = 0.93f
+
+    /**
+     * The pet's name tag: its size in blocks per font pixel, a little under vanilla's 0.025, at which
+     * "[Lv100] Golden Dragon" came out wider than the avatar is tall. [PET_TAG_BOTTOM] is how high
+     * above the anchor its bottom edge sits: just over the head at the top of its bob, and ending
+     * where the avatar's own name tag begins. [PET_TAG_HALF_WIDTH] is the room kept for it to
+     * either side of the pet, enough for "[Lv100] Golden Dragon".
+     */
+    private const val NAME_TAG_SCALE = 0.02f
+    private const val PET_TAG_BOTTOM = 2.1f
+    private const val PET_TAG_HALF_WIDTH = 1.2f
+
+    /**
+     * The equipment column left of the avatar, mirroring the pet on its right: its middle, as
+     * multiples of the scale left of and above the anchor, an item's size, and the step from one
+     * item to the next. Four items fill the avatar's height.
+     */
+    private const val EQUIP_OFFSET_X = 1.05f
+    private const val EQUIP_CENTER_Y = 0.95f
+    private const val EQUIP_ITEM_SIZE = 0.46f
+    private const val EQUIP_PITCH = 0.56f
+
+    /** The faint square behind each equipment slot, so an empty one still reads as a slot. */
+    private const val EQUIP_SLOT_COLOR = 0x38000000
 
     /** The pet's slow rise and fall, in blocks to either side and the time for one full round. */
     private const val PET_BOB_BLOCKS = 0.09f
@@ -231,27 +257,43 @@ object PlayerModelRenderer {
     }
 
     /**
-     * The HUD's whole box: the avatar's [footprint], and with Show Pet on also the room beside it
-     * where the pet floats. It follows the setting, not whether a pet is out right now, so the box
-     * the editor shows does not change size with every pet swap.
+     * The HUD's whole box: the avatar's [footprint], with Show Pet on also the room beside it where
+     * the pet floats (and its name tag), and with Show Equipment the column on the other side. It
+     * follows the settings, not whether a pet is out or what is worn right now, so the box the
+     * editor shows does not change size with every pet swap.
      */
     @JvmStatic
     fun bounds(x: Int, y: Int, scale: Int): HudBounds {
         val avatar = footprint(x, y, scale)
-        if (!AlpakaConfig.instance.playerModelShowPet) return avatar
-        val petRight = x + (scale * (PET_OFFSET_X + PET_HALF_SIZE)).toInt()
-        return HudBounds(avatar.x0, avatar.y0, maxOf(avatar.x1, petRight), avatar.y1)
+        val cfg = AlpakaConfig.instance
+        var x0 = avatar.x0
+        var y0 = avatar.y0
+        var x1 = avatar.x1
+        if (cfg.playerModelShowPet) {
+            val petRight = if (cfg.playerModelShowPetNameTag) PET_OFFSET_X + PET_TAG_HALF_WIDTH else PET_OFFSET_X + PET_HALF_SIZE
+            x1 = maxOf(x1, x + (scale * petRight).toInt())
+            if (cfg.playerModelShowPetNameTag) {
+                y0 = minOf(y0, y - (scale * PET_TAG_BOTTOM).toInt() - petTagHeight(scale))
+            }
+        }
+        if (cfg.playerModelShowEquipment) {
+            x0 = minOf(x0, x - (scale * (EQUIP_OFFSET_X + EQUIP_PITCH / 2.0f)).toInt())
+        }
+        return HudBounds(x0, y0, x1, avatar.y1)
     }
 
+    /** The pet name tag's height in GUI pixels: a line of text and its background's border. */
+    private fun petTagHeight(scale: Int): Int = Math.round((Minecraft.getInstance().font.lineHeight + 1) * scale * NAME_TAG_SCALE)
+
     /**
-     * Draws the avatar with its anchor at ([x], [y]), and beside it the pet when Show Pet is on.
-     * [samplePet] is for the HUD editor: with no pet out it shows a sample one, so the room kept
-     * for the pet is not an empty half of the box.
+     * Draws the avatar with its anchor at ([x], [y]), beside it the pet when Show Pet is on, and on
+     * the other side the equipment when Show Equipment is. [sample] is for the HUD editor: with no
+     * pet out or no equipment known it shows sample ones, so the room kept for them is not empty.
      */
     @JvmStatic
     @JvmOverloads
     fun renderPlayerModel(
-        graphics: GuiGraphicsExtractor, x: Int, y: Int, scale: Int, player: LocalPlayer, samplePet: Boolean = false
+        graphics: GuiGraphicsExtractor, x: Int, y: Int, scale: Int, player: LocalPlayer, sample: Boolean = false
     ) {
         val box = footprint(x, y, scale)
         val padding = (scale * RENDER_PADDING).toInt()
@@ -274,9 +316,22 @@ object PlayerModelRenderer {
                 pitch,
                 player
             )
-            if (AlpakaConfig.instance.playerModelShowPet) {
-                val head = CurrentPet.head() ?: if (samplePet) CurrentPet.sampleHead() else null
-                if (head != null) renderPet(graphics, x, y, scale, yaw, pitch, head)
+            val cfg = AlpakaConfig.instance
+            if (cfg.playerModelShowPet) {
+                var head = CurrentPet.head()
+                var tag = if (head != null) CurrentPet.nameTag() else null
+                if (head == null && sample) {
+                    head = CurrentPet.sampleHead()
+                    tag = CurrentPet.sampleNameTag()
+                }
+                if (head != null) {
+                    renderPet(graphics, x, y, scale, yaw, pitch, head)
+                    if (tag != null && cfg.playerModelShowPetNameTag) renderPetNameTag(graphics, x, y, scale, tag)
+                }
+            }
+            if (cfg.playerModelShowEquipment) {
+                val items = CurrentEquipment.items() ?: if (sample) CurrentEquipment.sampleItems() else null
+                if (items != null) renderEquipment(graphics, x, y, scale, items)
             }
         } catch (e: Exception) {
             // Safety catch: an invalid render state must never take the game down with it.
@@ -428,6 +483,58 @@ object PlayerModelRenderer {
             centerX + half,
             centerY + half
         )
+    }
+
+    /**
+     * The pet's name tag above it, drawn as vanilla draws the avatar's: the text on a faint dark
+     * band, without a shadow, in the same size. It is drawn flat on the HUD rather than with the
+     * pet's model, whose rect would cut a name wider than the head off at both ends.
+     */
+    private fun renderPetNameTag(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, tag: Component) {
+        val mc = Minecraft.getInstance()
+        val font = mc.font
+        val textScale = size * NAME_TAG_SCALE
+        val width = font.width(tag)
+        val background = (mc.options.getBackgroundOpacity(0.25f) * 255.0f).toInt() shl 24
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate((x + size * PET_OFFSET_X), (y - size * PET_TAG_BOTTOM))
+        pose.scale(textScale, textScale)
+        // The text's baseline sits on the anchor: its band runs from one pixel above the letters to
+        // the anchor, as vanilla's name tag band does around its line.
+        val left = -width / 2
+        val top = -font.lineHeight
+        graphics.fill(left - 1, top - 1, left + width + 1, 0, background)
+        graphics.text(font, tag, left, top, -1, false)
+        pose.popMatrix()
+    }
+
+    /**
+     * The equipment in a column left of the avatar, necklace on top and gloves at the bottom, as
+     * the game lists it. Every slot has a faint square behind it, so an empty one still shows where
+     * it is; one not known yet ([CurrentEquipment] has not seen it) is left out altogether.
+     */
+    private fun renderEquipment(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, items: Array<ItemStack?>) {
+        val centerX = x - size * EQUIP_OFFSET_X
+        val pitch = size * EQUIP_PITCH
+        val itemSize = size * EQUIP_ITEM_SIZE
+        val top = y - size * EQUIP_CENTER_Y - pitch * items.size / 2.0f
+        val slot = Math.round(pitch - size * 0.04f)
+        val radius = maxOf(1, slot / 6)
+        val pose = graphics.pose()
+        for ((i, stack) in items.withIndex()) {
+            if (stack == null) continue
+            val cy = top + pitch * (i + 0.5f)
+            ModernGuiUtils.drawRoundedRect(
+                graphics, Math.round(centerX - slot / 2.0f), Math.round(cy - slot / 2.0f), slot, slot, radius, EQUIP_SLOT_COLOR
+            )
+            if (stack.isEmpty) continue
+            pose.pushMatrix()
+            pose.translate(centerX - itemSize / 2.0f, cy - itemSize / 2.0f)
+            pose.scale(itemSize / 16.0f, itemSize / 16.0f)
+            graphics.item(stack, 0, 0)
+            pose.popMatrix()
+        }
     }
 
     /**

@@ -190,9 +190,18 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
                 "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
 
-        // How the config menu itself comes back after it was closed: with the last search and on
-        // the page it was left on, or fresh. Off keeps it opening on the first page, as before.
-        OPTIONS.add(new ConfigOption("Menu Memory", ConfigCategory.GENERAL));
+        // How the config menu's own search behaves: where it looks, and whether it survives closing.
+        OPTIONS.add(new ConfigOption("Menu Search", ConfigCategory.GENERAL));
+
+        OPTIONS.add(new ConfigOption("config_search_scope", "Search In",
+                "Names and Settings also finds a feature by its description and its settings, listed below the name matches. Feature Names Only finds it by its name alone.",
+                ConfigCategory.GENERAL,
+                () -> (float) AlpakaConfig.instance.configSearchScope,
+                v -> { AlpakaConfig.instance.configSearchScope = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (ConfigTree.SEARCH_SCOPE_NAMES.length - 1),
+                val -> ConfigTree.SEARCH_SCOPE_NAMES[Math.round(val)],
+                "search scope names only titles descriptions settings options where look find filter config menu results")
+                .choices(ConfigTree.SEARCH_SCOPE_NAMES));
 
         OPTIONS.add(new ConfigOption("config_keep_search", "Keep Last Search",
                 "The config menu opens with the search you closed it with, instead of an empty search box.",
@@ -200,6 +209,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.configKeepSearch,
                 v -> { AlpakaConfig.instance.configKeepSearch = v; AlpakaConfig.save(); },
                 "keep remember last search query text box bar restore reopen config menu persist"));
+
+        // How the config menu comes back after it was closed: on the page it was left on, or on the
+        // first page as before.
+        OPTIONS.add(new ConfigOption("Menu Memory", ConfigCategory.GENERAL));
 
         OPTIONS.add(new ConfigOption("config_keep_position", "Reopen Where You Left Off",
                 "The config menu opens on the page and feature you closed it on, scrolled the same way, instead of the first page.",

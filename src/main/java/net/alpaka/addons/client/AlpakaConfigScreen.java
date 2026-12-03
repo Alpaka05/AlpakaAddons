@@ -402,26 +402,58 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * list.
      */
     private String listedFor = null;
+    /** The Search In choice {@link #listedCache} was found with; it can change while the menu is open. */
+    private int listedScope = -1;
     private List<ConfigTree.Feature> listedCache = null;
+    /**
+     * Where in {@link #listedCache} the features found only by their description or settings begin,
+     * under their own label; -1 when there are none.
+     */
+    private int listedSplit = -1;
 
     /** The features the middle column lists: the section's, or every match while searching. */
     private List<ConfigTree.Feature> listedFeatures() {
         if (!searching()) return selectedSection == null ? List.of() : selectedSection.features;
         String raw = search.getText();
-        if (!raw.equals(listedFor)) {
+        int scope = AlpakaConfig.instance.configSearchScope;
+        if (!raw.equals(listedFor) || scope != listedScope) {
             String q = query();
-            List<ConfigTree.Feature> found = new ArrayList<>();
+            boolean namesOnly = scope == ConfigTree.SEARCH_SCOPE_NAMES_ONLY;
+            // Name matches first, the rest after them, each in menu order: what the player most
+            // likely means stays on top instead of mixed in with every feature that mentions the word.
+            List<ConfigTree.Feature> byName = new ArrayList<>();
+            List<ConfigTree.Feature> byContent = new ArrayList<>();
             for (ConfigTree.Group group : ConfigTree.groups()) {
                 for (ConfigTree.Section section : group.sections) {
                     for (ConfigTree.Feature feature : section.features) {
-                        if (feature.matches(q)) found.add(feature);
+                        if (feature.matchesName(q)) byName.add(feature);
+                        else if (!namesOnly && feature.matches(q)) byContent.add(feature);
                     }
                 }
             }
-            listedCache = found;
+            listedSplit = byContent.isEmpty() ? -1 : byName.size();
+            byName.addAll(byContent);
+            listedCache = byName;
             listedFor = raw;
+            listedScope = scope;
         }
         return listedCache;
+    }
+
+    /** The label over the features found only by their description or settings. */
+    private static final String CONTENT_MATCHES_LABEL = "In Descriptions and Settings";
+
+    /** The room the label over the content matches takes, with the line above it after name matches. */
+    private int splitHeight() {
+        if (!searching() || listedSplit < 0) return 0;
+        return listedSplit > 0 ? 9 + GROUP_LABEL_H : GROUP_LABEL_H;
+    }
+
+    /** The top of a row in the middle column, below the label when it is past the split. */
+    private int featureRowTop(int index) {
+        int top = index * (FEATURE_ROW_H + FEATURE_ROW_GAP);
+        if (searching() && listedSplit >= 0 && index >= listedSplit) top += splitHeight();
+        return top;
     }
 
     private void selectFirstResult() {
@@ -833,12 +865,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int clipH = h - 8;
         int rowX = x + 4;
         int rowW = w - 8;
-        featureScroll.max = Math.max(0, features.size() * (FEATURE_ROW_H + FEATURE_ROW_GAP) + 4 - clipH);
+        featureScroll.max = Math.max(0, features.size() * (FEATURE_ROW_H + FEATURE_ROW_GAP) + splitHeight() + 4 - clipH);
         if (revealSelected) {
             revealSelected = false;
             int index = features.indexOf(selectedFeature);
             if (index >= 0) {
-                int top = index * (FEATURE_ROW_H + FEATURE_ROW_GAP);
+                int top = featureRowTop(index);
                 featureScroll.target = Math.max(0, top - clipH / 2 + FEATURE_ROW_H);
                 featureScroll.current = Math.max(0, Math.min(featureScroll.max, featureScroll.target));
             }
@@ -856,7 +888,18 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
         }
         int rowY = clipY + 2 - featureScroll.offset();
-        for (ConfigTree.Feature feature : features) {
+        int split = searching() ? listedSplit : -1;
+        for (int index = 0; index < features.size(); index++) {
+            ConfigTree.Feature feature = features.get(index);
+            if (index == split) {
+                // A thin line after the name matches, then what the rest were found by.
+                if (split > 0) {
+                    ModernGuiUtils.drawRect(graphics, rowX + 4, rowY + 2, rowW - 8, 1, AlpakaStyle.LINE);
+                    rowY += 9;
+                }
+                AlpakaStyle.groupLabel(graphics, this.font, ellipsize(CONTENT_MATCHES_LABEL, rowW - 8), rowX + 4, rowY + 1);
+                rowY += GROUP_LABEL_H;
+            }
             if (visible(rowY, FEATURE_ROW_H, clipY, clipH)) {
                 boolean selected = feature == selectedFeature;
                 boolean hover = inside(mouseX, mouseY, rowX, rowY, rowW, FEATURE_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);

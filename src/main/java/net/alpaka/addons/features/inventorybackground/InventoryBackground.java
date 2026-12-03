@@ -57,12 +57,6 @@ public final class InventoryBackground {
         return FabricLoader.getInstance().getConfigDir().resolve("alpaka-inventory-background.img");
     }
 
-    /** The name of the chosen picture for the config list, or a hint when there is none. */
-    public static String chosenName() {
-        String name = AlpakaConfig.instance.inventoryBackgroundFileName;
-        return name == null || name.isEmpty() ? "No image chosen" : name;
-    }
-
     /** Opens the system's file dialog and, once a picture is picked, makes it the background. */
     public static void chooseImage() {
         if (dialogOpen) return;

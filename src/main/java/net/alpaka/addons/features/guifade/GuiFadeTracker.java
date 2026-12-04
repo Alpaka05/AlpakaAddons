@@ -12,7 +12,8 @@ public final class GuiFadeTracker {
      * Navigating Hypixel Skyblock menus does not swap one screen for another: the server closes the
      * window and opens the replacement a tick or two later, so the client briefly has no screen at
      * all. Without this grace period every backpack page and every menu click would look like a
-     * fresh open and replay the fade.
+     * fresh open and replay the fade. The player's own close ends the session at once, see
+     * {@link #onPlayerClosedContainer()}.
      */
     private static final long SWITCH_GRACE_MS = 400L;
 
@@ -34,6 +35,15 @@ public final class GuiFadeTracker {
 
     public static void onGuiClosed() {
         guiCloseTime = System.currentTimeMillis();
+    }
+
+    /**
+     * The player closed a container themselves (Escape, the inventory key). Only the server's
+     * close-and-reopen is a menu switch; after the player's own close the next container they open
+     * is a fresh one and fades in again, however soon it follows.
+     */
+    public static void onPlayerClosedContainer() {
+        guiCloseTime = 0L;
     }
 
     public static long getGuiOpenTime() {

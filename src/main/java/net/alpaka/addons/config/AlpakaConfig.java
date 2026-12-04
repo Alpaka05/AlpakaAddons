@@ -1119,6 +1119,24 @@ public class AlpakaConfig {
             "/pv"
     ));
 
+    // Waypoints; see features/waypoints. The waypoints themselves are in alpaka-waypoints.json.
+    public boolean waypointsEnabled = false;
+    /** A beam above every waypoint and above a route's next stop. */
+    public boolean waypointsBeam = true;
+    public boolean waypointsShowDistance = true;
+    public float waypointsLabelScale = 1.0f;
+    /** A line from the crosshair to the route's next stop. */
+    public boolean waypointsLineToTarget = true;
+    /** Every stop of a route at once, for building one. */
+    public boolean waypointsRouteShowAll = false;
+    /** How many stops after the next one are shown. */
+    public float waypointsRouteNextCount = 2.0f;
+    /** How close, in blocks, counts as having reached a stop. */
+    public float waypointsRouteRange = 3.0f;
+    public int waypointsRouteCurrentColor = 0xFF55FF55;
+    public int waypointsRouteNextColor = 0xFFFFD54F;
+    public int waypointsRoutePreviousColor = 0xFF9E9E9E;
+
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
     /** Typed aliases: "/v Steve" goes out as "/visit Steve". */
@@ -2102,6 +2120,7 @@ public class AlpakaConfig {
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
+        this.waypointsEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;

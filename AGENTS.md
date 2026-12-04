@@ -128,6 +128,10 @@ skill). In short:
 - User-visible text: English, American spelling ("Color"), Title Case for titles.
 - Colour options always via `ConfigOption.color(...)` (shows a swatch and a reset button), never a
   plain "Choose Color" button.
+- Items (`graphics.item`) are drawn at 16 pixels or a whole multiple of it (32, 48, ...), at whole
+  GUI pixel positions: never under a fractional `pose().scale` or at a translated fraction. Anything
+  else makes some texels one pixel wide and others two. When a layout asks for another size, round
+  it to the nearest multiple of 16 and fit the spacing around the item, not the item to the spacing.
 - Every window opened from the config uses `AlpakaStyle` (header height `AlpakaStyle.HEADER_H`),
   and every dangerous action asks through the one `AlpakaConfirmScreen`
   (`ConfigOption.confirm(...)`). The pause and main menu keep their glass style (`MenuStyle`), HUD

@@ -102,7 +102,7 @@ public final class ConfigTree {
             "hide_visual_clutter",
             "hide_inventory_effects",
             "render_hand_third_person", "disable_front_perspective", "zoom",
-            "container_bg_opacity", "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar",
+            "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar",
             "better_chat", "chat_search", "chat_copy", "expand_chat_history", "compact_chat", "message_filter",
             "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
@@ -159,6 +159,7 @@ public final class ConfigTree {
      */
     private static final Map<String, String> HEADER_FEATURES = Map.of(
             "Swing Customizations", "Swing",
+            "Container Background", "Container Background",
             "Viewmodel Presets", "Presets",
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
@@ -172,6 +173,7 @@ public final class ConfigTree {
             "Viewmodel Presets", "Save your viewmodel and swing settings to a preset and load them back later.",
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
+            "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
             "Hide Fire Overlay", "Hides the flames on burning mobs, and fades, lowers or stills the fire on your screen while you burn.",
             "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
     );
@@ -193,7 +195,7 @@ public final class ConfigTree {
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
                             "#Hide Fire Overlay", "disable_front_perspective", "zoom"},
-                    {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "container_bg_opacity",
+                    {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "#Container Background",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar", "#Scoreboard"},
                     {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},

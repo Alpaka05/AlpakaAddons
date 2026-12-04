@@ -247,6 +247,11 @@ public class AlpakaConfig {
     public float containerBgOpacity = 0.75f;
     public boolean containerBgFadeInEnabled = true;
     public int containerBgFadeInDurationMs = 250;
+    /** Inventory Background: the player's own picture behind container screens instead of the tint. */
+    public boolean inventoryBackgroundEnabled = false;
+    public float inventoryBackgroundOpacity = 0.8f;
+    /** The picture in use: a file in config/alpaka-backgrounds, or "@pack" for the resource pack's. */
+    public String inventoryBackgroundFileName = "";
     /** Hides the potion effect list vanilla draws next to the inventory. */
     public boolean hideInventoryEffects = false;
     /**
@@ -2013,6 +2018,7 @@ public class AlpakaConfig {
         this.fullbrightEnabled = false;
         this.inventorySnowEnabled = false;
         this.containerBgFadeInEnabled = false;
+        this.inventoryBackgroundEnabled = false;
         this.hideInventoryEffects = false;
         this.cleanBlazeEnabled = false;
         this.blazeFirePitsEnabled = false;

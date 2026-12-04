@@ -110,6 +110,11 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.chestValueSackContents = false;
             }, () -> true, 10),
             new Stop(null, () -> AlpakaConfig.instance.chestValueSackContents = true, () -> true, 1)
+    ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
+            new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
+            new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
+            new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
+            new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
     ) : "waypoints".equals(System.getenv(ENV)) ? List.of(
             // Waypoints end to end, in a world that passes for the Crystal Hollows: the Add Waypoint
             // key and the commands as a player uses them, a waypoint behind a wall, a route built,
@@ -251,11 +256,6 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
-    ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
-            new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
-            new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
-            new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
-            new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
     ) : "dungeon-map".equals(System.getenv(ENV)) ? List.of(
             screen("dungeon-map-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_enabled")),
             screen("dungeon-map-player-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_player_icons")),

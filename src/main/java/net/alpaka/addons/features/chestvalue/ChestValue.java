@@ -64,12 +64,15 @@ public final class ChestValue {
      * means nothing.
      */
     public static boolean holdsOwnItems(String title) {
-        String t = title.trim();
+        // Hypixel puts the page in front of some titles now: "(1/6) Accessory Bag".
+        String t = PAGE_FIRST.matcher(title.trim()).replaceFirst("");
         if (t.endsWith("Chest") || t.startsWith("Ender Chest") || t.contains("Backpack") || t.contains("Sack")
                 || t.contains("Minion") || t.startsWith("You ")) return true;
         for (String prefix : OWN_ITEM_MENUS) if (t.startsWith(prefix)) return true;
         return false;
     }
+
+    private static final Pattern PAGE_FIRST = Pattern.compile("^\\(\\d{1,4}/\\d+\\) ");
 
     private static final List<String> OWN_ITEM_MENUS = List.of("Accessory Bag", "Fishing Bag", "Potion Bag", "Quiver",
             "Personal Vault", "Wardrobe", "Pets", "Your Equipment", "Craft Item");

@@ -40,26 +40,38 @@ class GuiFadeTrackerTest {
     @Test
     void playersCloseAsTheGameRunsItFadesTheNextOpenAgain() throws InterruptedException {
         GuiFadeTracker.onPlayerClosedContainer();
-        GuiFadeTracker.onScreenChange(false, true);
+        GuiFadeTracker.onScreenChange(false, true, false);
         long start = GuiFadeTracker.getGuiOpenTime();
         pause();
-        GuiFadeTracker.onScreenChange(true, false);
+        GuiFadeTracker.onScreenChange(true, false, false);
         GuiFadeTracker.onPlayerClosedContainer();
-        GuiFadeTracker.onScreenChange(false, false);
+        GuiFadeTracker.onScreenChange(false, false, false);
         pause();
-        GuiFadeTracker.onScreenChange(false, true);
+        GuiFadeTracker.onScreenChange(false, true, false);
         assertTrue(GuiFadeTracker.getGuiOpenTime() > start, "spamming the inventory key fades in every time");
     }
 
     @Test
     void serverCloseAsTheGameRunsItKeepsTheFadeFinished() throws InterruptedException {
         GuiFadeTracker.onPlayerClosedContainer();
-        GuiFadeTracker.onScreenChange(false, true);
+        GuiFadeTracker.onScreenChange(false, true, false);
         long start = GuiFadeTracker.getGuiOpenTime();
         pause();
-        GuiFadeTracker.onScreenChange(true, false);
+        GuiFadeTracker.onScreenChange(true, false, false);
         pause();
-        GuiFadeTracker.onScreenChange(false, true);
+        GuiFadeTracker.onScreenChange(false, true, false);
         assertEquals(start, GuiFadeTracker.getGuiOpenTime(), "a menu switch by the server must not fade again");
+    }
+
+    @Test
+    void theInventoryAlwaysFadesInEvenRightAfterAServerClose() throws InterruptedException {
+        GuiFadeTracker.onPlayerClosedContainer();
+        GuiFadeTracker.onScreenChange(false, true, false);
+        long start = GuiFadeTracker.getGuiOpenTime();
+        pause();
+        GuiFadeTracker.onScreenChange(true, false, false);
+        pause();
+        GuiFadeTracker.onScreenChange(false, true, true);
+        assertTrue(GuiFadeTracker.getGuiOpenTime() > start, "the player's own inventory is never part of a menu switch");
     }
 }

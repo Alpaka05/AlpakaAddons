@@ -27,9 +27,14 @@ public final class GuiFadeTracker {
      * from no screen to one opens a session, and only one from a screen to none closes it: the
      * player's own close clears the screen twice (closeContainer, then Screen.onClose), and the
      * second, empty one must not count as a close the server's next window could follow.
+     *
+     * @param playerInventory the new screen is the player's own inventory, which only the player
+     *                        opens (the inventory key) and never comes as part of a menu switch:
+     *                        it always fades in, even right after a menu the server closed
      */
-    public static void onScreenChange(boolean hadScreen, boolean hasScreen) {
+    public static void onScreenChange(boolean hadScreen, boolean hasScreen, boolean playerInventory) {
         if (!hadScreen && hasScreen) {
+            if (playerInventory) guiCloseTime = 0L;
             onGuiOpened();
         } else if (hadScreen && !hasScreen) {
             onGuiClosed();

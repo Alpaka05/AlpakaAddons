@@ -88,5 +88,10 @@
     "sounds": [
       "alpaka:insane_drop"
     ]
+  },
+  "notification": {
+    "sounds": [
+      "alpaka:notification"
+    ]
   }
 }

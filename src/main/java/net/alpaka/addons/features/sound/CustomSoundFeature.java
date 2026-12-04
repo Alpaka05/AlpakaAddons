@@ -24,6 +24,8 @@ public class CustomSoundFeature {
     public static SoundEvent HOTBAR_EQUIP_SOUND;
     public static SoundEvent RARE_DROP_SOUND;
     public static SoundEvent INSANE_DROP_SOUND;
+    /** The chime under every notification; see AlpakaNotifications. */
+    public static SoundEvent NOTIFICATION_SOUND;
     /**
      * Stand-ins for Hypixel's Etherwarp cue, played by EtherwarpOverlayFeature under its own toggle.
      * Indexed by the config's etherwarpSoundIndex; the order matches EtherwarpOverlayFeature.SOUND_NAMES.
@@ -47,6 +49,7 @@ public class CustomSoundFeature {
         HOTBAR_EQUIP_SOUND = registerSound("alpaka:hotbar_equip");
         RARE_DROP_SOUND = registerSound("alpaka:rare_drop");
         INSANE_DROP_SOUND = registerSound("alpaka:insane_drop");
+        NOTIFICATION_SOUND = registerSound("alpaka:notification");
         ETHERWARP_SOUNDS = new SoundEvent[] {
                 registerSound("alpaka:etherwarp"),
                 registerSound("alpaka:etherwarp_pling"),
@@ -159,6 +162,34 @@ public class CustomSoundFeature {
             float vol = AlpakaConfig.instance.customSoundsVolume * AlpakaConfig.instance.customSoundHotbarScrollVolume;
             mc.getSoundManager().play(SimpleSoundInstance.forUI(HOTBAR_EQUIP_SOUND, 1.0f, vol));
         }
+    }
+
+    /**
+     * Whether the boss spawn sound plays when a slayer boss spawns. Its notice then stays silent,
+     * so the two sounds don't play over each other.
+     */
+    public static boolean bossSpawnSoundPlays() {
+        return AlpakaConfig.instance.customSoundsEnabled && AlpakaConfig.instance.customSoundNotification;
+    }
+
+    /**
+     * The notification chime. It belongs to the notifications rather than to the custom sounds, so
+     * it has its own switch and volume in Notification Customization and plays while the custom
+     * sounds are off.
+     */
+    public static void playNotificationSound() {
+        // Checked first: before register() (and in unit tests) there is no sound and no game.
+        if (NOTIFICATION_SOUND == null || !AlpakaConfig.instance.notificationSound) return;
+        float vol = AlpakaConfig.instance.notificationSoundVolume;
+        if (vol <= 0.0f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        // Notices may be queued off the game thread; the sound manager is only used on it.
+        mc.execute(() -> {
+            if (mc.getSoundManager() != null) {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(NOTIFICATION_SOUND, 1.0f, vol));
+            }
+        });
     }
 
     public static void playRareDropSound() {

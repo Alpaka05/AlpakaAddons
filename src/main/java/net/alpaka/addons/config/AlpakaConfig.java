@@ -223,6 +223,10 @@ public class AlpakaConfig {
      * bottom right, bottom left, top right, top left.
      */
     public int notificationCorner = 0;
+    /** A soft chime with every notification, whichever feature raised it. */
+    public boolean notificationSound = true;
+    /** How loud the chime plays, 0 to 1. */
+    public float notificationSoundVolume = 0.7f;
     /**
      * Whether a notice slides in when a slayer boss spawns.
      *

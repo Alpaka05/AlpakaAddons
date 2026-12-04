@@ -24,6 +24,8 @@ import net.minecraft.world.level.block.SkullBlock
 import org.joml.Quaternionf
 import org.joml.Vector3f
 import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.math.atan
 import kotlin.math.sin
 
@@ -135,6 +137,32 @@ object PlayerModelRenderer {
      * item's swing duration - 6 ticks, so ~300ms - making this roughly half speed.
      */
     private const val SLOW_SWING_DURATION_MS = 600.0f
+
+    /**
+     * The render states handed to the GUI for the avatar, so its name tag can be drawn without the
+     * world's dark band (see `GuiEntityRendererMixin`). Weak keys: a state lives for one frame.
+     */
+    private val avatarStates: MutableSet<EntityRenderState> = Collections.newSetFromMap(WeakHashMap())
+
+    /** Whether the GUI's entity renderer is drawing the avatar right now (render thread only). */
+    @JvmStatic
+    var drawingAvatar = false
+        private set
+
+    /** Runs [draw], the GUI drawing [state], marked as the avatar when it is one of ours. */
+    @JvmStatic
+    fun drawGuiEntity(state: EntityRenderState, draw: Runnable) {
+        if (state !in avatarStates) {
+            draw.run()
+            return
+        }
+        drawingAvatar = true
+        try {
+            draw.run()
+        } finally {
+            drawingAvatar = false
+        }
+    }
 
     // Slow-swing tracking. Only ever drives the HUD avatar's render state; the real player's
     // swing timing, reach and hit registration are untouched.
@@ -279,7 +307,7 @@ object PlayerModelRenderer {
         return HudBounds(x0, y0, x1, avatar.y1)
     }
 
-    /** The pet name tag's height in GUI pixels: a line of text and its background's border. */
+    /** The pet name tag's height in GUI pixels: a line of text and a pixel of room above it. */
     private fun petTagHeight(scale: Int): Int = Math.round((Minecraft.getInstance().font.lineHeight + 1) * scale * NAME_TAG_SCALE)
 
     /**
@@ -361,6 +389,7 @@ object PlayerModelRenderer {
         val state = Minecraft.getInstance().entityRenderDispatcher
             .getRenderer(entity)
             .createRenderState(entity, 1.0f)
+        avatarStates.add(state)
 
         state.shadowPieces.clear()
         state.outlineColor = EntityRenderState.NO_OUTLINE
@@ -483,8 +512,8 @@ object PlayerModelRenderer {
     }
 
     /**
-     * The pet's name tag above it, drawn as vanilla draws the avatar's: the text on a faint dark
-     * band, without a shadow, in the same size. It is drawn flat on the HUD rather than with the
+     * The pet's name tag above it, drawn like the avatar's: the text alone, without a shadow or the
+     * dark band the world puts behind name tags. It is drawn flat on the HUD rather than with the
      * pet's model, whose rect would cut a name wider than the head off at both ends.
      */
     private fun renderPetNameTag(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, tag: Component) {
@@ -492,16 +521,13 @@ object PlayerModelRenderer {
         val font = mc.font
         val textScale = size * NAME_TAG_SCALE
         val width = font.width(tag)
-        val background = (mc.options.getBackgroundOpacity(0.25f) * 255.0f).toInt() shl 24
         val pose = graphics.pose()
         pose.pushMatrix()
         pose.translate((x + size * PET_OFFSET_X), (y - size * PET_TAG_BOTTOM))
         pose.scale(textScale, textScale)
-        // The text's baseline sits on the anchor: its band runs from one pixel above the letters to
-        // the anchor, as vanilla's name tag band does around its line.
+        // The line ends on the anchor, as vanilla's name tag line does.
         val left = -width / 2
         val top = -font.lineHeight
-        graphics.fill(left - 1, top - 1, left + width + 1, 0, background)
         graphics.text(font, tag, left, top, -1, false)
         pose.popMatrix()
     }

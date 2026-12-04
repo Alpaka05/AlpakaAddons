@@ -61,16 +61,12 @@ public abstract class GuiMixin {
     private void onSetScreen(Screen screen, CallbackInfo ci) {
         Screen oldScreen = this.screen;
 
-        if (oldScreen == null && screen != null) {
-            GuiFadeTracker.onGuiOpened();
-        } else if (screen == null) {
-            GuiFadeTracker.onGuiClosed();
-        }
-
         boolean isOldInventory = oldScreen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
             || oldScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
         boolean isNewInventory = screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
             || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+
+        GuiFadeTracker.onScreenChange(oldScreen != null, screen != null, isNewInventory);
 
         if (isOldInventory && !isNewInventory) {
             net.alpaka.addons.features.sound.CustomSoundFeature.playInventoryCloseSound();

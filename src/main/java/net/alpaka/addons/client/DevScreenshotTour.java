@@ -65,6 +65,50 @@ public final class DevScreenshotTour {
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))
+    ) : "menu-chat".equals(System.getenv(ENV)) ? List.of(
+            // Chat in Menus, through the keyboard handler as real keys arrive: T over a chest opens
+            // the chat (its letter not typed), q is typed and drops nothing, Escape closes the chat
+            // alone, / opens it on a command, and Enter sends with the chest still open.
+            screen("menu-chat-0-config", () -> AlpakaConfigScreen.openOnOption(null, "chat_in_menus")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("menu-chat-1-menu", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                for (int i = 1; i <= 6; i++) {
+                    mc.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("§7Chat line " + i));
+                }
+                mc.gui.setScreen(storageMenu());
+                placeMouseAt(storageSlotCenter(27));
+            }, () -> true, 20),
+            new Stop("menu-chat-2-open", () -> {
+                rawKey(InputConstants.KEY_T, InputConstants.PRESS);
+                rawChar('t');
+                rawKey(InputConstants.KEY_T, InputConstants.RELEASE);
+            }, () -> true, 20),
+            new Stop("menu-chat-3-typed", () -> {
+                for (char c : "hello q".toCharArray()) {
+                    int key = c == ' ' ? InputConstants.KEY_SPACE : InputConstants.KEY_A + (c - 'a');
+                    rawKey(key, InputConstants.PRESS);
+                    rawChar(c);
+                    rawKey(key, InputConstants.RELEASE);
+                }
+            }, () -> true, 10),
+            new Stop("menu-chat-4-escaped", () -> rawKey(InputConstants.KEY_ESCAPE, InputConstants.PRESS), () -> true, 10),
+            new Stop("menu-chat-5-command", () -> {
+                rawKey(InputConstants.KEY_SLASH, InputConstants.PRESS);
+                rawChar('/');
+                for (char c : "help".toCharArray()) rawChar(c);
+            }, () -> true, 20),
+            new Stop("menu-chat-6-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
+            new Stop(null, () -> {
+                rawKey(InputConstants.KEY_T, InputConstants.PRESS);
+                rawChar('t');
+            }, () -> true, 2),
+            new Stop("menu-chat-7-message-typed", () -> {
+                for (char c : "hi from a chest".toCharArray()) rawChar(c);
+            }, () -> true, 5),
+            new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
+            new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
             // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
             // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),
@@ -1230,6 +1274,32 @@ public final class DevScreenshotTour {
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.KEY.setKey(
                 InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F8));
         net.minecraft.client.KeyMapping.resetMapping();
+    }
+
+    /** A key through the keyboard handler, as the window hands it over; dev only. */
+    private static void rawKey(int key, int action) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            java.lang.reflect.Method keyPress = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress",
+                    long.class, int.class, net.minecraft.client.input.KeyEvent.class);
+            keyPress.setAccessible(true);
+            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A typed character through the keyboard handler, as the window hands it over; dev only. */
+    private static void rawChar(int codepoint) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            java.lang.reflect.Method charTyped = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("charTyped",
+                    long.class, net.minecraft.client.input.CharacterEvent.class);
+            charTyped.setAccessible(true);
+            charTyped.invoke(mc.keyboardHandler, mc.getWindow().handle(), new net.minecraft.client.input.CharacterEvent(codepoint));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** F8 pressed (or repeating) through the keyboard handler, as the window hands a key to it; dev only. */

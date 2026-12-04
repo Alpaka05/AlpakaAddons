@@ -894,6 +894,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatPeekInMenus = v; AlpakaConfig.save(); },
                 "chat peek menu inventory gui screen container open hold key foreground peek chat"));
 
+        OPTIONS.add(new ConfigOption("chat_in_menus", "Chat in Menus",
+                "Lets you open the chat and type while an inventory or menu stays open.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatInMenusEnabled,
+                v -> { AlpakaConfig.instance.chatInMenusEnabled = v; AlpakaConfig.save(); },
+                "chat in menus inventory gui screen container type write send message command open t slash keep open"));
+
         OPTIONS.add(new ConfigOption("chat_tabs", "Chat Tabs",
                 "Adds All, Party, Guild, Co-op, PMs and NPCs tabs above the chat input.",
                 ConfigCategory.VISUALS,

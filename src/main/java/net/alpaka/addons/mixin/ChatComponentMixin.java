@@ -14,6 +14,7 @@ import net.alpaka.addons.features.chat.ChatHudElement;
 import net.alpaka.addons.features.chat.ChatScrollbar;
 import net.alpaka.addons.client.hud.VisiblePlacement;
 import net.alpaka.addons.features.chat.ChatPeekFeature;
+import net.alpaka.addons.features.chat.MenuChatFeature;
 import net.alpaka.addons.features.chat.ChatOpenAnimation;
 import net.alpaka.addons.features.chat.ChatScrollAnimator;
 import net.alpaka.addons.features.chat.ChatSearchFeature;
@@ -28,7 +29,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -533,7 +533,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     private GuiMessage alpaka$messageUnderMouse(GuiGraphicsExtractor graphics, float offset, int chatBottom, int width,
                                                 int lineHeight, float boxLines) {
         if (!this.alpaka$foreground || !ChatCopyFeature.isEnabled() || ChatPeekFeature.isPeeking()) return null;
-        if (!(this.minecraft.gui.screen() instanceof ChatScreen) || lineHeight <= 0) return null;
+        if (!MenuChatFeature.isChatUp() || lineHeight <= 0) return null;
         // The box stays put while the lines scroll inside it; the row is read in the lines' own place.
         // Kept scratch objects rather than new ones every frame; render thread only.
         Vector2f inBox = this.alpaka$scratchMatrix.set(graphics.pose()).invert()
@@ -761,6 +761,17 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     private void alpaka$onlyActiveTab(ChatComponent chat, GuiMessage message, Operation<Void> original) {
         if (ChatTabsFeature.accepts(message) && ChatSearchFeature.accepts(message)) {
             original.call(chat, message);
+        }
+    }
+
+    /**
+     * Chat in Menus: the chat open over a menu is a focused chat, as vanilla's chat screen is - the
+     * focused height, and a scrolled-up chat kept still while messages arrive.
+     */
+    @Inject(method = "isChatFocused", at = @At("HEAD"), cancellable = true)
+    private void alpaka$menuChatIsFocused(CallbackInfoReturnable<Boolean> cir) {
+        if (MenuChatFeature.isOpen()) {
+            cir.setReturnValue(true);
         }
     }
 

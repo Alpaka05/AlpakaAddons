@@ -872,6 +872,8 @@ public class AlpakaConfig {
     public boolean chatPeekEnabled = true;
     /** Chat Peek also works with an inventory or another menu open, drawn on top of it. */
     public boolean chatPeekInMenus = true;
+    /** The chat and command keys open the chat over an open menu, which stays open while typing. */
+    public boolean chatInMenusEnabled = true;
     /** A message repeated right after itself becomes one line with (x2), (x3)... */
     public boolean compactChatEnabled = false;
     /** Seconds since the last identical message within which a repeat still stacks; 0 = back-to-back only. */
@@ -2071,6 +2073,7 @@ public class AlpakaConfig {
         this.quickJoinEnabled = false;
         this.expandChatHistory = false;
         this.chatPeekEnabled = false;
+        this.chatInMenusEnabled = false;
         this.compactChatEnabled = false;
         this.messageFilterEnabled = false;
         this.chatTabsEnabled = false;

@@ -23,8 +23,11 @@ internal object PetText {
             else name.uppercase(Locale.ROOT).replace(' ', '_')
     }
 
-    /** What a line says: this pet is out now, or with a null [pet], none is. */
-    class Update(val pet: Pet?)
+    /**
+     * What a line says: this pet is out now, or with a null [pet], none is. [level] is the pet's
+     * level, or -1 when the line does not say it (summoning names no level).
+     */
+    class Update(val pet: Pet?, val level: Int = -1)
 
     /**
      * A line without its color codes, and the color each character is written in. The pet's rarity
@@ -100,7 +103,7 @@ internal object PetText {
 
     private const val NAME = """(?<pet>[\w' -]+?)(?<skin> ✦)?"""
     /** "[Lvl 100] ", and for a Golden Dragon past level 100 also its "[122✦] ". */
-    private const val LEVEL = """\[Lvl [\d,]+] (?:\[\d+✦] )?"""
+    private const val LEVEL = """\[Lvl (?<level>[\d,]+)] (?:\[\d+✦] )?"""
 
     /** `[Lvl 100] Golden Dragon`, `[Lvl 100] Chicken ✦`, `[Lvl 200] [122✦] Golden Dragon`. */
     private val TAB_PET = Regex("^$LEVEL$NAME$")
@@ -118,7 +121,7 @@ internal object PetText {
         if (line.plain == TAB_NONE) return Update(null)
         // Every pet row starts like this and hardly another one does, so most rows end here.
         if (!line.plain.startsWith("[Lvl ")) return null
-        return TAB_PET.find(line.plain)?.let { Update(pet(line, it)) }
+        return TAB_PET.find(line.plain)?.let { Update(pet(line, it), level(it)) }
     }
 
     /** What a chat line says about the pet, or null for every other line. */
@@ -132,10 +135,29 @@ internal object PetText {
             return if (DESPAWNED.matches(text)) Update(null) else null
         }
         if (text.startsWith("Autopet equipped your ")) {
-            return AUTOPET.find(text)?.let { Update(pet(line, it)) }
+            return AUTOPET.find(text)?.let { Update(pet(line, it), level(it)) }
         }
         return null
     }
+
+    /**
+     * The name tag SkyBlock puts over a pet in the world, "[Lv100] Golden Dragon": the level in gray
+     * between dark gray brackets, the name in its rarity's color. Without a known [level] only the
+     * name; summoning does not say it, and the tab list follows a moment later.
+     */
+    fun nameTag(pet: Pet, level: Int): Component {
+        val tag = Component.empty()
+        if (level >= 0) {
+            tag.append(Component.literal("[").withColor(0x555555))
+                .append(Component.literal("Lv$level").withColor(0xAAAAAA))
+                .append(Component.literal("] ").withColor(0x555555))
+        }
+        val color = if (pet.rarity in RARITY_COLORS.indices) RARITY_COLORS[pet.rarity] else 0xFFFFFF
+        return tag.append(Component.literal(pet.name).withColor(color))
+    }
+
+    private fun level(match: MatchResult): Int =
+        match.groups["level"]?.value?.replace(",", "")?.toIntOrNull() ?: -1
 
     private fun pet(line: Colored, match: MatchResult): Pet {
         val name = match.groups["pet"]!!

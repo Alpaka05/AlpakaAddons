@@ -25,6 +25,7 @@
     "EntityRendererMixin",
     "FontTextureMixin",
     "GameRendererMixin",
+    "GuiEntityRendererMixin",
     "PreparedRenderTypeMixin",
     "GuiGraphicsExtractorTooltipMixin",
     "GuiMessageFontMixin",

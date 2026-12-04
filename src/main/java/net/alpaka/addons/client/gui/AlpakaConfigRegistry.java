@@ -1054,6 +1054,20 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.playerModelShowPet = v; AlpakaConfig.save(); },
                 "player model hud avatar pet active current equipped autopet companion head floating skyblock"));
 
+        OPTIONS.add(new ConfigOption("player_model_show_pet_name_tag", "Show Pet Name Tag",
+                "Draws the pet's name tag, such as \"[Lv100] Golden Dragon\", above the pet. Needs Show Pet.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.playerModelShowPetNameTag,
+                v -> { AlpakaConfig.instance.playerModelShowPetNameTag = v; AlpakaConfig.save(); },
+                "player model hud avatar pet name tag label level rarity above"));
+
+        OPTIONS.add(new ConfigOption("player_model_show_equipment", "Show Equipment",
+                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.playerModelShowEquipment,
+                v -> { AlpakaConfig.instance.playerModelShowEquipment = v; AlpakaConfig.save(); },
+                "player model hud avatar equipment necklace cloak belt gloves bracelet slots skyblock worn"));
+
         OPTIONS.add(new ConfigOption("player_model_hide_armor", "Hide Armor on Model",
                 "Hides your armor on the player model.",
                 ConfigCategory.VISUALS,

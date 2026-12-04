@@ -1,6 +1,5 @@
 package net.alpaka.addons.features.playermodel
 
-import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.DeltaTracker
@@ -102,17 +101,15 @@ object PlayerModelRenderer {
     private const val PET_TAG_HALF_WIDTH = 1.2f
 
     /**
-     * The equipment column left of the avatar, mirroring the pet on its right: its middle, as
-     * multiples of the scale left of and above the anchor, an item's size, and the step from one
-     * item to the next. Four items fill the avatar's height.
+     * The equipment column left of the avatar: its middle, as multiples of the scale left of and
+     * above the anchor, an item's size, and the step from one item to the next. Its middle is the
+     * drawn avatar's (head top 2.04, feet 0.15 above the anchor, measured on the screenshot tour),
+     * and four items span the avatar from head to feet, clear of its arm and what it holds.
      */
-    private const val EQUIP_OFFSET_X = 1.05f
-    private const val EQUIP_CENTER_Y = 0.95f
-    private const val EQUIP_ITEM_SIZE = 0.46f
-    private const val EQUIP_PITCH = 0.56f
-
-    /** The faint square behind each equipment slot, so an empty one still reads as a slot. */
-    private const val EQUIP_SLOT_COLOR = 0x38000000
+    private const val EQUIP_OFFSET_X = 0.92f
+    private const val EQUIP_CENTER_Y = 1.1f
+    private const val EQUIP_ITEM_SIZE = 0.42f
+    private const val EQUIP_PITCH = 0.475f
 
     /** The pet's slow rise and fall, in blocks to either side and the time for one full round. */
     private const val PET_BOB_BLOCKS = 0.09f
@@ -277,7 +274,7 @@ object PlayerModelRenderer {
             }
         }
         if (cfg.playerModelShowEquipment) {
-            x0 = minOf(x0, x - (scale * (EQUIP_OFFSET_X + EQUIP_PITCH / 2.0f)).toInt())
+            x0 = minOf(x0, x - (scale * (EQUIP_OFFSET_X + EQUIP_ITEM_SIZE / 2.0f)).toInt())
         }
         return HudBounds(x0, y0, x1, avatar.y1)
     }
@@ -511,24 +508,18 @@ object PlayerModelRenderer {
 
     /**
      * The equipment in a column left of the avatar, necklace on top and gloves at the bottom, as
-     * the game lists it. Every slot has a faint square behind it, so an empty one still shows where
-     * it is; one not known yet ([CurrentEquipment] has not seen it) is left out altogether.
+     * the game lists it, with no background. An empty slot, or one not known yet
+     * ([CurrentEquipment] has not seen it), stays a gap, so the others keep their places.
      */
     private fun renderEquipment(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, items: Array<ItemStack?>) {
         val centerX = x - size * EQUIP_OFFSET_X
         val pitch = size * EQUIP_PITCH
         val itemSize = size * EQUIP_ITEM_SIZE
         val top = y - size * EQUIP_CENTER_Y - pitch * items.size / 2.0f
-        val slot = Math.round(pitch - size * 0.04f)
-        val radius = maxOf(1, slot / 6)
         val pose = graphics.pose()
         for ((i, stack) in items.withIndex()) {
-            if (stack == null) continue
+            if (stack == null || stack.isEmpty) continue
             val cy = top + pitch * (i + 0.5f)
-            ModernGuiUtils.drawRoundedRect(
-                graphics, Math.round(centerX - slot / 2.0f), Math.round(cy - slot / 2.0f), slot, slot, radius, EQUIP_SLOT_COLOR
-            )
-            if (stack.isEmpty) continue
             pose.pushMatrix()
             pose.translate(centerX - itemSize / 2.0f, cy - itemSize / 2.0f)
             pose.scale(itemSize / 16.0f, itemSize / 16.0f)

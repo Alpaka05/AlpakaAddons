@@ -103,15 +103,25 @@ object PlayerModelRenderer {
     private const val PET_TAG_HALF_WIDTH = 1.2f
 
     /**
-     * The equipment column left of the avatar: its middle, as multiples of the scale left of and
-     * above the anchor, an item's size, and the step from one item to the next. Its middle is the
-     * drawn avatar's (head top 2.04, feet 0.15 above the anchor, measured on the screenshot tour),
-     * and four items span the avatar from head to feet, clear of its arm and what it holds.
+     * The equipment column left of the avatar, as multiples of the scale: how far left of the anchor
+     * its right edge sits, clear of the avatar's arm and what it holds; how high above the anchor its
+     * middle is, the drawn avatar's (head top 2.04, feet 0.15, measured on the screenshot tour); the
+     * size an item would like to have; and the step from one item to the next, at which four span
+     * the avatar from head to feet. The items themselves are only ever drawn at 16 pixels or a whole
+     * multiple of it, on whole pixels (see [equipmentLayout]).
      */
-    private const val EQUIP_OFFSET_X = 0.92f
+    private const val EQUIP_RIGHT_X = 0.71f
     private const val EQUIP_CENTER_Y = 1.1f
     private const val EQUIP_ITEM_SIZE = 0.42f
     private const val EQUIP_PITCH = 0.475f
+
+    /** Necklace, cloak, belt and gloves. */
+    private val EQUIPMENT_SLOTS = EquipmentText.Kind.entries.size
+
+    /** Where the equipment column goes, in whole GUI pixels: its top left, an item's size and the step. */
+    private class EquipmentLayout(val left: Int, val top: Int, val itemSize: Int, val pitch: Int) {
+        fun bottom(count: Int): Int = top + pitch * (count - 1) + itemSize
+    }
 
     /** The pet's slow rise and fall, in blocks to either side and the time for one full round. */
     private const val PET_BOB_BLOCKS = 0.09f
@@ -294,6 +304,7 @@ object PlayerModelRenderer {
         var x0 = avatar.x0
         var y0 = avatar.y0
         var x1 = avatar.x1
+        var y1 = avatar.y1
         if (cfg.playerModelShowPet) {
             val petRight = if (cfg.playerModelShowPetNameTag) PET_OFFSET_X + PET_TAG_HALF_WIDTH else PET_OFFSET_X + PET_HALF_SIZE
             x1 = maxOf(x1, x + (scale * petRight).toInt())
@@ -302,9 +313,13 @@ object PlayerModelRenderer {
             }
         }
         if (cfg.playerModelShowEquipment) {
-            x0 = minOf(x0, x - (scale * (EQUIP_OFFSET_X + EQUIP_ITEM_SIZE / 2.0f)).toInt())
+            // At a small scale the 16-pixel items make the column taller than the avatar.
+            val column = equipmentLayout(x, y, scale)
+            x0 = minOf(x0, column.left)
+            y0 = minOf(y0, column.top)
+            y1 = maxOf(y1, column.bottom(EQUIPMENT_SLOTS))
         }
-        return HudBounds(x0, y0, x1, avatar.y1)
+        return HudBounds(x0, y0, x1, y1)
     }
 
     /** The pet name tag's height in GUI pixels: a line of text and a pixel of room above it. */
@@ -538,20 +553,40 @@ object PlayerModelRenderer {
      * ([CurrentEquipment] has not seen it), stays a gap, so the others keep their places.
      */
     private fun renderEquipment(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, items: Array<ItemStack?>) {
-        val centerX = x - size * EQUIP_OFFSET_X
-        val pitch = size * EQUIP_PITCH
-        val itemSize = size * EQUIP_ITEM_SIZE
-        val top = y - size * EQUIP_CENTER_Y - pitch * items.size / 2.0f
+        val column = equipmentLayout(x, y, size)
+        val factor = column.itemSize / 16
         val pose = graphics.pose()
         for ((i, stack) in items.withIndex()) {
             if (stack == null || stack.isEmpty) continue
-            val cy = top + pitch * (i + 0.5f)
+            val top = column.top + column.pitch * i
+            if (factor == 1) {
+                graphics.item(stack, column.left, top)
+                continue
+            }
             pose.pushMatrix()
-            pose.translate(centerX - itemSize / 2.0f, cy - itemSize / 2.0f)
-            pose.scale(itemSize / 16.0f, itemSize / 16.0f)
+            pose.translate(column.left.toFloat(), top.toFloat())
+            pose.scale(factor.toFloat(), factor.toFloat())
             graphics.item(stack, 0, 0)
             pose.popMatrix()
         }
+    }
+
+    /**
+     * The equipment column for an avatar of [scale] at ([x], [y]). An item is drawn at 16 pixels or
+     * a whole multiple of it and starts on a whole pixel: at any other size or between pixels its
+     * texels come out unevenly wide, some one pixel and some two. So the item takes the multiple
+     * of 16 nearest to the size the scale asks for, and the step grows with it when it has to.
+     */
+    private fun equipmentLayout(x: Int, y: Int, scale: Int): EquipmentLayout {
+        val itemSize = 16 * maxOf(1, Math.round(scale * EQUIP_ITEM_SIZE / 16.0f))
+        val pitch = maxOf(Math.round(scale * EQUIP_PITCH), itemSize + 1)
+        val height = pitch * (EQUIPMENT_SLOTS - 1) + itemSize
+        return EquipmentLayout(
+            x - Math.round(scale * EQUIP_RIGHT_X) - itemSize,
+            Math.round(y - scale * EQUIP_CENTER_Y - height / 2.0f),
+            itemSize,
+            pitch
+        )
     }
 
     /**

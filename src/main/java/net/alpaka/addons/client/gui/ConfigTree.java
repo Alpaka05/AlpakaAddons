@@ -175,7 +175,7 @@ public final class ConfigTree {
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
             "Hide Fire Overlay", "Hides the flames on burning mobs, and fades, lowers or stills the fire on your screen while you burn.",
-            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
+            "Notification Customization", "How long notifications stay, where they appear, how they look and whether they chime. Send a test to see the result."
     );
 
     /**

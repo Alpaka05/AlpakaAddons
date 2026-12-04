@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
 public final class AccessorySearch {
     private AccessorySearch() {}
 
-    /** "Accessory Bag", or "Accessory Bag (1/6)" with more than one page. */
-    private static final Pattern TITLE = Pattern.compile("^Accessory Bag(?: \\(\\d{1,4}/\\d+\\))?$");
+    /** "Accessory Bag", or with more than one page "(1/6) Accessory Bag" as Hypixel shows it now, or "Accessory Bag (1/6)" as it used to. */
+    private static final Pattern TITLE = Pattern.compile("^(?:\\(\\d{1,4}/\\d+\\) )?Accessory Bag(?: \\(\\d{1,4}/\\d+\\))?$");
     /** How long after the bag closed a sign still counts as its search: Hypixel may close the chest before it opens the sign. */
     private static final long RECENT_MS = 3000L;
 

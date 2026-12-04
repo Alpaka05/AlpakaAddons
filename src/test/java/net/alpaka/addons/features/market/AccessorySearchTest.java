@@ -10,6 +10,9 @@ class AccessorySearchTest {
     void knowsTheBagByItsTitle() {
         assertTrue(AccessorySearch.isBagTitle("Accessory Bag"));
         assertTrue(AccessorySearch.isBagTitle("Accessory Bag (1/6)"));
+        assertTrue(AccessorySearch.isBagTitle("(1/6) Accessory Bag"));
+        assertTrue(AccessorySearch.isBagTitle("(12/12) Accessory Bag"));
+        assertFalse(AccessorySearch.isBagTitle("(1/2) Accessory Bag Thaumaturgy"));
         assertFalse(AccessorySearch.isBagTitle("Accessory Bag Thaumaturgy"));
         assertFalse(AccessorySearch.isBagTitle("Auctions Browser"));
         assertFalse(AccessorySearch.isBagTitle(null));

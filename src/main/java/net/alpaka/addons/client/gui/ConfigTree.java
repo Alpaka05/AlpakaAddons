@@ -159,12 +159,12 @@ public final class ConfigTree {
      */
     private static final Map<String, String> HEADER_FEATURES = Map.of(
             "Swing Customizations", "Swing",
+            "Container Background", "Container Background",
             "Viewmodel Presets", "Presets",
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
             "Scoreboard", "Scoreboard Style",
-            "Hide Fire Overlay", "Hide Fire Overlay",
-            "Container Background", "Container Background"
+            "Hide Fire Overlay", "Hide Fire Overlay"
     );
 
     /** What a feature built from a header is about; it has no master option to take it from. */
@@ -173,9 +173,9 @@ public final class ConfigTree {
             "Viewmodel Presets", "Save your viewmodel and swing settings to a preset and load them back later.",
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
+            "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
             "Hide Fire Overlay", "Hides the flames on burning mobs, and fades, lowers or stills the fire on your screen while you burn.",
-            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
-            "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice."
+            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
     );
 
     /**

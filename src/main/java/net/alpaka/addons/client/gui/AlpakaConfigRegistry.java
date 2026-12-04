@@ -488,16 +488,19 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("Interfaces", ConfigCategory.VISUALS));
 
-        OPTIONS.add(new ConfigOption("container_bg_opacity", "Container Background Opacity",
-                "How dark the background behind container menus is. Vanilla is 75%.",
+        // Darkening, fade-in and picture are one feature, built from this header (ConfigTree).
+        OPTIONS.add(new ConfigOption("Container Background", ConfigCategory.VISUALS));
+
+        OPTIONS.add(new ConfigOption("container_bg_opacity", "Darkening",
+                "How dark the background behind container menus is. Vanilla is 75%. A chosen picture takes its place.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.containerBgOpacity * 100.0f,
                 v -> { AlpakaConfig.instance.containerBgOpacity = v / 100.0f; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val == 0.0f ? "Off (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "container background darkening opacity overlay tint inventory chest GUI darkening guis disabled off"));
 
-        OPTIONS.add(new ConfigOption("container_bg_fade_in", "Container Background Fade-In",
-                "Fades in the dark background when a container opens.",
+        OPTIONS.add(new ConfigOption("container_bg_fade_in", "Fade-In",
+                "Fades in the background when a container opens.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.containerBgFadeInEnabled,
                 v -> { AlpakaConfig.instance.containerBgFadeInEnabled = v; AlpakaConfig.save(); },
@@ -511,8 +514,8 @@ public class AlpakaConfigRegistry {
                 50.0f, 1000.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "container background fade speed duration time ms transition container fade speed"));
 
-        OPTIONS.add(new ConfigOption("inventory_background", "Inventory Background",
-                "Shows a picture of your choice behind your inventory and every other container, in place of the dark background.",
+        OPTIONS.add(new ConfigOption("inventory_background", "Custom Image",
+                "Shows a picture of your choice behind your inventory and every other container, in place of the darkening.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
                 v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
@@ -525,7 +528,7 @@ public class AlpakaConfigRegistry {
                 parent -> InventoryBackground.chooseImage(),
                 "inventory background image picture file choose select browse png jpg upload"));
 
-        OPTIONS.add(new ConfigOption("inventory_background_opacity", "Opacity",
+        OPTIONS.add(new ConfigOption("inventory_background_opacity", "Image Opacity",
                 "How visible the picture is. Lower lets the game show through.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundOpacity * 100.0f,

@@ -22,6 +22,20 @@ public final class GuiFadeTracker {
 
     private GuiFadeTracker() {}
 
+    /**
+     * The game's screen changes, from {@link net.minecraft.client.gui.Gui#setScreen}. Only a change
+     * from no screen to one opens a session, and only one from a screen to none closes it: the
+     * player's own close clears the screen twice (closeContainer, then Screen.onClose), and the
+     * second, empty one must not count as a close the server's next window could follow.
+     */
+    public static void onScreenChange(boolean hadScreen, boolean hasScreen) {
+        if (!hadScreen && hasScreen) {
+            onGuiOpened();
+        } else if (hadScreen && !hasScreen) {
+            onGuiClosed();
+        }
+    }
+
     public static void onGuiOpened() {
         long now = System.currentTimeMillis();
 

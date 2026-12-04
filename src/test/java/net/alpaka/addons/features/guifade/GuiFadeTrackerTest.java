@@ -35,4 +35,31 @@ class GuiFadeTrackerTest {
         GuiFadeTracker.onGuiOpened();
         assertTrue(GuiFadeTracker.getGuiOpenTime() > start, "reopening right after closing it yourself fades in");
     }
+
+    /** The inventory key or Escape, as the game runs it: closeContainer, then Screen.onClose. */
+    @Test
+    void playersCloseAsTheGameRunsItFadesTheNextOpenAgain() throws InterruptedException {
+        GuiFadeTracker.onPlayerClosedContainer();
+        GuiFadeTracker.onScreenChange(false, true);
+        long start = GuiFadeTracker.getGuiOpenTime();
+        pause();
+        GuiFadeTracker.onScreenChange(true, false);
+        GuiFadeTracker.onPlayerClosedContainer();
+        GuiFadeTracker.onScreenChange(false, false);
+        pause();
+        GuiFadeTracker.onScreenChange(false, true);
+        assertTrue(GuiFadeTracker.getGuiOpenTime() > start, "spamming the inventory key fades in every time");
+    }
+
+    @Test
+    void serverCloseAsTheGameRunsItKeepsTheFadeFinished() throws InterruptedException {
+        GuiFadeTracker.onPlayerClosedContainer();
+        GuiFadeTracker.onScreenChange(false, true);
+        long start = GuiFadeTracker.getGuiOpenTime();
+        pause();
+        GuiFadeTracker.onScreenChange(true, false);
+        pause();
+        GuiFadeTracker.onScreenChange(false, true);
+        assertEquals(start, GuiFadeTracker.getGuiOpenTime(), "a menu switch by the server must not fade again");
+    }
 }

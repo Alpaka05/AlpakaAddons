@@ -61,11 +61,7 @@ public abstract class GuiMixin {
     private void onSetScreen(Screen screen, CallbackInfo ci) {
         Screen oldScreen = this.screen;
 
-        if (oldScreen == null && screen != null) {
-            GuiFadeTracker.onGuiOpened();
-        } else if (screen == null) {
-            GuiFadeTracker.onGuiClosed();
-        }
+        GuiFadeTracker.onScreenChange(oldScreen != null, screen != null);
 
         boolean isOldInventory = oldScreen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
             || oldScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;

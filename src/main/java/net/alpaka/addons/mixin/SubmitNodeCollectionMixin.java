@@ -50,7 +50,8 @@ public class SubmitNodeCollectionMixin {
      */
     @ModifyExpressionValue(
             method = "submitNameTag",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;color(FI)I")
+            // The first one is the band; 26.3 makes the faint see-through text color with a second.
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;color(FI)I", ordinal = 0)
     )
     private int alpaka$noBandOnPlayerModel(int background) {
         return PlayerModelRenderer.getDrawingAvatar() ? 0 : background;

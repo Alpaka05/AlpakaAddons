@@ -482,13 +482,26 @@ public class ConfigOption {
         return this;
     }
 
+    private Supplier<String[]> choiceSource;
+
+    /**
+     * Like {@link #choices(String[])}, for a list that changes while the game runs (saved files,
+     * say): the names are asked for each time they are shown. Give the slider a range wide enough
+     * for the longest list; the index is clamped to the list anyway.
+     */
+    public ConfigOption choices(Supplier<String[]> names) {
+        this.choiceSource = names;
+        return this;
+    }
+
     /** The names to pick from, or null for an ordinary slider. */
-    public String[] getChoices() { return choices; }
+    public String[] getChoices() { return choiceSource != null ? choiceSource.get() : choices; }
 
     /** The index of the current choice, clamped to the list. */
     public int getChoiceIndex() {
-        if (choices == null || choices.length == 0) return 0;
-        return Math.max(0, Math.min(choices.length - 1, Math.round(getFloat())));
+        String[] names = getChoices();
+        if (names == null || names.length == 0) return 0;
+        return Math.max(0, Math.min(names.length - 1, Math.round(getFloat())));
     }
 
     private Supplier<net.minecraft.network.chat.Component> previewText;

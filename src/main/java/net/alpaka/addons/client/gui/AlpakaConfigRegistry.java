@@ -522,11 +522,34 @@ public class AlpakaConfigRegistry {
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
-                "Pick a PNG or JPG from your computer. A copy is kept in the config folder.",
+                "Which picture is shown: one of your saved pictures, or the one your resource pack brings.",
                 ConfigCategory.VISUALS,
-                "Choose Image",
-                parent -> InventoryBackground.chooseImage(),
-                "inventory background image picture file choose select browse png jpg upload"));
+                () -> (float) InventoryBackground.choiceIndex(),
+                v -> InventoryBackground.choose(Math.round(v)),
+                0.0f, 9999.0f, val -> InventoryBackground.choiceNames()[Math.max(0, Math.min(InventoryBackground.choiceNames().length - 1, Math.round(val)))],
+                "inventory background image picture switch select saved resource pack texture pack").choices(InventoryBackground::choiceNames));
+
+        OPTIONS.add(new ConfigOption("inventory_background_add", "Add Image",
+                "Pick a PNG or JPG from your computer. A copy is saved, so you can switch back to it later.",
+                ConfigCategory.VISUALS,
+                "Choose File",
+                parent -> InventoryBackground.addImage(),
+                "inventory background image picture file choose select browse png jpg upload add"));
+
+        OPTIONS.add(new ConfigOption("inventory_background_remove", "Remove Image",
+                "Deletes the selected picture from your saved pictures.",
+                ConfigCategory.VISUALS,
+                "Remove",
+                parent -> InventoryBackground.removeCurrent(),
+                "inventory background image picture delete remove")
+                .confirm("Remove Image", "Delete the selected picture from your saved pictures?", "Remove", true));
+
+        OPTIONS.add(new ConfigOption("inventory_background_folder", "Saved Pictures Folder",
+                "Opens the folder with your saved pictures. PNG and JPG files you put there show up in the list.",
+                ConfigCategory.VISUALS,
+                "Open Folder",
+                parent -> InventoryBackground.openFolder(),
+                "inventory background image picture folder directory files open"));
 
         OPTIONS.add(new ConfigOption("inventory_background_opacity", "Image Opacity",
                 "How visible the picture is. Lower lets the game show through.",

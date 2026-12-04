@@ -11,6 +11,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.lwjgl.sdl.SDLDialog;
 import org.lwjgl.sdl.SDL_DialogFileCallback;
 import org.lwjgl.sdl.SDL_DialogFileFilter;
@@ -22,55 +24,202 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
- * Inventory Background: a picture of the player's own choosing behind every container screen, in
- * place of vanilla's dark tint.
+ * Container Background's picture: one of the player's saved pictures, or the one a resource pack
+ * brings, behind every container screen in place of vanilla's dark tint.
  *
- * The chosen file is copied into the config folder, so the background stays when the original is
- * moved or deleted. PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own
- * reader takes PNG only. Picking and decoding run off the render thread, because the file dialog
- * waits for the player and a large photo takes a moment to decode.
+ * Saved pictures are copies in their own config folder, so the background stays when the original
+ * is moved or deleted, and pictures dropped into that folder by hand show up as well. Only the
+ * picture in use is decoded and on the GPU; the others cost nothing but disk space. A resource pack
+ * supplies its picture as {@code assets/alpaka/textures/gui/container_background.png}.
+ *
+ * PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own reader takes PNG
+ * only. Picking and decoding run off the render thread, because the file dialog waits for the
+ * player and a large photo takes a moment to decode.
  */
 public final class InventoryBackground {
     private static final Logger LOGGER = LoggerFactory.getLogger("alpaka/inventory-background");
     private static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath("alpaka", "inventory_background");
+    /** Where a resource pack puts its picture. */
+    public static final Identifier PACK_IMAGE = Identifier.fromNamespaceAndPath("alpaka", "textures/gui/container_background.png");
+    /** The stored choice that means the resource pack's picture rather than a saved one. */
+    public static final String PACK_CHOICE = "@pack";
     /** Larger pictures are scaled down to this on their longer side; more only costs video memory. */
     private static final int MAX_SIDE = 3840;
+    /** How long the list of saved pictures is trusted before the folder is read again. */
+    private static final long LIST_REFRESH_MS = 1000L;
 
-    /** The decoded picture, waiting for the render thread to upload it. */
-    private static volatile NativeImage pending;
     private static int textureWidth;
     private static int textureHeight;
-    private static boolean textureReady;
-    private static boolean loadStarted;
+    /** What the uploaded texture shows ("file:name" or "pack#generation"), null before the first. */
+    private static String textureKey;
+    private static String loadingKey;
+    private static String failedKey;
+    /** Counts resource reloads, so a reload reads the pack's picture again. */
+    private static int packGeneration;
+    private static boolean packHasImage;
     private static volatile boolean dialogOpen;
+
+    private static List<String> savedCache = List.of();
+    private static long savedCacheTime;
 
     private InventoryBackground() {}
 
-    /** Where the copy of the chosen picture lives. */
-    public static Path storedFile() {
+    // ---- The saved pictures ---------------------------------------------------------------------
+
+    /** The folder of saved pictures. */
+    public static Path folder() {
+        return FabricLoader.getInstance().getConfigDir().resolve("alpaka-backgrounds");
+    }
+
+    /** The first version kept one picture under this name; it moves into the folder. */
+    private static Path oldSingleFile() {
         return FabricLoader.getInstance().getConfigDir().resolve("alpaka-inventory-background.img");
     }
 
+    static boolean isImageName(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+    }
+
+    /** The saved pictures' file names, sorted; read from disk at most once a second. */
+    public static List<String> savedImages() {
+        long now = System.currentTimeMillis();
+        if (now - savedCacheTime < LIST_REFRESH_MS) return savedCache;
+        savedCacheTime = now;
+        List<String> names = new ArrayList<>();
+        try {
+            migrateOldSingleFile();
+            Path dir = folder();
+            if (Files.isDirectory(dir)) {
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(dir)) {
+                    for (Path file : files) {
+                        String name = file.getFileName().toString();
+                        if (isImageName(name) && Files.isRegularFile(file)) names.add(name);
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // Also without a config folder at all, as in the unit tests: then there is simply nothing saved.
+            LOGGER.warn("Could not list the saved backgrounds", e);
+        }
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        savedCache = List.copyOf(names);
+        return savedCache;
+    }
+
+    private static void forgetSavedList() {
+        savedCacheTime = 0L;
+    }
+
+    private static void migrateOldSingleFile() {
+        Path old = oldSingleFile();
+        if (!Files.isRegularFile(old)) return;
+        String name = AlpakaConfig.instance.inventoryBackgroundFileName;
+        if (name == null || !isImageName(name) || name.contains("/") || name.contains("\\")) name = "Background.png";
+        try {
+            Files.createDirectories(folder());
+            Path target = uniqueTarget(name);
+            Files.move(old, target);
+            AlpakaConfig.instance.inventoryBackgroundFileName = target.getFileName().toString();
+            AlpakaConfig.save();
+        } catch (IOException e) {
+            LOGGER.warn("Could not move the old inventory background into the folder", e);
+        }
+    }
+
+    /** A free name in the folder: the file's own, or with " (2)", " (3)" and so on before the extension. */
+    static Path uniqueTarget(String fileName) {
+        Path dir = folder();
+        Path target = dir.resolve(fileName);
+        if (!Files.exists(target)) return target;
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String ext = dot > 0 ? fileName.substring(dot) : "";
+        for (int i = 2; ; i++) {
+            target = dir.resolve(base + " (" + i + ")" + ext);
+            if (!Files.exists(target)) return target;
+        }
+    }
+
+    // ---- Which picture is shown -----------------------------------------------------------------
+
     /**
-     * Opens the system's file dialog and, once a picture is picked, makes it the background.
+     * The picture in use: the stored choice if it still exists, else the first saved picture, else
+     * the resource pack's. Returns a saved file name or {@link #PACK_CHOICE}.
+     */
+    public static String effectiveChoice() {
+        return effectiveChoice(AlpakaConfig.instance.inventoryBackgroundFileName, savedImages());
+    }
+
+    static String effectiveChoice(String stored, List<String> saved) {
+        if (PACK_CHOICE.equals(stored)) return PACK_CHOICE;
+        if (stored != null && saved.contains(stored)) return stored;
+        return saved.isEmpty() ? PACK_CHOICE : saved.get(0);
+    }
+
+    /** The names for the config's list: the saved pictures, then the resource pack's. */
+    public static String[] choiceNames() {
+        List<String> saved = savedImages();
+        String[] names = new String[saved.size() + 1];
+        for (int i = 0; i < saved.size(); i++) names[i] = saved.get(i);
+        names[saved.size()] = packHasImage ? "Resource Pack" : "Resource Pack (None Loaded)";
+        return names;
+    }
+
+    /** The list position of the picture in use. */
+    public static int choiceIndex() {
+        List<String> saved = savedImages();
+        String choice = effectiveChoice();
+        return PACK_CHOICE.equals(choice) ? saved.size() : saved.indexOf(choice);
+    }
+
+    /** Picks the picture at a list position. */
+    public static void choose(int index) {
+        List<String> saved = savedImages();
+        AlpakaConfig.instance.inventoryBackgroundFileName =
+                index >= 0 && index < saved.size() ? saved.get(index) : PACK_CHOICE;
+        AlpakaConfig.save();
+    }
+
+    /** The resource packs changed: read the pack's picture again if it is the one in use. */
+    public static void onResourcesReloaded(ResourceManager manager) {
+        packHasImage = manager.getResource(PACK_IMAGE).isPresent();
+        packGeneration++;
+    }
+
+    private static String wantedKey() {
+        String choice = effectiveChoice();
+        return PACK_CHOICE.equals(choice) ? "pack#" + packGeneration : "file:" + choice;
+    }
+
+    // ---- Adding, removing, the folder -----------------------------------------------------------
+
+    /**
+     * Opens the system's file dialog and, once a picture is picked, saves it and shows it.
      *
      * SDL shows the dialog without blocking (on the Mac as a sheet on the game window) and answers
      * through a callback, possibly on another thread. Called on the render thread, as SDL asks.
      */
-    public static void chooseImage() {
+    public static void addImage() {
         if (dialogOpen) return;
         dialogOpen = true;
         String[][] types = {{"Images (PNG, JPG)", "png;jpg;jpeg"}};
         // SDL reads the filters and the start folder until the callback has run, so they live off
         // the stack and are freed with it.
-        java.util.List<ByteBuffer> strings = new java.util.ArrayList<>();
+        List<ByteBuffer> strings = new ArrayList<>();
         SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(types.length);
         for (int i = 0; i < types.length; i++) {
             ByteBuffer name = MemoryUtil.memUTF8(types[i][0]);
@@ -99,7 +248,13 @@ public final class InventoryBackground {
                 return;
             }
             Path source = Path.of(picked);
-            Thread thread = new Thread(() -> useFile(source), "Alpaka Inventory Background");
+            Thread thread = new Thread(() -> {
+                try {
+                    useFile(source);
+                } finally {
+                    dialogOpen = false;
+                }
+            }, "Alpaka Inventory Background");
             thread.setDaemon(true);
             thread.start();
         });
@@ -116,7 +271,7 @@ public final class InventoryBackground {
         }
     }
 
-    /** Reads, checks and keeps the picked picture; runs off the render thread. */
+    /** Reads, checks and saves the picked picture, then shows it; runs off the render thread. */
     private static void useFile(Path source) {
         try {
             NativeImage image = decode(Files.readAllBytes(source));
@@ -124,35 +279,72 @@ public final class InventoryBackground {
                 notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read.");
                 return;
             }
-            Path target = storedFile();
-            Files.createDirectories(target.getParent());
+            String name = source.getFileName().toString();
+            if (!isImageName(name)) name = name + ".png";
+            Files.createDirectories(folder());
+            Path target = uniqueTarget(name);
             Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-            String fileName = source.getFileName().toString();
+            String saved = target.getFileName().toString();
             Minecraft.getInstance().execute(() -> {
-                replacePending(image);
-                AlpakaConfig.instance.inventoryBackgroundFileName = fileName;
+                forgetSavedList();
+                AlpakaConfig.instance.inventoryBackgroundFileName = saved;
                 AlpakaConfig.instance.inventoryBackgroundEnabled = true;
                 AlpakaConfig.save();
-                AlpakaNotifications.send("Inventory Background Set", fileName);
+                onLoaded("file:" + saved, image);
+                AlpakaNotifications.send("Background Added", saved);
             });
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("Could not set the inventory background", e);
+            LOGGER.warn("Could not add the container background", e);
             notifyOnMainThread("Image Not Loaded", "The file could not be read.");
-        } finally {
-            dialogOpen = false;
         }
+    }
+
+    /** Deletes the saved picture in use; the next one in the list takes its place. */
+    public static void removeCurrent() {
+        String choice = effectiveChoice();
+        if (PACK_CHOICE.equals(choice)) {
+            AlpakaNotifications.send("Nothing to Remove", "The resource pack's picture goes with the pack.");
+            return;
+        }
+        List<String> saved = savedImages();
+        int index = saved.indexOf(choice);
+        try {
+            Files.deleteIfExists(folder().resolve(choice));
+        } catch (IOException e) {
+            LOGGER.warn("Could not remove the container background {}", choice, e);
+            AlpakaNotifications.send("Not Removed", "The file could not be deleted.");
+            return;
+        }
+        forgetSavedList();
+        List<String> left = savedImages();
+        AlpakaConfig.instance.inventoryBackgroundFileName = left.isEmpty()
+                ? PACK_CHOICE : left.get(Math.max(0, Math.min(left.size() - 1, index)));
+        AlpakaConfig.save();
+        AlpakaNotifications.send("Background Removed", choice);
+    }
+
+    /** Opens the folder of saved pictures, so files can be added or sorted out by hand. */
+    public static void openFolder() {
+        try {
+            Files.createDirectories(folder());
+        } catch (IOException e) {
+            LOGGER.warn("Could not create the backgrounds folder", e);
+        }
+        com.mojang.blaze3d.Blaze3D.openUri(folder().toUri());
     }
 
     private static void notifyOnMainThread(String title, String body) {
         Minecraft.getInstance().execute(() -> AlpakaNotifications.send(title, body));
     }
 
+    // ---- Decoding -------------------------------------------------------------------------------
+
     /**
      * Reads a PNG or JPG into an image the game can upload, scaled down when it is larger than
      * {@link #MAX_SIDE}. Null when stb_image cannot read the bytes.
      */
     static NativeImage decode(byte[] bytes) {
-        ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
+        ByteBuffer encoded = MemoryUtil.memAlloc(Math.max(1, bytes.length));
         try {
             encoded.put(bytes).flip();
             try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -186,53 +378,79 @@ public final class InventoryBackground {
         }
     }
 
-    private static void replacePending(NativeImage image) {
-        NativeImage old = pending;
-        pending = image;
-        if (old != null) old.close();
-    }
-
-    /** Reads the stored picture once, in the background, the first time a container wants it. */
-    private static void startLoad() {
-        loadStarted = true;
-        Path file = storedFile();
-        if (!Files.isRegularFile(file)) return;
-        Thread thread = new Thread(() -> {
-            try {
-                NativeImage image = decode(Files.readAllBytes(file));
-                if (image != null) {
-                    Minecraft.getInstance().execute(() -> {
-                        // A picture chosen meanwhile wins over the old one being read.
-                        if (pending == null && !textureReady) pending = image;
-                        else image.close();
-                    });
+    /** Reads the picture behind a key in the background; the result comes back to the render thread. */
+    private static void startLoad(String key) {
+        loadingKey = key;
+        byte[] packBytes = null;
+        Path file = null;
+        if (key.startsWith("pack#")) {
+            // The resource manager is read here, on the render thread; only the decoding moves off it.
+            Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(PACK_IMAGE);
+            if (resource.isPresent()) {
+                try (InputStream in = resource.get().open()) {
+                    packBytes = in.readAllBytes();
+                } catch (IOException e) {
+                    LOGGER.warn("Could not read the resource pack's container background", e);
                 }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Could not read the stored inventory background", e);
             }
+            if (packBytes == null) {
+                onLoaded(key, null);
+                return;
+            }
+        } else {
+            file = folder().resolve(key.substring("file:".length()));
+        }
+        byte[] bytes = packBytes;
+        Path path = file;
+        Thread thread = new Thread(() -> {
+            NativeImage image = null;
+            try {
+                image = decode(bytes != null ? bytes : Files.readAllBytes(path));
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("Could not read the container background {}", key, e);
+            }
+            NativeImage result = image;
+            Minecraft.getInstance().execute(() -> onLoaded(key, result));
         }, "Alpaka Inventory Background");
         thread.setDaemon(true);
         thread.start();
     }
 
-    /** Uploads a newly decoded picture; true once there is one to draw. */
-    private static boolean ensureTexture() {
-        NativeImage image = pending;
-        if (image != null) {
-            pending = null;
-            textureWidth = image.getWidth();
-            textureHeight = image.getHeight();
-            Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, new SmoothTexture(image));
-            textureReady = true;
-        } else if (!textureReady && !loadStarted) {
-            startLoad();
+    /** Uploads a decoded picture if it is still the one wanted; on the render thread. */
+    private static void onLoaded(String key, NativeImage image) {
+        if (key.equals(loadingKey)) loadingKey = null;
+        if (image == null) {
+            failedKey = key;
+            return;
         }
-        return textureReady;
+        if (!key.equals(wantedKey())) {
+            image.close();
+            return;
+        }
+        textureWidth = image.getWidth();
+        textureHeight = image.getHeight();
+        Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, new SmoothTexture(image));
+        textureKey = key;
+        failedKey = null;
     }
 
     /**
+     * True when the wanted picture is on the GPU. While another one loads, the last picture stays
+     * up so a switch does not flash the tint; a picture that cannot be read gives the tint back.
+     */
+    private static boolean ensureTexture() {
+        String wanted = wantedKey();
+        if (wanted.equals(textureKey)) return true;
+        if (wanted.equals(failedKey)) return false;
+        if (!wanted.equals(loadingKey)) startLoad(wanted);
+        return textureKey != null && !wanted.equals(failedKey);
+    }
+
+    // ---- Drawing --------------------------------------------------------------------------------
+
+    /**
      * Draws the picture over the whole screen, scaled to cover it and cropped to keep its aspect
-     * ratio. False when there is nothing to draw yet, so the caller can fall back to the tint.
+     * ratio. False when there is nothing to draw, so the caller can fall back to the tint.
      */
     public static boolean render(GuiGraphicsExtractor graphics, int width, int height, float opacity) {
         if (!ensureTexture() || width <= 0 || height <= 0) return false;

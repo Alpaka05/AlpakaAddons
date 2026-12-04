@@ -111,7 +111,7 @@ public final class ConfigTree {
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
             // SkyBlock
-            "etherwarp_overlay", "etherwarp_sound", "item_search",
+            "etherwarp_overlay", "etherwarp_sound", "item_search", "waypoints",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
             "boss_spawn_alert", "boss_cocoon_alert", "slayer_timer", "slayer_hud_enabled",
             "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",
@@ -207,7 +207,7 @@ public final class ConfigTree {
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "boss_cocoon_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
-                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "only_crit_damage",
+                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "world_age_join_message_enabled", "ragnarock", "deployable_timer", "ignore_filler_panes", "cache_resource_pack",
                             "profile_dashboard"},
                     {"Markets", "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value",

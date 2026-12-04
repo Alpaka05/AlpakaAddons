@@ -97,6 +97,8 @@ public final class ConfigTree {
             "slayer_boss_highlight",
             // Dungeon, kept apart the same way
             "starred_mobs_highlight", "teammate_class_glow",
+            // Waypoints, kept apart the same way
+            "waypoints",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter",
@@ -111,7 +113,7 @@ public final class ConfigTree {
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
             // SkyBlock
-            "etherwarp_overlay", "etherwarp_sound", "item_search", "waypoints",
+            "etherwarp_overlay", "etherwarp_sound", "item_search",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
             "boss_spawn_alert", "boss_cocoon_alert", "slayer_timer", "slayer_hud_enabled",
             "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",

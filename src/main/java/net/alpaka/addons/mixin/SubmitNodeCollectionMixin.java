@@ -1,5 +1,7 @@
 package net.alpaka.addons.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.viewmodel.HandItemLightingFeature;
 import net.alpaka.addons.features.viewmodel.HandItemStarlightFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
@@ -40,5 +42,18 @@ public class SubmitNodeCollectionMixin {
         HandItemStarlightFeature.onItemSubmitted(submit);
         SwingTrailFeature.onItemSubmitted(submit);
         return submit;
+    }
+
+    /*
+     * The Player Model HUD's avatar wears its name tag without the dark band the world puts behind
+     * it: on the HUD the band only covers what is behind the avatar.
+     */
+    @ModifyExpressionValue(
+            method = "submitNameTag",
+            // The first one is the band; 26.3 makes the faint see-through text color with a second.
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;color(FI)I", ordinal = 0)
+    )
+    private int alpaka$noBandOnPlayerModel(int background) {
+        return PlayerModelRenderer.getDrawingAvatar() ? 0 : background;
     }
 }

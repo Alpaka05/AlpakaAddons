@@ -56,7 +56,7 @@ object PlayerModelHudElement : HudElement {
         // without a world loaded. The box is still draggable; there is just nothing to draw in it.
         val player = Minecraft.getInstance().player ?: return
         val cfg = AlpakaConfig.instance
-        PlayerModelRenderer.renderPlayerModel(graphics, x, y, cfg.playerModelScale, player, samplePet = true)
+        PlayerModelRenderer.renderPlayerModel(graphics, x, y, cfg.playerModelScale, player, sample = true)
     }
 
     override fun scaleValue(): Float = AlpakaConfig.instance.playerModelScale.toFloat()

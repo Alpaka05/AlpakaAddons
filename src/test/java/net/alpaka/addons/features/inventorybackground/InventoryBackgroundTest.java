@@ -7,8 +7,10 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,6 +58,24 @@ class InventoryBackgroundTest {
             assertEquals(2160, image.getHeight());
             assertEquals(0xFF00FF00, image.getPixel(1000, 1000));
         }
+    }
+
+    @Test
+    void choiceFallsBackToWhatIsThere() {
+        List<String> saved = List.of("a.png", "b.jpg");
+        assertEquals("b.jpg", InventoryBackground.effectiveChoice("b.jpg", saved));
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice(InventoryBackground.PACK_CHOICE, saved));
+        assertEquals("a.png", InventoryBackground.effectiveChoice("deleted.png", saved), "a removed file falls back to the first");
+        assertEquals("a.png", InventoryBackground.effectiveChoice("", saved));
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice("", List.of()), "nothing saved means the pack");
+    }
+
+    @Test
+    void onlyPictureFilesCount() {
+        assertTrue(InventoryBackground.isImageName("Sunset.JPG"));
+        assertTrue(InventoryBackground.isImageName("a.jpeg"));
+        assertFalse(InventoryBackground.isImageName(".DS_Store"));
+        assertFalse(InventoryBackground.isImageName("notes.txt"));
     }
 
     @Test

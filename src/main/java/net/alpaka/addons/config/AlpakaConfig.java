@@ -250,7 +250,7 @@ public class AlpakaConfig {
     /** Inventory Background: the player's own picture behind container screens instead of the tint. */
     public boolean inventoryBackgroundEnabled = false;
     public float inventoryBackgroundOpacity = 0.8f;
-    /** The chosen picture's original name, for showing; the copy is in alpaka-inventory-background.img. */
+    /** The picture in use: a file in config/alpaka-backgrounds, or "@pack" for the resource pack's. */
     public String inventoryBackgroundFileName = "";
     /** Hides the potion effect list vanilla draws next to the inventory. */
     public boolean hideInventoryEffects = false;

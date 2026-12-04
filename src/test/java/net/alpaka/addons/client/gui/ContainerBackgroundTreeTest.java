@@ -33,6 +33,7 @@ class ContainerBackgroundTreeTest {
         assertNull(found.master);
         List<String> ids = found.settings.stream().map(ConfigOption::getId).toList();
         assertEquals(List.of("container_bg_opacity", "container_bg_fade_in", "container_bg_fade_duration",
-                "inventory_background", "inventory_background_image", "inventory_background_opacity"), ids);
+                "inventory_background", "inventory_background_image", "inventory_background_add",
+                "inventory_background_remove", "inventory_background_folder", "inventory_background_opacity"), ids);
     }
 }

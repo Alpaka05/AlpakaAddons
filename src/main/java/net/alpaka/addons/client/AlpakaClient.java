@@ -64,6 +64,9 @@ public class AlpakaClient implements ClientModInitializer {
                 (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager ->
                         net.alpaka.addons.client.gui.AlpakaStyle.onResourcesReloaded());
         resources.addListenerOrdering(net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys.Client.FONTS, fitsReload);
+        resources.registerReloadListener(net.minecraft.resources.Identifier.fromNamespaceAndPath("alpaka", "container_background"),
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                        net.alpaka.addons.features.inventorybackground.InventoryBackground::onResourcesReloaded);
         SlayerDropTracker.registerEvents();
         DeployableTracker.registerEvents();
         net.alpaka.addons.features.slayer.SkyblockProfileTracker.INSTANCE.register();

@@ -51,11 +51,7 @@ object AlpakaNotifications {
 
     /** Names of the sounds to pick from, in the order of CustomSoundFeature.NOTIFICATION_SOUNDS. */
     @JvmField
-    val SOUND_NAMES = arrayOf(
-        "Falling", "Warm", "Chord", "Muted",
-        "Rising", "Pop", "Wood", "Drop",
-        "Glass", "Bell", "Pulse", "Arpeggio"
-    )
+    val SOUND_NAMES = arrayOf("Falling", "Warm", "Chord", "Muted", "Wood", "Drop")
 
     /** Names for the config slider, indexed by the position constants. */
     @JvmField

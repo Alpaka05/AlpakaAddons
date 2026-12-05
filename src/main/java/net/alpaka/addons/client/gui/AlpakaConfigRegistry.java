@@ -130,7 +130,7 @@ public class AlpakaConfigRegistry {
                 },
                 0.0f, (float) (AlpakaNotifications.SOUND_NAMES.length - 1),
                 val -> AlpakaNotifications.SOUND_NAMES[Math.clamp(Math.round(val), 0, AlpakaNotifications.SOUND_NAMES.length - 1)],
-                "notification sound type chime falling warm chord muted rising pop wood drop glass bell pulse arpeggio dull low soft choose pick")
+                "notification sound type chime falling warm chord muted wood drop marimba water dull low soft choose pick")
                 .choices(AlpakaNotifications.SOUND_NAMES));
 
         OPTIONS.add(new ConfigOption("notification_sound_volume", "Sound Volume",

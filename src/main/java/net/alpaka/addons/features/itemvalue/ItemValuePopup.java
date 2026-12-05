@@ -998,8 +998,8 @@ public final class ItemValuePopup {
 
     /** A left click at this point, as the menu would hand it over, for the screenshot tour. */
     public static void devClick(int[] point) {
-        if (screen != null) mouseClicked(screen, point[0], point[1], 0);
-        mouseReleased(0);
+        if (screen != null) mouseClicked(screen, point[0], point[1], MouseButtons.LEFT);
+        mouseReleased(MouseButtons.LEFT);
     }
 
     /** Folds or unfolds every group, for the screenshot tour. */

@@ -1151,7 +1151,7 @@ public final class DevScreenshotTour {
     /** A left click at this point of the open screen, as the player's mouse would deliver it. */
     private static void click(int[] point) {
         screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(point[0], point[1],
-                new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
     }
 
     /** What clicking the config row of the action with this id does, on the config screen that is open. */

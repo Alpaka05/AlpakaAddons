@@ -102,6 +102,8 @@ public final class ConfigTree {
             "slayer_boss_highlight",
             // Dungeon, kept apart the same way
             "starred_mobs_highlight", "teammate_class_glow",
+            // Waypoints, kept apart the same way
+            "waypoints",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter",
@@ -212,7 +214,7 @@ public final class ConfigTree {
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "boss_cocoon_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
-                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "only_crit_damage",
+                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "world_age_join_message_enabled", "ragnarock", "deployable_timer", "ignore_filler_panes", "cache_resource_pack",
                             "profile_dashboard"},
                     {"Markets", "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value",

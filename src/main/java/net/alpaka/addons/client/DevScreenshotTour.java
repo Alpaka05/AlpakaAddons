@@ -137,6 +137,156 @@ public final class DevScreenshotTour {
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
             new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
             new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
+    ) : "waypoints".equals(System.getenv(ENV)) ? List.of(
+            // Waypoints end to end, in a world that passes for the Crystal Hollows: the Add Waypoint
+            // key and the commands as a player uses them, a waypoint behind a wall, a route built,
+            // walked and skipped through, the menu, a trip through the clipboard, and another island.
+            // Every step logs what the groups hold and what is drawn.
+            screen("waypoints-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "waypoints")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, DevScreenshotTour::waypointsSetup, () -> true, 20),
+            new Stop(null, () -> waypointsStand(0, 10), () -> true, 20),
+            new Stop(null, () -> waypointsKey(InputConstants.KEY_F8), () -> true, 5),
+            new Stop(null, () -> waypointsStand(-4, 14), () -> true, 20),
+            new Stop(null, () -> {
+                waypointsCommand("awp add Jungle Temple");
+                waypointsSet(60, 20, 400, " Far Away");
+                waypointsStand(0, 0);
+            }, () -> true, 20),
+            new Stop("waypoints-01-plain", () -> waypointsLog("key, add, set"), () -> true, 10),
+            // A waypoint set by mistake and taken back with the [Undo] behind its chat line, clicked
+            // the way the chat screen passes a click on: the waypoint is gone, the others stay.
+            new Stop(null, () -> waypointsKey(InputConstants.KEY_F8), () -> true, 5),
+            new Stop("waypoints-01a-added-by-mistake", () -> waypointsLog("a second press of the key"), () -> true, 10),
+            new Stop("waypoints-01b-undone", () -> {
+                waypointsClickUndo();
+                waypointsLog("undo clicked");
+                waypointsClickUndo();
+            }, () -> true, 10),
+            new Stop("waypoints-02-through-wall", () -> waypointsWall(true), () -> true, 20),
+            new Stop(null, () -> { waypointsWall(false); waypointsStand(0, 10); }, () -> true, 20),
+            new Stop(null, () -> { waypointsCommand("awp remove"); waypointsStand(0, 0); }, () -> true, 20),
+            new Stop("waypoints-03-removed", () -> waypointsLog("remove nearest"), () -> true, 10),
+            new Stop(null, () -> { waypointsCommand("awp newroute Ruby"); waypointsStand(3, 8); }, () -> true, 20),
+            new Stop(null, () -> waypointsKey(InputConstants.KEY_F8), () -> true, 5),
+            new Stop(null, () -> {
+                int[][] stops = {{6, 12}, {2, 16}, {-3, 14}, {-6, 10}, {-3, 6}};
+                for (int[] stop : stops) {
+                    waypointsSet(stop[0], -1, stop[1], "");
+                }
+                waypointsStand(0, 0);
+            }, () -> true, 20),
+            new Stop("waypoints-04-route", () -> {
+                // Standing on the stop just set moved the route on; back to its start.
+                waypointsCommand("awp goto 1");
+                Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+                waypointsLog("route built");
+            }, () -> true, 10),
+            new Stop(null, () -> waypointsStand(3, 8), () -> true, 20),
+            new Stop(null, () -> waypointsStand(0, 0), () -> true, 20),
+            new Stop("waypoints-05-route-walked", () -> waypointsLog("stood on stop 1"), () -> true, 10),
+            new Stop("waypoints-06-route-next-key", () -> waypointsKey(InputConstants.KEY_F9), () -> true, 10),
+            new Stop("waypoints-07-route-wraps", () -> {
+                waypointsLog("next key");
+                waypointsCommand("awp goto 6");
+            }, () -> true, 10),
+            new Stop("waypoints-08-whole-route", () -> {
+                waypointsLog("goto 6");
+                waypointsCommand("awp insert 2");
+                waypointsCommand("awp remove 2");
+                waypointsCommand("awp back 5");
+                waypointsCommand("awp goto nearest");
+                AlpakaConfig.instance.waypointsRouteShowAll = true;
+                Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+            }, () -> true, 10),
+            new Stop("waypoints-09-menu", () -> {
+                waypointsLog("insert, remove, back, nearest; whole route");
+                AlpakaConfig.instance.waypointsRouteShowAll = false;
+                Minecraft.getInstance().gui.setScreen(new WaypointsScreen(null));
+            }, () -> true, 30),
+            new Stop("waypoints-10-menu-route", () -> Minecraft.getInstance().gui.setScreen(
+                    new WaypointsScreen(null).devShow(waypointsGroup("Ruby"))), () -> true, 30),
+            new Stop("waypoints-11-menu-island", () -> Minecraft.getInstance().gui.setScreen(
+                    new WaypointsScreen(null).devShow(waypointsGroup("Ruby")).devOpenIslandPicker()), () -> true, 30),
+            new Stop("waypoints-12-menu-points", () -> Minecraft.getInstance().gui.setScreen(
+                    new WaypointsScreen(null).devShow(waypointsGroup("Crystal Hollows"))), () -> true, 30),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                waypointsCommand("awp export Ruby");
+            }, () -> true, 10),
+            new Stop(null, () -> waypointsCommand("awp import Ruby Copy"), () -> true, 10),
+            new Stop(null, () -> {
+                waypointsLog("export, import");
+                // A route as Coleweight users pass it on, numbered out of order, and a Skytils export.
+                Minecraft.getInstance().keyboardHandler.setClipboard(
+                        "[{\"x\":3,\"y\":70,\"z\":3,\"r\":1,\"g\":0,\"b\":0,\"options\":{\"name\":\"2\"}},"
+                        + "{\"x\":1,\"y\":70,\"z\":1,\"r\":1,\"g\":0,\"b\":0,\"options\":{\"name\":\"1\"}}]");
+            }, () -> true, 10),
+            new Stop(null, () -> waypointsCommand("awp import"), () -> true, 10),
+            new Stop("waypoints-13-menu-imported", () -> {
+                waypointsLog("import of a Coleweight list");
+                Minecraft.getInstance().gui.setScreen(new WaypointsScreen(null));
+            }, () -> true, 30),
+            // The menu used as a player uses it: every click and key goes through the screen's own
+            // handlers. A group switched off and renamed, one deleted after the question, then a
+            // route's stop moved by typing, one made the next stop, one deleted, one added.
+            new Stop("waypoints-14-menu-renamed", () -> {
+                click(waypointsMenu().devPoint("group", 2, "toggle"));
+                click(waypointsMenu().devPoint("group", 0, "name"));
+                key(InputConstants.KEY_A, InputConstants.MOD_CONTROL);
+                type("Places");
+                key(InputConstants.KEY_RETURN, 0);
+            }, () -> true, 10),
+            new Stop("waypoints-15-menu-delete-asks", () -> {
+                waypointsLog("menu: group 3 off, group 1 renamed");
+                click(waypointsMenu().devPoint("group", 3, "delete"));
+            }, () -> screen() instanceof AlpakaConfirmScreen, 20),
+            new Stop(null, () -> click(((AlpakaConfirmScreen) screen()).devConfirmPoint()),
+                    () -> screen() instanceof WaypointsScreen, 10),
+            new Stop(null, () -> {
+                waypointsLog("menu: group 4 deleted");
+                click(waypointsMenu().devPoint("group", 1, "open"));
+            }, () -> true, 10),
+            new Stop("waypoints-16-menu-stop-edited", () -> {
+                click(waypointsMenu().devPoint("point", 0, "x"));
+                key(InputConstants.KEY_A, InputConstants.MOD_CONTROL);
+                type("-25");
+                key(InputConstants.KEY_TAB, 0);
+                type("70");
+                key(InputConstants.KEY_TAB, 0);
+                type("3x3");
+                key(InputConstants.KEY_RETURN, 0);
+                click(waypointsMenu().devPoint("point", 0, "name"));
+                type("Start");
+                click(waypointsMenu().devPoint("point", 1, "number"));
+                click(waypointsMenu().devPoint("target", 0, "toggle"));
+            }, () -> true, 10),
+            new Stop(null, () -> {
+                waypointsLog("menu: stop 1 at -25 70 33 named Start, next stop 2, target off");
+                click(waypointsMenu().devPoint("point", 1, "delete"));
+                scroll(0.5, 0.5, -20);
+            }, () -> true, 20),
+            new Stop("waypoints-17-menu-stop-added", () -> click(waypointsMenu().devPoint("add", 0, "left")), () -> true, 20),
+            new Stop("waypoints-18-menu-back", () -> {
+                waypointsLog("menu: stop 2 deleted, one added");
+                key(InputConstants.KEY_ESCAPE, 0);
+            }, () -> true, 10),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.waypoints.Islands.devOverride("Hub");
+                Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+                waypointsStand(0, 10);
+            }, () -> true, 20),
+            new Stop(null, () -> waypointsKey(InputConstants.KEY_F8), () -> true, 5),
+            new Stop(null, () -> waypointsStand(0, 0), () -> true, 20),
+            new Stop("waypoints-19-other-island", () -> waypointsLog("in the Hub"), () -> true, 10),
+            new Stop("waypoints-20-menu-other-island", () -> Minecraft.getInstance().gui.setScreen(new WaypointsScreen(null)),
+                    () -> true, 30),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.waypoints.Islands.devOverride(null);
+            }, () -> true, 5)
     ) : "dungeon-map".equals(System.getenv(ENV)) ? List.of(
             screen("dungeon-map-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_enabled")),
             screen("dungeon-map-player-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_player_icons")),
@@ -1151,7 +1301,7 @@ public final class DevScreenshotTour {
     /** A left click at this point of the open screen, as the player's mouse would deliver it. */
     private static void click(int[] point) {
         screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(point[0], point[1],
-                new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0)), false);
     }
 
     /** What clicking the config row of the action with this id does, on the config screen that is open. */
@@ -1423,6 +1573,139 @@ public final class DevScreenshotTour {
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false),
                 WorldPresets::createTestWorldDimensions, new CustomMainMenuScreen());
+    }
+
+    /** Where the Waypoints tour starts: the block the player's feet are in. */
+    private static net.minecraft.core.BlockPos waypointsBase = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * Waypoints on, kept in a file of the tour's own so the dev client's waypoints stay as they are,
+     * the world passing for the Crystal Hollows, and the Add Waypoint and Next Stop keys on F8 and F9.
+     */
+    private static void waypointsSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        java.io.File file = new java.io.File(mc.gameDirectory, "screenshots/alpaka-waypoints-tour.json");
+        file.delete();
+        net.alpaka.addons.features.waypoints.WaypointStore.useFile(file);
+        net.alpaka.addons.features.waypoints.Islands.devOverride("Crystal Hollows");
+        AlpakaConfig.instance.waypointsEnabled = true;
+        AlpakaConfig.instance.inventoryHudEnabled = false;
+        net.alpaka.addons.features.waypoints.WaypointsFeature.ADD_KEY.setKey(
+                InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F8));
+        net.alpaka.addons.features.waypoints.WaypointsFeature.NEXT_KEY.setKey(
+                InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F9));
+        net.minecraft.client.KeyMapping.resetMapping();
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.gui.hud.getChat().clearMessages(false);
+        waypointsBase = mc.player.blockPosition();
+    }
+
+    /** Puts the player this many blocks east and south of the tour's start, looking south and a little down. */
+    private static void waypointsStand(int dx, int dz) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        String command = String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f 0 12",
+                waypointsBase.getX() + dx + 0.5, waypointsBase.getY(), waypointsBase.getZ() + dz + 0.5);
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+    }
+
+    /** A wall between the start and the first waypoint, or gone again. */
+    private static void waypointsWall(boolean build) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        net.minecraft.core.BlockPos base = waypointsBase;
+        server.execute(() -> {
+            for (int dx = -7; dx <= 7; dx++) {
+                for (int dy = 0; dy <= 5; dy++) {
+                    server.overworld().setBlockAndUpdate(base.offset(dx, dy, 5), build
+                            ? net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState()
+                            : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+            }
+        });
+    }
+
+    /** A key pressed and let go through the keyboard handler, as the window hands a key to it; dev only. */
+    private static void waypointsKey(int key) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            java.lang.reflect.Method keyPress = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress",
+                    long.class, int.class, net.minecraft.client.input.KeyEvent.class);
+            keyPress.setAccessible(true);
+            for (int action : new int[]{InputConstants.PRESS, InputConstants.RELEASE}) {
+                keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0));
+            }
+        } catch (ReflectiveOperationException e) {
+            AlpakaAddons.LOGGER.warn("Screenshot tour: could not press a key", e);
+        }
+    }
+
+    /** A client command as typed into chat, run by Fabric's own dispatcher. */
+    private static void waypointsCommand(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher().execute(command,
+                    (net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource) mc.getConnection().getSuggestionsProvider());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            AlpakaAddons.LOGGER.warn("Screenshot tour: /{} failed: {}", command, e.getMessage());
+        }
+    }
+
+    /** "/awp set" at a place this far from the tour's start. */
+    private static void waypointsSet(int dx, int dy, int dz, String name) {
+        waypointsCommand("awp set " + (waypointsBase.getX() + dx) + " " + (waypointsBase.getY() + dy) + " "
+                + (waypointsBase.getZ() + dz) + name);
+    }
+
+    /** A click on the last [Undo] in chat, through the chat screen's own handling of a clicked line. */
+    private static void waypointsClickUndo() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.gui.screens.ChatScreen chat = new net.minecraft.client.gui.screens.ChatScreen("", false);
+        mc.gui.setScreen(chat);
+        try {
+            java.lang.reflect.Method clicked = net.minecraft.client.gui.screens.ChatScreen.class.getDeclaredMethod(
+                    "handleComponentClicked", net.minecraft.network.chat.Style.class, boolean.class);
+            clicked.setAccessible(true);
+            clicked.invoke(chat, net.minecraft.network.chat.Style.EMPTY.withClickEvent(
+                    net.alpaka.addons.features.waypoints.WaypointsFeature.getDevLastUndo()), false);
+        } catch (ReflectiveOperationException e) {
+            AlpakaAddons.LOGGER.warn("Screenshot tour: could not click [Undo]", e);
+        }
+        mc.gui.setScreen(null);
+    }
+
+    private static WaypointsScreen waypointsMenu() {
+        return (WaypointsScreen) screen();
+    }
+
+    private static net.alpaka.addons.features.waypoints.WaypointGroup waypointsGroup(String name) {
+        for (net.alpaka.addons.features.waypoints.WaypointGroup group : net.alpaka.addons.features.waypoints.WaypointStore.getGroups()) {
+            if (group.name.equals(name)) return group;
+        }
+        AlpakaAddons.LOGGER.warn("Screenshot tour: no waypoint group named {}", name);
+        return new net.alpaka.addons.features.waypoints.WaypointGroup();
+    }
+
+    /** What the groups hold and what is drawn, relative to the tour's start, into the log. */
+    private static void waypointsLog(String step) {
+        StringBuilder text = new StringBuilder();
+        for (net.alpaka.addons.features.waypoints.WaypointGroup group : net.alpaka.addons.features.waypoints.WaypointStore.getGroups()) {
+            text.append(" | ").append(group.name).append(group.enabled ? "" : " (off)")
+                    .append(group == net.alpaka.addons.features.waypoints.WaypointStore.getTarget() ? " (target)" : "")
+                    .append(" @").append(group.island).append(group.route ? " route next="
+                    + (net.alpaka.addons.features.waypoints.Routes.target(group) + 1) : "").append(" [");
+            for (net.alpaka.addons.features.waypoints.Waypoint waypoint : group.waypoints) {
+                text.append(waypoint.x - waypointsBase.getX()).append(',').append(waypoint.y - waypointsBase.getY()).append(',')
+                        .append(waypoint.z - waypointsBase.getZ()).append(waypoint.name.isEmpty() ? "" : "=" + waypoint.name).append(' ');
+            }
+            text.append(']');
+        }
+        StringBuilder drawn = new StringBuilder();
+        for (net.alpaka.addons.features.waypoints.WaypointRenderer.Mark mark : net.alpaka.addons.features.waypoints.WaypointRenderer.shown()) {
+            drawn.append(mark.getName().isEmpty() ? "-" : mark.getName()).append(mark.getBeam() ? "* " : " ");
+        }
+        AlpakaAddons.LOGGER.info("Waypoints tour [{}]: groups{} || drawn: {}|| lines: {}", step, text, drawn,
+                net.alpaka.addons.features.waypoints.WaypointRenderer.shownSegments().size());
     }
 
     /** Puts the mouse on this point of the screen, in GUI pixels. */

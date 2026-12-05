@@ -132,28 +132,6 @@ public final class DevScreenshotTour {
             new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
-    ) : "sack-value".equals(System.getenv(ENV)) ? List.of(
-            // Chest Value in the Sack of Sacks: what the sacks hold, from Item Search's made-up sacks,
-            // with the two never opened named above the list; a line pointed at, lighting up its sack;
-            // then the sacks themselves, as the Contents switch has it.
-            new Stop(null, DevScreenshotTour::enterWorld,
-                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
-            new Stop(null, () -> {
-                AlpakaConfig.instance.chestValueEnabled = true;
-                AlpakaConfig.instance.chestValueSackContents = true;
-                net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen(null);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.itemvalue.ItemValuePreview.sackOfSacks());
-                net.alpaka.addons.features.chestvalue.ChestValueFeature.devShow();
-                placeMouse(0.5, 0.97);
-            }, net.alpaka.addons.features.itemvalue.ItemValuePreview::settled, 40),
-            new Stop("sack-value-contents", () -> {}, () -> true, 10),
-            new Stop("sack-value-line", () -> placeMouseAt(net.alpaka.addons.features.chestvalue.ChestValuePanel.devRowPoint(0)),
-                    () -> true, 20),
-            new Stop("sack-value-sacks", () -> {
-                placeMouse(0.5, 0.97);
-                AlpakaConfig.instance.chestValueSackContents = false;
-            }, () -> true, 10),
-            new Stop(null, () -> AlpakaConfig.instance.chestValueSackContents = true, () -> true, 1)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
@@ -609,11 +587,6 @@ public final class DevScreenshotTour {
             }, () -> true, 30),
             new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.classic(
                     net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, false), () -> true, 1),
-            // Item Search over made-up containers: everything, one item hovered, then a query.
-            screen("item-search", () -> net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen(null)),
-            new Stop("item-search-hover", () -> placeMouse(0.356, 0.24), () -> true, 15),
-            screen("item-search-query", () -> net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen("diamond")),
-            screen("item-search-config", () -> AlpakaConfigScreen.openOn("Markets", "Item Search")),
             screen("market-config", () -> AlpakaConfigScreen.openOn("Markets", "Custom Auction House")),
             screen("market-config-price-history", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
             screen("market-config-bazaar", () -> AlpakaConfigScreen.openOn("Markets", "Custom Bazaar")),

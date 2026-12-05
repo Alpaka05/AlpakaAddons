@@ -11,6 +11,7 @@ import net.alpaka.addons.client.gui.ModernGuiUtils;
 import net.alpaka.addons.client.gui.PloppAnimation;
 import net.alpaka.addons.client.hud.HudEditorScreen;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.viewmodel.ViewmodelMouse;
 import net.alpaka.addons.utils.ModVersion;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -159,6 +160,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     private boolean setupMode = false;
     /** 0 for the full menu, 1 for setup mode, eased in between. */
     private float setupProgress = 0.0f;
+    /**
+     * The mouse button that grabbed the item in setup mode, -1 when none did (see
+     * {@link ViewmodelMouse}).
+     */
+    private int viewmodelDragButton = -1;
+    /**
+     * Whether that drag turns the item rather than moves it: a right drag, or a left one with Alt,
+     * for a trackpad, where dragging with the right button is awkward.
+     */
+    private boolean viewmodelDragTurns = false;
 
     /**
      * What is under the mouse with a tooltip to show, and since when: a setting, with its
@@ -549,7 +560,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
             ModernGuiUtils.drawRect(graphics, detailX, bodyY + 4, 1, bodyH - 8, divider);
         }
-        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH, deltaSec);
+        // Setup mode keeps a legend of the mouse controls under the settings.
+        int controlsH = mouseControlsShown() ? mouseControlsHeight(detailW - 1) : 0;
+        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH, deltaSec);
+        if (controlsH > 0) drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1);
 
         if (hoveredTipThisFrame != hoveredTip) {
             hoveredTip = hoveredTipThisFrame;
@@ -561,6 +575,11 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
 
         AlpakaStyle.endOpen(graphics, scaling);
+
+        if (mouseControlsShown() && ViewmodelMouse.available()
+                && (viewmodelDragButton >= 0 || onSetupView(mouseX, mouseY))) {
+            graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_ALL);
+        }
 
         // Notices over the menu, where the HUD would hide them behind it.
         net.alpaka.addons.features.notification.AlpakaNotifications.renderOverScreen(graphics);
@@ -639,6 +658,82 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             hits.add(new Hit(bx, by, SETUP_BTN_W, AlpakaStyle.BUTTON_H,
                     (mx, my) -> setupMode = !setupMode));
         }
+    }
+
+    /**
+     * Whether the point is on the open view beside the folded menu, where the item in hand is
+     * adjusted with the mouse.
+     */
+    private boolean onSetupView(double mouseX, double mouseY) {
+        return setupMode && setupProgress >= 0.999f && isViewmodelSection()
+                && !inside(mouseX, mouseY, panelX(), panelY(), panelW(), panelH());
+    }
+
+    private static final boolean MAC = net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX;
+
+    /** What the mouse does on the open view in setup mode: what to press, and what it changes. */
+    private static final String[][] MOUSE_CONTROLS = {
+            {"Drag", "Move"},
+            {"Shift + Drag (or Scroll)", "Forward / Back"},
+            {MAC ? "Right Drag or Option + Drag" : "Right Drag or Alt + Drag", "Turn"},
+            {"Shift + Right Drag", "Roll"},
+            {"Scroll", "Size"},
+    };
+    private static final String MOUSE_CONTROLS_TITLE = "Mouse Controls (on the World)";
+    private static final String MOUSE_CONTROLS_OFF = "Turn on Viewmodel Modifiers to adjust the item with the mouse.";
+    private static final int CONTROLS_LINE_H = 11;
+    private static final int CONTROLS_PAD = 6;
+
+    /** Whether the settings column ends in the mouse controls: in setup mode, once folded. */
+    private boolean mouseControlsShown() {
+        return setupMode && setupProgress >= 0.999f && isViewmodelSection();
+    }
+
+    private int mouseControlsHeight(int w) {
+        int lines = ViewmodelMouse.available() ? MOUSE_CONTROLS.length
+                : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), w - PAD * 2).size();
+        return CONTROLS_PAD * 2 + CONTROLS_LINE_H * (lines + 1) + 2;
+    }
+
+    /**
+     * Under the settings in setup mode: how the item is adjusted with the mouse on the world beside
+     * the menu, one control per line, or that Viewmodel Modifiers has to be on for it.
+     */
+    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w) {
+        int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
+        ModernGuiUtils.drawRect(graphics, x + PAD - 2, y, w - PAD * 2 + 4, 1, divider);
+        int left = x + PAD + 2;
+        int right = x + w - PAD - 2;
+        int ty = y + CONTROLS_PAD + 1;
+        AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty);
+        ty += CONTROLS_LINE_H + 2;
+        if (!ViewmodelMouse.available()) {
+            for (net.minecraft.util.FormattedCharSequence line : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), right - left)) {
+                graphics.text(this.font, line, left, ty, AlpakaStyle.TEXT_MUTED, false);
+                ty += CONTROLS_LINE_H;
+            }
+            return;
+        }
+        for (String[] control : MOUSE_CONTROLS) {
+            String action = control[1];
+            int actionW = GuiFont.width(this.font, action);
+            graphics.text(this.font, GuiFont.text(action), right - actionW, ty, AlpakaStyle.TEXT_MUTED, false);
+            graphics.text(this.font, GuiFont.text(ellipsize(control[0], right - actionW - 8 - left)), left, ty, AlpakaStyle.TEXT, false);
+            ty += CONTROLS_LINE_H;
+        }
+    }
+
+    /** Grabs the item in hand when setup mode's open view is clicked, with the left or right button. */
+    private boolean startViewmodelDrag(MouseButtonEvent event) {
+        if (!MouseButtons.isLeftOrRight(event.button()) || !ViewmodelMouse.available() || !onSetupView(event.x(), event.y())) return false;
+        for (Hit hit : hits) {
+            if (hit.contains(event.x(), event.y())) return false;
+        }
+        viewmodelDragButton = event.button();
+        viewmodelDragTurns = event.button() == MouseButtons.RIGHT || event.hasAltDown();
+        // One write for the whole drag, as for a slider.
+        AlpakaConfig.beginDeferredSaves();
+        return true;
     }
 
     /** The previous or next feature of the selected section, wrapping round; for setup mode. */
@@ -1470,6 +1565,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
             return true;
         }
+        if (event.button() == MouseButtons.RIGHT && startViewmodelDrag(event)) return true;
         if (event.button() != MouseButtons.LEFT) return super.mouseClicked(event, doubleClick);
         double mx = event.x();
         double my = event.y();
@@ -1492,12 +1588,18 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 return true;
             }
         }
+        if (startViewmodelDrag(event)) return true;
         if (wasSearching && !searchFocused) return true;
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (viewmodelDragButton >= 0 && event.button() == viewmodelDragButton) {
+            viewmodelDragButton = -1;
+            AlpakaConfig.endDeferredSaves();
+            return true;
+        }
         if (event.button() == MouseButtons.LEFT && draggedSlider != null) {
             draggedSlider = null;
             AlpakaConfig.endDeferredSaves();
@@ -1507,6 +1609,14 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (viewmodelDragButton >= 0 && event.button() == viewmodelDragButton) {
+            // Shift held during a move slides the item forward and back instead, which works however
+            // the system reports a wheel turned with Shift (macOS makes it a sideways scroll).
+            if (!viewmodelDragTurns && event.hasShiftDown()) ViewmodelMouse.push(deltaY);
+            else if (!viewmodelDragTurns) ViewmodelMouse.move(deltaX, deltaY, this.height);
+            else ViewmodelMouse.turn(deltaX, deltaY, event.hasShiftDown());
+            return true;
+        }
         if (draggedSlider != null) {
             draggedSlider.setSliderNormalizedValue(Math.max(0.0, Math.min(1.0, (event.x() - dragTrackX) / (double) dragTrackW)));
             return true;
@@ -1516,11 +1626,18 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Over the open view in setup mode the wheel resizes the item, or with Shift moves it nearer.
+        // macOS turns a wheel held with Shift into a sideways scroll, so that counts too.
+        double notches = scrollY != 0 ? scrollY : scrollX;
+        if (notches != 0 && ViewmodelMouse.available() && onSetupView(mouseX, mouseY)) {
+            ViewmodelMouse.scroll(notches, this.minecraft != null && this.minecraft.hasShiftDown());
+            return true;
+        }
         if (scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         int featX = panelX() + sidebarW();
         int detailX = featX + featureColumnW();
         // In setup mode the sidebar and the feature list are folded away and only the settings are
-        // left, so the wheel turns those wherever the mouse is.
+        // left, so the wheel turns those wherever else the mouse is.
         if (setupProgress >= 0.999f || mouseX >= detailX) detailScroll.by(-scrollY * 24);
         else if (mouseX < featX) sidebarScroll.by(-scrollY * 20);
         else featureScroll.by(-scrollY * 24);
@@ -1669,6 +1786,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             AlpakaConfig.save();
         }
         draggedSlider = null;
+        viewmodelDragButton = -1;
         listeningKey = null;
         AlpakaConfig.endDeferredSaves();
         super.removed();

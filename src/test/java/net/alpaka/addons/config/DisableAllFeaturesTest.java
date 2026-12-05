@@ -123,7 +123,7 @@ class DisableAllFeaturesTest {
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
-            "notificationSound", "notificationSoundVolume",
+            "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Values
             "menuFont", "menuAccentColor", "firstPersonFireOpacity",
             "firstPersonFireHeight", "containerBgOpacity"

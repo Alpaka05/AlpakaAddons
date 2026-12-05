@@ -24,8 +24,11 @@ public class CustomSoundFeature {
     public static SoundEvent HOTBAR_EQUIP_SOUND;
     public static SoundEvent RARE_DROP_SOUND;
     public static SoundEvent INSANE_DROP_SOUND;
-    /** The chime under every notification; see AlpakaNotifications. */
-    public static SoundEvent NOTIFICATION_SOUND;
+    /**
+     * The chimes under every notification, one of which plays; see AlpakaNotifications. Indexed by
+     * the config's notificationSoundIndex; the order matches AlpakaNotifications.SOUND_NAMES.
+     */
+    public static SoundEvent[] NOTIFICATION_SOUNDS = new SoundEvent[0];
     /**
      * Stand-ins for Hypixel's Etherwarp cue, played by EtherwarpOverlayFeature under its own toggle.
      * Indexed by the config's etherwarpSoundIndex; the order matches EtherwarpOverlayFeature.SOUND_NAMES.
@@ -49,7 +52,12 @@ public class CustomSoundFeature {
         HOTBAR_EQUIP_SOUND = registerSound("alpaka:hotbar_equip");
         RARE_DROP_SOUND = registerSound("alpaka:rare_drop");
         INSANE_DROP_SOUND = registerSound("alpaka:insane_drop");
-        NOTIFICATION_SOUND = registerSound("alpaka:notification");
+        NOTIFICATION_SOUNDS = new SoundEvent[] {
+                registerSound("alpaka:notification_falling"),
+                registerSound("alpaka:notification_warm"),
+                registerSound("alpaka:notification_chord"),
+                registerSound("alpaka:notification_muted"),
+        };
         ETHERWARP_SOUNDS = new SoundEvent[] {
                 registerSound("alpaka:etherwarp"),
                 registerSound("alpaka:etherwarp_pling"),
@@ -178,16 +186,28 @@ public class CustomSoundFeature {
      * sounds are off.
      */
     public static void playNotificationSound() {
+        if (!AlpakaConfig.instance.notificationSound) return;
+        playSelectedNotificationSound();
+    }
+
+    /** Plays the chosen chime even while the switch is off, for the choice in the settings. */
+    public static void previewNotificationSound() {
+        playSelectedNotificationSound();
+    }
+
+    private static void playSelectedNotificationSound() {
         // Checked first: before register() (and in unit tests) there is no sound and no game.
-        if (NOTIFICATION_SOUND == null || !AlpakaConfig.instance.notificationSound) return;
+        SoundEvent[] sounds = NOTIFICATION_SOUNDS;
+        if (sounds.length == 0) return;
+        SoundEvent sound = sounds[Math.clamp(AlpakaConfig.instance.notificationSoundIndex, 0, sounds.length - 1)];
         float vol = AlpakaConfig.instance.notificationSoundVolume;
-        if (vol <= 0.0f) return;
+        if (sound == null || vol <= 0.0f) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
         // Notices may be queued off the game thread; the sound manager is only used on it.
         mc.execute(() -> {
             if (mc.getSoundManager() != null) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(NOTIFICATION_SOUND, 1.0f, vol));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
             }
         });
     }

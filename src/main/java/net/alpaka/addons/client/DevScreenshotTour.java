@@ -206,6 +206,7 @@ public final class DevScreenshotTour {
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
             screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("config-sounds", () -> AlpakaConfigScreen.openOn("Sounds", "Hotbar Scroll Sound")),
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
                     "This is how a notification looks. It slides away after the duration you set."), () -> true, 20),

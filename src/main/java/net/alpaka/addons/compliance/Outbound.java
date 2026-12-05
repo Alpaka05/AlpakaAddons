@@ -39,7 +39,7 @@ public final class Outbound {
         CHAT_INPUT,
         /** Pressed a key, such as Y on a party invite. */
         KEY_PRESS,
-        /** Clicked something in one of the mod's own windows, such as a result in Item Search. */
+        /** Clicked a button in one of the mod's own windows. */
         BUTTON,
         /** Released or clicked a command wheel segment. */
         WHEEL,

@@ -14,10 +14,16 @@ session always win over this file.
 offer both. Wherever this file says 26.2 below, read 26.3 on this branch (the jar for `javap` is
 `~/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar`).
 
-- New work still goes to `main` first and comes here by merging `main` into `mc-26.3`, never the
-  other way round. A PR against `mc-26.3` is only for what concerns 26.3 alone.
-- Test builds of this line go into the OneClient cluster "26.3 Fabric", never into "26.2 Fabric";
-  `alpaka-test-build main` leaves this branch out.
+- Every change ships twice for now: the PR against `main`, and a twin against `mc-26.3` (branch
+  `<name>-26.3`, title ending in "(26.3)") with the same commits, ported. Only what concerns 26.3
+  alone gets a single PR against `mc-26.3`. `main` is merged into `mc-26.3` now and then, never
+  the other way round, so `git log origin/mc-26.3..origin/main` lists what this line still lacks.
+- `alpaka-test-build mc-26.3` builds this branch plus every open PR against it into the OneClient
+  cluster "uwu"; `alpaka-test-build main` leaves this branch out. Never put a 26.3 jar into a
+  26.2 cluster.
+- The dev client and the screenshot tour run on the server for this line too, with
+  `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it no GLX visual matches on Xvfb) and
+  `ALSOFT_DRIVERS=null`.
 - After a merge, port what main added. That it compiles does not mean it works: 26.3 swapped GLFW
   for SDL3 and moved the render API to `com.mojang.renderpearl`, and several things changed
   without a compile error.

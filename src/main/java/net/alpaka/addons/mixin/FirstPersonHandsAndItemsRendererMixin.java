@@ -8,6 +8,7 @@ import net.alpaka.addons.features.viewmodel.HandItemStarlightFeature;
 import net.alpaka.addons.features.viewmodel.InspectAnimation;
 import net.alpaka.addons.features.viewmodel.ItemInspectFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
+import net.alpaka.addons.features.viewmodel.SwordBlockAnimation;
 import net.alpaka.addons.utils.AlpakaPerf;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -63,6 +64,14 @@ public class FirstPersonHandsAndItemsRendererMixin {
     @Shadow
     private void applyItemArmAttackTransform(PoseStack poseStack, HumanoidArm arm, float swingProgress) {
     }
+
+    @Shadow
+    private void applyItemArmTransform(PoseStack poseStack, HumanoidArm arm, float equipProgress) {
+    }
+
+    /** The hand's pose before vanilla placed the item, kept while the sword block animation replaces that placing. */
+    @Unique
+    private static PoseStack.Pose alpaka$poseBeforeBlock;
 
     /** No sway: the camera-lag rotations are left out. A condition rather than a redirect, so a viewmodel mod's hook on the same call still runs. */
     @WrapWithCondition(
@@ -140,6 +149,22 @@ public class FirstPersonHandsAndItemsRendererMixin {
     }
 
     /**
+     * Sword Blocking: notes the pose the hand starts from, with the viewmodel's offset (the
+     * injection above) already in it, so {@link #alpaka$swordBlock} can put the item in the blocking
+     * pose from there instead of where vanilla's swing or use animation moved it.
+     */
+    @Inject(
+            method = "submitArmWithItem",
+            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", shift = At.Shift.AFTER)
+    )
+    private void alpaka$swordBlockStart(
+            PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickProgress, float pitch,
+            InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices,
+            SubmitNodeCollector queue, int light, CallbackInfo ci) {
+        alpaka$poseBeforeBlock = SwordBlockAnimation.blocking(hand, item) ? matrices.last().copy() : null;
+    }
+
+    /**
      * Inspect Animation for the empty hand: turns the bare arm about the hand, before vanilla places
      * it. A held item is turned in {@link #alpaka$inspectItem} instead.
      */
@@ -174,6 +199,28 @@ public class FirstPersonHandsAndItemsRendererMixin {
     private static HumanoidArm alpaka$sideOf(PlayerRenderState player, InteractionHand hand) {
         HumanoidArm main = player.avatarRenderState.mainArm;
         return hand == InteractionHand.MAIN_HAND ? main : main.getOpposite();
+    }
+
+    /**
+     * Sword Blocking: puts the sword in the blocking pose, from the pose noted in
+     * {@link #alpaka$swordBlockStart}. Declared before the viewmodel's rotation and scale
+     * ({@link #onRenderItem}) so those still apply to the blocking sword, as to any held item.
+     */
+    @Inject(
+            method = "submitArmWithItem",
+            at = @At(value = "INVOKE", target = ALPAKA$ITEM_STATE_SUBMIT)
+    )
+    private void alpaka$swordBlock(
+            PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickProgress, float pitch,
+            InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices,
+            SubmitNodeCollector queue, int light, CallbackInfo ci) {
+        PoseStack.Pose before = alpaka$poseBeforeBlock;
+        if (before == null) return;
+        alpaka$poseBeforeBlock = null;
+        matrices.last().set(before);
+        HumanoidArm arm = alpaka$sideOf(player, hand);
+        this.applyItemArmTransform(matrices, arm, equipProgress);
+        SwordBlockAnimation.apply(matrices, arm, swingProgress);
     }
 
     @Inject(

@@ -1,11 +1,13 @@
 package net.alpaka.addons.features.notification
 
+import net.alpaka.addons.client.gui.AlpakaGuiElementSink
 import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.NoticeHost
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatOverHud
+import net.alpaka.addons.features.mainmenu.MenuStyle
 import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
@@ -136,8 +138,8 @@ object AlpakaNotifications {
     private const val BAR_INSET = HudPanel.RADIUS
     private const val BODY_TEXT = AlpakaStyle.HUD_TEXT_SOFT
 
-    /** How many pieces the bar's fade towards its tip is drawn in; the game has no horizontal gradient. */
-    private const val BAR_STEPS = 6
+    /** The time bar's strength at its tip; it runs there from full at its root. */
+    private const val BAR_TIP_ALPHA = 0x8C
 
     /**
      * How quickly a notice slides to the slot it should be in, as a time constant in milliseconds.
@@ -466,20 +468,15 @@ object AlpakaNotifications {
         val remaining = ((notice.retireAtMs - SLIDE_MS - now).toFloat() / notice.holdMs.toFloat()).coerceIn(0.0f, 1.0f)
         val filled = (barWidth * remaining).roundToInt()
         if (filled > 0) {
-            // Each piece of the fade is the whole fill as one rounded rod, clipped to its own span:
-            // the pieces meet edge to edge, and only the root and the tip show the rod's round ends.
-            val step = max(1, filled / BAR_STEPS)
-            var from = barLeft
-            var piece = 0
-            while (from < barLeft + filled) {
-                val to = min(from + step, barLeft + filled)
-                // From full strength at the root to a little over half at the tip.
-                val alpha = 0xFF - (0xFF - 0x8C) * piece / (BAR_STEPS - 1).coerceAtLeast(1)
-                graphics.enableScissor(from, barY, to, barY + BAR)
-                ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, faded(withAlpha(accent, alpha), shown))
-                graphics.disableScissor()
-                from = to
-                piece = min(piece + 1, BAR_STEPS - 1)
+            // One rod whose left corners carry full strength and right corners a little over half:
+            // the shader blends the corner colors across the quad, so the fade runs smoothly to
+            // the tip instead of in visible steps.
+            val root = faded(withAlpha(accent, 0xFF), shown)
+            val tip = faded(withAlpha(accent, BAR_TIP_ALPHA), shown)
+            if (graphics is AlpakaGuiElementSink) {
+                MenuStyle.gradientRect(graphics, barLeft, barY, filled, BAR, 1, 0, root, tip, tip, root)
+            } else {
+                ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, root)
             }
         }
     }

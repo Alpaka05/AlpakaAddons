@@ -225,6 +225,8 @@ public class AlpakaConfig {
     public int notificationCorner = 0;
     /** A soft chime with every notification, whichever feature raised it. */
     public boolean notificationSound = true;
+    /** Index into {@code AlpakaNotifications.SOUND_NAMES}: falling, warm, chord, muted. */
+    public int notificationSoundIndex = 0;
     /** How loud the chime plays, 0 to 1. */
     public float notificationSoundVolume = 0.7f;
     /**

@@ -49,6 +49,10 @@ object AlpakaNotifications {
     const val CORNER_TOP_LEFT = 3
     const val TOP_CENTER = 4
 
+    /** Names of the chimes to pick from, in the order of CustomSoundFeature.NOTIFICATION_SOUNDS. */
+    @JvmField
+    val SOUND_NAMES = arrayOf("Falling", "Warm", "Chord", "Muted")
+
     /** Names for the config slider, indexed by the position constants. */
     @JvmField
     val CORNER_NAMES = arrayOf("Bottom Right", "Bottom Left", "Top Right", "Top Left", "Top Center")

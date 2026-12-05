@@ -206,6 +206,7 @@ public final class DevScreenshotTour {
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
             screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("config-sounds", () -> AlpakaConfigScreen.openOn("Sounds", "Hotbar Scroll Sound")),
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
                     "This is how a notification looks. It slides away after the duration you set."), () -> true, 20),
@@ -1035,6 +1036,28 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 net.alpaka.addons.features.viewmodel.ItemInspectFeature.devShow(-1, -1.0f);
                 AlpakaConfig.instance.itemInspectEnabled = false;
+            }, () -> true, 1),
+            // Sword Blocking: at rest, blocking, and a block-hit at three points of its swing.
+            new Stop(null, () -> {
+                AlpakaConfig.instance.swordBlockEnabled = true;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            }, () -> true, 10),
+            new Stop("sword-block-rest", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f), () -> true, 2),
+            new Stop("sword-block-in-25", () -> {
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.25f);
+            }, () -> true, 2),
+            new Stop("sword-block-in-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.5f), () -> true, 2),
+            new Stop("sword-block-in-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.75f), () -> true, 2),
+            new Stop("sword-block-hold", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f), () -> true, 2),
+            new Stop("sword-block-hit-25", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.25f), () -> true, 2),
+            new Stop("sword-block-hit-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.5f), () -> true, 2),
+            new Stop("sword-block-hit-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.75f), () -> true, 2),
+            screen("sword-block-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Sword Blocking")),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f);
+                AlpakaConfig.instance.swordBlockEnabled = false;
             }, () -> true, 1),
             // The fire pit preview has to be on a tick before the clay arrives, as in a real fight.
             new Stop(null, DevScreenshotTour::firePitPreview, () -> true, 5),

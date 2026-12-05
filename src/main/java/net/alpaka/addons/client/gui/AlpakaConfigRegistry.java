@@ -1752,6 +1752,30 @@ public class AlpakaConfigRegistry {
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "inspect animation speed fast slow duration pace multiplier"));
 
+        OPTIONS.add(new ConfigOption("Sword Blocking", ConfigCategory.VIEWMODEL));
+
+        OPTIONS.add(new ConfigOption("item_sword_block", "Sword Blocking",
+                "Holds a sword in the old 1.8 blocking pose while you hold the use key. Only on your screen: nothing is sent for it.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockEnabled,
+                v -> { AlpakaConfig.instance.swordBlockEnabled = v; AlpakaConfig.save(); },
+                "sword block blocking blockhit block hit 1.7 1.8 1.8.9 old animations right click pvp legacy"));
+
+        OPTIONS.add(new ConfigOption("item_sword_block_hit", "1.7 Block-Hit",
+                "Swings the sword in its blocking pose when you attack while blocking, as in 1.7. Off, it holds still as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockHit,
+                v -> { AlpakaConfig.instance.swordBlockHit = v; AlpakaConfig.save(); },
+                "sword block hit blockhit 1.7 swing attack while blocking old animations"));
+
+        OPTIONS.add(new ConfigOption("item_sword_block_transition", "Transition",
+                "How long the sword takes to move into and out of the blocking pose. Instant snaps there, as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockTransition,
+                v -> { AlpakaConfig.instance.swordBlockTransition = (float) (Math.round(v / 10.0f) * 10); AlpakaConfig.save(); },
+                0.0f, 300.0f, val -> val == 0.0f ? "Instant" : String.format(Locale.ROOT, "%.0f ms", val),
+                "sword block transition smooth animation speed time duration instant snap fade ease"));
+
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
                 "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,
@@ -3285,6 +3309,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundButtonClickVolume,
                 v -> AlpakaConfig.instance.customSoundButtonClickVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_button_click_test", "button click",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BUTTON_CLICK_SOUND, AlpakaConfig.instance.customSoundButtonClickVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_hotbar_scroll", "Hotbar Scroll Sound",
                 "Plays a custom sound when you scroll or switch hotbar slots.",
                 ConfigCategory.SOUND_MISC,
@@ -3295,6 +3322,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_hotbar_scroll_volume", "Volume", "hotbar scroll",
                 () -> AlpakaConfig.instance.customSoundHotbarScrollVolume,
                 v -> AlpakaConfig.instance.customSoundHotbarScrollVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_hotbar_scroll_test", "hotbar scroll",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.HOTBAR_EQUIP_SOUND, AlpakaConfig.instance.customSoundHotbarScrollVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_inventory_open_close", "Container Open & Close Sound",
                 "Plays a custom sound when you open or close a container.",
@@ -3307,6 +3337,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_inventory_open_close_test", "open/close",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.INVENTORY_OPEN_SOUND, AlpakaConfig.instance.customSoundInventoryOpenCloseVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_inventory_click", "Inventory Click Sound",
                 "Plays a custom sound when you click an item or pick it up.",
                 ConfigCategory.SOUND_MISC,
@@ -3317,6 +3350,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_inventory_click_volume", "Volume", "inventory click",
                 () -> AlpakaConfig.instance.customSoundInventoryClickVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryClickVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_inventory_click_test", "inventory click",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.INVENTORY_CLICK_SOUND, AlpakaConfig.instance.customSoundInventoryClickVolume)));
 
         OPTIONS.add(new ConfigOption("Gameplay Sounds", ConfigCategory.SOUND_MISC));
 
@@ -3331,6 +3367,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundRareDropVolume,
                 v -> AlpakaConfig.instance.customSoundRareDropVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_rare_drop_test", "rare drop",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.RARE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_notification", "Boss Spawn Sound",
                 "Plays a sound when a slayer boss spawns.",
                 ConfigCategory.SOUND_MISC,
@@ -3341,6 +3380,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_notification_volume", "Volume", "boss spawn",
                 () -> AlpakaConfig.instance.customSoundNotificationVolume,
                 v -> AlpakaConfig.instance.customSoundNotificationVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_notification_test", "boss spawn",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BOSS_SPAWN_SOUND, AlpakaConfig.instance.customSoundNotificationVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_player_hurt", "Player Hurt Sound",
                 "Plays a custom sound when you take damage.",
@@ -3353,6 +3395,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundPlayerHurtVolume,
                 v -> AlpakaConfig.instance.customSoundPlayerHurtVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_player_hurt_test", "player hurt",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.DAMAGE_SOUND, AlpakaConfig.instance.customSoundPlayerHurtVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_blaze_death", "Blaze Death Sound",
                 "Plays a custom sound when a blaze you fought dies. Other kills are ignored.",
                 ConfigCategory.SOUND_MISC,
@@ -3363,6 +3408,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_blaze_death_volume", "Volume", "blaze death",
                 () -> AlpakaConfig.instance.customSoundBlazeDeathVolume,
                 v -> AlpakaConfig.instance.customSoundBlazeDeathVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_blaze_death_test", "blaze death",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BLAZE_DEATH_SOUND, AlpakaConfig.instance.customSoundBlazeDeathVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_zombie_remedy", "Zombie Remedy Sound",
                 "Plays a custom sound for the zombie villager cure effect.",
@@ -3375,6 +3423,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundZombieRemedyVolume,
                 v -> AlpakaConfig.instance.customSoundZombieRemedyVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_zombie_remedy_test", "zombie remedy",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.ZOMBIE_REMEDY_SOUND, AlpakaConfig.instance.customSoundZombieRemedyVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_successful_hit", "Successful Hit Sound",
                 "Plays a custom sound on a critical or successful hit.",
                 ConfigCategory.SOUND_MISC,
@@ -3385,6 +3436,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_successful_hit_volume", "Volume", "successful hit",
                 () -> AlpakaConfig.instance.customSoundSuccessfulHitVolume,
                 v -> AlpakaConfig.instance.customSoundSuccessfulHitVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_successful_hit_test", "successful hit",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.SUCCESSFUL_HIT_SOUND, AlpakaConfig.instance.customSoundSuccessfulHitVolume)));
 
         OPTIONS.add(new ConfigOption("Low Health Warning", ConfigCategory.SOUND_MISC));
 
@@ -3398,6 +3452,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_low_hp_heartbeat_volume", "Volume", "heartbeat",
                 () -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume,
                 v -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_low_hp_heartbeat_test", "heartbeat",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.HEARTBEAT_SOUND, AlpakaConfig.instance.customSoundLowHpHeartbeatVolume)));
 
         OPTIONS.add(new ConfigOption("low_hp_heartbeat_threshold", "Heartbeat Threshold",
                 "The health percentage at which the heartbeat starts.",
@@ -3760,6 +3817,19 @@ public class AlpakaConfigRegistry {
                 v -> { setter.accept(v); AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 sound + " sound volume loudness audio quiet loud percent");
+    }
+
+    /**
+     * A button that plays the sound once at its set volume, so it can be heard without waiting for
+     * it in game. It plays even while the sound is switched off.
+     */
+    private static ConfigOption soundTest(String id, String sound, Runnable play) {
+        return new ConfigOption(id, "Test Sound",
+                "Plays the " + sound + " sound once at the volume set above.",
+                ConfigCategory.SOUND_MISC,
+                "Test Sound",
+                parent -> play.run(),
+                sound + " sound test preview play listen try hear sample");
     }
 
     private static void buildCategoryCache() {

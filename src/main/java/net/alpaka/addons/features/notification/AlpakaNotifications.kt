@@ -6,6 +6,7 @@ import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.NoticeHost
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatOverHud
+import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -47,6 +48,10 @@ object AlpakaNotifications {
     const val CORNER_TOP_RIGHT = 2
     const val CORNER_TOP_LEFT = 3
     const val TOP_CENTER = 4
+
+    /** Names of the sounds to pick from, in the order of CustomSoundFeature.NOTIFICATION_SOUNDS. */
+    @JvmField
+    val SOUND_NAMES = arrayOf("Falling", "Warm", "Chord", "Muted", "Wood", "Drop")
 
     /** Names for the config slider, indexed by the position constants. */
     @JvmField
@@ -158,6 +163,9 @@ object AlpakaNotifications {
     }
 
     private val active = ArrayList<Notice>()
+    private var lastChimeMs = 0L
+    /** Notices closer together than this share one chime. */
+    private const val CHIME_GAP_MS = 400L
     private var nextId = 1L
     private var lastFrameMs = 0L
 
@@ -166,13 +174,14 @@ object AlpakaNotifications {
      * game runs on; drawing happens on its own. Returns the notice's id.
      *
      * [accent] of zero means the menu's own accent color, which is what a caller with no reason to
-     * pick something else should pass. [holdMs] of zero means the configured duration.
+     * pick something else should pass. [holdMs] of zero means the configured duration. [sound]
+     * false keeps the chime quiet, for a notice whose moment already has a sound of its own.
      */
     @JvmStatic
     @JvmOverloads
-    fun send(title: String, body: String = "", accent: Int = 0, holdMs: Long = 0L): Long {
+    fun send(title: String, body: String = "", accent: Int = 0, holdMs: Long = 0L, sound: Boolean = true): Long {
         val lines = if (body.isEmpty()) emptyList() else wrap(Component.literal(body))
-        return enqueue(title, lines, accent, holdMs)
+        return enqueue(title, lines, accent, holdMs, sound = sound)
     }
 
     /**
@@ -184,7 +193,7 @@ object AlpakaNotifications {
     @JvmStatic
     @JvmOverloads
     fun sendLines(title: String, lines: List<Component>, accent: Int = 0, holdMs: Long = 0L, maxLines: Int = MAX_BODY_LINES): Long =
-        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines)
+        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines, true)
 
     /** Whether the notice is on screen and not yet on its way out. */
     @JvmStatic
@@ -211,10 +220,17 @@ object AlpakaNotifications {
         return font.split(HudPanel.text(text, AlpakaConfig.instance.smoothOn(AlpakaConfig.instance.notificationSmoothFont)), WIDTH - PAD * 2)
     }
 
-    private fun enqueue(title: String, lines: List<FormattedCharSequence>, accent: Int, holdMs: Long, maxLines: Int = MAX_BODY_LINES): Long {
+    private fun enqueue(title: String, lines: List<FormattedCharSequence>, accent: Int, holdMs: Long,
+                        maxLines: Int = MAX_BODY_LINES, sound: Boolean = true): Long {
         val hold = if (holdMs > 0L) holdMs else configuredHoldMs()
         synchronized(active) {
             val now = System.currentTimeMillis()
+            // One chime for a burst: notices queued together (a party invite with its chat
+            // mention) would otherwise ring over each other.
+            if (sound && now - lastChimeMs >= CHIME_GAP_MS) {
+                lastChimeMs = now
+                CustomSoundFeature.playNotificationSound()
+            }
             active.removeAll { now >= it.retireAtMs }
 
             val id = nextId++

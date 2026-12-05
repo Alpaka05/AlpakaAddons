@@ -362,11 +362,6 @@ public class AlpakaConfig {
      * vanilla pixel font; the default is Poppins.
      */
     public int menuFont = 2;
-    /**
-     * The config menu opens on the section and feature it was closed on, scrolled the same way,
-     * instead of on the first page.
-     */
-    public boolean configKeepPosition = false;
     /** Set once a config still on the old default font (Inter) has been moved to the new default. */
     public boolean menuFontNunitoApplied = false;
     /**

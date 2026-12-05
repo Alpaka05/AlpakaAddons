@@ -200,6 +200,7 @@ public final class DevScreenshotTour {
             screen("config-name-tag", () -> AlpakaConfigScreen.openOn("Cosmetics", "Custom Name Tag")),
             screen("config-aura", () -> AlpakaConfigScreen.openOn("Cosmetics", "Aura")),
             screen("config-search", () -> new AlpakaConfigScreen(null, "blaze")),
+            screen("config-search-more", () -> new AlpakaConfigScreen(null, "blaze").withMoreOptionsOpen()),
             screen("config-inventory-hud", () -> AlpakaConfigScreen.openOn("Interface", "Inventory HUD")),
             screen("config-hud-style", () -> AlpakaConfigScreen.openOn("Design", "HUD Style")),
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),

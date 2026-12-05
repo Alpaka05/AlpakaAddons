@@ -281,6 +281,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         return this;
     }
 
+    /** For the screenshot tour: a search with More Options unfolded. */
+    AlpakaConfigScreen withMoreOptionsOpen() {
+        moreOptionsOpen = true;
+        return this;
+    }
+
     /** For the screenshot tour: opens the list of the selected feature's choice setting. */
     AlpakaConfigScreen withChoiceOpen() {
         if (selectedFeature != null) {
@@ -339,26 +345,70 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * list.
      */
     private String listedFor = null;
+    /** Whether {@link #listedCache} was built with More Options open. */
+    private boolean listedOpen = false;
     private List<ConfigTree.Feature> listedCache = null;
+    /**
+     * Where in the listed features the More Options header goes: after the name matches, whether
+     * the features found by their description or settings are listed under it or folded away. -1
+     * when the search found none of those.
+     */
+    private int listedSplit = -1;
+    /** How many features the search found only by their description or settings. */
+    private int listedMoreCount = 0;
+    /** Whether More Options shows its features; folded each time the menu opens. */
+    private boolean moreOptionsOpen = false;
 
-    /** The features the middle column lists: the section's, or every match while searching. */
+    /**
+     * The features the middle column lists: the section's, or while searching the features whose
+     * name matches, then those found by their description or settings if More Options is open.
+     */
     private List<ConfigTree.Feature> listedFeatures() {
         if (!searching()) return selectedSection == null ? List.of() : selectedSection.features;
         String raw = search.getText();
-        if (!raw.equals(listedFor)) {
+        if (!raw.equals(listedFor) || moreOptionsOpen != listedOpen) {
             String q = query();
-            List<ConfigTree.Feature> found = new ArrayList<>();
+            // Name matches first, each group in menu order: what the player most likely means stays
+            // on top instead of mixed in with every feature that merely mentions the word.
+            List<ConfigTree.Feature> byName = new ArrayList<>();
+            List<ConfigTree.Feature> byContent = new ArrayList<>();
             for (ConfigTree.Group group : ConfigTree.groups()) {
                 for (ConfigTree.Section section : group.sections) {
                     for (ConfigTree.Feature feature : section.features) {
-                        if (feature.matches(q)) found.add(feature);
+                        if (feature.matchesName(q)) byName.add(feature);
+                        else if (feature.matches(q)) byContent.add(feature);
                     }
                 }
             }
-            listedCache = found;
+            listedSplit = byContent.isEmpty() ? -1 : byName.size();
+            listedMoreCount = byContent.size();
+            if (moreOptionsShown(byName.size())) byName.addAll(byContent);
+            listedCache = byName;
             listedFor = raw;
+            listedOpen = moreOptionsOpen;
         }
         return listedCache;
+    }
+
+    /** More Options is always open when no name matched, or the search would look empty. */
+    private boolean moreOptionsShown(int nameMatches) {
+        return moreOptionsOpen || nameMatches == 0;
+    }
+
+    private static final String MORE_OPTIONS_LABEL = "More Options";
+    private static final int MORE_OPTIONS_H = 18;
+
+    /** The room the More Options header takes in the middle column. */
+    private int splitHeight() {
+        if (!searching() || listedSplit < 0) return 0;
+        return MORE_OPTIONS_H;
+    }
+
+    /** The top of a row in the middle column, below the label when it is past the split. */
+    private int featureRowTop(int index) {
+        int top = index * (FEATURE_ROW_H + FEATURE_ROW_GAP);
+        if (searching() && listedSplit >= 0 && index >= listedSplit) top += splitHeight();
+        return top;
     }
 
     private void selectFirstResult() {
@@ -770,12 +820,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int clipH = h - 8;
         int rowX = x + 4;
         int rowW = w - 8;
-        featureScroll.max = Math.max(0, features.size() * (FEATURE_ROW_H + FEATURE_ROW_GAP) + 4 - clipH);
+        featureScroll.max = Math.max(0, features.size() * (FEATURE_ROW_H + FEATURE_ROW_GAP) + splitHeight() + 4 - clipH);
         if (revealSelected) {
             revealSelected = false;
             int index = features.indexOf(selectedFeature);
             if (index >= 0) {
-                int top = index * (FEATURE_ROW_H + FEATURE_ROW_GAP);
+                int top = featureRowTop(index);
                 featureScroll.target = Math.max(0, top - clipH / 2 + FEATURE_ROW_H);
                 featureScroll.current = Math.max(0, Math.min(featureScroll.max, featureScroll.target));
             }
@@ -793,7 +843,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
         }
         int rowY = clipY + 2 - featureScroll.offset();
-        for (ConfigTree.Feature feature : features) {
+        int split = searching() ? listedSplit : -1;
+        for (int index = 0; index < features.size(); index++) {
+            ConfigTree.Feature feature = features.get(index);
+            if (index == split) rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY);
             if (visible(rowY, FEATURE_ROW_H, clipY, clipH)) {
                 boolean selected = feature == selectedFeature;
                 boolean hover = inside(mouseX, mouseY, rowX, rowY, rowW, FEATURE_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
@@ -832,8 +885,52 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
             rowY += FEATURE_ROW_H + FEATURE_ROW_GAP;
         }
+        // Folded, the header comes after the last name match.
+        if (split >= 0 && split == features.size()) drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY);
         AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, featureScroll.offset() > 0, featureScroll.offset() + 1 < featureScroll.max);
         graphics.disableScissor();
+    }
+
+    /**
+     * The header over the features the search found only by their description or settings, one line
+     * like a section heading: "More Options" on the left, a thin line through the rest, then how many
+     * and a chevron that folds them. Returns where the next row starts.
+     */
+    private int drawMoreOptionsHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int w, int clipY, int clipH,
+                                      int rowX, int rowW, int rowY) {
+        // With no name match it is always open, so it is a plain heading without the chevron.
+        boolean foldable = listedSplit > 0;
+        boolean hover = foldable && inside(mouseX, mouseY, rowX, rowY, rowW, MORE_OPTIONS_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
+        int color = hover ? AlpakaStyle.TEXT_SOFT : AlpakaStyle.TEXT_MUTED;
+        int textY = rowY + (MORE_OPTIONS_H - 8) / 2;
+        int right = rowX + rowW - 4;
+        if (foldable) {
+            AlpakaStyle.chevron(graphics, right - 4, rowY + MORE_OPTIONS_H / 2, moreOptionsOpen, color);
+            right -= 12;
+        }
+        String count = String.valueOf(listedMoreCount);
+        int countX = right - GuiFont.width(this.font, count);
+        graphics.text(this.font, GuiFont.text(count), countX, textY, color, false);
+        int labelX = rowX + 4;
+        String label = ellipsize(MORE_OPTIONS_LABEL, countX - 6 - labelX);
+        graphics.text(this.font, GuiFont.text(label), labelX, textY, color, false);
+        int lineFrom = labelX + GuiFont.width(this.font, label) + 6;
+        int lineTo = countX - 6;
+        if (lineTo > lineFrom) {
+            ModernGuiUtils.drawRect(graphics, lineFrom, rowY + MORE_OPTIONS_H / 2, lineTo - lineFrom, 1, AlpakaStyle.LINE);
+        }
+        if (foldable && visible(rowY, MORE_OPTIONS_H, clipY, clipH)) {
+            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, MORE_OPTIONS_H, (mx, my) -> {
+                moreOptionsOpen = !moreOptionsOpen;
+                // Folding away the chosen feature chooses the first one still listed.
+                if (!listedFeatures().contains(selectedFeature)) {
+                    List<ConfigTree.Feature> listed = listedFeatures();
+                    selectedFeature = listed.isEmpty() ? null : listed.get(0);
+                    detailScroll.reset();
+                }
+            }));
+        }
+        return rowY + MORE_OPTIONS_H;
     }
 
     /** The "more settings" mark: three dots stacked. */

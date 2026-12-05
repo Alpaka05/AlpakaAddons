@@ -11,6 +11,7 @@ import net.alpaka.addons.features.inventoryhud.InventoryHudVisibility;
 import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.alpaka.addons.features.sound.CustomSoundFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.alpaka.addons.utils.UpdateChecker;
@@ -84,7 +85,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Notification Customization", ConfigCategory.GENERAL));
 
         OPTIONS.add(new ConfigOption("notification_test", "Send Test Notification",
-                "Shows a sample notification with the duration and position set below.",
+                "Shows a sample notification with the duration, position and sound set below.",
                 ConfigCategory.GENERAL,
                 "Send Test Notification",
                 parent -> AlpakaNotifications.send("Test Notification",
@@ -107,6 +108,38 @@ public class AlpakaConfigRegistry {
                 0.0f, (float) (AlpakaNotifications.CORNER_NAMES.length - 1),
                 val -> AlpakaNotifications.CORNER_NAMES[Math.round(val)],
                 "notification corner position bottom top left right center centre popup toast side notices").choices(AlpakaNotifications.CORNER_NAMES));
+
+        OPTIONS.add(new ConfigOption("notification_sound", "Sound",
+                "Plays a soft chime with every notification.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.notificationSound,
+                v -> { AlpakaConfig.instance.notificationSound = v; AlpakaConfig.save(); },
+                "notification sound chime ding audio alert popup toast notice ping"));
+
+        OPTIONS.add(new ConfigOption("notification_sound_type", "Sound Type",
+                "Which sound plays with a notification. Selecting a sound plays a preview.",
+                ConfigCategory.GENERAL,
+                () -> (float) AlpakaConfig.instance.notificationSoundIndex,
+                v -> {
+                    int index = Math.round(v);
+                    if (index != AlpakaConfig.instance.notificationSoundIndex) {
+                        AlpakaConfig.instance.notificationSoundIndex = index;
+                        AlpakaConfig.save();
+                        CustomSoundFeature.previewNotificationSound();
+                    }
+                },
+                0.0f, (float) (AlpakaNotifications.SOUND_NAMES.length - 1),
+                val -> AlpakaNotifications.SOUND_NAMES[Math.clamp(Math.round(val), 0, AlpakaNotifications.SOUND_NAMES.length - 1)],
+                "notification sound type chime falling warm chord muted wood drop marimba water dull low soft choose pick")
+                .choices(AlpakaNotifications.SOUND_NAMES));
+
+        OPTIONS.add(new ConfigOption("notification_sound_volume", "Sound Volume",
+                "How loud the notification chime plays.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.notificationSoundVolume,
+                v -> { AlpakaConfig.instance.notificationSoundVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "notification sound chime volume loudness audio quiet loud percent"));
 
 
         // The menu's own typeface sits here rather than under Visuals: it changes the screen the

@@ -190,17 +190,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
                 "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
 
-        // How the config menu comes back after it was closed: on the page it was left on, or on the
-        // first page as before.
-        OPTIONS.add(new ConfigOption("Menu Memory", ConfigCategory.GENERAL));
-
-        OPTIONS.add(new ConfigOption("config_keep_position", "Reopen Where You Left Off",
-                "The config menu opens on the page and feature you closed it on, scrolled the same way, instead of the first page.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.configKeepPosition,
-                v -> { AlpakaConfig.instance.configKeepPosition = v; AlpakaConfig.save(); },
-                "keep remember position page section feature scroll last place restore reopen config menu persist"));
-
         OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
                 "Turns off every feature of the mod, after asking first.",
                 ConfigCategory.GENERAL,

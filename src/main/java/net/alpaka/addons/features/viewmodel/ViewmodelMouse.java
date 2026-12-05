@@ -23,6 +23,7 @@ public final class ViewmodelMouse {
     private static final float TURN_DEG_PER_PIXEL = 0.6f;
     private static final float SCALE_STEP = 1.06f;
     private static final float DEPTH_STEP = 0.05f;
+    private static final float DEPTH_PER_PIXEL = 0.008f;
 
     private static final float OFFSET_MIN = -1.5f;
     private static final float OFFSET_MAX = 1.5f;
@@ -78,6 +79,16 @@ public final class ViewmodelMouse {
         config.itemRotationX = Mth.wrapDegrees(angles.x * Mth.RAD_TO_DEG);
         config.itemRotationY = Mth.wrapDegrees(side * angles.y * Mth.RAD_TO_DEG);
         config.itemRotationZ = Mth.wrapDegrees(side * angles.z * Mth.RAD_TO_DEG);
+        AlpakaConfig.save();
+    }
+
+    /**
+     * Pushes the hand away or pulls it nearer by a vertical mouse movement in GUI pixels: up is
+     * away, as if the item were slid along the ground in front of the camera.
+     */
+    public static void push(double dy) {
+        AlpakaConfig config = AlpakaConfig.instance;
+        config.itemZOffset = clamp(config.itemZOffset + (float) dy * DEPTH_PER_PIXEL, OFFSET_MIN, OFFSET_MAX);
         AlpakaConfig.save();
     }
 

@@ -396,12 +396,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     private static final String MORE_OPTIONS_LABEL = "More Options";
-    private static final int MORE_OPTIONS_H = 16;
+    private static final int MORE_OPTIONS_H = 18;
 
-    /** The room the More Options header takes, with the line above it after name matches. */
+    /** The room the More Options header takes in the middle column. */
     private int splitHeight() {
         if (!searching() || listedSplit < 0) return 0;
-        return (listedSplit > 0 ? 9 : 0) + MORE_OPTIONS_H;
+        return MORE_OPTIONS_H;
     }
 
     /** The top of a row in the middle column, below the label when it is past the split. */
@@ -892,29 +892,33 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     /**
-     * The header over the features the search found only by their description or settings: a thin
-     * line after the name matches, then "More Options", how many, and a chevron that folds them.
-     * Returns where the next row starts.
+     * The header over the features the search found only by their description or settings, one line
+     * like a section heading: "More Options" on the left, a thin line through the rest, then how many
+     * and a chevron that folds them. Returns where the next row starts.
      */
     private int drawMoreOptionsHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int w, int clipY, int clipH,
                                       int rowX, int rowW, int rowY) {
+        // With no name match it is always open, so it is a plain heading without the chevron.
         boolean foldable = listedSplit > 0;
-        if (foldable) {
-            ModernGuiUtils.drawRect(graphics, rowX + 4, rowY + 2, rowW - 8, 1, AlpakaStyle.LINE);
-            rowY += 9;
-        }
         boolean hover = foldable && inside(mouseX, mouseY, rowX, rowY, rowW, MORE_OPTIONS_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
         int color = hover ? AlpakaStyle.TEXT_SOFT : AlpakaStyle.TEXT_MUTED;
         int textY = rowY + (MORE_OPTIONS_H - 8) / 2;
-        String count = String.valueOf(listedMoreCount);
         int right = rowX + rowW - 4;
         if (foldable) {
             AlpakaStyle.chevron(graphics, right - 4, rowY + MORE_OPTIONS_H / 2, moreOptionsOpen, color);
             right -= 12;
         }
-        int countW = GuiFont.width(this.font, count);
-        graphics.text(this.font, GuiFont.text(count), right - countW, textY, color, false);
-        graphics.text(this.font, GuiFont.text(ellipsize(MORE_OPTIONS_LABEL, right - countW - 6 - (rowX + 4))), rowX + 4, textY, color, false);
+        String count = String.valueOf(listedMoreCount);
+        int countX = right - GuiFont.width(this.font, count);
+        graphics.text(this.font, GuiFont.text(count), countX, textY, color, false);
+        int labelX = rowX + 4;
+        String label = ellipsize(MORE_OPTIONS_LABEL, countX - 6 - labelX);
+        graphics.text(this.font, GuiFont.text(label), labelX, textY, color, false);
+        int lineFrom = labelX + GuiFont.width(this.font, label) + 6;
+        int lineTo = countX - 6;
+        if (lineTo > lineFrom) {
+            ModernGuiUtils.drawRect(graphics, lineFrom, rowY + MORE_OPTIONS_H / 2, lineTo - lineFrom, 1, AlpakaStyle.LINE);
+        }
         if (foldable && visible(rowY, MORE_OPTIONS_H, clipY, clipH)) {
             hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, MORE_OPTIONS_H, (mx, my) -> {
                 moreOptionsOpen = !moreOptionsOpen;

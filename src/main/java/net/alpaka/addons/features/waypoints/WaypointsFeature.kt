@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
+import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.client.AlpakaKeyBinds
 import net.alpaka.addons.client.AlpakaKeyCategory
 import net.alpaka.addons.client.WaypointsScreen
@@ -18,7 +19,12 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
+import net.minecraft.ChatFormatting
+import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.HoverEvent
+import net.minecraft.resources.Identifier
+import java.util.Optional
 
 /**
  * Waypoints the player sets wherever they like, on any island: single marked blocks, and routes
@@ -133,12 +139,54 @@ object WaypointsFeature {
     @JvmStatic
     fun addAt(x: Int, y: Int, z: Int, name: String) {
         val here = currentIsland()
+        val groupsBefore = WaypointStore.groups.size
         val group = WaypointStore.groupForNew(here)
-        group.waypoints.add(Waypoint(x, y, z, WaypointFormats.clean(name)))
+        val waypoint = Waypoint(x, y, z, WaypointFormats.clean(name))
+        group.waypoints.add(waypoint)
         group.enabled = true
         WaypointStore.changed()
         val what = if (group.route) "stop §f${group.waypoints.size}§7" else "a waypoint"
-        say("Added $what to §f${group.name}§7 at §f$x $y $z§7." + offHint() + unknownIslandHint())
+        sayWithUndo("Added $what to §f${group.name}§7 at §f$x $y $z§7.", offHint() + unknownIslandHint(),
+            WaypointUndo.remember(group, waypoint, WaypointStore.groups.size > groupsBefore))
+    }
+
+    /**
+     * The [Undo] behind a line that added a waypoint. True when the click event was one, whatever
+     * came of it; called for every click on a chat line (ChatScreenMixin).
+     */
+    @JvmStatic
+    fun handleClick(event: ClickEvent.Custom): Boolean {
+        val id = event.id()
+        if (id.namespace != AlpakaAddons.MOD_ID || !id.path.startsWith(UNDO_PATH)) return false
+        when (WaypointUndo.undo(id.path.substring(UNDO_PATH.length))) {
+            WaypointUndo.Result.REMOVED -> say("Removed that waypoint again.")
+            WaypointUndo.Result.ALREADY_GONE -> say("That waypoint is already gone.")
+            WaypointUndo.Result.UNKNOWN -> say("That waypoint can no longer be taken back here; remove it in the Waypoints menu.")
+        }
+        return true
+    }
+
+    private fun undoEvent(token: String) =
+        ClickEvent.Custom(Identifier.fromNamespaceAndPath(AlpakaAddons.MOD_ID, UNDO_PATH + token), Optional.empty())
+
+    /** The click event of the last [Undo] put into chat; for the screenshot tour, which clicks it. */
+    @JvmStatic
+    var devLastUndo: ClickEvent.Custom? = null
+        private set
+
+    /** A chat line about an added waypoint, with a button behind it that takes the waypoint back. */
+    private fun sayWithUndo(message: String, hints: String, token: String) {
+        val player = Minecraft.getInstance().player ?: return
+        val event = undoEvent(token)
+        devLastUndo = event
+        val line = AlpakaPrefix.prefix().append(Component.literal("§7$message "))
+            .append(Component.literal("[Undo]").withStyle { style ->
+                style.withColor(ChatFormatting.AQUA)
+                    .withClickEvent(event)
+                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Removes this waypoint again")))
+            })
+        if (hints.isNotEmpty()) line.append(Component.literal("§7$hints"))
+        player.sendSystemMessage(line)
     }
 
     /** The route the route keys and commands act on: the target group if it is one shown here, else the first shown. */
@@ -177,9 +225,11 @@ object WaypointsFeature {
         val route = activeRoute() ?: return say("No route is shown on this island.")
         val pos = standingOn() ?: return
         val at = (number - 1).coerceIn(0, route.waypoints.size)
-        route.waypoints.add(at, Waypoint(pos.x, pos.y, pos.z))
+        val waypoint = Waypoint(pos.x, pos.y, pos.z)
+        route.waypoints.add(at, waypoint)
         WaypointStore.changed()
-        say("Inserted stop §f${at + 1}§7 into §f${route.name}§7 at §f${pos.x} ${pos.y} ${pos.z}§7.")
+        sayWithUndo("Inserted stop §f${at + 1}§7 into §f${route.name}§7 at §f${pos.x} ${pos.y} ${pos.z}§7.", "",
+            WaypointUndo.remember(route, waypoint, false))
     }
 
     /** Removes stop [number] of the active route, or without one the shown waypoint nearest to the player. */
@@ -370,4 +420,6 @@ object WaypointsFeature {
     }
 
     private const val REMOVE_RANGE = 8.0
+    /** The path of an [Undo] button's click event, before its token. */
+    private const val UNDO_PATH = "waypoint_undo/"
 }

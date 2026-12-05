@@ -177,6 +177,15 @@ public final class DevScreenshotTour {
                 waypointsStand(0, 0);
             }, () -> true, 20),
             new Stop("waypoints-01-plain", () -> waypointsLog("key, add, set"), () -> true, 10),
+            // A waypoint set by mistake and taken back with the [Undo] behind its chat line, clicked
+            // the way the chat screen passes a click on: the waypoint is gone, the others stay.
+            new Stop(null, () -> waypointsKey(InputConstants.KEY_F8), () -> true, 5),
+            new Stop("waypoints-01a-added-by-mistake", () -> waypointsLog("a second press of the key"), () -> true, 10),
+            new Stop("waypoints-01b-undone", () -> {
+                waypointsClickUndo();
+                waypointsLog("undo clicked");
+                waypointsClickUndo();
+            }, () -> true, 10),
             new Stop("waypoints-02-through-wall", () -> waypointsWall(true), () -> true, 20),
             new Stop(null, () -> { waypointsWall(false); waypointsStand(0, 10); }, () -> true, 20),
             new Stop(null, () -> { waypointsCommand("awp remove"); waypointsStand(0, 0); }, () -> true, 20),
@@ -1661,6 +1670,23 @@ public final class DevScreenshotTour {
     private static void waypointsSet(int dx, int dy, int dz, String name) {
         waypointsCommand("awp set " + (waypointsBase.getX() + dx) + " " + (waypointsBase.getY() + dy) + " "
                 + (waypointsBase.getZ() + dz) + name);
+    }
+
+    /** A click on the last [Undo] in chat, through the chat screen's own handling of a clicked line. */
+    private static void waypointsClickUndo() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.gui.screens.ChatScreen chat = new net.minecraft.client.gui.screens.ChatScreen("", false);
+        mc.gui.setScreen(chat);
+        try {
+            java.lang.reflect.Method clicked = net.minecraft.client.gui.screens.ChatScreen.class.getDeclaredMethod(
+                    "handleComponentClicked", net.minecraft.network.chat.Style.class, boolean.class);
+            clicked.setAccessible(true);
+            clicked.invoke(chat, net.minecraft.network.chat.Style.EMPTY.withClickEvent(
+                    net.alpaka.addons.features.waypoints.WaypointsFeature.getDevLastUndo()), false);
+        } catch (ReflectiveOperationException e) {
+            AlpakaAddons.LOGGER.warn("Screenshot tour: could not click [Undo]", e);
+        }
+        mc.gui.setScreen(null);
     }
 
     private static WaypointsScreen waypointsMenu() {

@@ -28,9 +28,10 @@ const float TAU = 6.28318530;
 //                    vertex color only tints it
 //   5 slayer_crest - crossed beveled greatswords and a spiked boss trophy crest in gold + accentColor
 //   6 runic_circle - rotating arcane dungeon magic circle with inscribed procedural runes and hexagram
-//   7 pet_wings    - symmetrical layered guardian wings that unfurl and breathe in rarity color
-//   8 gem_crest    - cut octagonal gemstone with animated facet sheen and beveled 8-point treasure star
-//   9 heart        - crisp glowing taming heart particle for pets
+//   7 pet_wings      - symmetrical layered guardian wings that unfurl and breathe in rarity color
+//   8 treasure_crown - golden treasure-chest sunburst rays and a floating jeweled crown above the item
+//   9 heart          - crisp glowing taming heart particle for pets
+//  10 coin           - 3D-spinning gleaming gold coin particle for valuable drops
 vec3 hue(float h) {
     vec3 k = clamp(abs(fract(h + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     return mix(vec3(1.0), k, 0.85);
@@ -74,15 +75,6 @@ float sdEquilateralTriangle(vec2 p, float r) {
     }
     p.x -= clamp(p.x, -2.0 * r, 0.0);
     return -length(p) * sign(p.y);
-}
-
-float sdOctagon(vec2 p, float r) {
-    const vec3 k = vec3(-0.92387953, 0.38268343, 0.41421356);
-    p = abs(p);
-    p -= 2.0 * min(dot(vec2(k.x, k.y), p), 0.0) * vec2(k.x, k.y);
-    p -= 2.0 * min(dot(vec2(-k.x, k.y), p), 0.0) * vec2(-k.x, k.y);
-    p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
-    return length(p) * sign(p.y);
 }
 
 // Smoothly fades any fragment to 0 before the quad edge so no rectangular clipping ever shows.
@@ -519,45 +511,9 @@ void drawPetWings(vec2 p, float open, float t, vec3 baseCol, vec3 tipCol, float 
     fragColor = outCol;
 }
 
-// One beveled cut kite/lozenge gemstone centered at `center`, oriented along radial angle `ang`.
-void compositeCutDiamond(vec2 q, vec2 center, float ang, float halfLen, float halfW,
-                         float t, float sheen, vec3 jewelCol, vec3 goldCol, vec3 prismFire,
-                         float reveal, inout vec4 outCol) {
-    vec2 local = rot2(-ang) * (q - center);
-    // Asymmetric kite/diamond proportion: slightly longer pointed outer tip than inner tail.
-    float stretch = (local.x >= 0.0) ? halfLen : halfLen * 0.78;
-    float dNorm = abs(local.x) / max(stretch, 0.001) + abs(local.y) / max(halfW, 0.001) - 1.0;
-    float d = dNorm * min(halfLen, halfW) * 0.72;
-
-    // Soft luminous jewel bloom around each cut gem.
-    float bloom = exp(-max(d, 0.0) * 20.0) * 0.45 * reveal;
-    blendOver(outCol, mix(jewelCol, goldCol, 0.45), bloom);
-
-    float mask = (1.0 - smoothstep(-0.008, 0.008, d)) * reveal;
-    if (mask > 0.001) {
-        // 4 crisp beveled crystal facets meeting at the gem's crown ridges.
-        float qx = smoothstep(-0.012, 0.012, local.x);
-        float qy = smoothstep(-0.012, 0.012, local.y);
-        vec3 fTL = mix(jewelCol, vec3(1.0), 0.72);
-        vec3 fTR = mix(jewelCol, vec3(0.95, 0.99, 1.0), 0.42);
-        vec3 fBL = mix(jewelCol * 0.62, goldCol, 0.20);
-        vec3 fBR = mix(jewelCol * 0.45, jewelCol, 0.55);
-        vec3 col = mix(mix(fBL, fBR, qx), mix(fTL, fTR, qx), qy);
-
-        // Sparkling central facet ridges + golden bezel rim.
-        float ridge = exp(-pow(local.y / max(halfW, 0.001) * 5.0, 2.0)) * 0.45
-                + exp(-pow(local.x / max(halfLen, 0.001) * 5.5, 2.0)) * 0.35;
-        float rim = exp(-pow(d * 85.0, 2.0));
-        float sparkle = 0.5 + 0.5 * sin(t * 3.4 + ang * 2.0);
-        col = mix(col, vec3(1.0), clamp(ridge * 0.65, 0.0, 1.0));
-        col = mix(col, mix(goldCol, vec3(1.0, 0.98, 0.88), 0.55), rim * 0.92);
-        col += mix(vec3(1.0), prismFire, 0.45) * (sheen * 0.70 + sparkle * 0.22);
-
-        blendOver(outCol, min(col, vec3(1.0)), mask * 0.93);
-    }
-}
-
-void drawGemCrest(vec2 p, float reveal, float t, vec3 jewelCol, vec3 goldCol, float alpha) {
+// Golden treasure-chest sunburst rays fanning behind the item + a sculpted luminous jeweled
+// royal crown floating cleanly above it (visible even over full-size items like Enchanted Books).
+void drawTreasureCrown(vec2 p, float reveal, float t, vec3 goldCol, vec3 jewelCol, float alpha) {
     // localPos is pre-scaled in UV0 to isotropic coordinates: x in -aspect..aspect, y in -1..1.
     float aspect = 1.35;
     vec2 q = vec2(p.x, -p.y);
@@ -567,125 +523,198 @@ void drawGemCrest(vec2 p, float reveal, float t, vec3 jewelCol, vec3 goldCol, fl
     float hEdge = haloEdgeFade(p, aspect);
     vec4 outCol = vec4(0.0);
 
-    float sc = max(mix(0.42, 1.0, reveal), 0.01);
-    vec2 qs = q / sc;
-    float rs = length(qs);
+    float breathe = 0.5 + 0.5 * sin(t * 2.4);
+    float sc = max(mix(0.45, 1.0, reveal), 0.01);
 
-    // Diagonal prismatic "diamond fire" sheen sweeping across the entire jewel crown every 2.0 s.
-    float sweepPos = fract(t * 0.5) * 3.2 - 1.6;
-    float sheenCoord = qs.x * 0.68 + qs.y * 0.73;
-    float sheen = exp(-pow((sheenCoord - sweepPos) * 7.5, 2.0));
-    vec3 prismFire = hue(fract(sheenCoord * 1.2 + t * 0.35));
+    // 1. Warm golden treasure-chest radiance cradling the item & sweeping wide behind it.
+    float rEllip = length(q * vec2(0.76, 1.02));
+    float warmAura = exp(-pow(rEllip * 1.85, 2.0)) * (0.58 + 0.10 * breathe) * reveal * hEdge;
+    blendOver(outCol, mix(goldCol, vec3(1.0, 0.88, 0.42), 0.35), warmAura);
+    // Subtle rarity-colored magic shimmer woven into the inner treasure glow.
+    float rareHalo = exp(-pow((rEllip - 0.38) * 3.8, 2.0)) * 0.28 * reveal * hEdge;
+    blendOver(outCol, jewelCol, rareHalo);
 
-    // 1. Rich glowing treasure aura cradling the item and illuminating the crystal frame.
-    float breathe = 0.5 + 0.5 * sin(t * 2.6);
-    float innerAura = exp(-pow(length(qs * vec2(0.86, 1.05)) * 1.75, 2.0)) * (0.58 + 0.10 * breathe) * reveal * hEdge;
-    blendOver(outCol, mix(jewelCol, goldCol, 0.28), innerAura);
-    float crownGlow = exp(-pow((rs - 0.59) * 5.2, 2.0)) * (0.42 + 0.10 * breathe) * reveal * hEdge;
-    blendOver(outCol, jewelCol, crownGlow);
+    // 2. Volumetric golden treasure-chest god-rays (soft rotating light fan spreading wide past the item).
+    float ray1 = pow(0.5 + 0.5 * cos(ang * 10.0 - t * 0.28), 3.2);
+    float ray2 = pow(0.5 + 0.5 * cos(ang * 6.0 + t * 0.19 + 0.7), 2.5);
+    float rays = (ray1 * 0.72 + ray2 * 0.42);
+    float rayReach = smoothstep(0.16, 0.42, rEllip) * (1.0 - smoothstep(0.48, 0.94, rEllip));
+    float rayBright = rays * rayReach * (0.52 + 0.10 * breathe) * reveal * hEdge;
+    blendOver(outCol, mix(goldCol, vec3(1.0, 0.97, 0.80), 0.50), rayBright);
 
-    // 2. Grand sweeping anamorphic treasure starburst (wide horizontal diamond flares + vertical/diagonal beams).
-    vec2 aq = abs(qs);
-    // Horizontal flare reaches x = +-1.24 so it shines dramatically past full-width items like Enchanted Books!
-    float hTip = 1.24;
-    float hU = clamp(aq.x / hTip, 0.0, 1.0);
-    float hW = max(0.0, (hTip - aq.x) * 0.135 * (1.0 - 0.25 * hU));
-    float dHoriz = max(aq.x - hTip, aq.y - hW);
+    // Wide horizontal sunlit flare peeking warmly past the left and right sides of the item.
+    float hFlare = exp(-abs(q.y) * 9.5) * exp(-abs(q.x) * 1.45) * (0.52 + 0.10 * breathe) * reveal * hEdge;
+    blendOver(outCol, mix(goldCol, vec3(1.0, 0.98, 0.88), 0.55), hFlare);
 
-    float vTip = 0.90;
-    float vU = clamp(aq.y / vTip, 0.0, 1.0);
-    float vW = max(0.0, (vTip - aq.y) * 0.155 * (1.0 - 0.25 * vU));
-    float dVert = max(aq.y - vTip, aq.x - vW);
+    // 3. Sculpted Luminous Royal Treasure Crown floating cleanly ABOVE the item (y in ~0.46..0.87).
+    // Positioned high enough that the entire circlet and all 3 rarity jewels clear tall items like
+    // Enchanted Books, while staying strictly inside quadEdgeFade (< 0.89).
+    float bob = sin(t * 2.4) * 0.015 * reveal;
+    float rise = (1.0 - reveal) * 0.14;
+    vec2 cp = (q - vec2(0.0, 0.50 + bob - rise)) / sc;
+    // Crown spans local y in [-0.02 .. +0.34], gracefully flaring wider from base (0.36) to tips (0.49).
+    float hNorm = clamp((cp.y + 0.02) / 0.32, 0.0, 1.0);
+    float crownHalfW = mix(0.36, 0.49, pow(hNorm, 0.85));
+    float u = cp.x / max(crownHalfW, 0.001);
+    float au = abs(u);
 
-    vec2 dq = abs(rot2(PI * 0.25) * qs);
-    vec2 diagP = (dq.x > dq.y) ? dq : dq.yx;
-    float diagTip = 0.92;
-    float diagU = clamp(diagP.x / diagTip, 0.0, 1.0);
-    float diagW = max(0.0, (diagTip - diagP.x) * 0.13 * (1.0 - 0.28 * diagU));
-    float dDiag = max(diagP.x - diagTip, diagP.y - diagW);
+    // Curved base circlet hugging the top of the item gently downward toward the sides.
+    float yBot = -0.02 - 0.032 * u * u;
 
-    float dStar = min(min(dHoriz, dVert), dDiag);
-    float starBloom = exp(-max(dStar, 0.0) * 13.0) * 0.56 * reveal * hEdge;
-    blendOver(outCol, mix(jewelCol, goldCol, 0.58), starBloom);
+    // 5 regal gracefully-curved spires with smooth scalloped concave arches between them:
+    // tall center spire (u=0), two mid spires (|u|=0.50), two outer swept spires (|u|=0.93).
+    float sCenter = 0.255 * pow(max(0.0, 1.0 - au / 0.36), 1.65);
+    float sMid = 0.198 * pow(max(0.0, 1.0 - abs(au - 0.50) / 0.31), 1.65);
+    float sOuter = 0.160 * pow(max(0.0, 1.0 - abs(au - 0.93) / 0.24), 1.55);
+    float yTop = yBot + 0.095 + max(sCenter, max(sMid, sOuter));
 
-    float starMask = (1.0 - smoothstep(-0.012, 0.012, dStar)) * reveal;
-    if (starMask > 0.001) {
-        bool isH = dHoriz <= dVert && dHoriz <= dDiag;
-        bool isV = !isH && dVert <= dDiag;
-        float ridgeDist = isH ? aq.y : (isV ? aq.x : diagP.y);
-        float alongU = isH ? hU : (isV ? vU : diagU);
-        float tipFade = 1.0 - smoothstep(0.55, 0.98, alongU);
-        float ridge = exp(-pow(ridgeDist * 28.0, 2.0));
-        vec3 baseStar = (isH || isV) ? mix(goldCol, vec3(1.0, 0.99, 0.92), 0.42) : mix(jewelCol, goldCol, 0.58);
-        vec3 starCol = mix(baseStar, vec3(1.0), ridge * 0.78);
-        starCol += mix(vec3(1.0), prismFire, 0.40) * sheen * 0.72;
-        blendOver(outCol, min(starCol, vec3(1.0)), starMask * (0.48 + 0.48 * tipFade));
+    // Signed distance to the sculpted crown body.
+    float dSide = (au - 1.0) * crownHalfW;
+    float dVert = max(yBot - cp.y, cp.y - yTop);
+    float dCrown = max(dSide, dVert);
+
+    // 5 luminous golden crown orbs perched atop the 5 spire tips.
+    vec2 tipC = vec2(0.0,   -0.02 + 0.095 + 0.255 + 0.019);
+    vec2 tipM = vec2(0.50 * mix(0.36, 0.49, pow(0.84, 0.85)), -0.02 - 0.032 * 0.25 + 0.095 + 0.198 + 0.016);
+    vec2 tipO = vec2(0.93 * mix(0.36, 0.49, pow(0.68, 0.85)), -0.02 - 0.032 * 0.86 + 0.095 + 0.160 + 0.014);
+    float dOrbC = length(cp - tipC) - 0.029;
+    float dOrbM = length(vec2(abs(cp.x), cp.y) - tipM) - 0.024;
+    float dOrbO = length(vec2(abs(cp.x), cp.y) - tipO) - 0.021;
+    float dOrbs = min(dOrbC, min(dOrbM, dOrbO));
+
+    float dWholeCrown = min(dCrown, dOrbs);
+
+    // Radiant golden bloom around the crown + subtle warm bronze depth rim so it reads crisply on bright sky.
+    float crownBloom = exp(-max(dWholeCrown, 0.0) * 14.0) * (0.55 + 0.12 * breathe) * reveal * hEdge;
+    blendOver(outCol, mix(goldCol, vec3(1.0, 0.90, 0.50), 0.35), crownBloom);
+    float crownRim = (1.0 - smoothstep(-0.004, 0.019, dWholeCrown)) * 0.36 * reveal;
+    blendOver(outCol, vec3(0.30, 0.15, 0.02), crownRim);
+
+    // Sweeping metallic glint gliding across the gold crown every 2.2 s.
+    float sweepX = fract(t * 0.45) * 2.2 - 1.1;
+    float crownGlint = exp(-pow((cp.x * 1.15 - cp.y * 0.65 - sweepX) * 6.5, 2.0));
+
+    // Fill the sculpted golden crown body with rich 3D cylindrical gold shading + filigree bands.
+    float crownMask = (1.0 - smoothstep(-0.009, 0.009, dCrown)) * reveal;
+    if (crownMask > 0.001) {
+        // Cylindrical highlight: brightest slightly left-of-center, rich burnished amber toward edges.
+        float cyl = 0.55 + 0.45 * cos((u + 0.18) * 2.1);
+        float bandH = cp.y - yBot;
+        vec3 deepGold = vec3(0.76, 0.44, 0.07);
+        vec3 midGold = goldCol;
+        vec3 brightGold = vec3(1.0, 0.97, 0.76);
+        vec3 col = mix(deepGold, midGold, clamp(cyl * 0.85 + 0.15, 0.0, 1.0));
+        col = mix(col, brightGold, pow(clamp(cyl, 0.0, 1.0), 2.5) * 0.55);
+
+        // Embossed lower circlet trim + raised upper band molding line.
+        float botTrim = 1.0 - smoothstep(0.010, 0.024, abs(bandH - 0.014));
+        float midTrim = 1.0 - smoothstep(0.007, 0.020, abs(bandH - 0.094));
+        float topRim = smoothstep(0.024, 0.0, abs(cp.y - yTop));
+        col = mix(col, brightGold, clamp(botTrim * 0.55 + midTrim * 0.65 + topRim * 0.75, 0.0, 1.0));
+
+        // Subtle vertical sculpted flute highlight running up each spire ridge.
+        float ridgeC = exp(-pow(u * 14.0, 2.0));
+        float ridgeM = exp(-pow((au - 0.50) * 14.0, 2.0));
+        float ridgeO = exp(-pow((au - 0.93) * 14.0, 2.0));
+        float spireRidge = max(ridgeC, max(ridgeM, ridgeO)) * smoothstep(0.08, 0.21, bandH);
+        col = mix(col, brightGold, spireRidge * 0.48);
+
+        // Specular glint sweep across the gold.
+        col += vec3(1.0, 0.99, 0.90) * crownGlint * 0.65;
+        blendOver(outCol, min(col, vec3(1.0)), crownMask * 0.95);
     }
 
-    // 3. Slowly rotating Open Faceted Octagonal Crystal Crown Ring (r = 0.51..0.65 — completely frames outside the item!).
-    float crownRot = t * 0.14;
-    vec2 qr = rot2(crownRot) * qs;
-    float angR = atan(qr.y, qr.x);
-    float dOctOut = sdOctagon(qr, 0.65);
-    float dOctIn = sdOctagon(qr, 0.51);
-    float dBand = max(dOctOut, -dOctIn);
-
-    // Subtle luminous bezel bloom + whisper of deep jewel contrast so the gold-rimmed crystal pops in daylight too.
-    blendOver(outCol, mix(jewelCol, goldCol, 0.35), exp(-max(dBand, 0.0) * 18.0) * 0.52 * reveal * hEdge);
-    blendOver(outCol, jewelCol * 0.26, (1.0 - smoothstep(-0.004, 0.022, dBand)) * 0.28 * reveal);
-
-    float bandMask = (1.0 - smoothstep(-0.009, 0.009, dBand)) * reveal;
-    if (bandMask > 0.001) {
-        // 8 octagonal sides split into beveled outer & inner facets catching orbiting light + diamond fire.
-        float sectorIdx = floor((angR + PI + PI / 8.0) / (PI * 0.25));
-        float sectorAngle = sectorIdx * (PI * 0.25);
-        vec2 facetNorm = vec2(cos(sectorAngle), sin(sectorAngle));
-        vec2 lightDir = vec2(cos(t * 1.1 + 0.5), sin(t * 1.1 + 0.5));
-        float facetLight = 0.5 + 0.5 * dot(facetNorm, lightDir);
-        float facetFire = pow(max(0.0, dot(facetNorm, vec2(cos(-t * 1.65 + 0.3), sin(-t * 1.65 + 0.3)))), 3.5);
-        // Subtle angular sheen gradient inside each facet so bright facets never clip to flat solid white.
-        float intraFacet = 0.5 + 0.5 * sin((angR - sectorAngle) * 14.0);
-
-        float octMid = sdOctagon(qr, 0.58);
-        float bevelSide = smoothstep(-0.012, 0.012, octMid);
-        vec3 deepGem = jewelCol * 0.42;
-        vec3 brightGem = mix(jewelCol, vec3(0.92, 0.97, 1.0), 0.36);
-        vec3 gemCol = mix(deepGem, brightGem, clamp(0.18 + 0.48 * facetLight + 0.22 * bevelSide + 0.12 * intraFacet, 0.0, 1.0));
-        gemCol += mix(vec3(0.95, 0.98, 1.0), prismFire, 0.55) * facetFire * (0.28 + 0.18 * intraFacet);
-
-        // Crisp glowing crystal facet creases + warm radiant golden filigree inner/outer rims.
-        float sectorDist = abs(mod(angR + PI + PI / 8.0, PI * 0.25) - PI / 8.0) * rs;
-        float crease = exp(-pow(abs(octMid) * 105.0, 2.0)) * 0.72
-                + exp(-pow(sectorDist * 105.0, 2.0)) * 0.85;
-        float rimGlow = exp(-pow(abs(dOctOut) * 66.0, 2.0)) + exp(-pow(abs(dOctIn) * 66.0, 2.0)) * 0.92;
-        vec3 warmGold = mix(goldCol, vec3(1.0, 0.96, 0.78), 0.35);
-        gemCol = mix(gemCol, mix(warmGold, vec3(1.0), 0.45), clamp(crease * 0.72, 0.0, 1.0));
-        gemCol = mix(gemCol, warmGold, clamp(rimGlow, 0.0, 1.0) * 0.95);
-        gemCol += mix(vec3(1.0), prismFire, 0.40) * sheen * 0.42;
-
-        float crystalAlpha = clamp(0.84 + 0.10 * facetLight + 0.16 * rimGlow, 0.0, 0.96);
-        blendOver(outCol, min(gemCol, vec3(1.0)), bandMask * crystalAlpha);
+    // Fill the 5 glowing golden tip orbs with bright specular dots.
+    float orbMask = (1.0 - smoothstep(-0.008, 0.008, dOrbs)) * reveal;
+    if (orbMask > 0.001) {
+        vec3 orbCol = mix(goldCol, vec3(1.0, 0.99, 0.90), 0.72) + vec3(1.0) * crownGlint * 0.4;
+        blendOver(outCol, min(orbCol, vec3(1.0)), orbMask * 0.96);
     }
 
-    // 4. Delicate fine golden filigree accent ring connecting the floating jewels (r = 0.75).
-    float dFiligree = abs(rs - 0.75);
-    float filLine = exp(-pow(dFiligree * 130.0, 2.0)) * (0.52 + 0.28 * cos(ang * 8.0 - t * 1.4)) * reveal;
-    blendOver(outCol, mix(goldCol, vec3(1.0, 0.96, 0.80), 0.35), filLine * 0.82);
+    // Embedded Glowing Rarity Jewels set into the crown's front circlet!
+    // Center faceted diamond jewel (colored in the drop's rarity color) with burnished gold bezel.
+    vec2 jCenter = cp - vec2(0.0, 0.028);
+    float dJewelC = (abs(jCenter.x) / 0.052 + abs(jCenter.y) / 0.058 - 1.0) * 0.039;
+    blendOver(outCol, vec3(0.45, 0.24, 0.04), (1.0 - smoothstep(-0.002, 0.012, dJewelC)) * 0.55 * reveal);
+    blendOver(outCol, jewelCol, exp(-max(dJewelC, 0.0) * 28.0) * 0.68 * reveal);
+    float jMaskC = (1.0 - smoothstep(-0.006, 0.006, dJewelC)) * reveal;
+    if (jMaskC > 0.001) {
+        float fac = smoothstep(-0.01, 0.01, jCenter.y - jCenter.x * 0.4);
+        vec3 jCol = mix(jewelCol * 0.55, mix(jewelCol, vec3(1.0), 0.65), 0.35 + 0.65 * fac);
+        float spec = 1.0 - smoothstep(0.007, 0.022, length(jCenter - vec2(-0.014, 0.016)));
+        jCol = mix(jCol, vec3(1.0), spec * 0.85) + vec3(1.0) * crownGlint * 0.45;
+        blendOver(outCol, min(jCol, vec3(1.0)), jMaskC * 0.98);
+    }
 
-    // 5. 8 Cut Floating Faceted Diamonds framing the outside of the crown (4 large cardinal + 4 diagonal).
-    // Left & right cardinal gems sit slightly wider (x = +-0.86) in harmony with the horizontal diamond flare.
-    float gemPulse = 1.0 + 0.04 * sin(t * 2.8);
-    compositeCutDiamond(qs, vec2( 0.86 * gemPulse,  0.0), 0.0,        0.185, 0.105, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2(-0.86 * gemPulse,  0.0), PI,         0.185, 0.105, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2( 0.0,  0.76 * gemPulse), PI * 0.5,   0.145, 0.092, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2( 0.0, -0.76 * gemPulse), -PI * 0.5,  0.145, 0.092, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
+    // Two flanking oval rarity jewels on left and right of the circlet.
+    vec2 jSide = vec2(abs(cp.x) - 0.195, cp.y - 0.018);
+    float dJewelS = length(jSide * vec2(1.0, 1.18)) - 0.033;
+    blendOver(outCol, vec3(0.45, 0.24, 0.04), (1.0 - smoothstep(-0.002, 0.010, dJewelS)) * 0.50 * reveal);
+    blendOver(outCol, jewelCol, exp(-max(dJewelS, 0.0) * 32.0) * 0.58 * reveal);
+    float jMaskS = (1.0 - smoothstep(-0.006, 0.006, dJewelS)) * reveal;
+    if (jMaskS > 0.001) {
+        vec3 jCol = mix(jewelCol * 0.60, mix(jewelCol, vec3(1.0), 0.60), smoothstep(-0.022, 0.022, jSide.y));
+        float spec = 1.0 - smoothstep(0.005, 0.015, length(jSide - vec2(-0.009, 0.011)));
+        jCol = mix(jCol, vec3(1.0), spec * 0.85) + vec3(1.0) * crownGlint * 0.40;
+        blendOver(outCol, min(jCol, vec3(1.0)), jMaskS * 0.96);
+    }
 
-    float diagR = 0.77 * gemPulse;
-    float dOff = diagR * 0.70710678;
-    compositeCutDiamond(qs, vec2( dOff,  dOff),  PI * 0.25, 0.115, 0.072, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2(-dOff,  dOff),  PI * 0.75, 0.115, 0.072, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2(-dOff, -dOff), -PI * 0.75, 0.115, 0.072, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
-    compositeCutDiamond(qs, vec2( dOff, -dOff), -PI * 0.25, 0.115, 0.072, t, sheen, jewelCol, goldCol, prismFire, reveal, outCol);
+    outCol.a *= alpha * edge;
+    if (outCol.a <= 0.003) {
+        discard;
+    }
+    fragColor = outCol;
+}
+
+// 3D-spinning gleaming SkyBlock Gold Coin particle (param 0..1000 -> spin angle 0..TAU).
+void drawCoin(vec2 p, float spin01, vec3 goldCol, float alpha) {
+    float spin = spin01 * TAU;
+    float c = cos(spin);
+    float w = max(0.15, abs(c));
+    float sgn = (c >= 0.0) ? 1.0 : -1.0;
+    float edge = quadEdgeFade(p, 1.0);
+    vec4 outCol = vec4(0.0);
+
+    // Subtle 3D coin rim thickness offset when viewed at an angle.
+    float rimShift = 0.13 * (1.0 - w) * sgn;
+    vec2 pFront = vec2(p.x / w, p.y);
+    vec2 pSide = vec2((p.x - rimShift) / w, p.y);
+    float dFront = length(pFront) - 0.72;
+    float dSide = length(pSide) - 0.72;
+
+    // Warm golden glow halo + subtle warm bronze outer rim so coins stay crisp on bright sky.
+    float glow = exp(-max(min(dFront, dSide), 0.0) * 5.0) * 0.48 * edge;
+    blendOver(outCol, mix(goldCol, vec3(1.0, 0.90, 0.45), 0.35), glow);
+    float coinBorder = (1.0 - smoothstep(-0.02, 0.09, min(dFront, dSide))) * 0.42;
+    blendOver(outCol, vec3(0.42, 0.22, 0.03), coinBorder);
+
+    // 3D coin edge thickness in rich burnished gold.
+    float sideMask = 1.0 - smoothstep(-0.06, 0.06, dSide);
+    if (sideMask > 0.001) {
+        vec3 sideCol = mix(vec3(0.58, 0.30, 0.03), goldCol * 0.85, 0.5 + 0.5 * (-p.y));
+        blendOver(outCol, sideCol, sideMask * 0.94);
+    }
+
+    // Gleaming front face of the coin.
+    float frontMask = 1.0 - smoothstep(-0.06, 0.06, dFront);
+    if (frontMask > 0.001) {
+        float rf = length(pFront);
+        // Specular flash strongest as the coin turns toward the camera.
+        float flash = pow(abs(c), 2.5);
+        float grad = 0.5 + 0.5 * (-pFront.y * 0.7 - pFront.x * 0.5);
+        vec3 face = mix(vec3(0.84, 0.50, 0.06), vec3(1.0, 0.94, 0.58), clamp(grad * 0.75 + flash * 0.30, 0.0, 1.0));
+
+        // Embossed inner mint ring + tiny bright 4-point diamond stamp in the center.
+        float innerRim = 1.0 - smoothstep(0.03, 0.09, abs(rf - 0.52));
+        float stamp = 1.0 - smoothstep(0.0, 0.07, (abs(pFront.x) + abs(pFront.y)) - 0.24);
+        face = mix(face, vec3(1.0, 0.98, 0.82), clamp(innerRim * 0.55 + stamp * 0.50, 0.0, 1.0));
+
+        // Diagonal glint highlight across the spinning face.
+        float glint = exp(-pow((pFront.x + pFront.y - (c * 0.6)) * 4.5, 2.0)) * (0.45 + 0.55 * flash);
+        face += vec3(1.0, 0.99, 0.92) * glint * 0.75;
+
+        blendOver(outCol, min(face, vec3(1.0)), frontMask * 0.96);
+    }
 
     outCol.a *= alpha * edge;
     if (outCol.a <= 0.003) {
@@ -738,10 +767,13 @@ void main() {
         drawPetWings(p, param, t, base.rgb, accentColor, base.a);
         return;
     } else if (shape.x == 8) {
-        drawGemCrest(p, param, t, base.rgb, accentColor, base.a);
+        drawTreasureCrown(p, param, t, base.rgb, accentColor, base.a);
         return;
     } else if (shape.x == 9) {
         drawHeart(p, base.rgb, base.a);
+        return;
+    } else if (shape.x == 10) {
+        drawCoin(p, param, base.rgb, base.a);
         return;
     }
 

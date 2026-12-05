@@ -38,10 +38,12 @@ public record GlowRenderState(
     public static final int RUNIC_CIRCLE = 6;
     /** Symmetrical layered guardian wings that unfurl and gently flap behind a pet drop. */
     public static final int PET_WINGS = 7;
-    /** Cut octagonal gemstone medallion with animated facet sheen and 8-point treasure star. */
-    public static final int GEM_CREST = 8;
+    /** Golden treasure-chest sunburst rays and a floating jeweled crown above a valuable drop. */
+    public static final int TREASURE_CROWN = 8;
     /** Crisp glowing taming heart particle for pet drops. */
     public static final int HEART = 9;
+    /** 3D-spinning gleaming gold coin particle for valuable drops ({@code param} 0..1000 is spin phase). */
+    public static final int COIN = 10;
 
     /** A glow, ring or sparkle: a square around (cx, cy), reaching out by radius. */
     public static GlowRenderState disc(Matrix3x2fc pose, float cx, float cy, float radius, int shape, int param, int color) {

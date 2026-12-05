@@ -1465,8 +1465,14 @@ public final class DevScreenshotTour {
             java.lang.reflect.Field ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
             xpos.setAccessible(true);
             ypos.setAccessible(true);
-            xpos.setDouble(mc.mouseHandler, mc.getWindow().getScreenWidth() * x);
-            ypos.setDouble(mc.mouseHandler, mc.getWindow().getScreenHeight() * y);
+            double px = mc.getWindow().getScreenWidth() * x;
+            double py = mc.getWindow().getScreenHeight() * y;
+            xpos.setDouble(mc.mouseHandler, px);
+            ypos.setDouble(mc.mouseHandler, py);
+            // The pointer itself goes there too: 26.3 reads the real one again when a screen is set
+            // and with every move the window reports (setting a screen from the world moves it to
+            // the middle), which put the fields back before the picture was taken.
+            org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) px, (float) py);
         } catch (ReflectiveOperationException e) {
             AlpakaAddons.LOGGER.warn("Screenshot tour: could not place the mouse", e);
         }

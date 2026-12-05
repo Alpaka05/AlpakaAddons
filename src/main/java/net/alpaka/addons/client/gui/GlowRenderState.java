@@ -19,7 +19,7 @@ public record GlowRenderState(
         Matrix3x2fc pose,
         float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
         float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3,
-        int shape, int param, int color,
+        int shape, int param, int extraX, int extraY, int color, int accentRgb,
         ScreenRectangle bounds
 ) implements GuiElementRenderState {
 
@@ -32,12 +32,41 @@ public record GlowRenderState(
      * parameter in thousandths (0 left, 1000 right); the color only tints it.
      */
     public static final int RAINBOW = 4;
+    /** Crossed slayer greatswords and a spiked boss trophy crest; {@code accentRgb} is the slayer's color. */
+    public static final int SLAYER_CREST = 5;
+    /** Rotating Catacombs runic magic circle with procedural runes and hexagram seal. */
+    public static final int RUNIC_CIRCLE = 6;
+    /** Symmetrical layered guardian wings that unfurl and gently flap behind a pet drop. */
+    public static final int PET_WINGS = 7;
+    /** Sweeping luminous gold and rarity-colored aurora light ribbons framing a valuable drop. */
+    public static final int LIGHT_RIBBONS = 8;
+    /** Crisp glowing taming heart particle for pet drops. */
+    public static final int HEART = 9;
 
     /** A glow, ring or sparkle: a square around (cx, cy), reaching out by radius. */
     public static GlowRenderState disc(Matrix3x2fc pose, float cx, float cy, float radius, int shape, int param, int color) {
+        return disc(pose, cx, cy, radius, shape, param, 0, 0, color, 0xFFFFFF);
+    }
+
+    /** A square sculpted figure around (cx, cy) with animation parameters and a secondary accent color. */
+    public static GlowRenderState disc(Matrix3x2fc pose, float cx, float cy, float radius,
+                                       int shape, int param, int extraX, int extraY, int color, int accentRgb) {
         float l = cx - radius, r = cx + radius, t = cy - radius, b = cy + radius;
         return new GlowRenderState(pose, l, t, l, b, r, b, r, t,
-                -1, -1, -1, 1, 1, 1, 1, -1, shape, param, color, boundsOf(pose, l, t, r, b));
+                -1, -1, -1, 1, 1, 1, 1, -1, shape, param, extraX, extraY, color, accentRgb, boundsOf(pose, l, t, r, b));
+    }
+
+    /**
+     * A rectangular sculpted figure around (cx, cy), reaching {@code halfW} horizontally and {@code halfH}
+     * vertically, with isotropic UV coordinates ({@code u} scaled by {@code halfW / halfH}, {@code v} in -1..1).
+     */
+    public static GlowRenderState box(Matrix3x2fc pose, float cx, float cy, float halfW, float halfH,
+                                      int shape, int param, int extraX, int extraY, int color, int accentRgb) {
+        float l = cx - halfW, r = cx + halfW, t = cy - halfH, b = cy + halfH;
+        float aspect = halfH > 0.0001f ? halfW / halfH : 1f;
+        return new GlowRenderState(pose, l, t, l, b, r, b, r, t,
+                -aspect, -1, -aspect, 1, aspect, 1, aspect, -1,
+                shape, param, extraX, extraY, color, accentRgb, boundsOf(pose, l, t, r, b));
     }
 
     /**
@@ -59,7 +88,7 @@ public record GlowRenderState(
         float t = Math.min(Math.min(y0, y1), Math.min(y2, y3));
         float b = Math.max(Math.max(y0, y1), Math.max(y2, y3));
         return new GlowRenderState(pose, x0, y0, x1, y1, x2, y2, x3, y3,
-                -1, -1, -1, 1, 1, 1, 1, -1, shape, param, color, boundsOf(pose, l, t, r, b));
+                -1, -1, -1, 1, 1, 1, 1, -1, shape, param, 0, 0, color, 0xFFFFFF, boundsOf(pose, l, t, r, b));
     }
 
     /**
@@ -81,7 +110,7 @@ public record GlowRenderState(
         float t = Math.min(Math.min(y0, y1), Math.min(y2, y3));
         float b = Math.max(Math.max(y0, y1), Math.max(y2, y3));
         return new GlowRenderState(pose, x0, y0, x1, y1, x2, y2, x3, y3,
-                0, 1, 0, -1, 1, -1, 1, 1, RAY, 0, color, boundsOf(pose, l, t, r, b));
+                0, 1, 0, -1, 1, -1, 1, 1, RAY, 0, 0, 0, color, 0xFFFFFF, boundsOf(pose, l, t, r, b));
     }
 
     private static ScreenRectangle boundsOf(Matrix3x2fc pose, float l, float t, float r, float b) {
@@ -98,12 +127,15 @@ public record GlowRenderState(
     }
 
     private void vertex(VertexConsumer consumer, float x, float y, float u, float v) {
+        float ar = ((accentRgb >> 16) & 0xFF) / 255.0f;
+        float ag = ((accentRgb >> 8) & 0xFF) / 255.0f;
+        float ab = (accentRgb & 0xFF) / 255.0f;
         consumer.addVertexWith2DPose(pose, x, y)
                 .setColor(color)
                 .setUv(u, v)
-                .setUv1(0, 0)
+                .setUv1(extraX, extraY)
                 .setUv2(shape, param)
-                .setNormal(0.0f, 0.0f, 1.0f);
+                .setNormal(ar, ag, ab);
     }
 
     @Override

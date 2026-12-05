@@ -1752,6 +1752,22 @@ public class AlpakaConfigRegistry {
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "inspect animation speed fast slow duration pace multiplier"));
 
+        OPTIONS.add(new ConfigOption("Sword Blocking", ConfigCategory.VIEWMODEL));
+
+        OPTIONS.add(new ConfigOption("item_sword_block", "Sword Blocking",
+                "Holds a sword in the old 1.8 blocking pose while you hold the use key. Only on your screen: nothing is sent for it.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockEnabled,
+                v -> { AlpakaConfig.instance.swordBlockEnabled = v; AlpakaConfig.save(); },
+                "sword block blocking blockhit block hit 1.7 1.8 1.8.9 old animations right click pvp legacy"));
+
+        OPTIONS.add(new ConfigOption("item_sword_block_hit", "1.7 Block-Hit",
+                "Swings the sword in its blocking pose when you attack while blocking, as in 1.7. Off, it holds still as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockHit,
+                v -> { AlpakaConfig.instance.swordBlockHit = v; AlpakaConfig.save(); },
+                "sword block hit blockhit 1.7 swing attack while blocking old animations"));
+
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
                 "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,

@@ -1036,6 +1036,22 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.viewmodel.ItemInspectFeature.devShow(-1, -1.0f);
                 AlpakaConfig.instance.itemInspectEnabled = false;
             }, () -> true, 1),
+            // Sword Blocking: at rest, blocking, and a block-hit at three points of its swing.
+            new Stop(null, () -> {
+                AlpakaConfig.instance.swordBlockEnabled = true;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            }, () -> true, 10),
+            new Stop("sword-block-rest", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f), () -> true, 2),
+            new Stop("sword-block-hold", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f), () -> true, 2),
+            new Stop("sword-block-hit-25", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.25f), () -> true, 2),
+            new Stop("sword-block-hit-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.5f), () -> true, 2),
+            new Stop("sword-block-hit-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.75f), () -> true, 2),
+            screen("sword-block-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Sword Blocking")),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f);
+                AlpakaConfig.instance.swordBlockEnabled = false;
+            }, () -> true, 1),
             // The fire pit preview has to be on a tick before the clay arrives, as in a real fight.
             new Stop(null, DevScreenshotTour::firePitPreview, () -> true, 5),
             new Stop("fire-pits", DevScreenshotTour::placeFirePits, () -> true, 30),

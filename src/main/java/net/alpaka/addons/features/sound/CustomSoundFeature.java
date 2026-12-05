@@ -57,6 +57,14 @@ public class CustomSoundFeature {
                 registerSound("alpaka:notification_warm"),
                 registerSound("alpaka:notification_chord"),
                 registerSound("alpaka:notification_muted"),
+                registerSound("alpaka:notification_rising"),
+                registerSound("alpaka:notification_pop"),
+                registerSound("alpaka:notification_wood"),
+                registerSound("alpaka:notification_drop"),
+                registerSound("alpaka:notification_glass"),
+                registerSound("alpaka:notification_bell"),
+                registerSound("alpaka:notification_pulse"),
+                registerSound("alpaka:notification_arpeggio"),
         };
         ETHERWARP_SOUNDS = new SoundEvent[] {
                 registerSound("alpaka:etherwarp"),

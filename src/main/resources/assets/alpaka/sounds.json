@@ -108,5 +108,45 @@
     "sounds": [
       "alpaka:notification_muted"
     ]
+  },
+  "notification_rising": {
+    "sounds": [
+      "alpaka:notification_rising"
+    ]
+  },
+  "notification_pop": {
+    "sounds": [
+      "alpaka:notification_pop"
+    ]
+  },
+  "notification_wood": {
+    "sounds": [
+      "alpaka:notification_wood"
+    ]
+  },
+  "notification_drop": {
+    "sounds": [
+      "alpaka:notification_drop"
+    ]
+  },
+  "notification_glass": {
+    "sounds": [
+      "alpaka:notification_glass"
+    ]
+  },
+  "notification_bell": {
+    "sounds": [
+      "alpaka:notification_bell"
+    ]
+  },
+  "notification_pulse": {
+    "sounds": [
+      "alpaka:notification_pulse"
+    ]
+  },
+  "notification_arpeggio": {
+    "sounds": [
+      "alpaka:notification_arpeggio"
+    ]
   }
 }

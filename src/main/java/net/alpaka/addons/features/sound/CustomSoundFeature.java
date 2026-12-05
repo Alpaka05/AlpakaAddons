@@ -224,6 +224,18 @@ public class CustomSoundFeature {
         playSound(INSANE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume);
     }
 
+    /**
+     * Plays a sound for the Test Sound buttons in the settings, at the volume it would have in game,
+     * even while its switch or the custom sounds are off, so a sound can be heard before turning it on.
+     */
+    public static void testSound(SoundEvent sound, float volume) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null && sound != null) {
+            float vol = AlpakaConfig.instance.customSoundsVolume * volume;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+        }
+    }
+
     /** Plays at the sound's own volume, scaled by the shared custom sounds volume. */
     private static void playSound(SoundEvent sound, float volume) {
         if (!AlpakaConfig.instance.customSoundsEnabled) return;

@@ -1306,6 +1306,13 @@ public class AlpakaConfig {
     /** How fast the inspect plays, 1.0 the animation's own length. */
     public float itemInspectSpeed = 1.0f;
 
+    // Sword Blocking: 1.8's blocking pose while the use key is held with a sword; see SwordBlockAnimation.
+    public boolean swordBlockEnabled = false;
+    /** Whether an attack while blocking swings the sword in its blocking pose, as 1.7 did. */
+    public boolean swordBlockHit = true;
+    /** How long the sword takes into and out of the blocking pose, in milliseconds; 0 snaps as 1.8 did. */
+    public float swordBlockTransition = 100.0f;
+
     // Swing Animation Customizations
     public float swingDriftX = 0.0f;
     public float swingDriftY = 0.0f;
@@ -2105,6 +2112,7 @@ public class AlpakaConfig {
         this.itemSwingTrailEnabled = false;
         this.itemEquipAnimationEnabled = false;
         this.itemInspectEnabled = false;
+        this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
         this.bossCocoonAlertEnabled = false;
         this.playerRequestsEnabled = false;

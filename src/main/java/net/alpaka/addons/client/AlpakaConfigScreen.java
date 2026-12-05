@@ -226,10 +226,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     /**
-     * How the menu was left the last time it closed, for Keep Last Search and Reopen Where You Left
-     * Off. Kept while the game runs; the tree it points into is built once, so the references stay good.
+     * How the menu was left the last time it closed, for Reopen Where You Left Off. Kept while the
+     * game runs; the tree it points into is built once, so the references stay good.
      */
-    private static String lastSearch = "";
     private static boolean lastSearching = false;
     private static ConfigTree.Section lastSection = null;
     private static ConfigTree.Feature lastFeature = null;
@@ -242,8 +241,8 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     /**
-     * Opens with the search box already filled, for {@code /aa <term>}. Without a term it opens as it
-     * was left, as far as Keep Last Search and Reopen Where You Left Off ask for.
+     * Opens with the search box already filled, for {@code /aa <term>}. Without a term it opens where
+     * it was left, if Reopen Where You Left Off is on.
      */
     public AlpakaConfigScreen(Screen parent, String initialSearch) {
         this(parent, initialSearch, true);
@@ -261,35 +260,24 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         else if (restoreLast) restoreLastState();
     }
 
-    /** Puts back the search and the place the menu was closed on, as far as the player wants them. */
+    /** Puts back the place the menu was closed on, if the player wants that. */
     private void restoreLastState() {
-        AlpakaConfig config = AlpakaConfig.instance;
-        boolean keepSearch = config.configKeepSearch && !lastSearch.isBlank();
-        if (keepSearch) search.setText(lastSearch);
-        if (config.configKeepPosition && lastSection != null) {
-            selectedSection = lastSection;
-            selectedFeature = lastFeature;
-            // Closed while searching but opened without the search: the feature's own section,
-            // as clearing the search box would show it.
-            if (!searching() && selectedFeature != null) selectedSection = selectedFeature.section;
-            if (searching() && !listedFeatures().contains(selectedFeature)) {
-                selectFirstResult();
-            } else {
-                sidebarScroll.jumpTo(lastSidebarScroll);
-                // The middle column only scrolls back to its old spot if it lists the same features;
-                // otherwise the chosen feature is brought into view.
-                if (lastSearching == searching()) featureScroll.jumpTo(lastFeatureScroll);
-                else revealSelected = true;
-                detailScroll.jumpTo(lastDetailScroll);
-            }
-        } else if (keepSearch) {
-            selectFirstResult();
-        }
+        if (!AlpakaConfig.instance.configKeepPosition || lastSection == null) return;
+        selectedSection = lastSection;
+        selectedFeature = lastFeature;
+        // Closed while searching: the search is not kept, so the feature's own section, as clearing
+        // the search box would show it.
+        if (selectedFeature != null) selectedSection = selectedFeature.section;
+        sidebarScroll.jumpTo(lastSidebarScroll);
+        // The middle column only scrolls back to its old spot if it lists the same features;
+        // otherwise the chosen feature is brought into view.
+        if (!lastSearching) featureScroll.jumpTo(lastFeatureScroll);
+        else revealSelected = true;
+        detailScroll.jumpTo(lastDetailScroll);
     }
 
     /** Remembers how the menu is left, for the next time it opens. */
     private void rememberState() {
-        lastSearch = search.getText();
         lastSearching = searching();
         lastSection = selectedSection;
         lastFeature = selectedFeature;
@@ -342,6 +330,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     AlpakaConfigScreen inSetupMode() {
         setupMode = true;
         setupProgress = 1.0f;
+        return this;
+    }
+
+    /** For the screenshot tour: a search with More Options unfolded. */
+    AlpakaConfigScreen withMoreOptionsOpen() {
+        moreOptionsOpen = true;
         return this;
     }
 
@@ -403,51 +397,63 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * list.
      */
     private String listedFor = null;
-    /** The Search In choice {@link #listedCache} was found with; it can change while the menu is open. */
-    private int listedScope = -1;
+    /** Whether {@link #listedCache} was built with More Options open. */
+    private boolean listedOpen = false;
     private List<ConfigTree.Feature> listedCache = null;
     /**
-     * Where in {@link #listedCache} the features found only by their description or settings begin,
-     * under their own label; -1 when there are none.
+     * Where in the listed features the More Options header goes: after the name matches, whether
+     * the features found by their description or settings are listed under it or folded away. -1
+     * when the search found none of those.
      */
     private int listedSplit = -1;
+    /** How many features the search found only by their description or settings. */
+    private int listedMoreCount = 0;
+    /** Whether More Options shows its features; folded each time the menu opens. */
+    private boolean moreOptionsOpen = false;
 
-    /** The features the middle column lists: the section's, or every match while searching. */
+    /**
+     * The features the middle column lists: the section's, or while searching the features whose
+     * name matches, then those found by their description or settings if More Options is open.
+     */
     private List<ConfigTree.Feature> listedFeatures() {
         if (!searching()) return selectedSection == null ? List.of() : selectedSection.features;
         String raw = search.getText();
-        int scope = AlpakaConfig.instance.configSearchScope;
-        if (!raw.equals(listedFor) || scope != listedScope) {
+        if (!raw.equals(listedFor) || moreOptionsOpen != listedOpen) {
             String q = query();
-            boolean namesOnly = scope == ConfigTree.SEARCH_SCOPE_NAMES_ONLY;
-            // Name matches first, the rest after them, each in menu order: what the player most
-            // likely means stays on top instead of mixed in with every feature that mentions the word.
+            // Name matches first, each group in menu order: what the player most likely means stays
+            // on top instead of mixed in with every feature that merely mentions the word.
             List<ConfigTree.Feature> byName = new ArrayList<>();
             List<ConfigTree.Feature> byContent = new ArrayList<>();
             for (ConfigTree.Group group : ConfigTree.groups()) {
                 for (ConfigTree.Section section : group.sections) {
                     for (ConfigTree.Feature feature : section.features) {
                         if (feature.matchesName(q)) byName.add(feature);
-                        else if (!namesOnly && feature.matches(q)) byContent.add(feature);
+                        else if (feature.matches(q)) byContent.add(feature);
                     }
                 }
             }
             listedSplit = byContent.isEmpty() ? -1 : byName.size();
-            byName.addAll(byContent);
+            listedMoreCount = byContent.size();
+            if (moreOptionsShown(byName.size())) byName.addAll(byContent);
             listedCache = byName;
             listedFor = raw;
-            listedScope = scope;
+            listedOpen = moreOptionsOpen;
         }
         return listedCache;
     }
 
-    /** The label over the features found only by their description or settings. */
-    private static final String CONTENT_MATCHES_LABEL = "In Descriptions and Settings";
+    /** More Options is always open when no name matched, or the search would look empty. */
+    private boolean moreOptionsShown(int nameMatches) {
+        return moreOptionsOpen || nameMatches == 0;
+    }
 
-    /** The room the label over the content matches takes, with the line above it after name matches. */
+    private static final String MORE_OPTIONS_LABEL = "More Options";
+    private static final int MORE_OPTIONS_H = 16;
+
+    /** The room the More Options header takes, with the line above it after name matches. */
     private int splitHeight() {
         if (!searching() || listedSplit < 0) return 0;
-        return listedSplit > 0 ? 9 + GROUP_LABEL_H : GROUP_LABEL_H;
+        return (listedSplit > 0 ? 9 : 0) + MORE_OPTIONS_H;
     }
 
     /** The top of a row in the middle column, below the label when it is past the split. */
@@ -892,15 +898,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int split = searching() ? listedSplit : -1;
         for (int index = 0; index < features.size(); index++) {
             ConfigTree.Feature feature = features.get(index);
-            if (index == split) {
-                // A thin line after the name matches, then what the rest were found by.
-                if (split > 0) {
-                    ModernGuiUtils.drawRect(graphics, rowX + 4, rowY + 2, rowW - 8, 1, AlpakaStyle.LINE);
-                    rowY += 9;
-                }
-                AlpakaStyle.groupLabel(graphics, this.font, ellipsize(CONTENT_MATCHES_LABEL, rowW - 8), rowX + 4, rowY + 1);
-                rowY += GROUP_LABEL_H;
-            }
+            if (index == split) rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY);
             if (visible(rowY, FEATURE_ROW_H, clipY, clipH)) {
                 boolean selected = feature == selectedFeature;
                 boolean hover = inside(mouseX, mouseY, rowX, rowY, rowW, FEATURE_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
@@ -939,8 +937,48 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
             rowY += FEATURE_ROW_H + FEATURE_ROW_GAP;
         }
+        // Folded, the header comes after the last name match.
+        if (split >= 0 && split == features.size()) drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY);
         AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, featureScroll.offset() > 0, featureScroll.offset() + 1 < featureScroll.max);
         graphics.disableScissor();
+    }
+
+    /**
+     * The header over the features the search found only by their description or settings: a thin
+     * line after the name matches, then "More Options", how many, and a chevron that folds them.
+     * Returns where the next row starts.
+     */
+    private int drawMoreOptionsHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int w, int clipY, int clipH,
+                                      int rowX, int rowW, int rowY) {
+        boolean foldable = listedSplit > 0;
+        if (foldable) {
+            ModernGuiUtils.drawRect(graphics, rowX + 4, rowY + 2, rowW - 8, 1, AlpakaStyle.LINE);
+            rowY += 9;
+        }
+        boolean hover = foldable && inside(mouseX, mouseY, rowX, rowY, rowW, MORE_OPTIONS_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
+        int color = hover ? AlpakaStyle.TEXT_SOFT : AlpakaStyle.TEXT_MUTED;
+        int textY = rowY + (MORE_OPTIONS_H - 8) / 2;
+        String count = String.valueOf(listedMoreCount);
+        int right = rowX + rowW - 4;
+        if (foldable) {
+            AlpakaStyle.chevron(graphics, right - 4, rowY + MORE_OPTIONS_H / 2, moreOptionsOpen, color);
+            right -= 12;
+        }
+        int countW = GuiFont.width(this.font, count);
+        graphics.text(this.font, GuiFont.text(count), right - countW, textY, color, false);
+        graphics.text(this.font, GuiFont.text(ellipsize(MORE_OPTIONS_LABEL, right - countW - 6 - (rowX + 4))), rowX + 4, textY, color, false);
+        if (foldable && visible(rowY, MORE_OPTIONS_H, clipY, clipH)) {
+            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, MORE_OPTIONS_H, (mx, my) -> {
+                moreOptionsOpen = !moreOptionsOpen;
+                // Folding away the chosen feature chooses the first one still listed.
+                if (!listedFeatures().contains(selectedFeature)) {
+                    List<ConfigTree.Feature> listed = listedFeatures();
+                    selectedFeature = listed.isEmpty() ? null : listed.get(0);
+                    detailScroll.reset();
+                }
+            }));
+        }
+        return rowY + MORE_OPTIONS_H;
     }
 
     /** The "more settings" mark: three dots stacked. */

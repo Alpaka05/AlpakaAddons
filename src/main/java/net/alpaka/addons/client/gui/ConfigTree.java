@@ -57,6 +57,11 @@ public final class ConfigTree {
             return all;
         }
 
+        /** Whether the feature's own name holds the query, which ranks it above other matches. */
+        public boolean matchesName(String normalizedQuery) {
+            return normalizedQuery.isEmpty() || title.toLowerCase(Locale.ROOT).contains(normalizedQuery);
+        }
+
         public boolean matches(String normalizedQuery) {
             if (normalizedQuery.isEmpty()) return true;
             if (title.toLowerCase(Locale.ROOT).contains(normalizedQuery)) return true;

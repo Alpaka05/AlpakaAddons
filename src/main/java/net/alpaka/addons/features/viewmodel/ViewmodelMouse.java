@@ -4,6 +4,8 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * Adjusting the viewmodel with the mouse, in the config menu's setup mode: the item is dragged
@@ -48,19 +50,34 @@ public final class ViewmodelMouse {
     }
 
     /**
-     * Turns the item as if its near side were grabbed: sideways turns it about the vertical
-     * (yaw), up and down tilts it (pitch). With {@code roll}, sideways rolls it instead.
+     * Turns the item like a ball under the pointer: sideways about the screen's vertical axis, up
+     * and down about its horizontal one, or with {@code roll} sideways about the line of sight. The
+     * turn is always taken on screen, whatever angle the item already has, and the result is then
+     * written back as the sliders' pitch, yaw and roll.
      */
     public static void turn(double dx, double dy, boolean roll) {
         AlpakaConfig config = AlpakaConfig.instance;
-        // Yaw and roll are mirrored for the left arm by the renderer, pitch is not.
+        // The renderer mirrors yaw and roll for the left arm; working with the angles as drawn keeps
+        // the turn going the way the mouse goes on either side.
         float side = rightArm() ? 1.0f : -1.0f;
+        Quaternionf drawn = new Quaternionf().rotationXYZ(
+                config.itemRotationX * Mth.DEG_TO_RAD,
+                side * config.itemRotationY * Mth.DEG_TO_RAD,
+                side * config.itemRotationZ * Mth.DEG_TO_RAD);
+        float step = TURN_DEG_PER_PIXEL * Mth.DEG_TO_RAD;
+        // The rotation is applied in the hand's frame, which faces the camera while no swing plays:
+        // a turn about its axes is a turn on screen. Taken before the item's own angle, it acts in
+        // that frame instead of along the item's already turned axes.
         if (roll) {
-            config.itemRotationZ = Mth.wrapDegrees(config.itemRotationZ - (float) dx * TURN_DEG_PER_PIXEL * side);
+            drawn.rotateLocalZ((float) -dx * step);
         } else {
-            config.itemRotationY = Mth.wrapDegrees(config.itemRotationY + (float) dx * TURN_DEG_PER_PIXEL * side);
-            config.itemRotationX = Mth.wrapDegrees(config.itemRotationX + (float) dy * TURN_DEG_PER_PIXEL);
+            drawn.rotateLocalY((float) dx * step);
+            drawn.rotateLocalX((float) dy * step);
         }
+        Vector3f angles = drawn.getEulerAnglesXYZ(new Vector3f());
+        config.itemRotationX = Mth.wrapDegrees(angles.x * Mth.RAD_TO_DEG);
+        config.itemRotationY = Mth.wrapDegrees(side * angles.y * Mth.RAD_TO_DEG);
+        config.itemRotationZ = Mth.wrapDegrees(side * angles.z * Mth.RAD_TO_DEG);
         AlpakaConfig.save();
     }
 

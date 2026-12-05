@@ -160,10 +160,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** 0 for the full menu, 1 for setup mode, eased in between. */
     private float setupProgress = 0.0f;
     /**
-     * The mouse button that grabbed the item in setup mode, -1 when none did: left moves it, right
-     * turns it (see {@link ViewmodelMouse}).
+     * The mouse button that grabbed the item in setup mode, -1 when none did (see
+     * {@link ViewmodelMouse}).
      */
     private int viewmodelDragButton = -1;
+    /**
+     * Whether that drag turns the item rather than moves it: a right drag, or a left one with Alt,
+     * for a trackpad, where dragging with the right button is awkward.
+     */
+    private boolean viewmodelDragTurns = false;
 
     /**
      * What is under the mouse with a tooltip to show, and since when: a setting, with its
@@ -658,7 +663,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     private static final String[][] VIEWMODEL_MOUSE_HINT = {
-            {"Drag", "Move", "Right Drag", "Turn"},
+            {"Drag", "Move", "Right or " + (net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX ? "Option" : "Alt") + " Drag", "Turn"},
             {"Scroll", "Size", "Shift", "Depth, Roll"},
     };
 
@@ -728,6 +733,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             if (hit.contains(event.x(), event.y())) return false;
         }
         viewmodelDragButton = event.button();
+        viewmodelDragTurns = event.button() == 1 || event.hasAltDown();
         // One write for the whole drag, as for a slider.
         AlpakaConfig.beginDeferredSaves();
         return true;
@@ -1607,7 +1613,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         if (viewmodelDragButton >= 0 && event.button() == viewmodelDragButton) {
-            if (viewmodelDragButton == 0) ViewmodelMouse.move(deltaX, deltaY, this.height);
+            if (!viewmodelDragTurns) ViewmodelMouse.move(deltaX, deltaY, this.height);
             else ViewmodelMouse.turn(deltaX, deltaY, event.hasShiftDown());
             return true;
         }

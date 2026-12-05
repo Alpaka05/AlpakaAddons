@@ -117,7 +117,7 @@ public class AlpakaConfigRegistry {
                 "notification sound chime ding audio alert popup toast notice ping"));
 
         OPTIONS.add(new ConfigOption("notification_sound_type", "Sound Type",
-                "Which chime plays. Falling steps down two notes, Warm is one round tone, Chord rings two notes together, Muted is a low, dull knock. Plays a preview when changed.",
+                "Which sound plays with a notification. Selecting a sound plays a preview.",
                 ConfigCategory.GENERAL,
                 () -> (float) AlpakaConfig.instance.notificationSoundIndex,
                 v -> {
@@ -129,8 +129,8 @@ public class AlpakaConfigRegistry {
                     }
                 },
                 0.0f, (float) (AlpakaNotifications.SOUND_NAMES.length - 1),
-                val -> AlpakaNotifications.SOUND_NAMES[Math.round(val)],
-                "notification sound type chime falling warm chord muted dull low soft choose pick")
+                val -> AlpakaNotifications.SOUND_NAMES[Math.clamp(Math.round(val), 0, AlpakaNotifications.SOUND_NAMES.length - 1)],
+                "notification sound type chime falling warm chord muted rising pop wood drop glass bell pulse arpeggio dull low soft choose pick")
                 .choices(AlpakaNotifications.SOUND_NAMES));
 
         OPTIONS.add(new ConfigOption("notification_sound_volume", "Sound Volume",

@@ -559,7 +559,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
             ModernGuiUtils.drawRect(graphics, detailX, bodyY + 4, 1, bodyH - 8, divider);
         }
-        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH, deltaSec);
+        // Setup mode keeps a legend of the mouse controls under the settings.
+        int controlsH = mouseControlsShown() ? mouseControlsHeight(detailW - 1) : 0;
+        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH, deltaSec);
+        if (controlsH > 0) drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1);
 
         if (hoveredTipThisFrame != hoveredTip) {
             hoveredTip = hoveredTipThisFrame;
@@ -572,7 +575,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
         AlpakaStyle.endOpen(graphics, scaling);
 
-        drawViewmodelMouseHint(graphics, mouseX, mouseY);
+        if (mouseControlsShown() && ViewmodelMouse.available()
+                && (viewmodelDragButton >= 0 || onSetupView(mouseX, mouseY))) {
+            graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_ALL);
+        }
 
         // Notices over the menu, where the HUD would hide them behind it.
         net.alpaka.addons.features.notification.AlpakaNotifications.renderOverScreen(graphics);
@@ -662,68 +668,58 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 && !inside(mouseX, mouseY, panelX(), panelY(), panelW(), panelH());
     }
 
-    private static final String[][] VIEWMODEL_MOUSE_HINT = {
-            {"Drag", "Move", "Right or " + (net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX ? "Option" : "Alt") + " Drag", "Turn"},
-            {"Scroll", "Size", "Shift", "Depth, Roll"},
+    private static final boolean MAC = net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX;
+
+    /** What the mouse does on the open view in setup mode: what to press, and what it changes. */
+    private static final String[][] MOUSE_CONTROLS = {
+            {"Drag", "Move"},
+            {MAC ? "Right Drag or Option + Drag" : "Right Drag or Alt + Drag", "Turn"},
+            {"Shift + Right Drag", "Roll"},
+            {"Scroll", "Size"},
+            {"Shift + Scroll", "Forward / Back"},
     };
+    private static final String MOUSE_CONTROLS_TITLE = "Mouse Controls (on the World)";
+    private static final String MOUSE_CONTROLS_OFF = "Turn on Viewmodel Modifiers to adjust the item with the mouse.";
+    private static final int CONTROLS_LINE_H = 11;
+    private static final int CONTROLS_PAD = 6;
 
-    /**
-     * Over the open view in setup mode: how the item is adjusted with the mouse, or that Viewmodel
-     * Modifiers has to be on for it. The pointer becomes a move cursor over the view.
-     */
-    private void drawViewmodelMouseHint(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (!setupMode || setupProgress < 0.999f || !isViewmodelSection()) return;
-        boolean available = ViewmodelMouse.available();
-        boolean rightHanded = this.minecraft == null
-                || this.minecraft.options.mainHand().get() == net.minecraft.world.entity.HumanoidArm.RIGHT;
-        int viewX = rightHanded ? panelX() + panelW() : 0;
-        int viewW = rightHanded ? this.width - viewX : panelX();
-        if (viewW < 60) return;
-        if (available && (viewmodelDragButton >= 0 || onSetupView(mouseX, mouseY))) {
-            graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_ALL);
-        }
-
-        int gap = 10;
-        int lineH = 11;
-        int padX = 8;
-        int padY = 5;
-        String[][] lines = available ? VIEWMODEL_MOUSE_HINT
-                : new String[][] {{"", "Turn on Viewmodel Modifiers"}, {"", "to drag the item."}};
-        int textW = 0;
-        for (String[] line : lines) textW = Math.max(textW, hintLineWidth(line, gap));
-        int boxW = Math.min(viewW - 16, textW + padX * 2);
-        int boxH = lines.length * lineH + padY * 2 - 2;
-        int boxX = viewX + (viewW - boxW) / 2;
-        // At the top: the hotbar sits along the bottom, and the item lower down.
-        int boxY = 8;
-        // The world behind is undimmed in setup mode, so the hint brings its own ground.
-        ModernGuiUtils.drawRoundedRect(graphics, boxX, boxY, boxW, boxH, 6, (AlpakaStyle.PANEL & 0x00FFFFFF) | 0xD8000000);
-        graphics.enableScissor(boxX, boxY, boxX + boxW, boxY + boxH);
-        for (int i = 0; i < lines.length; i++) {
-            String[] line = lines[i];
-            int tx = boxX + (boxW - hintLineWidth(line, gap)) / 2;
-            int ty = boxY + padY + i * lineH;
-            for (int j = 0; j < line.length; j += 2) {
-                if (!line[j].isEmpty()) {
-                    graphics.text(this.font, GuiFont.text(line[j]), tx, ty, AlpakaStyle.TEXT, false);
-                    tx += GuiFont.width(this.font, line[j]) + 4;
-                }
-                graphics.text(this.font, GuiFont.text(line[j + 1]), tx, ty, AlpakaStyle.TEXT_MUTED, false);
-                tx += GuiFont.width(this.font, line[j + 1]) + gap;
-            }
-        }
-        graphics.disableScissor();
+    /** Whether the settings column ends in the mouse controls: in setup mode, once folded. */
+    private boolean mouseControlsShown() {
+        return setupMode && setupProgress >= 0.999f && isViewmodelSection();
     }
 
-    /** A hint line's width: each key, then its action, the pairs {@code gap} apart. */
-    private int hintLineWidth(String[] line, int gap) {
-        int w = 0;
-        for (int j = 0; j < line.length; j += 2) {
-            if (!line[j].isEmpty()) w += GuiFont.width(this.font, line[j]) + 4;
-            w += GuiFont.width(this.font, line[j + 1]);
-            if (j + 2 < line.length) w += gap;
+    private int mouseControlsHeight(int w) {
+        int lines = ViewmodelMouse.available() ? MOUSE_CONTROLS.length
+                : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), w - PAD * 2).size();
+        return CONTROLS_PAD * 2 + CONTROLS_LINE_H * (lines + 1) + 2;
+    }
+
+    /**
+     * Under the settings in setup mode: how the item is adjusted with the mouse on the world beside
+     * the menu, one control per line, or that Viewmodel Modifiers has to be on for it.
+     */
+    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w) {
+        int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
+        ModernGuiUtils.drawRect(graphics, x + PAD - 2, y, w - PAD * 2 + 4, 1, divider);
+        int left = x + PAD + 2;
+        int right = x + w - PAD - 2;
+        int ty = y + CONTROLS_PAD + 1;
+        AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty);
+        ty += CONTROLS_LINE_H + 2;
+        if (!ViewmodelMouse.available()) {
+            for (net.minecraft.util.FormattedCharSequence line : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), right - left)) {
+                graphics.text(this.font, line, left, ty, AlpakaStyle.TEXT_MUTED, false);
+                ty += CONTROLS_LINE_H;
+            }
+            return;
         }
-        return w;
+        for (String[] control : MOUSE_CONTROLS) {
+            String action = control[1];
+            int actionW = GuiFont.width(this.font, action);
+            graphics.text(this.font, GuiFont.text(action), right - actionW, ty, AlpakaStyle.TEXT_MUTED, false);
+            graphics.text(this.font, GuiFont.text(ellipsize(control[0], right - actionW - 8 - left)), left, ty, AlpakaStyle.TEXT, false);
+            ty += CONTROLS_LINE_H;
+        }
     }
 
     /** Grabs the item in hand when setup mode's open view is clicked, with the left or right button. */

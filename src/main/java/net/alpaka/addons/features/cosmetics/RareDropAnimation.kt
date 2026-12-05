@@ -42,17 +42,18 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
  * A rare drop flies onto the screen: the item alone, no text, big and in 3D. It shoots up from below
  * the screen's edge, tumbling end over end, lands in the middle with a flash and a shock wave,
  * whirls round and settles facing the player, then turns on show in its light until it spins up
- * and vanishes in a sparkle. The light is the drop's own ([Effect]): god rays in the slayer's color
- * for a slayer drop, a rainbow behind the item for a dye, a beam for a dungeon reward, a flower
- * and fireflies for a pet, a constellation for the rest; Special Effects off leaves the item alone. Bound to the screen, not the
- * world, so it stays where it is while the player turns, and it is drawn over an open menu too.
+ * and vanishes in a sparkle. The light is the drop's own ([Effect]): crossed greatswords and a
+ * spiked crest in the slayer's color for a slayer drop, a rainbow behind the item for a dye, a
+ * rotating runic magic circle for a dungeon reward, unfurling guardian wings and floating hearts
+ * for a pet, and a faceted gemstone with an 8-point treasure star for the rest; Special Effects off
+ * leaves the item alone. Bound to the screen, not the world, so it stays where it is while the
+ * player turns, and it is drawn over an open menu too.
  *
  * Which drops count is read off Hypixel's chat lines ([RareDrops]): a slayer's rarest drop, a dye
  * the player finds, a dungeon chest's rare reward, and any other drop, pets included, whose price is
@@ -132,15 +133,15 @@ object RareDropAnimation {
 
     /** Which light a drop gets, by what it is: a dye does not look like a slayer drop. */
     private enum class Effect {
-        /** A slayer's headline drop: gold and the slayer's color, god rays, a beating heart, sparkles. */
+        /** A slayer's headline drop: crossed greatswords, a spiked boss crest and rising embers in the slayer's color. */
         GOLDEN,
         /** A dye: a broad rainbow drawing itself over the item, glittering; confetti raining down. */
         PRISM,
-        /** A dungeon reward: a beam of light, runes on two orbits, ripples. */
+        /** A dungeon reward: a rotating Catacombs runic magic circle with inscribed glyphs and a hexagram seal. */
         ARCANE,
-        /** A pet: a flower of light opening, fireflies wandering round. */
+        /** A pet: layered guardian wings unfurling behind the item with floating taming hearts. */
         BLOOM,
-        /** Any other valuable drop: a constellation drawing itself, shooting stars. */
+        /** Any other valuable drop: a cut octagonal gemstone medallion and beveled 8-point treasure star. */
         STARBURST,
     }
 
@@ -290,16 +291,16 @@ object RareDropAnimation {
     )
 
     /**
-     * Each slayer's own color, mixed into the gold of its headline drop: the outer halo, every other
-     * ray, the shock wave and a third of the sparkles.
+     * Each slayer's own color, woven into the gold of its headline drop: the blade edges and
+     * fullers, the crest's channel and gems, the landing slash and the rising embers.
      */
     private fun accentOf(type: SlayerType): Int = when (type) {
-        SlayerType.ZOMBIE -> 0x5CE65C
-        SlayerType.SPIDER -> 0xE8423A
-        SlayerType.WOLF -> 0xCFE3FF
-        SlayerType.ENDERMAN -> 0xB25CFF
-        SlayerType.BLAZE -> 0xFF5A1A
-        SlayerType.VAMPIRE -> 0xE0244E
+        SlayerType.ZOMBIE -> 0x4CE862
+        SlayerType.SPIDER -> 0xF03838
+        SlayerType.WOLF -> 0x6EC8FF
+        SlayerType.ENDERMAN -> 0xB85CFF
+        SlayerType.BLAZE -> 0xFF5E1A
+        SlayerType.VAMPIRE -> 0xEB224B
         else -> AMBER
     }
 
@@ -665,80 +666,95 @@ object RareDropAnimation {
         }
     }
 
-    /** The landing: a bright flash, two rings running out from the item and sparks flying off. */
+    /** The landing burst: tailored to the drop's effect, with PRISM's classic shock rings unchanged. */
     private fun drawLanding(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float) {
-        val burst = (t / 0.9f).coerceIn(0f, 1f)
+        val burst = (t / 0.85f).coerceIn(0f, 1f)
         if (burst >= 1f) return
         val k = easeOutCubic(burst)
         val gone = 1f - burst
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.6f + 2.2f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * 0.9f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 3.2f * k) * r, GlowRenderState.RING, 90, argb(tint(drop, 1, t), gone * 0.9f)))
-        val late = easeOutCubic(((t - 0.12f) / 0.8f).coerceIn(0f, 1f))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.3f + 2.0f * late) * r, GlowRenderState.RING, 50, argb(tint(drop, 2, t), (1f - late) * 0.7f)))
-        val sparks = 18
+        if (drop.effect == Effect.PRISM) {
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.6f + 2.2f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * 0.9f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 3.2f * k) * r, GlowRenderState.RING, 90, argb(tint(drop, 1, t), gone * 0.9f)))
+            val late = easeOutCubic(((t - 0.12f) / 0.8f).coerceIn(0f, 1f))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.3f + 2.0f * late) * r, GlowRenderState.RING, 50, argb(tint(drop, 2, t), (1f - late) * 0.7f)))
+            val sparks = 18
+            for (i in 0 until sparks) {
+                val seed = AuraEffects.hash(i * 41 + 11)
+                val angle = i * (2f * PI.toFloat() / sparks) + seed
+                val dist = (0.5f + (1.6f + 1.2f * seed) * k) * r
+                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * dist, cy + sin(angle) * dist + 0.5f * r * burst * burst,
+                    (0.09f + 0.07f * seed) * r * gone + 1f, GlowRenderState.SPARKLE, 0, argb(tint(drop, i, t), gone)))
+            }
+            return
+        }
+
+        // Brief bright center flash + crisp shock ring for the landing impact.
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.5f + 1.5f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * gone * 0.85f)))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 2.1f * k) * r, GlowRenderState.RING, 65, argb(tint(drop, 1, t), gone * gone * 0.8f)))
+
+        // Slayer: twin diagonal slash flashes along the crossed sword axes.
+        if (drop.effect == Effect.GOLDEN && t < 0.45f) {
+            val slash = 1f - (t / 0.45f)
+            val reach = (1.6f + 0.8f * easeOutCubic(1f - slash)) * r
+            for (angle in floatArrayOf(-0.838f, -PI.toFloat() + 0.838f)) {
+                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach, 0.12f * r * slash, angle,
+                    GlowRenderState.GLOW, 0, argb(drop.accent, slash * 0.85f)))
+                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach * 0.92f, 0.045f * r * slash, angle,
+                    GlowRenderState.GLOW, 0, argb(0xFFFFFF, slash * 0.95f)))
+            }
+        }
+
+        // Dungeon: an arcane shaft descends briefly as the seal ignites.
+        if (drop.effect == Effect.ARCANE) {
+            val pillarCol = vibrantRarity(drop.accent)
+            sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, 0f, -1f, 0f, cy * (1f - k * 0.2f), (1.3f - 0.6f * k) * r,
+                argb(pillarCol, gone * gone * 0.75f)))
+        }
+
+        val sparks = 14
         for (i in 0 until sparks) {
             val seed = AuraEffects.hash(i * 41 + 11)
-            val angle = i * (2f * PI.toFloat() / sparks) + seed
-            val dist = (0.5f + (1.6f + 1.2f * seed) * k) * r
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * dist, cy + sin(angle) * dist + 0.5f * r * burst * burst,
-                (0.09f + 0.07f * seed) * r * gone + 1f, GlowRenderState.SPARKLE, 0, argb(tint(drop, i, t), gone)))
-        }
-        // A dungeon reward's beam of light comes down on it from the top of the screen as it lands.
-        if (drop.effect == Effect.ARCANE) {
-            sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, 0f, -1f, 0f, cy * (1f - k * 0.3f), (1.6f - k) * r,
-                argb(tint(drop, 0, t), gone)))
+            val angle = i * (2f * PI.toFloat() / sparks) + seed * 0.5f
+            val dist = (0.5f + (1.3f + 0.9f * seed) * k) * r
+            val shape = if (drop.effect == Effect.BLOOM && i % 3 == 0) GlowRenderState.HEART else GlowRenderState.SPARKLE
+            val size = (if (shape == GlowRenderState.HEART) 0.14f else 0.08f + 0.06f * seed) * r * gone + 1f
+            val col = if (shape == GlowRenderState.HEART) 0xFF6B9D else tint(drop, i, t)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * dist, cy + sin(angle) * dist + 0.35f * r * burst * burst,
+                size, shape, 0, argb(col, gone)))
         }
     }
 
     /**
-     * A slayer's headline drop: gold and the slayer's color. A halo swelling with each beat of a
-     * heart that sends out double rings of the slayer's color, god rays turning slowly and
-     * flickering, a ring of light round the item and sparkles drifting up.
+     * A slayer's headline drop: two beveled greatswords slashing into a cross behind the item over
+     * a spiked golden boss trophy crest, glowing in the slayer's own color, with rising embers.
      */
     private fun drawGolden(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val outer = AuraEffects.mix(GOLD_DEEP, drop.accent, 0.6f)
-        val rayAccent = AuraEffects.mix(GOLD, drop.accent, 0.6f)
+        val reveal = easeOutBack((t / 0.52f).coerceIn(0f, 1f), 1.15f).coerceIn(0f, 1.04f)
+        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
+        val param = (reveal.coerceIn(0f, 1f) * 1000f).toInt()
+        val quadR = 1.80f * r * (0.94f + 0.06f * reveal)
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, quadR,
+            GlowRenderState.SLAYER_CREST, param, timeMs, 0, argb(GOLD, light), drop.accent))
 
-        // The heart: lub-dub every 1.4 s, the halo swelling with each beat.
-        val beat = t % 1.4f
-        val swell = exp(-beat * 9f) + (if (beat > 0.22f) 0.7f * exp(-(beat - 0.22f) * 9f) else 0f)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.9f + 0.3f * swell) * r, GlowRenderState.GLOW, 0, argb(outer, light * (0.42f + 0.15f * swell))))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.05f + 0.2f * swell) * r, GlowRenderState.GLOW, 0, argb(GOLD, light * 0.5f)))
-        for (offset in floatArrayOf(0f, 0.22f)) {
-            val p = (beat - offset) / 0.8f
-            if (p < 0f || p > 1f) continue
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.9f + 1.6f * easeOutCubic(p)) * r, GlowRenderState.RING, 70,
-                argb(rayAccent, light * 0.8f * (1f - p) * (1f - p))))
-        }
-
-        // God rays, shooting out at the landing, then turning slowly and flickering.
-        val rays = 14
-        val grow = easeOutBack((t / 0.6f).coerceIn(0f, 1f), 1.8f)
-        for (i in 0 until rays) {
-            val angle = i * (2f * PI.toFloat() / rays) + t * 0.35f
-            val flicker = 0.6f + 0.4f * sin(t * 3.1f + i * 1.7f)
-            val length = (1.3f + 0.9f * flicker) * r * grow
-            if (length < 1f) continue
-            val color = if (i % 2 == 0) GOLD else rayAccent
-            sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, cos(angle), sin(angle),
-                0.2f * r, 0.2f * r + length, 0.34f * r, argb(color, light * 0.5f * flicker)))
-        }
-
-        // A ring of light round the item, pulsing with the heart.
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.95f + 0.06f * swell) * r, GlowRenderState.RING, 60, argb(rayAccent, light * 0.55f)))
-
-        // Sparkles drifting up around the item, each born again at the bottom when it fades out.
-        val sparkles = 22
-        for (i in 0 until sparkles) {
+        // Rising slayer embers & forge sparks drifting upward around the crossed blades.
+        val embers = 18
+        for (i in 0 until embers) {
             val seed = AuraEffects.hash(i * 31 + 7)
-            val period = 1.8f + 1.2f * seed
+            val period = 1.6f + 1.1f * seed
             val life = fract(t / period + AuraEffects.hash(i * 17 + 3))
-            val angle = i * 2.39996f + t * (0.5f + 0.4f * seed)
-            val radius = (0.75f + 0.75f * AuraEffects.hash(i * 13 + 1)) * r
-            val x = cx + cos(angle) * radius
-            val y = cy + sin(angle) * radius * 0.6f + (0.6f - 1.3f * life) * r
+            val spread = (AuraEffects.hash(i * 13 + 1) - 0.5f) * 2.8f * r
+            val sway = sin(life * 5.2f + i * 1.9f) * 0.16f * r
+            val x = cx + spread + sway
+            val y = cy + (1.0f - 2.25f * life) * r
             val twinkle = sin(life * PI.toFloat())
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.1f + 0.1f * seed) * r, GlowRenderState.SPARKLE, 0, argb(tint(drop, i, t), light * twinkle)))
+            val col = when (i % 3) {
+                0 -> drop.accent
+                1 -> GOLD_PALE
+                else -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f)
+            }
+            val size = (0.08f + 0.09f * seed) * r
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 1.4f, GlowRenderState.GLOW, 0, argb(col, light * twinkle * 0.55f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(col, light * twinkle)))
         }
     }
 
@@ -814,171 +830,119 @@ object RareDropAnimation {
     }
 
     /**
-     * A dungeon reward: a beam of light standing on the item, runes circling it on two tilted
-     * orbits and ripples running out.
+     * A dungeon reward: an ancient Catacombs runic magic circle tracing itself around the item,
+     * with 12 rotating arcane glyphs, a counter-rotating hexagram seal, and rising essence motes.
      */
     private fun drawArcane(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val pale = AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f)
-        val breathe = 0.5f + 0.5f * sin(t * 1.8f)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (2.0f + 0.2f * breathe) * r, GlowRenderState.GLOW, 0, argb(drop.accent, light * 0.4f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.0f + 0.1f * breathe) * r, GlowRenderState.GLOW, 0, argb(pale, light * 0.45f)))
+        val primary = vibrantRarity(drop.accent)
+        // Pair purple dungeon drops with Wither-gold inner seal, and gold dungeon drops with mystic violet.
+        val secondary = if (drop.accent == 0xFFAA00) 0xC46BFF else 0xFFD97D
+        val reveal = easeInOutCubic((t / 0.72f).coerceIn(0f, 1f))
+        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
+        val param = (reveal * 1000f).toInt().coerceIn(0, 1000)
 
-        // The beam, up to the top of the screen and a little way down, breathing in width.
-        val width = (0.8f + 0.2f * breathe) * r
-        sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, 0f, -1f, 0.2f * r, cy, width, argb(pale, light * 0.5f)))
-        sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, 0f, 1f, 0.2f * r, 1.6f * r, width, argb(pale, light * 0.25f)))
+        // The Catacombs Runic Seal (outer ticks at ~1.48r, cleanly clear of the screen edge).
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.68f * r,
+            GlowRenderState.RUNIC_CIRCLE, param, timeMs, 0, argb(primary, light), secondary))
 
-        // Ripples running out, one after another.
-        for (j in 0 until 3) {
-            val phase = fract(t / 1.6f + j / 3f)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.8f + 1.6f * phase) * r, GlowRenderState.RING, 40,
-                argb(if (j % 2 == 0) drop.accent else pale, light * 0.6f * (1f - phase))))
-        }
-
-        // Runes on two orbits tilted against each other, turning opposite ways; bigger in front.
-        for (orbit in 0 until 2) {
-            val tiltAngle = if (orbit == 0) 0.45f else -0.45f
-            val dir = if (orbit == 0) 1f else -1f
-            val ct = cos(tiltAngle)
-            val st = sin(tiltAngle)
-            for (i in 0 until 6) {
-                val a = i * (2f * PI.toFloat() / 6f) + dir * t * 1.2f + orbit * 0.5f
-                val ox = cos(a) * 1.4f * r
-                val oy = sin(a) * 0.4f * r
-                val x = cx + ox * ct - oy * st
-                val y = cy + ox * st + oy * ct
-                val front = 0.5f + 0.5f * sin(a)
-                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.18f + 0.1f * front) * r, GlowRenderState.GLOW, 0, argb(drop.accent, light * 0.5f)))
-                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.1f + 0.08f * front) * r, GlowRenderState.SPARKLE, 0, argb(pale, light * (0.5f + 0.5f * front))))
-            }
+        // Ascending arcane essence motes drifting softly upward around the magic circle.
+        val motes = 16
+        for (i in 0 until motes) {
+            val seed = AuraEffects.hash(i * 29 + 11)
+            val period = 2.0f + 1.2f * seed
+            val life = fract(t / period + AuraEffects.hash(i * 19 + 5))
+            val ang = AuraEffects.hash(i * 13 + 7) * 2f * PI.toFloat() + t * 0.25f
+            val dist = (1.05f + 0.65f * seed) * r
+            val x = cx + cos(ang) * dist
+            val y = cy + sin(ang) * dist * 0.45f + (0.60f - 1.45f * life) * r
+            val fade = sin(life * PI.toFloat())
+            val col = if (i % 3 == 0) secondary else AuraEffects.mix(primary, 0xFFFFFF, 0.45f)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.07f + 0.08f * seed) * r,
+                GlowRenderState.SPARKLE, 0, argb(col, light * fade * reveal)))
         }
     }
 
     /**
-     * A pet: a flower of light opening behind it, two rings of petals turning against each other,
-     * and fireflies wandering round it on their own looping paths, blinking, trailing light.
+     * A pet drop: symmetrical layered guardian wings unfurling gracefully behind the pet and gently
+     * breathing, accompanied by warm floating taming hearts and delicate spirit sparkles.
      */
     private fun drawBloom(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val pale = AuraEffects.mix(drop.accent, 0xFFFFFF, 0.55f)
-        val breathe = 0.5f + 0.5f * sin(t * 1.5f)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (2.1f + 0.3f * breathe) * r, GlowRenderState.GLOW, 0, argb(drop.accent, light * 0.3f)))
+        val base = vibrantRarity(drop.accent)
+        val tip = AuraEffects.mix(base, 0xFFF9E6, 0.72f)
+        val open = easeOutBack((t / 0.65f).coerceIn(0f, 1f), 1.15f).coerceIn(0f, 1.04f)
+        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
+        val param = (open.coerceIn(0f, 1f) * 1000f).toInt()
 
-        // The flower: it opens as the item lands, then breathes and turns.
-        val open = easeOutBack((t / 1.0f).coerceIn(0f, 1f), 1.4f)
-        if (open > 0.01f) {
-            for (layer in 0 until 2) {
-                val count = 8
-                val turn = if (layer == 0) t * 0.18f else -t * 0.26f + PI.toFloat() / count
-                val reach = (if (layer == 0) 2.0f else 1.4f) * r * open * (0.95f + 0.05f * breathe)
-                val color = if (layer == 0) drop.accent else pale
-                for (i in 0 until count) {
-                    val angle = i * (2f * PI.toFloat() / count) + turn
-                    val d = reach * 0.58f
-                    sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx + cos(angle) * d, cy + sin(angle) * d,
-                        reach * 0.48f, reach * 0.2f, angle, GlowRenderState.GLOW, 0, argb(color, light * 0.9f)))
-                    // A bright vein down the middle of each petal.
-                    sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx + cos(angle) * d, cy + sin(angle) * d,
-                        reach * 0.4f, reach * 0.05f, angle, GlowRenderState.GLOW, 0, argb(0xFFFFFF, light * 0.5f)))
-                }
-            }
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 0.6f * r * open, GlowRenderState.GLOW, 0, argb(0xFFFFFF, light * 0.4f)))
+        // Wide isotropic quad (aspect 1.75) for the sweeping luminous wings.
+        sink.`alpaka$submitElement`(GlowRenderState.box(pose, cx, cy, 2.485f * r, 1.42f * r,
+            GlowRenderState.PET_WINGS, param, timeMs, 0, argb(base, light), tip))
+
+        // Delicate glowing Minecraft-inspired taming hearts drifting upward around the wings.
+        val hearts = 8
+        for (i in 0 until hearts) {
+            val seed = AuraEffects.hash(i * 37 + 5)
+            val period = 2.2f + 1.0f * seed
+            val life = fract(t / period + AuraEffects.hash(i * 17 + 9))
+            val side = if (i % 2 == 0) -1f else 1f
+            val x = cx + side * (0.72f + 1.20f * seed) * r + sin(life * 5.0f + i * 2.1f) * 0.20f * r
+            val y = cy + (0.70f - 1.95f * life) * r
+            val fade = sin(life * PI.toFloat())
+            val heartCol = if (i % 3 == 0) 0xFF568D else AuraEffects.mix(0xFF669A, base, 0.24f)
+            val hSize = (0.14f + 0.06f * seed) * r * (0.88f + 0.12f * sin(t * 4f + i))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, hSize, GlowRenderState.HEART, 0, argb(heartCol, light * fade * 0.94f)))
         }
 
-        // Fireflies, each on a looping path of its own, with a short trail behind.
-        val firefly = AuraEffects.mix(drop.accent, 0xF4FF9C, 0.65f)
-        for (i in 0 until 7) {
-            val fx = 0.55f + 0.13f * i
-            val fy = 0.8f + 0.11f * i
-            val blink = 0.45f + 0.55f * maxOf(0f, sin(t * 2.6f + i * 1.7f))
-            for (k in 0 until 6) {
-                val tk = t - k * 0.07f
-                val x = cx + sin(tk * fx * 1.6f + i * 1.3f) * 2.3f * r
-                val y = cy + sin(tk * fy * 1.6f + i * 2.1f) * 1.3f * r
-                val fall = 1f - k / 6f
-                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (if (k == 0) 0.35f else 0.16f * fall) * r,
-                    GlowRenderState.GLOW, 0, argb(firefly, light * blink * fall)))
-                if (k == 0) sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, 0.2f * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light * blink)))
-            }
+        // Warm spirit sparkles twinkling gently off the wingtips.
+        val sparkles = 14
+        for (i in 0 until sparkles) {
+            val seed = AuraEffects.hash(i * 23 + 3)
+            val life = fract(t / (1.8f + 0.9f * seed) + AuraEffects.hash(i * 11 + 2))
+            val side = if (i % 2 == 0) -1f else 1f
+            val x = cx + side * (1.05f + 1.30f * seed) * r
+            val y = cy + (AuraEffects.hash(i * 7 + 1) - 0.55f) * 1.6f * r - 0.45f * life * r
+            val tw = sin(life * PI.toFloat())
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.08f + 0.08f * seed) * r,
+                GlowRenderState.SPARKLE, 0, argb(tip, light * tw * 0.9f)))
         }
     }
 
     /**
-     * Any other valuable drop: a constellation. Stars stand round the item and lines of light draw
-     * themselves from one to the next, each star flaring as its line arrives; the figure turns slowly,
-     * shooting stars streak past behind it and faint stars twinkle further out.
+     * Any other valuable drop: a translucent cut octagonal gemstone medallion with animated facet
+     * scintillation and prismatic sheen behind a radiant 8-point Magic-Find starburst.
      */
     private fun drawStarburst(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val pale = AuraEffects.mix(drop.accent, 0xFFFFFF, 0.5f)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.5f * r, GlowRenderState.GLOW, 0, argb(drop.accent, light * 0.3f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 0.85f * r, GlowRenderState.GLOW, 0, argb(0xFFFFFF, light * 0.3f)))
+        val jewel = vibrantRarity(drop.accent)
+        val trim = if (drop.accent == 0xFFAA00) 0xFFF4D0 else 0xFFE282
+        val reveal = easeOutBack((t / 0.55f).coerceIn(0f, 1f), 1.20f).coerceIn(0f, 1.04f)
+        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
+        val param = (reveal.coerceIn(0f, 1f) * 1000f).toInt()
 
-        // Faint stars further out, twinkling.
-        for (i in 0 until 18) {
-            val angle = AuraEffects.hash(i * 19 + 4) * 2f * PI.toFloat()
-            val radius = (1.6f + 1.4f * AuraEffects.hash(i * 11 + 9)) * r
-            val tw = maxOf(0f, sin(t * (1.5f + AuraEffects.hash(i * 5 + 1) * 2f) + i * 2.4f))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * radius, cy + sin(angle) * radius * 0.75f,
-                (0.05f + 0.07f * tw) * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light * (0.25f + 0.6f * tw))))
-        }
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.62f * r,
+            GlowRenderState.GEM_CREST, param, timeMs, 0, argb(jewel, light), trim))
 
-        // Shooting stars, one every 1.8 s, from either side in turn, streaking down past the item.
-        val beat = t / 1.8f
-        val n = kotlin.math.floor(beat).toInt()
-        val phase = beat - n
-        if (phase < 0.4f) {
-            val u = phase / 0.4f
-            val side = if (n % 2 == 0) -1f else 1f
-            val angle = if (side < 0f) 0.45f else PI.toFloat() - 0.45f
-            val dx = cos(angle)
-            val dy = sin(angle)
-            val sx = cx - side * (2.6f + 0.6f * AuraEffects.hash(n)) * r
-            val sy = cy - (1.9f - 0.5f * AuraEffects.hash(n + 7)) * r
-            val x = sx + dx * u * 5f * r
-            val y = sy + dy * u * 5f * r
-            val fade = sin(u * PI.toFloat())
-            sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, x - dx * 0.7f * r, y - dy * 0.7f * r, 0.8f * r, 0.06f * r, angle,
-                GlowRenderState.GLOW, 0, argb(pale, light * fade * 0.8f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, 0.2f * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light * fade)))
+        // Crisp diamond glints popping near the 8 star points and gently rising treasure motes.
+        val glints = 16
+        for (i in 0 until glints) {
+            val seed = AuraEffects.hash(i * 31 + 13)
+            val ang = i * (2f * PI.toFloat() / glints) + t * 0.14f
+            val dist = (1.05f + 0.60f * seed) * r
+            val tw = maxOf(0f, sin(t * (2.2f + 1.6f * seed) + i * 1.8f)).let { it * it }
+            if (tw < 0.05f) continue
+            val x = cx + cos(ang) * dist
+            val y = cy + sin(ang) * dist
+            val col = if (i % 2 == 0) 0xFFFFFF else AuraEffects.mix(jewel, trim, 0.55f)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.09f + 0.14f * tw) * r,
+                GlowRenderState.SPARKLE, 0, argb(col, light * tw)))
         }
+    }
 
-        // The constellation.
-        val stars = 7
-        val xs = FloatArray(stars)
-        val ys = FloatArray(stars)
-        for (i in 0 until stars) {
-            val angle = i * (2f * PI.toFloat() / stars) + (AuraEffects.hash(i * 37 + 3) - 0.5f) * 0.6f + t * 0.12f
-            val radius = (1.2f + 0.6f * AuraEffects.hash(i * 29 + 8)) * r
-            xs[i] = cx + cos(angle) * radius
-            ys[i] = cy + sin(angle) * radius * 0.8f
-        }
-        val drawn = ((t - 0.15f) / 1.6f).coerceAtLeast(0f) * stars
-        for (i in 0 until stars) {
-            val j = (i + 1) % stars
-            val part = (drawn - i).coerceIn(0f, 1f)
-            if (part <= 0f) continue
-            val lx = xs[j] - xs[i]
-            val ly = ys[j] - ys[i]
-            val length = sqrt(lx * lx + ly * ly) * part
-            val angle = kotlin.math.atan2(ly, lx)
-            val ux = cos(angle)
-            val uy = sin(angle)
-            sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, xs[i] + ux * length / 2f, ys[i] + uy * length / 2f,
-                length / 2f + 0.08f * r, 0.12f * r, angle, GlowRenderState.GLOW, 0, argb(drop.accent, light * 0.8f)))
-            sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, xs[i] + ux * length / 2f, ys[i] + uy * length / 2f,
-                length / 2f + 0.05f * r, 0.045f * r, angle, GlowRenderState.GLOW, 0, argb(0xFFFFFF, light)))
-        }
-        for (i in 0 until stars) {
-            // Star i lights when the line before it arrives, the first one as the drawing starts.
-            val since = (drawn - i) / stars * 1.6f
-            if (since < 0f) continue
-            val pop = easeOutBack((since / 0.35f).coerceIn(0f, 1f), 2.4f)
-            val flare = exp(-since * 5f)
-            val tw = 0.75f + 0.25f * sin(t * 3f + i * 1.9f)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, xs[i], ys[i], (0.35f + 0.5f * flare) * r * pop, GlowRenderState.GLOW, 0,
-                argb(drop.accent, light * (0.5f + 0.4f * flare))))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, xs[i], ys[i], (0.2f + 0.35f * flare) * r * pop * tw, GlowRenderState.SPARKLE, 0,
-                argb(0xFFFFFF, light)))
-        }
+    /** Keeps dark or pure-white rarity colors vivid and legible on sculpted light effects. */
+    private fun vibrantRarity(rgb: Int): Int = when (rgb) {
+        0xAA00AA -> 0xB845FF // Epic: lift dark magenta into rich arcane violet
+        0xFFFFFF -> 0x8CE4FF // Common: luminous crystal ice instead of flat white
+        0x5555FF -> 0x4E82FF // Rare: crisp royal sapphire
+        0x55FF55 -> 0x3CE86E // Uncommon: rich emerald
+        else -> rgb
     }
 
     private fun argb(rgb: Int, alpha: Float): Int = ARGB.color((alpha * 255f).toInt().coerceIn(0, 255), rgb)

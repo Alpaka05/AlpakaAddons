@@ -178,6 +178,46 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
+            // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            new Stop(null, () -> {
+                Minecraft.getInstance().player.setXRot(-8.0f);
+                tourTime("noon");
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman (Judgement Core)
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-day-slayer-enderman", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
+            new Stop("rare-drop-effects-day-dye", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
+            new Stop("rare-drop-effects-day-dungeon", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
+            new Stop("rare-drop-effects-day-pet", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
+            new Stop("rare-drop-effects-day-valuable", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 5: Slayer Blaze
+            new Stop("rare-drop-effects-day-slayer-blaze", () -> {}, () -> true, 42),
+            // Nighttime pass to verify contrast and glow against dark skies.
+            new Stop(null, () -> {
+                tourTime("midnight");
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-night-slayer-enderman", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
+            new Stop("rare-drop-effects-night-dungeon", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
+            new Stop("rare-drop-effects-night-pet", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
+            new Stop("rare-drop-effects-night-valuable", () -> {}, () -> true, 42),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 5: Slayer Blaze over menu
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-menu-slayer-blaze", () -> {}, () -> true, 42),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
     ) : List.of(
             // With the mouse in the top-right corner, so the avatar visibly looks up and towards it.
             new Stop("main-menu", () -> {

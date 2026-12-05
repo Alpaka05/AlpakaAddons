@@ -1310,6 +1310,8 @@ public class AlpakaConfig {
     public boolean swordBlockEnabled = false;
     /** Whether an attack while blocking swings the sword in its blocking pose, as 1.7 did. */
     public boolean swordBlockHit = true;
+    /** How long the sword takes into and out of the blocking pose, in milliseconds; 0 snaps as 1.8 did. */
+    public float swordBlockTransition = 100.0f;
 
     // Swing Animation Customizations
     public float swingDriftX = 0.0f;

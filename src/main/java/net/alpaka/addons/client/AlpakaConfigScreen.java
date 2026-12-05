@@ -673,10 +673,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** What the mouse does on the open view in setup mode: what to press, and what it changes. */
     private static final String[][] MOUSE_CONTROLS = {
             {"Drag", "Move"},
+            {"Shift + Drag (or Scroll)", "Forward / Back"},
             {MAC ? "Right Drag or Option + Drag" : "Right Drag or Alt + Drag", "Turn"},
             {"Shift + Right Drag", "Roll"},
             {"Scroll", "Size"},
-            {"Shift + Scroll", "Forward / Back"},
     };
     private static final String MOUSE_CONTROLS_TITLE = "Mouse Controls (on the World)";
     private static final String MOUSE_CONTROLS_OFF = "Turn on Viewmodel Modifiers to adjust the item with the mouse.";
@@ -1609,7 +1609,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         if (viewmodelDragButton >= 0 && event.button() == viewmodelDragButton) {
-            if (!viewmodelDragTurns) ViewmodelMouse.move(deltaX, deltaY, this.height);
+            // Shift held during a move slides the item forward and back instead, which works however
+            // the system reports a wheel turned with Shift (macOS makes it a sideways scroll).
+            if (!viewmodelDragTurns && event.hasShiftDown()) ViewmodelMouse.push(deltaY);
+            else if (!viewmodelDragTurns) ViewmodelMouse.move(deltaX, deltaY, this.height);
             else ViewmodelMouse.turn(deltaX, deltaY, event.hasShiftDown());
             return true;
         }

@@ -1042,6 +1042,12 @@ public final class DevScreenshotTour {
                 holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
             }, () -> true, 10),
             new Stop("sword-block-rest", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f), () -> true, 2),
+            new Stop("sword-block-in-25", () -> {
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.25f);
+            }, () -> true, 2),
+            new Stop("sword-block-in-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.5f), () -> true, 2),
+            new Stop("sword-block-in-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.75f), () -> true, 2),
             new Stop("sword-block-hold", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f), () -> true, 2),
             new Stop("sword-block-hit-25", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.25f), () -> true, 2),
             new Stop("sword-block-hit-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.5f), () -> true, 2),

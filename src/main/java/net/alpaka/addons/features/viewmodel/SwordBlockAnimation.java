@@ -10,6 +10,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * Sword Blocking: while the use key is held with a sword in the main hand, the first-person
@@ -23,23 +26,78 @@ import net.minecraft.world.item.ItemStack;
 public final class SwordBlockAnimation {
     private SwordBlockAnimation() {}
 
+    /** How far the main hand is into the blocking pose, 0 not at all to 1 fully, and when that was worked out. */
+    private static float weight;
+    private static long lastNanos;
+
     /** For the screenshot tour: block without the key, at this swing progress (or -1 for none). */
     private static boolean devBlocking;
     private static float devSwing = -1.0f;
+    /** For the screenshot tour: a fixed point of the transition instead of the clock, or -1. */
+    private static float devWeight = -1.0f;
 
-    /** Whether this hand's item is drawn in the blocking pose this frame. */
-    public static boolean blocking(InteractionHand hand, ItemStack item) {
-        if (!AlpakaConfig.instance.swordBlockEnabled || hand != InteractionHand.MAIN_HAND) return false;
+    /**
+     * How far this hand's item is into the blocking pose this frame: 0 vanilla's pose, 1 the blocking
+     * one, in between on the way in or out. Called once a frame, as the main hand is drawn; it eases
+     * toward whether the player blocks now, over the Transition time.
+     */
+    public static float weight(InteractionHand hand, ItemStack item) {
+        if (hand != InteractionHand.MAIN_HAND) return 0.0f;
+        long now = System.nanoTime();
+        float seconds = lastNanos == 0L ? 1.0f : (now - lastNanos) / 1.0e9f;
+        lastNanos = now;
         // 1.8 blocked with swords only; other SkyBlock weapons (a flower, a bone) never had the pose.
-        if (!item.is(ItemTags.SWORDS)) return false;
-        // An inspect has the hand to itself until it ends.
-        if (ItemInspectFeature.currentPose() != null) return false;
+        // Another item in hand, or an inspect, which has the hand to itself, ends the block at once.
+        if (!AlpakaConfig.instance.swordBlockEnabled || !item.is(ItemTags.SWORDS) || ItemInspectFeature.currentPose() != null) {
+            weight = 0.0f;
+            return weight;
+        }
+        if (devWeight >= 0.0f) {
+            weight = devWeight;
+            return weight;
+        }
+        float target = blocking() ? 1.0f : 0.0f;
+        float transitionMs = AlpakaConfig.instance.swordBlockTransition;
+        if (transitionMs <= 0.0f || devBlocking) {
+            weight = target;
+        } else {
+            // Closes a fixed share of the gap per second, whatever the frame rate: fast at first, then
+            // settling, both ways, and a reversal halfway carries on from where the sword is.
+            // Within the Transition time it is 98% of the way there.
+            float timeConstant = transitionMs / 4000.0f;
+            weight += (target - weight) * (1.0f - (float) Math.exp(-seconds / timeConstant));
+            if (Math.abs(target - weight) < 0.002f) weight = target;
+        }
+        return weight;
+    }
+
+    /** Whether the player holds the block now, with a sword in hand. */
+    private static boolean blocking() {
         if (devBlocking) return true;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         return player != null && mc.gui.screen() == null && mc.options.keyUse.isDown()
                 // An item the game really uses keeps its own animation.
                 && !player.isUsingItem();
+    }
+
+    /**
+     * Puts {@code into} (the blocking pose) {@code weight} of the way from {@code vanilla}, both seen
+     * from {@code start}, the hand's pose before either placed the item: the position and the size
+     * move in a straight line, the turn along the shortest arc.
+     */
+    public static void blend(PoseStack.Pose start, PoseStack.Pose vanilla, PoseStack.Pose into, float weight) {
+        Matrix4f toHand = new Matrix4f(start.pose()).invert();
+        Matrix4f from = new Matrix4f(toHand).mul(vanilla.pose());
+        Matrix4f to = toHand.mul(into.pose());
+        Vector3f position = from.getTranslation(new Vector3f()).lerp(to.getTranslation(new Vector3f()), weight);
+        Vector3f size = from.getScale(new Vector3f()).lerp(to.getScale(new Vector3f()), weight);
+        Quaternionf turn = from.getNormalizedRotation(new Quaternionf())
+                .slerp(to.getNormalizedRotation(new Quaternionf()), weight);
+        into.set(start);
+        into.translate(position.x, position.y, position.z);
+        into.rotate(turn);
+        into.scale(size.x, size.y, size.z);
     }
 
     /**
@@ -76,5 +134,11 @@ public final class SwordBlockAnimation {
     public static void devShow(boolean blocking, float swing) {
         devBlocking = blocking;
         devSwing = swing;
+        devWeight = -1.0f;
+    }
+
+    /** For the screenshot tour: holds the transition at this point (0 vanilla, 1 blocking), or lets go with -1. */
+    public static void devTransition(float at) {
+        devWeight = at;
     }
 }

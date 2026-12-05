@@ -1768,6 +1768,14 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.swordBlockHit = v; AlpakaConfig.save(); },
                 "sword block hit blockhit 1.7 swing attack while blocking old animations"));
 
+        OPTIONS.add(new ConfigOption("item_sword_block_transition", "Transition",
+                "How long the sword takes to move into and out of the blocking pose. Instant snaps there, as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockTransition,
+                v -> { AlpakaConfig.instance.swordBlockTransition = (float) (Math.round(v / 10.0f) * 10); AlpakaConfig.save(); },
+                0.0f, 300.0f, val -> val == 0.0f ? "Instant" : String.format(Locale.ROOT, "%.0f ms", val),
+                "sword block transition smooth animation speed time duration instant snap fade ease"));
+
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
                 "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,

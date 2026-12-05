@@ -69,9 +69,12 @@ public class FirstPersonHandsAndItemsRendererMixin {
     private void applyItemArmTransform(PoseStack poseStack, HumanoidArm arm, float equipProgress) {
     }
 
-    /** The hand's pose before vanilla placed the item, kept while the sword block animation replaces that placing. */
+    /** The hand's pose before vanilla placed the item, kept while Sword Blocking moves the sword from there. */
     @Unique
     private static PoseStack.Pose alpaka$poseBeforeBlock;
+    /** How far the sword is into the blocking pose this frame; see SwordBlockAnimation.weight. */
+    @Unique
+    private static float alpaka$blockWeight;
 
     /** No sway: the camera-lag rotations are left out. A condition rather than a redirect, so a viewmodel mod's hook on the same call still runs. */
     @WrapWithCondition(
@@ -161,7 +164,8 @@ public class FirstPersonHandsAndItemsRendererMixin {
             PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickProgress, float pitch,
             InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices,
             SubmitNodeCollector queue, int light, CallbackInfo ci) {
-        alpaka$poseBeforeBlock = SwordBlockAnimation.blocking(hand, item) ? matrices.last().copy() : null;
+        alpaka$blockWeight = SwordBlockAnimation.weight(hand, item);
+        alpaka$poseBeforeBlock = alpaka$blockWeight > 0.0f ? matrices.last().copy() : null;
     }
 
     /**
@@ -202,7 +206,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
     }
 
     /**
-     * Sword Blocking: puts the sword in the blocking pose, from the pose noted in
+     * Sword Blocking: puts the sword in the blocking pose, or part of the way there, from the pose noted in
      * {@link #alpaka$swordBlockStart}. Declared before the viewmodel's rotation and scale
      * ({@link #onRenderItem}) so those still apply to the blocking sword, as to any held item.
      */
@@ -217,10 +221,13 @@ public class FirstPersonHandsAndItemsRendererMixin {
         PoseStack.Pose before = alpaka$poseBeforeBlock;
         if (before == null) return;
         alpaka$poseBeforeBlock = null;
+        PoseStack.Pose vanilla = alpaka$blockWeight < 1.0f ? matrices.last().copy() : null;
         matrices.last().set(before);
         HumanoidArm arm = alpaka$sideOf(player, hand);
         this.applyItemArmTransform(matrices, arm, equipProgress);
         SwordBlockAnimation.apply(matrices, arm, swingProgress);
+        // On the way in or out: part of the way from where vanilla put the sword.
+        if (vanilla != null) SwordBlockAnimation.blend(before, vanilla, matrices.last(), alpaka$blockWeight);
     }
 
     @Inject(

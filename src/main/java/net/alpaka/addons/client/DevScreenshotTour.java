@@ -217,6 +217,15 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 5: Slayer Blaze over menu
             }, () -> true, 1),
             new Stop("rare-drop-effects-menu-slayer-blaze", () -> {}, () -> true, 42),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new AlpakaConfigScreen(null));
+                // Advance from Slayer Blaze (5) -> 0,1,2,3 -> 4 (Valuable: Smoldering VI book)
+                for (int i = 0; i < 5; i++) {
+                    net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+                }
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-menu-valuable", () -> {}, () -> true, 42),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
     ) : List.of(
             // With the mouse in the top-right corner, so the avatar visibly looks up and towards it.

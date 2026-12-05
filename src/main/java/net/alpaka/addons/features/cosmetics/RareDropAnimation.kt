@@ -396,14 +396,19 @@ object RareDropAnimation {
         val unknown = drop.id == null && drop.stack.isEmpty && listsIn
         // Without Network Features nothing more will come: settle on the first look.
         if (done || unknown || !AlpakaConfig.instance.allowApiCalls) {
-            if (drop.stack.isEmpty) drop.stack = ItemStack(Items.NETHER_STAR)
+            if (drop.stack.isEmpty) drop.stack = fallbackStack(drop)
             drop.resolved = true
         } else if (wait > RESOLVE_SECONDS && drop.stack.isEmpty) {
             // Slow lists: something flies in meanwhile, and the right look takes over once it comes.
-            drop.stack = ItemStack(Items.NETHER_STAR)
+            drop.stack = fallbackStack(drop)
             drop.standIn = true
         }
     }
+
+    /** Reasonable offline stand-in: an enchanted book for book drops, otherwise a Nether Star. */
+    private fun fallbackStack(drop: Drop): ItemStack =
+        if (drop.kind == Kind.DROP && RareDrops.bookId(drop.name) { true } != null) ItemStack(Items.ENCHANTED_BOOK)
+        else ItemStack(Items.NETHER_STAR)
 
     /**
      * A slayer's headline drop from the mod's own files, so it needs no network: the heads wear their
@@ -907,8 +912,9 @@ object RareDropAnimation {
     }
 
     /**
-     * Any other valuable drop: a translucent cut octagonal gemstone medallion with animated facet
-     * scintillation and prismatic sheen behind a radiant 8-point Magic-Find starburst.
+     * Any other valuable drop: an open faceted octagonal crystal crown with 8 floating cut
+     * diamonds, prismatic diamond-fire sheen, and sweeping golden-crystal starlight rays that
+     * frame cleanly around the outside of any item.
      */
     private fun drawStarburst(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
         val jewel = vibrantRarity(drop.accent)
@@ -917,19 +923,20 @@ object RareDropAnimation {
         val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
         val param = (reveal.coerceIn(0f, 1f) * 1000f).toInt()
 
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.62f * r,
+        // Wide isotropic quad (aspect 1.35) so the crystal crown & horizontal diamond flares frame the item generously.
+        sink.`alpaka$submitElement`(GlowRenderState.box(pose, cx, cy, 2.24f * r, 1.66f * r,
             GlowRenderState.GEM_CREST, param, timeMs, 0, argb(jewel, light), trim))
 
-        // Crisp diamond glints popping near the 8 star points and gently rising treasure motes.
-        val glints = 16
+        // Crisp diamond glints sparkling around the outside of the crystal crown.
+        val glints = 20
         for (i in 0 until glints) {
             val seed = AuraEffects.hash(i * 31 + 13)
-            val ang = i * (2f * PI.toFloat() / glints) + t * 0.14f
-            val dist = (1.05f + 0.60f * seed) * r
+            val ang = i * (2f * PI.toFloat() / glints) + t * 0.16f
+            val dist = (1.28f + 0.68f * seed) * r
             val tw = maxOf(0f, sin(t * (2.2f + 1.6f * seed) + i * 1.8f)).let { it * it }
             if (tw < 0.05f) continue
-            val x = cx + cos(ang) * dist
-            val y = cy + sin(ang) * dist
+            val x = cx + cos(ang) * dist * 1.15f
+            val y = cy + sin(ang) * dist * 0.85f
             val col = if (i % 2 == 0) 0xFFFFFF else AuraEffects.mix(jewel, trim, 0.55f)
             sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.09f + 0.14f * tw) * r,
                 GlowRenderState.SPARKLE, 0, argb(col, light * tw)))

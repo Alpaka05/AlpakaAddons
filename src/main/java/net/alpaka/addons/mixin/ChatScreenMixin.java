@@ -5,6 +5,7 @@ import net.alpaka.addons.features.chat.ChatCopyFeature;
 import net.alpaka.addons.features.chat.ChatOpenAnimation;
 import net.alpaka.addons.features.chat.ChatSearchFeature;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
+import net.alpaka.addons.features.chat.MenuChatScreen;
 import net.alpaka.addons.features.slayer.SlayerHudElement;
 import net.alpaka.addons.utils.UpdateInstaller;
 import net.minecraft.client.Minecraft;
@@ -158,7 +159,10 @@ public class ChatScreenMixin {
             cancellable = true
     )
     private void onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        if (SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button())
+        // The slayer HUD is not drawn over a menu; its last place from the world would take clicks
+        // meant for the menu.
+        boolean overMenu = (Object) this instanceof MenuChatScreen;
+        if ((!overMenu && SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button()))
                 || ChatCopyFeature.handleClick(event.button(), event.hasShiftDown())) {
             cir.setReturnValue(true);
         }
@@ -203,22 +207,10 @@ public class ChatScreenMixin {
                 && (UpdateInstaller.handleClick(custom) || "alpaka".equals(custom.id().getNamespace()))) {
             cir.setReturnValue(true);
         }
-    }
-
-    /**
-     * A typed command goes past Shorten Warp and Warp Cooldown first: either may send it
-     * in another form or hold it, and then vanilla must not send it as well.
-     */
-    @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
-    private void alpaka$handleTypedCommand(String message, boolean addToRecent, CallbackInfo ci) {
-        ChatScreen self = (ChatScreen) (Object) this;
-        String normalized = self.normalizeChatMessage(message);
-        if (!normalized.startsWith("/")) return;
-        if (!net.alpaka.addons.features.commands.TypedCommands.handle(normalized.substring(1))) return;
-        if (addToRecent) {
-            Minecraft.getInstance().gui.hud.getChat().addRecentChat(normalized);
+        // Over a menu, vanilla's handling would put a window of its own in the menu's place.
+        else if ((Object) this instanceof MenuChatScreen menuChat) {
+            cir.setReturnValue(menuChat.handleClickEvent(clicked.getClickEvent()));
         }
-        ci.cancel();
     }
 
     /**

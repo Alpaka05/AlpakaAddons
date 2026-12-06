@@ -272,6 +272,12 @@ public class MarketScreen extends ContainerScreen {
         return CLASSIC.contains(kind);
     }
 
+    /** Whether "/" opens this market's search (see charTyped), so Chat in Menus leaves the key to it. */
+    public boolean takesSlash() {
+        return !classic() && model != null && Markets.hotkeys(kind)
+                && model.controls.get(MarketMenu.Control.SEARCH) != null;
+    }
+
     @Override
     protected void init() {
         super.init();
@@ -415,6 +421,7 @@ public class MarketScreen extends ContainerScreen {
         boolean scaling = !continued && AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
 
         AlpakaStyle.panel(graphics, x, y, w, h);
+        AlpakaStyle.headerBand(graphics, x, y, w);
 
         sideW = m.hasSidebar() ? Math.max(90, Math.min(122, (int) (w * 0.21))) : 0;
         sideX = x;

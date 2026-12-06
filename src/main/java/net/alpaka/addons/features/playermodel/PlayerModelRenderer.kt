@@ -8,18 +8,28 @@ import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState
+import net.minecraft.client.renderer.entity.state.ArmorStandRenderState
 import net.minecraft.client.renderer.entity.state.AvatarRenderState
 import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Pose
+import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.component.ResolvableProfile
+import net.minecraft.world.level.block.SkullBlock
 import org.joml.Quaternionf
 import org.joml.Vector3f
+import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.math.atan
+import kotlin.math.sin
 
 /**
  * Draws a miniature 3D avatar of the local player on the HUD. It is either there or not: it used
@@ -60,6 +70,65 @@ object PlayerModelRenderer {
      */
     private const val RENDER_PADDING = 0.8f
 
+    /**
+     * Where the pet floats, as multiples of the scale: the middle of its head, right of the anchor
+     * and above it. That is beside the avatar's head, a little behind the way it faces, which is
+     * where a pet follows its player in the world.
+     */
+    private const val PET_OFFSET_X = 1.05f
+    private const val PET_OFFSET_Y = 1.65f
+
+    /** Half of the room the pet's head takes in the HUD's box; the head is 0.45 blocks wide. */
+    private const val PET_HALF_SIZE = 0.35f
+
+    /**
+     * Half of the pet's *render* rect, which clips like the avatar's ([RENDER_PADDING]): the head
+     * turned on its corner, plus the way it bobs.
+     */
+    private const val PET_RENDER_HALF_SIZE = 0.6f
+
+    /**
+     * How high the middle of the head sits above the feet of the small armor stand wearing it, in
+     * blocks. Measured on the drawn head.
+     */
+    private const val PET_HEAD_HEIGHT = 0.93f
+
+    /**
+     * The pet's name tag: its size in blocks per font pixel, a little under vanilla's 0.025, at which
+     * "[Lv100] Golden Dragon" came out wider than the avatar is tall. [PET_TAG_BOTTOM] is how high
+     * above the anchor its bottom edge sits: just over the head at the top of its bob, and ending
+     * where the avatar's own name tag begins. [PET_TAG_HALF_WIDTH] is the room kept for it to
+     * either side of the pet, enough for "[Lv100] Golden Dragon".
+     */
+    private const val NAME_TAG_SCALE = 0.02f
+    private const val PET_TAG_BOTTOM = 2.1f
+    private const val PET_TAG_HALF_WIDTH = 1.2f
+
+    /**
+     * The equipment column left of the avatar, as multiples of the scale: how far left of the anchor
+     * its right edge sits, clear of the avatar's arm and what it holds; how high above the anchor its
+     * middle is, the drawn avatar's (head top 2.04, feet 0.15, measured on the screenshot tour); the
+     * size an item would like to have; and the step from one item to the next, at which four span
+     * the avatar from head to feet. The items themselves are only ever drawn at 16 pixels or a whole
+     * multiple of it, on whole pixels (see [equipmentLayout]).
+     */
+    private const val EQUIP_RIGHT_X = 0.71f
+    private const val EQUIP_CENTER_Y = 1.1f
+    private const val EQUIP_ITEM_SIZE = 0.42f
+    private const val EQUIP_PITCH = 0.475f
+
+    /** Necklace, cloak, belt and gloves. */
+    private val EQUIPMENT_SLOTS = EquipmentText.Kind.entries.size
+
+    /** Where the equipment column goes, in whole GUI pixels: its top left, an item's size and the step. */
+    private class EquipmentLayout(val left: Int, val top: Int, val itemSize: Int, val pitch: Int) {
+        fun bottom(count: Int): Int = top + pitch * (count - 1) + itemSize
+    }
+
+    /** The pet's slow rise and fall, in blocks to either side and the time for one full round. */
+    private const val PET_BOB_BLOCKS = 0.09f
+    private const val PET_BOB_PERIOD_MS = 2600L
+
     /** Vanilla inventory-preview constants, from InventoryScreen.extractEntityInInventoryFollowsMouse. */
     private const val Y_OFFSET = 0.0625f
     private const val LOOK_DIVISOR = 40.0f
@@ -80,6 +149,32 @@ object PlayerModelRenderer {
      * item's swing duration - 6 ticks, so ~300ms - making this roughly half speed.
      */
     private const val SLOW_SWING_DURATION_MS = 600.0f
+
+    /**
+     * The render states handed to the GUI for the avatar, so its name tag can be drawn without the
+     * world's dark band (see `GuiEntityRendererMixin`). Weak keys: a state lives for one frame.
+     */
+    private val avatarStates: MutableSet<EntityRenderState> = Collections.newSetFromMap(WeakHashMap())
+
+    /** Whether the GUI's entity renderer is drawing the avatar right now (render thread only). */
+    @JvmStatic
+    var drawingAvatar = false
+        private set
+
+    /** Runs [draw], the GUI drawing [state], marked as the avatar when it is one of ours. */
+    @JvmStatic
+    fun drawGuiEntity(state: EntityRenderState, draw: Runnable) {
+        if (state !in avatarStates) {
+            draw.run()
+            return
+        }
+        drawingAvatar = true
+        try {
+            draw.run()
+        } finally {
+            drawingAvatar = false
+        }
+    }
 
     // Slow-swing tracking. Only ever drives the HUD avatar's render state; the real player's
     // swing timing, reach and hit registration are untouched.
@@ -198,14 +293,58 @@ object PlayerModelRenderer {
         )
     }
 
+    /**
+     * The HUD's whole box: the avatar's [footprint], with Show Pet on also the room beside it where
+     * the pet floats (and its name tag), and with Show Equipment the column on the other side. It
+     * follows the settings, not whether a pet is out or what is worn right now, so the box the
+     * editor shows does not change size with every pet swap.
+     */
     @JvmStatic
-    fun renderPlayerModel(graphics: GuiGraphicsExtractor, x: Int, y: Int, scale: Int, player: LocalPlayer) {
+    fun bounds(x: Int, y: Int, scale: Int): HudBounds {
+        val avatar = footprint(x, y, scale)
+        val cfg = AlpakaConfig.instance
+        var x0 = avatar.x0
+        var y0 = avatar.y0
+        var x1 = avatar.x1
+        var y1 = avatar.y1
+        if (cfg.playerModelShowPet) {
+            val petRight = if (cfg.playerModelShowPetNameTag) PET_OFFSET_X + PET_TAG_HALF_WIDTH else PET_OFFSET_X + PET_HALF_SIZE
+            x1 = maxOf(x1, x + (scale * petRight).toInt())
+            if (cfg.playerModelShowPetNameTag) {
+                y0 = minOf(y0, y - (scale * PET_TAG_BOTTOM).toInt() - petTagHeight(scale))
+            }
+        }
+        if (cfg.playerModelShowEquipment) {
+            // At a small scale the 16-pixel items make the column taller than the avatar.
+            val column = equipmentLayout(x, y, scale)
+            x0 = minOf(x0, column.left)
+            y0 = minOf(y0, column.top)
+            y1 = maxOf(y1, column.bottom(EQUIPMENT_SLOTS))
+        }
+        return HudBounds(x0, y0, x1, y1)
+    }
+
+    /** The pet name tag's height in GUI pixels: a line of text and a pixel of room above it. */
+    private fun petTagHeight(scale: Int): Int = Math.round((Minecraft.getInstance().font.lineHeight + 1) * scale * NAME_TAG_SCALE)
+
+    /**
+     * Draws the avatar with its anchor at ([x], [y]), beside it the pet when Show Pet is on, and on
+     * the other side the equipment when Show Equipment is. [sample] is for the HUD editor: with no
+     * pet out or no equipment known it shows sample ones, so the room kept for them is not empty.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun renderPlayerModel(
+        graphics: GuiGraphicsExtractor, x: Int, y: Int, scale: Int, player: LocalPlayer, sample: Boolean = false
+    ) {
         val box = footprint(x, y, scale)
         val padding = (scale * RENDER_PADDING).toInt()
 
         // Imaginary cursor position fed through vanilla's look-at math.
         val lookX = x - LOOK_OFFSET_X
         val lookY = y - scale * LOOK_OFFSET_Y_SCALE - LOOK_OFFSET_Y
+        val yaw = atan(((box.x0 + box.x1) / 2.0f - lookX) / LOOK_DIVISOR)
+        val pitch = atan(((box.y0 + box.y1) / 2.0f - lookY) / LOOK_DIVISOR)
 
         try {
             renderAvatar(
@@ -215,10 +354,27 @@ object PlayerModelRenderer {
                 box.x1 + padding,
                 box.y1 + padding,
                 scale,
-                lookX,
-                lookY,
+                yaw,
+                pitch,
                 player
             )
+            val cfg = AlpakaConfig.instance
+            if (cfg.playerModelShowPet) {
+                var head = CurrentPet.head()
+                var tag = if (head != null) CurrentPet.nameTag() else null
+                if (head == null && sample) {
+                    head = CurrentPet.sampleHead()
+                    tag = CurrentPet.sampleNameTag()
+                }
+                if (head != null) {
+                    renderPet(graphics, x, y, scale, yaw, pitch, head)
+                    if (tag != null && cfg.playerModelShowPetNameTag) renderPetNameTag(graphics, x, y, scale, tag)
+                }
+            }
+            if (cfg.playerModelShowEquipment) {
+                val items = CurrentEquipment.items() ?: if (sample) CurrentEquipment.sampleItems() else null
+                if (items != null) renderEquipment(graphics, x, y, scale, items)
+            }
         } catch (e: Exception) {
             // Safety catch: an invalid render state must never take the game down with it.
         }
@@ -226,7 +382,8 @@ object PlayerModelRenderer {
 
     /**
      * Reimplementation of vanilla's InventoryScreen.extractEntityInInventoryFollowsMouse that
-     * additionally lets us suppress fields of the extracted render state.
+     * additionally lets us suppress fields of the extracted render state. [yaw] and [pitch] are
+     * the angles of vanilla's look-at math.
      */
     private fun renderAvatar(
         graphics: GuiGraphicsExtractor,
@@ -235,13 +392,10 @@ object PlayerModelRenderer {
         x1: Int,
         y1: Int,
         size: Int,
-        lookX: Float,
-        lookY: Float,
+        yaw: Float,
+        pitch: Float,
         entity: LivingEntity
     ) {
-        val yaw = atan(((x0 + x1) / 2.0f - lookX) / LOOK_DIVISOR)
-        val pitch = atan(((y0 + y1) / 2.0f - lookY) / LOOK_DIVISOR)
-
         // Allocated fresh on every submission on purpose: GuiGraphicsExtractor.entity stores
         // these by reference in the deferred GuiRenderState queue, so pooling them into fields
         // would let one submission mutate another's transform (the HUD and the editor screen
@@ -252,6 +406,7 @@ object PlayerModelRenderer {
         val state = Minecraft.getInstance().entityRenderDispatcher
             .getRenderer(entity)
             .createRenderState(entity, 1.0f)
+        avatarStates.add(state)
 
         state.shadowPieces.clear()
         state.outlineColor = EntityRenderState.NO_OUTLINE
@@ -294,6 +449,150 @@ object PlayerModelRenderer {
             y0,
             x1,
             y1
+        )
+    }
+
+    private const val PET_STAND_ID = -0x414C51
+
+    /** The stand the pet is drawn as, one per world; see [renderPet]. */
+    private var petStand = WeakReference<ArmorStand>(null)
+
+    private fun petStand(level: ClientLevel): ArmorStand {
+        petStand.get()?.let { if (it.level() === level) return it }
+        // Never added to the world: it only exists to be asked for a render state. That asks for
+        // its id, which an entity only has once the world gave it one; a negative one is never a
+        // real entity's.
+        return ArmorStand(level, 0.0, 0.0, 0.0).also {
+            it.id = PET_STAND_ID
+            petStand = WeakReference(it)
+        }
+    }
+
+    /**
+     * Draws the pet beside the avatar as the game draws it in the world: Hypixel's pets are small,
+     * invisible armor stands that wear the pet's head. So this is a real armor stand's render state
+     * with exactly that set on it, drawn by vanilla's own renderer, and the head comes out in the
+     * size, the shading and the skin it has next to the player. It faces the way the avatar does
+     * and rises and falls like a pet following its player.
+     *
+     * It gets a rect of its own beside the avatar's: vanilla draws one entity per rect. The view is
+     * the same for both (no perspective, the same angles, vanilla's full light), so it reads as
+     * one scene.
+     */
+    private fun renderPet(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        size: Int,
+        yaw: Float,
+        pitch: Float,
+        head: ResolvableProfile
+    ) {
+        val mc = Minecraft.getInstance()
+        val level = mc.level ?: return
+        val stand = petStand(level)
+        val state = mc.entityRenderDispatcher.getRenderer(stand).createRenderState(stand, 1.0f)
+        if (state !is ArmorStandRenderState) return
+
+        state.shadowPieces.clear()
+        state.outlineColor = EntityRenderState.NO_OUTLINE
+        state.displayFireAnimation = false
+        state.nameTag = null
+        // Invisible to the player means the body is not drawn at all, only what the stand wears.
+        state.isInvisible = true
+        state.isInvisibleToPlayer = true
+        state.isSmall = true
+        state.isBaby = true
+        state.headItem.clear()
+        state.wornHeadType = SkullBlock.Types.PLAYER
+        state.wornHeadProfile = head
+        state.bodyRot = 180.0f + yaw * LOOK_STRENGTH
+
+        // Fresh per submission, as in renderAvatar: the queue keeps them by reference.
+        val pitchRot = Quaternionf().rotateX(pitch * LOOK_STRENGTH * RAD_PER_DEG)
+        val bodyFlip = Quaternionf().rotateZ(BODY_FLIP_ANGLE).mul(pitchRot)
+
+        // The bob moves the stand inside its rect instead of the rect itself: a rect sits on whole
+        // GUI pixels, and at this size the head would visibly step from one to the next.
+        val phase = (System.currentTimeMillis() % PET_BOB_PERIOD_MS) / PET_BOB_PERIOD_MS.toFloat()
+        val bob = sin(phase * 2.0f * Math.PI.toFloat()) * PET_BOB_BLOCKS
+
+        val centerX = x + (size * PET_OFFSET_X).toInt()
+        val centerY = y - (size * PET_OFFSET_Y).toInt()
+        val half = (size * PET_RENDER_HALF_SIZE).toInt()
+        graphics.entity(
+            state,
+            size.toFloat(),
+            Vector3f(0.0f, PET_HEAD_HEIGHT + bob, 0.0f),
+            bodyFlip,
+            pitchRot,
+            centerX - half,
+            centerY - half,
+            centerX + half,
+            centerY + half
+        )
+    }
+
+    /**
+     * The pet's name tag above it, drawn like the avatar's: the text alone, without a shadow or the
+     * dark band the world puts behind name tags. It is drawn flat on the HUD rather than with the
+     * pet's model, whose rect would cut a name wider than the head off at both ends.
+     */
+    private fun renderPetNameTag(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, tag: Component) {
+        val mc = Minecraft.getInstance()
+        val font = mc.font
+        val textScale = size * NAME_TAG_SCALE
+        val width = font.width(tag)
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate((x + size * PET_OFFSET_X), (y - size * PET_TAG_BOTTOM))
+        pose.scale(textScale, textScale)
+        // The line ends on the anchor, as vanilla's name tag line does.
+        val left = -width / 2
+        val top = -font.lineHeight
+        graphics.text(font, tag, left, top, -1, false)
+        pose.popMatrix()
+    }
+
+    /**
+     * The equipment in a column left of the avatar, necklace on top and gloves at the bottom, as
+     * the game lists it, with no background. An empty slot, or one not known yet
+     * ([CurrentEquipment] has not seen it), stays a gap, so the others keep their places.
+     */
+    private fun renderEquipment(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int, items: Array<ItemStack?>) {
+        val column = equipmentLayout(x, y, size)
+        val factor = column.itemSize / 16
+        val pose = graphics.pose()
+        for ((i, stack) in items.withIndex()) {
+            if (stack == null || stack.isEmpty) continue
+            val top = column.top + column.pitch * i
+            if (factor == 1) {
+                graphics.item(stack, column.left, top)
+                continue
+            }
+            pose.pushMatrix()
+            pose.translate(column.left.toFloat(), top.toFloat())
+            pose.scale(factor.toFloat(), factor.toFloat())
+            graphics.item(stack, 0, 0)
+            pose.popMatrix()
+        }
+    }
+
+    /**
+     * The equipment column for an avatar of [scale] at ([x], [y]). An item is drawn at 16 pixels or
+     * a whole multiple of it and starts on a whole pixel: at any other size or between pixels its
+     * texels come out unevenly wide, some one pixel and some two. So the item takes the multiple
+     * of 16 nearest to the size the scale asks for, and the step grows with it when it has to.
+     */
+    private fun equipmentLayout(x: Int, y: Int, scale: Int): EquipmentLayout {
+        val itemSize = 16 * maxOf(1, Math.round(scale * EQUIP_ITEM_SIZE / 16.0f))
+        val pitch = maxOf(Math.round(scale * EQUIP_PITCH), itemSize + 1)
+        val height = pitch * (EQUIPMENT_SLOTS - 1) + itemSize
+        return EquipmentLayout(
+            x - Math.round(scale * EQUIP_RIGHT_X) - itemSize,
+            Math.round(y - scale * EQUIP_CENTER_Y - height / 2.0f),
+            itemSize,
+            pitch
         )
     }
 

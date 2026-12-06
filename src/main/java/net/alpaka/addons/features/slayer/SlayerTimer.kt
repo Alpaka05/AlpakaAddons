@@ -2,6 +2,7 @@ package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.notification.AlpakaNotifications
+import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.alpaka.addons.config.AlpakaStats
 
 /**
@@ -182,7 +183,8 @@ object SlayerTimer {
         // Announced before the timer's own switch is consulted, because the alert is a separate
         // feature that happens to hang off the same moment.
         if (AlpakaConfig.instance.bossSpawnAlertEnabled) {
-            AlpakaNotifications.send("Boss Spawned", type.display + " slayer boss is up")
+            AlpakaNotifications.send("Boss Spawned", type.display + " slayer boss is up",
+                sound = !CustomSoundFeature.bossSpawnSoundPlays())
         }
 
         if (!AlpakaConfig.instance.slayerTimerEnabled) return
@@ -335,7 +337,7 @@ object SlayerTimer {
         if (isBest) {
             val suffix = if (previousBest == null) "" else " §7(was §e${format(previousBest)}§7)"
             SlayerDropTracker.sendModMessage(
-                "§7$boss boss killed in §a$time §7- §6new personal best!$suffix",
+                "§7$boss boss killed in §a$time §7- §6New PB!$suffix",
             )
         } else {
             SlayerDropTracker.sendModMessage(

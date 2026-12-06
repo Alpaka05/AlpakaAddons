@@ -47,6 +47,15 @@ object ChromaHatFeature {
     @JvmField
     val TEXTURE: Identifier = Identifier.fromNamespaceAndPath("alpaka", "textures/cosmetics/chroma_hat.png")
 
+    /**
+     * The same weave with every pixel fully opaque, for the hat at 100% opacity. In the world the
+     * solid type ignores alpha, but it still writes it: the Player Model HUD draws into a texture of
+     * its own that is then blended onto the screen with that alpha, so with the weave's alpha (about
+     * 200 of 255) the "opaque" hat came out see-through there.
+     */
+    @JvmField
+    val OPAQUE_TEXTURE: Identifier = Identifier.fromNamespaceAndPath("alpaka", "textures/cosmetics/chroma_hat_opaque.png")
+
     /** Packed lightmap coordinate for full brightness. Emissive geometry has to hand over something. */
     private const val FULL_BRIGHT = 0xF000F0
 
@@ -93,7 +102,10 @@ object ChromaHatFeature {
     /** Thickness of the brim and the radius of its rounded lip. */
     private const val BRIM_THICKNESS = 0.045f
 
-    /** Inner radius where the underside stops; anything nearer the axis is inside the head. */
+    /**
+     * Inner radius where the translucent hat's underside stops; anything nearer the axis is usually
+     * inside the head. The opaque hat closes it all the way up to the apex instead (see [emit]).
+     */
     private const val UNDERSIDE_INNER_RADIUS = 0.30f
 
     /** The knob on the apex: a short neck and a bulb. */
@@ -101,12 +113,16 @@ object ChromaHatFeature {
     private const val KNOB_BULB_RADIUS = 0.045f
     private const val KNOB_HEIGHT = 0.08f
 
-    /** The underside is drawn a little fainter than the top so the two do not stack into a solid. */
+    /**
+     * The translucent hat's underside is drawn a little fainter than the top so the two do not stack
+     * into a solid.
+     */
     private const val UNDERSIDE_ALPHA = 0.7f
 
-    /** Shade multipliers for the knob and the brim lip, relative to the hat color. */
+    /** Shade multipliers for the knob, the brim lip and the underside, relative to the hat color. */
     private const val KNOB_SHADE = 0.45f
     private const val LIP_SHADE = 0.62f
+    private const val UNDERSIDE_SHADE = 0.9f
 
     /** The three brightness steps of the woven strips, cycling around the hat. */
     private val STRIP_SHADES = floatArrayOf(1.0f, 0.86f, 0.93f)
@@ -132,10 +148,11 @@ object ChromaHatFeature {
      * @param wearingHelmet lifts the hat so it does not intersect a helmet's overlay cube.
      * @param rainbow chroma colors sweeping around the hat, self-lit; false is the plain hat in the
      *   configured color, lit by [light] like the rest of the model.
+     * @param opaque the hat at 100% opacity, drawn with the solid type and [OPAQUE_TEXTURE].
      */
-    fun emit(pose: PoseStack.Pose, consumer: VertexConsumer, wearingHelmet: Boolean, rainbow: Boolean, light: Int) {
+    fun emit(pose: PoseStack.Pose, consumer: VertexConsumer, wearingHelmet: Boolean, rainbow: Boolean, opaque: Boolean, light: Int) {
         val cfg = AlpakaConfig.instance
-        val alpha = (cfg.chromaHatOpacity / 100f).coerceIn(0.05f, 1f)
+        val alpha = if (opaque) 1f else (cfg.chromaHatOpacity / 100f).coerceIn(0.05f, 1f)
         val size = cfg.chromaHatSize
         val chroma = cfg.chromaHatChroma
         // Kept within an hour, so the shift stays small; the hue only needs its fraction.
@@ -182,12 +199,18 @@ object ChromaHatFeature {
         profile += ProfilePoint(radius + lip * 0.8f, brimY + lip * 0.75f, LIP_SHADE, alpha)
         profile += ProfilePoint(radius, brimY + lip, LIP_SHADE, alpha)
 
-        // Underside: back in towards the head, one thickness below the crown surface.
-        for (i in CROWN_RINGS downTo 1) {
+        // Underside: back in towards the head, one thickness below the crown surface. The opaque hat
+        // carries it on up to the apex, closing the crown from below. Otherwise its faces, which only
+        // face outwards, leave it hollow: the Player Model HUD looks at the avatar from slightly
+        // below, and with the hat raised (Hat Height) that showed the sky through the crown. The
+        // translucent hat stops short, since a second layer behind the crown would make it look
+        // more solid from above.
+        val undersideAlpha = if (opaque) alpha else alpha * UNDERSIDE_ALPHA
+        for (i in CROWN_RINGS downTo if (opaque) 0 else 1) {
             val t = i.toFloat() / CROWN_RINGS
             val r = radius * t.pow(FLARE)
-            if (r < UNDERSIDE_INNER_RADIUS * size) break
-            profile += ProfilePoint(r, apexY + height * t + lip, 0.9f, alpha * UNDERSIDE_ALPHA)
+            if (!opaque && r < UNDERSIDE_INNER_RADIUS * size) break
+            profile += ProfilePoint(r, apexY + height * t + lip, UNDERSIDE_SHADE, undersideAlpha)
         }
 
         emitLathe(pose, consumer, profile, rainbow, plainRgb, hueShift, vertexLight)

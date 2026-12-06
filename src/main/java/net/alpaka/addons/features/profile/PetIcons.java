@@ -72,6 +72,22 @@ public final class PetIcons {
         return built;
     }
 
+    /**
+     * The head texture of a pet type ("GOLDEN_DRAGON") without a skin, in this rarity (0 Common to
+     * 5 Mythic) or the nearest one it comes in. Null while it is looked up, or when there is none.
+     * A rarity below 0 is one the caller does not know: Legendary then, which most pets come in.
+     */
+    public static String headTexture(String type, int rarity) {
+        String texture = petTexture(type, rarity < 0 ? 4 : rarity);
+        return texture == null || texture.isEmpty() ? null : texture;
+    }
+
+    /** The head texture of a pet skin ("GOLDEN_DRAGON_ANCIENT"); null while it is looked up, or when there is none. */
+    public static String skinTexture(String skin) {
+        String texture = texture("PET_SKIN_" + skin);
+        return texture == null || texture.isEmpty() ? null : texture;
+    }
+
     /** The texture of the pet in its rarity or the nearest one it comes in; null while looking. */
     private static String petTexture(String type, int rarity) {
         String own = texture(type + ";" + Math.max(0, rarity));
@@ -139,7 +155,12 @@ public final class PetIcons {
                     String json = AtomicJsonFile.read(file());
                     if (json != null) {
                         Map<String, String> fromFile = GSON.fromJson(json, new TypeToken<Map<String, String>>() {}.getType());
-                        if (fromFile != null) fresh.putAll(fromFile);
+                        // One by one: a hand-edited "null" would make putAll throw on the render thread.
+                        if (fromFile != null) {
+                            fromFile.forEach((id, texture) -> {
+                                if (id != null && texture != null) fresh.put(id, texture);
+                            });
+                        }
                     }
                 } catch (IOException | JsonParseException e) {
                     AlpakaAddons.LOGGER.warn("Couldn't read the pet heads; asking for them again", e);

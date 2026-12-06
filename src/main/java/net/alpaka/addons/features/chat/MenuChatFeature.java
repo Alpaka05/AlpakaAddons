@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.hud.HudBounds;
 import net.alpaka.addons.compat.MacOSInputFixesCompat;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.features.market.MarketScreen;
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.TextInputFocus;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -132,7 +131,7 @@ public final class MenuChatFeature {
         ChatComponent.ChatMethod method;
         if (mc.options.keyChat.matches(event)) {
             method = ChatComponent.ChatMethod.MESSAGE;
-        } else if (mc.options.keyCommand.matches(event) && !(screen instanceof MarketScreen market && market.takesSlash())) {
+        } else if (mc.options.keyCommand.matches(event)) {
             method = ChatComponent.ChatMethod.COMMAND;
         } else {
             return false;

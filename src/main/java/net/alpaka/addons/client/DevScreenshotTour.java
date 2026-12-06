@@ -493,54 +493,6 @@ public final class DevScreenshotTour {
                 placeMouse(0.02, 0.02);
             }, () -> true, 200),
             new Stop("profile-page-acc-tooltip", () -> placeMouse(0.40, 0.55), () -> true, 20),
-            // The Auction House and the Bazaar in the market screens, on chests filled locally.
-            screen("market-ah-main", net.alpaka.addons.features.market.MarketPreview::auctionHouse),
-            screen("market-ah-browser", net.alpaka.addons.features.market.MarketPreview::auctionBrowser),
-            new Stop("market-ah-browser-hover", () -> placeMouse(0.42, 0.3), () -> true, 15),
-            // A card a moment after its click: Hypixel has taken the item onto the cursor, the card
-            // stays and gives under the click.
-            new Stop("market-ah-press", () -> net.alpaka.addons.features.market.MarketPreview.pressLikeHypixel(12),
-                    () -> true, 2),
-            new Stop("market-ah-browser-filter", () -> placeMouse(0.14, 0.72), () -> true, 15),
-            new Stop(null, () -> placeMouse(0.5, 0.97), () -> true, 1),
-            new Stop("market-ah-inventory", () -> {
-                net.alpaka.addons.features.market.MarketPreview.inventory(true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-            }, () -> true, 30),
-            // Scrolled to the end with the drawer open: the last cards come out above it.
-            new Stop(null, () -> {
-                placeMouse(0.75, 0.75);
-                scroll(0.45, 0.4, -10);
-            }, () -> true, 10),
-            new Stop("market-ah-inventory-scrolled-end", () -> scroll(0.45, 0.4, -10), () -> true, 30),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.inventory(false), () -> true, 1),
-            new Stop("market-ah-view", () -> Minecraft.getInstance().gui.setScreen(
-                    net.alpaka.addons.features.market.MarketPreview.auctionView()), () -> true, 80),
-            screen("market-ah-confirm", net.alpaka.addons.features.market.MarketPreview::auctionConfirm),
-            screen("market-bazaar", net.alpaka.addons.features.market.MarketPreview::bazaar),
-            new Stop("market-bazaar-hover", () -> placeMouse(0.62, 0.42), () -> true, 15),
-            new Stop(null, () -> placeMouse(0.5, 0.97), () -> true, 1),
-            // With SkyCofl's price history beside the product; it loads from the network, so it gets time.
-            new Stop("market-bazaar-product", () -> Minecraft.getInstance().gui.setScreen(
-                    net.alpaka.addons.features.market.MarketPreview.bazaarProduct()), () -> true, 100),
-            new Stop("market-graph-hover", () -> placeMouse(0.72, 0.3), () -> true, 10),
-            new Stop("market-graph-month", () -> {
-                AlpakaConfig.instance.marketPriceHistoryRange = 2;
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.bazaarProduct());
-            }, () -> true, 80),
-            new Stop(null, () -> {
-                AlpakaConfig.instance.marketPriceHistoryRange = 1;
-                placeMouse(0.5, 0.97);
-            }, () -> true, 1),
-            // The product with the inventory open: the actions in the hero stay free, the drawer covers the order book.
-            new Stop("market-bazaar-product-inventory", () -> {
-                net.alpaka.addons.features.market.MarketPreview.inventory(true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.bazaarProduct());
-            }, () -> true, 80),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.inventory(false), () -> true, 1),
-            screen("market-bazaar-orders", net.alpaka.addons.features.market.MarketPreview::bazaarOrders),
-            screen("market-bazaar-sell-confirm", net.alpaka.addons.features.market.MarketPreview::bazaarSellConfirm),
-            screen("market-ah-manage", net.alpaka.addons.features.market.MarketPreview::manageAuctions),
             // The search sign as Hypixel writes it: two lines for the answer, the question last.
             screen("market-input-search", () -> net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
@@ -583,15 +535,7 @@ public final class DevScreenshotTour {
                 screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
                 screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
             }, () -> true, 5),
-            new Stop("market-classic", () -> {
-                net.alpaka.addons.features.market.MarketPreview.classic(net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-            }, () -> true, 30),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.classic(
-                    net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, false), () -> true, 1),
-            screen("market-config", () -> AlpakaConfigScreen.openOn("Markets", "Custom Auction House")),
             screen("market-config-price-history", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
-            screen("market-config-bazaar", () -> AlpakaConfigScreen.openOn("Markets", "Custom Bazaar")),
             // The custom terminal window for each F7/M7 terminal, on chests filled locally.
             screen("terminal-gui-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
@@ -683,16 +627,6 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
             screen("chest-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Chest Value")),
-            // Over a card of the Auction House: the item the market screen draws under the mouse.
-            new Stop(null, () -> {
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-                placeMouse(0.42, 0.3);
-            }, () -> true, 15),
-            new Stop("item-value-market", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 40),
-            new Stop(null, () -> {
-                net.alpaka.addons.features.itemvalue.ItemValuePopup.close();
-                placeMouse(0.5, 0.97);
-            }, () -> true, 1),
             screen("item-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Item Value")),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
             new Stop("hud-editor-world", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),

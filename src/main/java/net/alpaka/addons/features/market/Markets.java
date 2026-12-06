@@ -3,32 +3,15 @@ package net.alpaka.addons.features.market;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.MenuType;
 
-/** Where the market screens are switched on, and which market the player is in at the moment. */
+/** Which market the player is in at the moment, for the sign input and its searches. */
 public final class Markets {
     private Markets() {}
-
-    /**
-     * Whether the custom Auction House and Bazaar screens are part of this build. They aren't ready
-     * for a release yet, so they stay off and out of the settings. The Custom Sign Input, Item Value,
-     * Chest Value and the price history share their code and keep working. True brings them back.
-     */
-    public static final boolean SCREENS_AVAILABLE = false;
-
-    /** Whether the custom screen replaces this market's menus right now. */
-    public static boolean skinned(MarketKind kind) {
-        if (!SCREENS_AVAILABLE || kind == null || !SkyblockUtils.isOnSkyblock()) return false;
-        AlpakaConfig config = AlpakaConfig.instance;
-        return kind == MarketKind.AUCTION_HOUSE ? config.customAuctionHouseEnabled : config.customBazaarEnabled;
-    }
-
-    /** Whether the keys press this market's buttons: Enable Hotkeys under its Custom screen. */
-    public static boolean hotkeys(MarketKind kind) {
-        AlpakaConfig config = AlpakaConfig.instance;
-        return kind == MarketKind.AUCTION_HOUSE ? config.auctionHouseHotkeysEnabled : config.bazaarHotkeysEnabled;
-    }
 
     /** Whether Hypixel's sign prompts get the input bar. */
     public static boolean signInput() {
@@ -46,7 +29,6 @@ public final class Markets {
      * bar opened from one. Null anywhere else.
      */
     public static MarketKind context(Screen screen) {
-        if (screen instanceof MarketScreen market) return market.kind;
         if (screen instanceof MarketInputScreen input) return input.context();
         if (screen instanceof AbstractContainerScreen<?> chest && vanillaKind != null
                 && chest.getMenu().containerId == vanillaMenuId) {
@@ -56,24 +38,39 @@ public final class Markets {
     }
 
     /**
-     * A market menu left to vanilla's chest screen, by the id of its chest: without the custom
-     * screens that is every one, and the sign input still has to know which market its search is
-     * for. -1 while the last menu opened was no market's.
+     * The market menu open in vanilla's chest screen, by the id of its chest, so the sign input
+     * knows which market its search is for. -1 while the last menu opened was no market's.
      */
     private static int vanillaMenuId = -1;
     private static MarketKind vanillaKind = null;
 
-    /** Notes a chest opening in vanilla's screen: a market's when {@code kind} is set, else none. */
-    static void vanillaMenuOpening(int containerId, MarketKind kind) {
+    /**
+     * Notes a menu Hypixel is opening: whether it is one of the Auction House's or the Bazaar's,
+     * judged by its title and the menu it was reached from. Never changes how it opens.
+     */
+    public static void menuOpening(MenuType<?> type, Minecraft mc, int containerId, Component title) {
+        if (mc.player == null || !isChest(type)) {
+            vanillaMenuId = -1;
+            vanillaKind = null;
+            return;
+        }
+        String plain = SkyblockUtils.cleanColor(title.getString());
+        MarketKind kind = MarketTitles.classify(plain, navigationContext(mc.gui.screen()));
+        if (kind != null) menuOpened(plain);
         vanillaMenuId = kind == null ? -1 : containerId;
         vanillaKind = kind;
     }
 
-    /** Lets a market menu shown in vanilla's chest screen count as left when it closes, as {@link MarketScreen} does. */
+    private static boolean isChest(MenuType<?> type) {
+        return type == MenuType.GENERIC_9x1 || type == MenuType.GENERIC_9x2 || type == MenuType.GENERIC_9x3
+                || type == MenuType.GENERIC_9x4 || type == MenuType.GENERIC_9x5 || type == MenuType.GENERIC_9x6;
+    }
+
+    /** Lets a market menu count as left when it closes, for the sign Hypixel may open right after. */
     public static void register() {
         AccessorySearch.register();
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!(screen instanceof AbstractContainerScreen<?> chest) || screen instanceof MarketScreen) return;
+            if (!(screen instanceof AbstractContainerScreen<?> chest)) return;
             MarketKind kind = context(chest);
             if (kind != null) ScreenEvents.remove(screen).register(s -> left(kind));
         });
@@ -116,7 +113,7 @@ public final class Markets {
         return System.currentTimeMillis() - lastLeftAtMs < NAVIGATION_MS ? lastKind : null;
     }
 
-    /** The title of the market menu opened last, skinned or not. */
+    /** The title of the market menu opened last. */
     private static String lastMenuTitle = null;
 
     /** Notes a market menu opening, for a sign it asks next: "Create BIN Auction" says what its price is for. */

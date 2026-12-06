@@ -1,10 +1,6 @@
 package net.alpaka.addons.features.market;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Tells the Auction House's and the Bazaar's menus apart from every other chest by their titles.
@@ -28,9 +24,6 @@ public final class MarketTitles {
             "Bazaar", "Your Bazaar Orders", "Co-op Bazaar Orders", "How many do you want?",
             "How much do you want to pay?", "Confirm Buy Order", "Confirm Instant Buy",
             "At what price are you selling?", "Confirm Sell Offer", "Order options");
-
-    /** {@code Auctions: "hyperion"} and {@code Bazaar ➜ "wheat"}, the titles of a search's results. */
-    private static final Pattern QUERY = Pattern.compile("^(?:Auctions: |Bazaar " + ARROW + " )\"(.*)\"$");
 
     /**
      * The market a menu with this title belongs to, or null for any other menu. {@code previous}
@@ -58,27 +51,5 @@ public final class MarketTitles {
         // Selling the whole inventory or the sacks asks first, under a title every menu may use.
         if (previous == MarketKind.BAZAAR && t.equals("Are you sure?")) return MarketKind.BAZAAR;
         return null;
-    }
-
-    /** What a search's results page was searched for, or null when the title is no search. */
-    public static String query(String title) {
-        if (title == null) return null;
-        Matcher m = QUERY.matcher(title.trim());
-        return m.matches() ? m.group(1) : null;
-    }
-
-    /**
-     * The path the header shows under the market's name: the title split at its arrows, without
-     * the market's own name, which the header already shows.
-     */
-    public static List<String> breadcrumb(String title, MarketKind kind) {
-        List<String> parts = new ArrayList<>();
-        if (title == null) return parts;
-        for (String part : title.split(ARROW)) {
-            String p = part.trim();
-            if (p.isEmpty() || p.equals(kind.displayName) || p.equals("Bazaar")) continue;
-            parts.add(p);
-        }
-        return parts;
     }
 }

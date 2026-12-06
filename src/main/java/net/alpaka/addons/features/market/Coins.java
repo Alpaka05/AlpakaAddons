@@ -22,23 +22,6 @@ public final class Coins {
     private static ThreadLocal<DecimalFormat> format(String pattern) {
         return ThreadLocal.withInitial(() -> new DecimalFormat(pattern, US));
     }
-    /** One part of a time; a number too long to be a time is skipped whole rather than overflowing parseLong. */
-    private static final java.util.regex.Pattern TIME_PART = java.util.regex.Pattern.compile("(?<!\\d)(\\d{1,6})\\s*([dhms])");
-
-    /**
-     * A number as it appears in a lore line, such as "1,234,567.5". Null when it isn't one.
-     */
-    public static Double parseLore(String text) {
-        if (text == null) return null;
-        String cleaned = text.replace(",", "").trim();
-        if (cleaned.isEmpty()) return null;
-        try {
-            return Double.parseDouble(cleaned);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
     /**
      * A comma with one or two digits after it and nothing more but a suffix: "1,5m", "2,25k". A
      * thousands separator always has three digits after it, so this can only be a decimal comma.
@@ -104,27 +87,5 @@ public final class Coins {
     /** The full amount with thousands separators and at most one decimal: "1,500,000". */
     public static String full(double value) {
         return GROUPED.get().format(value);
-    }
-
-    /**
-     * The seconds in a time Hypixel writes as "1d 5h", "5h 3m 12s" or "59s". -1 when nothing in it
-     * reads as a time.
-     */
-    public static long seconds(String text) {
-        if (text == null) return -1;
-        java.util.regex.Matcher m = TIME_PART.matcher(text.toLowerCase(Locale.ROOT));
-        long total = 0;
-        boolean any = false;
-        while (m.find()) {
-            any = true;
-            long n = Long.parseLong(m.group(1));
-            total += switch (m.group(2)) {
-                case "d" -> n * 86_400;
-                case "h" -> n * 3_600;
-                case "m" -> n * 60;
-                default -> n;
-            };
-        }
-        return any ? total : -1;
     }
 }

@@ -38,9 +38,6 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball
  * all blazes and so are recognised by the name tag Hypixel stacks above them instead.
  *
  * SkyHanni's Blaze Slayer Clear View does much the same; running both is harmless but redundant.
- *
- * The boss fight's chat lines (wrong dagger, damage) are the Message Filter's, in
- * [net.alpaka.addons.features.slayer.SlayerChatFilter].
  */
 object CleanBlazeFeature {
 

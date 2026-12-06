@@ -42,7 +42,9 @@ import java.util.Optional;
  * Saved pictures are copies in their own config folder, so the background stays when the original
  * is moved or deleted, and pictures dropped into that folder by hand show up as well. Only the
  * picture in use is decoded and on the GPU; the others cost nothing but disk space. A resource pack
- * supplies its picture as {@code assets/alpaka/textures/gui/container_background.png}.
+ * supplies one picture as {@code assets/alpaka/textures/gui/container_background.png}, and any
+ * number of them in {@code assets/alpaka/textures/gui/container_backgrounds/}; each of those is its
+ * own entry in the list.
  *
  * PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own reader takes PNG
  * only. Picking and decoding run off the render thread, because the file dialog waits for the
@@ -53,8 +55,12 @@ public final class InventoryBackground {
     private static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath("alpaka", "inventory_background");
     /** Where a resource pack puts its picture. */
     public static final Identifier PACK_IMAGE = Identifier.fromNamespaceAndPath("alpaka", "textures/gui/container_background.png");
+    /** Where a resource pack puts any number of pictures to choose from. */
+    static final String PACK_FOLDER = "textures/gui/container_backgrounds";
     /** The stored choice that means the resource pack's picture rather than a saved one. */
     public static final String PACK_CHOICE = "@pack";
+    /** Stored choices for the pictures in {@link #PACK_FOLDER} start with this, then the path inside it. */
+    static final String PACK_FOLDER_CHOICE = PACK_CHOICE + ":";
     /** Larger pictures are scaled down to this on their longer side; more only costs video memory. */
     private static final int MAX_SIDE = 3840;
     /** How long the list of saved pictures is trusted before the folder is read again. */
@@ -62,13 +68,14 @@ public final class InventoryBackground {
 
     private static int textureWidth;
     private static int textureHeight;
-    /** What the uploaded texture shows ("file:name" or "pack#generation"), null before the first. */
+    /** What the uploaded texture shows ("file:name" or "pack#generation#choice"), null before the first. */
     private static String textureKey;
     private static String loadingKey;
     private static String failedKey;
-    /** Counts resource reloads, so a reload reads the pack's picture again. */
+    /** Counts resource reloads, so a reload reads the pack's pictures again. */
     private static int packGeneration;
-    private static boolean packHasImage;
+    /** The resource packs' pictures as stored choices: {@link #PACK_CHOICE} first if present, then the folder's. */
+    private static List<String> packChoices = List.of();
     private static volatile boolean dialogOpen;
 
     private static List<String> savedCache = List.of();
@@ -155,26 +162,51 @@ public final class InventoryBackground {
 
     // ---- Which picture is shown -----------------------------------------------------------------
 
+    static boolean isPackChoice(String choice) {
+        return choice != null && (choice.equals(PACK_CHOICE) || choice.startsWith(PACK_FOLDER_CHOICE));
+    }
+
     /**
      * The picture in use: the stored choice if it still exists, else the first saved picture, else
-     * the resource pack's. Returns a saved file name or {@link #PACK_CHOICE}.
+     * the resource pack's. Returns a saved file name or a pack choice ({@link #PACK_CHOICE} or
+     * {@link #PACK_FOLDER_CHOICE} plus a path).
      */
     public static String effectiveChoice() {
-        return effectiveChoice(AlpakaConfig.instance.inventoryBackgroundFileName, savedImages());
+        return effectiveChoice(AlpakaConfig.instance.inventoryBackgroundFileName, savedImages(), packChoices);
     }
 
-    static String effectiveChoice(String stored, List<String> saved) {
-        if (PACK_CHOICE.equals(stored)) return PACK_CHOICE;
+    static String effectiveChoice(String stored, List<String> saved, List<String> pack) {
+        if (isPackChoice(stored)) {
+            if (pack.contains(stored)) return stored;
+            // A pack picture that is gone stays a pack choice: the pack's next picture, or none (the tint).
+            return pack.isEmpty() ? PACK_CHOICE : pack.get(0);
+        }
         if (stored != null && saved.contains(stored)) return stored;
-        return saved.isEmpty() ? PACK_CHOICE : saved.get(0);
+        if (!saved.isEmpty()) return saved.get(0);
+        return pack.isEmpty() ? PACK_CHOICE : pack.get(0);
     }
 
-    /** The names for the config's list: the saved pictures, then the resource pack's. */
+    /** The pack choices the list shows: the loaded ones, or a single placeholder when there are none. */
+    private static List<String> listedPackChoices() {
+        return packChoices.isEmpty() ? List.of(PACK_CHOICE) : packChoices;
+    }
+
+    /** What the list shows for a pack choice. */
+    static String packChoiceName(String choice, boolean loaded) {
+        if (!loaded) return "Resource Pack (None Loaded)";
+        if (!choice.startsWith(PACK_FOLDER_CHOICE)) return "Resource Pack";
+        String path = choice.substring(PACK_FOLDER_CHOICE.length());
+        int dot = path.lastIndexOf('.');
+        return "Pack: " + (dot > 0 ? path.substring(0, dot) : path);
+    }
+
+    /** The names for the config's list: the saved pictures, then the resource packs'. */
     public static String[] choiceNames() {
         List<String> saved = savedImages();
-        String[] names = new String[saved.size() + 1];
+        List<String> pack = listedPackChoices();
+        String[] names = new String[saved.size() + pack.size()];
         for (int i = 0; i < saved.size(); i++) names[i] = saved.get(i);
-        names[saved.size()] = packHasImage ? "Resource Pack" : "Resource Pack (None Loaded)";
+        for (int i = 0; i < pack.size(); i++) names[saved.size() + i] = packChoiceName(pack.get(i), !packChoices.isEmpty());
         return names;
     }
 
@@ -182,26 +214,46 @@ public final class InventoryBackground {
     public static int choiceIndex() {
         List<String> saved = savedImages();
         String choice = effectiveChoice();
-        return PACK_CHOICE.equals(choice) ? saved.size() : saved.indexOf(choice);
+        if (!isPackChoice(choice)) return saved.indexOf(choice);
+        return saved.size() + Math.max(0, listedPackChoices().indexOf(choice));
     }
 
     /** Picks the picture at a list position. */
     public static void choose(int index) {
         List<String> saved = savedImages();
-        AlpakaConfig.instance.inventoryBackgroundFileName =
-                index >= 0 && index < saved.size() ? saved.get(index) : PACK_CHOICE;
+        List<String> pack = listedPackChoices();
+        String choice;
+        if (index >= 0 && index < saved.size()) choice = saved.get(index);
+        else if (index - saved.size() >= 0 && index - saved.size() < pack.size()) choice = pack.get(index - saved.size());
+        else choice = PACK_CHOICE;
+        AlpakaConfig.instance.inventoryBackgroundFileName = choice;
         AlpakaConfig.save();
     }
 
-    /** The resource packs changed: read the pack's picture again if it is the one in use. */
+    /** The resource packs changed: list their pictures and read the one in use again. */
     public static void onResourcesReloaded(ResourceManager manager) {
-        packHasImage = manager.getResource(PACK_IMAGE).isPresent();
+        List<String> folder = new ArrayList<>();
+        for (Identifier id : manager.listResources(PACK_FOLDER, id -> isImageName(id.getPath())).keySet()) {
+            if (!"alpaka".equals(id.getNamespace())) continue;
+            folder.add(PACK_FOLDER_CHOICE + id.getPath().substring(PACK_FOLDER.length() + 1));
+        }
+        folder.sort(String.CASE_INSENSITIVE_ORDER);
+        List<String> choices = new ArrayList<>();
+        if (manager.getResource(PACK_IMAGE).isPresent()) choices.add(PACK_CHOICE);
+        choices.addAll(folder);
+        packChoices = List.copyOf(choices);
         packGeneration++;
+    }
+
+    /** Where a pack choice's picture is in the resource packs. */
+    static Identifier packImage(String choice) {
+        if (!choice.startsWith(PACK_FOLDER_CHOICE)) return PACK_IMAGE;
+        return Identifier.fromNamespaceAndPath("alpaka", PACK_FOLDER + "/" + choice.substring(PACK_FOLDER_CHOICE.length()));
     }
 
     private static String wantedKey() {
         String choice = effectiveChoice();
-        return PACK_CHOICE.equals(choice) ? "pack#" + packGeneration : "file:" + choice;
+        return isPackChoice(choice) ? "pack#" + packGeneration + "#" + choice : "file:" + choice;
     }
 
     // ---- Adding, removing, the folder -----------------------------------------------------------
@@ -266,8 +318,8 @@ public final class InventoryBackground {
     /** Deletes the saved picture in use; the next one in the list takes its place. */
     public static void removeCurrent() {
         String choice = effectiveChoice();
-        if (PACK_CHOICE.equals(choice)) {
-            AlpakaNotifications.send("Nothing to Remove", "The resource pack's picture goes with the pack.");
+        if (isPackChoice(choice)) {
+            AlpakaNotifications.send("Nothing to Remove", "The resource pack's pictures go with the pack.");
             return;
         }
         List<String> saved = savedImages();
@@ -282,7 +334,7 @@ public final class InventoryBackground {
         forgetSavedList();
         List<String> left = savedImages();
         AlpakaConfig.instance.inventoryBackgroundFileName = left.isEmpty()
-                ? PACK_CHOICE : left.get(Math.max(0, Math.min(left.size() - 1, index)));
+                ? effectiveChoice("", left, packChoices) : left.get(Math.max(0, Math.min(left.size() - 1, index)));
         AlpakaConfig.save();
         AlpakaNotifications.send("Background Removed", choice);
     }
@@ -349,7 +401,8 @@ public final class InventoryBackground {
         Path file = null;
         if (key.startsWith("pack#")) {
             // The resource manager is read here, on the render thread; only the decoding moves off it.
-            Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(PACK_IMAGE);
+            String choice = key.substring(key.indexOf('#', "pack#".length()) + 1);
+            Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(packImage(choice));
             if (resource.isPresent()) {
                 try (InputStream in = resource.get().open()) {
                     packBytes = in.readAllBytes();

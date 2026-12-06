@@ -10,6 +10,8 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -335,6 +337,12 @@ public final class InventoryBackground {
         cachedChoiceSavedGen = savedCacheGeneration;
         cachedWantedKey = key;
         return key;
+    }
+
+    /** Hooks startup preload and per-tick incremental GPU uploads into the client lifecycle. */
+    public static void register() {
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> preload());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
     }
 
     /**

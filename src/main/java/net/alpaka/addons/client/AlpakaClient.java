@@ -33,10 +33,7 @@ public class AlpakaClient implements ClientModInitializer {
         // A player who used the Profile Dashboard before gets its login renewed in the background,
         // so the first opening doesn't wait for it.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
-                client -> {
-                    net.alpaka.addons.features.profile.ProfileApi.warmUpLogin();
-                    net.alpaka.addons.features.inventorybackground.InventoryBackground.preload();
-                });
+                client -> net.alpaka.addons.features.profile.ProfileApi.warmUpLogin());
         net.alpaka.addons.config.AlpakaStats.load();
         net.alpaka.addons.AlpakaAddons.LOGGER.info("Alpaka Addons {} loaded", net.alpaka.addons.utils.ModVersion.mod());
         // Has to run here, before the game first scans its resource packs, so the cached server
@@ -70,6 +67,7 @@ public class AlpakaClient implements ClientModInitializer {
         resources.registerReloadListener(net.minecraft.resources.Identifier.fromNamespaceAndPath("alpaka", "container_background"),
                 (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
                         net.alpaka.addons.features.inventorybackground.InventoryBackground::onResourcesReloaded);
+        net.alpaka.addons.features.inventorybackground.InventoryBackground.register();
         SlayerDropTracker.registerEvents();
         DeployableTracker.registerEvents();
         net.alpaka.addons.features.slayer.SkyblockProfileTracker.INSTANCE.register();
@@ -79,10 +77,7 @@ public class AlpakaClient implements ClientModInitializer {
         // polled from the tick so the wait ends even while nothing reads the record.
         // The same tick writes the record once if anything changed it; see AlpakaStats.markDirty.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
-                client -> {
-                    net.alpaka.addons.config.AlpakaStats.tick();
-                    net.alpaka.addons.features.inventorybackground.InventoryBackground.tick();
-                });
+                client -> net.alpaka.addons.config.AlpakaStats.tick());
         net.alpaka.addons.features.market.MarketKeys.register();
         net.alpaka.addons.features.market.Markets.register();
         ZoomFeature.register();

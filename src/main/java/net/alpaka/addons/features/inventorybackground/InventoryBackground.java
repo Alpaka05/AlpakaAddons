@@ -44,7 +44,7 @@ import java.util.Optional;
  * is moved or deleted, and pictures dropped into that folder by hand show up as well. Only the
  * picture in use is decoded and on the GPU; the others cost nothing but disk space. A resource pack
  * supplies one picture as {@code assets/alpaka/textures/gui/container_background.png}, and any
- * number of them in {@code assets/alpaka/textures/gui/container_backgrounds/}; each of those is its
+ * number of them in {@code assets/alpaka/container_backgrounds/}; each of those is its
  * own entry in the list.
  *
  * PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own reader takes PNG
@@ -57,7 +57,7 @@ public final class InventoryBackground {
     /** Where a resource pack puts its picture. */
     public static final Identifier PACK_IMAGE = Identifier.fromNamespaceAndPath("alpaka", "textures/gui/container_background.png");
     /** Where a resource pack puts any number of pictures to choose from. */
-    static final String PACK_FOLDER = "textures/gui/container_backgrounds";
+    static final String PACK_FOLDER = "container_backgrounds";
     /** The stored choice that means the resource pack's picture rather than a saved one. */
     public static final String PACK_CHOICE = "@pack";
     /** Stored choices for the pictures in {@link #PACK_FOLDER} start with this, then the path inside it. */

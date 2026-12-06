@@ -94,7 +94,7 @@ class InventoryBackgroundTest {
         assertEquals("Pack: dark/night", InventoryBackground.packChoiceName(InventoryBackground.PACK_FOLDER_CHOICE + "dark/night.jpg", true));
         assertEquals("Resource Pack", InventoryBackground.packChoiceName(InventoryBackground.PACK_CHOICE, true));
         assertEquals("Resource Pack (None Loaded)", InventoryBackground.packChoiceName(InventoryBackground.PACK_CHOICE, false));
-        assertEquals("alpaka:textures/gui/container_backgrounds/sunset.png", InventoryBackground.packImage(sunset).toString());
+        assertEquals("alpaka:container_backgrounds/sunset.png", InventoryBackground.packImage(sunset).toString());
         assertEquals(InventoryBackground.PACK_IMAGE, InventoryBackground.packImage(InventoryBackground.PACK_CHOICE));
         assertTrue(InventoryBackground.isPackChoice(sunset));
         assertFalse(InventoryBackground.isPackChoice("sunset.png"));

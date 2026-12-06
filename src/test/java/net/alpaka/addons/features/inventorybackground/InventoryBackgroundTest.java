@@ -63,11 +63,41 @@ class InventoryBackgroundTest {
     @Test
     void choiceFallsBackToWhatIsThere() {
         List<String> saved = List.of("a.png", "b.jpg");
-        assertEquals("b.jpg", InventoryBackground.effectiveChoice("b.jpg", saved));
-        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice(InventoryBackground.PACK_CHOICE, saved));
-        assertEquals("a.png", InventoryBackground.effectiveChoice("deleted.png", saved), "a removed file falls back to the first");
-        assertEquals("a.png", InventoryBackground.effectiveChoice("", saved));
-        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice("", List.of()), "nothing saved means the pack");
+        List<String> noPack = List.of();
+        assertEquals("b.jpg", InventoryBackground.effectiveChoice("b.jpg", saved, noPack));
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice(InventoryBackground.PACK_CHOICE, saved, noPack));
+        assertEquals("a.png", InventoryBackground.effectiveChoice("deleted.png", saved, noPack), "a removed file falls back to the first");
+        assertEquals("a.png", InventoryBackground.effectiveChoice("", saved, noPack));
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice("", List.of(), noPack), "nothing saved means the pack");
+    }
+
+    @Test
+    void packPicturesAreChoicesOfTheirOwn() {
+        String sunset = InventoryBackground.PACK_FOLDER_CHOICE + "sunset.png";
+        String night = InventoryBackground.PACK_FOLDER_CHOICE + "night.jpg";
+        List<String> saved = List.of("a.png");
+        List<String> pack = List.of(InventoryBackground.PACK_CHOICE, night, sunset);
+        assertEquals(sunset, InventoryBackground.effectiveChoice(sunset, saved, pack));
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice(InventoryBackground.PACK_CHOICE, saved, pack));
+        assertEquals(night, InventoryBackground.effectiveChoice(sunset, saved, List.of(night)),
+                "a pack picture that is gone falls back to the pack's next one, not to a saved picture");
+        assertEquals(InventoryBackground.PACK_CHOICE, InventoryBackground.effectiveChoice(sunset, saved, List.of()),
+                "with no pack pictures loaded, a pack choice stays a pack choice");
+        assertEquals(night, InventoryBackground.effectiveChoice("", List.of(), List.of(night, sunset)),
+                "nothing saved means the pack's first picture");
+    }
+
+    @Test
+    void packPicturesAreNamedAndFound() {
+        String sunset = InventoryBackground.PACK_FOLDER_CHOICE + "sunset.png";
+        assertEquals("Pack: sunset", InventoryBackground.packChoiceName(sunset, true));
+        assertEquals("Pack: dark/night", InventoryBackground.packChoiceName(InventoryBackground.PACK_FOLDER_CHOICE + "dark/night.jpg", true));
+        assertEquals("Resource Pack", InventoryBackground.packChoiceName(InventoryBackground.PACK_CHOICE, true));
+        assertEquals("Resource Pack (None Loaded)", InventoryBackground.packChoiceName(InventoryBackground.PACK_CHOICE, false));
+        assertEquals("alpaka:container_backgrounds/sunset.png", InventoryBackground.packImage(sunset).toString());
+        assertEquals(InventoryBackground.PACK_IMAGE, InventoryBackground.packImage(InventoryBackground.PACK_CHOICE));
+        assertTrue(InventoryBackground.isPackChoice(sunset));
+        assertFalse(InventoryBackground.isPackChoice("sunset.png"));
     }
 
     @Test

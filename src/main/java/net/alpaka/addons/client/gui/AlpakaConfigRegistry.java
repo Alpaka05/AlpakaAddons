@@ -560,7 +560,7 @@ public class AlpakaConfigRegistry {
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
-                "Which picture is shown: one of your saved pictures, or the one your resource pack brings.",
+                "Which picture is shown: one of your saved pictures, or one your resource pack brings.",
                 ConfigCategory.VISUALS,
                 () -> (float) InventoryBackground.choiceIndex(),
                 v -> InventoryBackground.choose(Math.round(v)),

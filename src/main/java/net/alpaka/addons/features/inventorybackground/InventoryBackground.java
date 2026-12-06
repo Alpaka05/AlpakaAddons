@@ -1,15 +1,20 @@
 package net.alpaka.addons.features.inventorybackground;
 
+import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -33,7 +38,13 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Container Background's picture: one of the player's saved pictures, or the one a resource pack
@@ -45,8 +56,11 @@ import java.util.Optional;
  * supplies its picture as {@code assets/alpaka/textures/gui/container_background.png}.
  *
  * PNG and JPG are read with stb_image, which the game ships anyway; vanilla's own reader takes PNG
- * only. Picking and decoding run off the render thread, because the file dialog waits for the
- * player and a large photo takes a moment to decode.
+ * only. Decoding and downscaling to the framebuffer's cover size run on a single background worker
+ * thread, preloaded at startup and on choice/resource changes so opening the first inventory never
+ * stalls on decoding or uploading. GPU uploads happen in 512 KB horizontal strips (matching
+ * Minecraft's pooled Vulkan staging blocks) across ticks, and the CPU pixel buffer is freed as soon
+ * as the last strip is on the GPU.
  */
 public final class InventoryBackground {
     private static final Logger LOGGER = LoggerFactory.getLogger("alpaka/inventory-background");
@@ -57,15 +71,35 @@ public final class InventoryBackground {
     public static final String PACK_CHOICE = "@pack";
     /** Larger pictures are scaled down to this on their longer side; more only costs video memory. */
     private static final int MAX_SIDE = 3840;
-    /** How long the list of saved pictures is trusted before the folder is read again. */
+    /** How long the list of saved pictures is trusted before the folder is read again in the config menu. */
     private static final long LIST_REFRESH_MS = 1000L;
+    /**
+     * Upper bound for one upload strip: matches VulkanTransientMemory's 512 KB staging block size
+     * so uploads stay inside pooled staging blocks instead of allocating one-off Vulkan buffers.
+     */
+    static final int STRIP_MAX_BYTES = 512 * 1024;
+    /** Maximum number of strips uploaded in a single tick (~2 MB/tick, < 0.2 ms on modern GPUs). */
+    private static final int MAX_STRIPS_PER_STEP = 4;
+    /** Minimum spacing between upload steps so catch-up ticks in one frame do not upload back-to-back. */
+    private static final long MIN_STEP_INTERVAL_NANOS = 10_000_000L;
+    /** Re-decode for a larger window only when the desired size grows past this factor. */
+    private static final double RESIZE_RELOAD_FACTOR = 1.15;
+
+    private static final ExecutorService DECODER = createDecoderExecutor();
+    private static final AtomicInteger loadGeneration = new AtomicInteger();
 
     private static int textureWidth;
     private static int textureHeight;
+    private static int textureSourceWidth;
+    private static int textureSourceHeight;
+    private static int lastCheckedFbW;
+    private static int lastCheckedFbH;
     /** What the uploaded texture shows ("file:name" or "pack#generation"), null before the first. */
     private static String textureKey;
     private static String loadingKey;
     private static String failedKey;
+    private static PendingUpload pendingUpload;
+    private static long lastUploadStepNanos;
     /** Counts resource reloads, so a reload reads the pack's picture again. */
     private static int packGeneration;
     private static boolean packHasImage;
@@ -73,8 +107,28 @@ public final class InventoryBackground {
 
     private static List<String> savedCache = List.of();
     private static long savedCacheTime;
+    private static int savedCacheGeneration;
+
+    // Hot-path cache for wantedKeyForRender() so rendering allocates nothing and touches no disk.
+    private static String cachedChoiceInput;
+    private static int cachedChoicePackGen = -1;
+    private static int cachedChoiceSavedGen = -1;
+    private static String cachedWantedKey;
 
     private InventoryBackground() {}
+
+    private static ExecutorService createDecoderExecutor() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                1, 1, 10L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r, "Alpaka Inventory Background");
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
 
     // ---- The saved pictures ---------------------------------------------------------------------
 
@@ -96,7 +150,7 @@ public final class InventoryBackground {
     /** The saved pictures' file names, sorted; read from disk at most once a second. */
     public static List<String> savedImages() {
         long now = System.currentTimeMillis();
-        if (now - savedCacheTime < LIST_REFRESH_MS) return savedCache;
+        if (savedCacheTime != 0L && now - savedCacheTime < LIST_REFRESH_MS) return savedCache;
         savedCacheTime = now;
         List<String> names = new ArrayList<>();
         try {
@@ -116,11 +170,22 @@ public final class InventoryBackground {
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
         savedCache = List.copyOf(names);
+        savedCacheGeneration++;
         return savedCache;
+    }
+
+    /**
+     * Saved picture names without triggering periodic filesystem scans on the render thread.
+     * Populated once on first access (typically during startup preload) or whenever the config UI
+     * refreshes {@link #savedImages()}.
+     */
+    private static List<String> cachedSavedImages() {
+        return savedCacheTime == 0L ? savedImages() : savedCache;
     }
 
     private static void forgetSavedList() {
         savedCacheTime = 0L;
+        savedCacheGeneration++;
     }
 
     private static void migrateOldSingleFile() {
@@ -191,17 +256,95 @@ public final class InventoryBackground {
         AlpakaConfig.instance.inventoryBackgroundFileName =
                 index >= 0 && index < saved.size() ? saved.get(index) : PACK_CHOICE;
         AlpakaConfig.save();
+        if (AlpakaConfig.instance.inventoryBackgroundEnabled) preload();
     }
 
     /** The resource packs changed: read the pack's picture again if it is the one in use. */
     public static void onResourcesReloaded(ResourceManager manager) {
         packHasImage = manager.getResource(PACK_IMAGE).isPresent();
         packGeneration++;
+        failedKey = null;
+        if (AlpakaConfig.instance.inventoryBackgroundEnabled) preload();
     }
 
-    private static String wantedKey() {
-        String choice = effectiveChoice();
-        return PACK_CHOICE.equals(choice) ? "pack#" + packGeneration : "file:" + choice;
+    private static String wantedKeyForRender() {
+        String stored = AlpakaConfig.instance.inventoryBackgroundFileName;
+        if (savedCacheTime != 0L
+                && cachedWantedKey != null
+                && packGeneration == cachedChoicePackGen
+                && savedCacheGeneration == cachedChoiceSavedGen
+                && Objects.equals(stored, cachedChoiceInput)) {
+            return cachedWantedKey;
+        }
+        String choice = effectiveChoice(stored, cachedSavedImages());
+        String key = PACK_CHOICE.equals(choice) ? "pack#" + packGeneration : "file:" + choice;
+        cachedChoiceInput = stored;
+        cachedChoicePackGen = packGeneration;
+        cachedChoiceSavedGen = savedCacheGeneration;
+        cachedWantedKey = key;
+        return key;
+    }
+
+    /**
+     * Starts decoding and uploading the selected background ahead of time so the first container
+     * screen opens with the texture already on the GPU. Safe to call from any thread or before the
+     * client window exists.
+     */
+    public static void preload() {
+        if (!AlpakaConfig.instance.inventoryBackgroundEnabled) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getWindow() == null || mc.getTextureManager() == null) return;
+        if (!mc.isSameThread()) {
+            mc.execute(InventoryBackground::preload);
+            return;
+        }
+        ensureTexture();
+    }
+
+    /** Releases the GPU texture and cancels any in-flight decode or upload when the feature is turned off. */
+    public static void unload() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && !mc.isSameThread()) {
+            mc.execute(InventoryBackground::unload);
+            return;
+        }
+        loadGeneration.incrementAndGet();
+        loadingKey = null;
+        failedKey = null;
+        cancelPendingUpload();
+        releaseUploadedTexture();
+    }
+
+    private static void releaseUploadedTexture() {
+        textureKey = null;
+        textureWidth = 0;
+        textureHeight = 0;
+        textureSourceWidth = 0;
+        textureSourceHeight = 0;
+        lastCheckedFbW = 0;
+        lastCheckedFbH = 0;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getTextureManager() != null) {
+            mc.getTextureManager().release(TEXTURE_ID);
+        }
+    }
+
+    /** Advances any incremental GPU upload and checks for window enlargement that warrants a sharper decode. */
+    public static void tick() {
+        if (!AlpakaConfig.instance.inventoryBackgroundEnabled) {
+            if (textureKey != null || pendingUpload != null || loadingKey != null) unload();
+            return;
+        }
+        if (pendingUpload != null) {
+            long now = System.nanoTime();
+            if (now - lastUploadStepNanos >= MIN_STEP_INTERVAL_NANOS) {
+                stepPendingUpload();
+            }
+            return;
+        }
+        if (textureKey != null && loadingKey == null) {
+            maybeReloadForWindowSize(wantedKeyForRender());
+        }
     }
 
     // ---- Adding, removing, the folder -----------------------------------------------------------
@@ -210,14 +353,16 @@ public final class InventoryBackground {
     public static void addImage() {
         if (dialogOpen) return;
         dialogOpen = true;
+        int[] fb = currentFramebufferSize();
+        int maxSide = effectiveMaxSide();
         Thread thread = new Thread(() -> {
             try {
                 String picked = openDialog();
-                if (picked != null) useFile(Path.of(picked));
+                if (picked != null) useFile(Path.of(picked), fb[0], fb[1], maxSide);
             } finally {
                 dialogOpen = false;
             }
-        }, "Alpaka Inventory Background");
+        }, "Alpaka Inventory Background Dialog");
         thread.setDaemon(true);
         thread.start();
     }
@@ -236,25 +381,33 @@ public final class InventoryBackground {
     }
 
     /** Reads, checks and saves the picked picture, then shows it; runs off the render thread. */
-    private static void useFile(Path source) {
+    private static void useFile(Path source, int targetFbW, int targetFbH, int maxSide) {
         try {
-            NativeImage image = decode(Files.readAllBytes(source));
+            DecodedImage image = decodePixels(Files.readAllBytes(source), targetFbW, targetFbH, maxSide);
             if (image == null) {
                 notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read.");
                 return;
             }
-            String name = source.getFileName().toString();
-            if (!isImageName(name)) name = name + ".png";
-            Files.createDirectories(folder());
-            Path target = uniqueTarget(name);
-            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-            String saved = target.getFileName().toString();
+            String saved;
+            try {
+                String name = source.getFileName().toString();
+                if (!isImageName(name)) name = name + ".png";
+                Files.createDirectories(folder());
+                Path target = uniqueTarget(name);
+                Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+                saved = target.getFileName().toString();
+            } catch (IOException | RuntimeException e) {
+                image.close();
+                throw e;
+            }
             Minecraft.getInstance().execute(() -> {
                 forgetSavedList();
                 AlpakaConfig.instance.inventoryBackgroundFileName = saved;
                 AlpakaConfig.instance.inventoryBackgroundEnabled = true;
                 AlpakaConfig.save();
-                onLoaded("file:" + saved, image);
+                int gen = loadGeneration.incrementAndGet();
+                loadingKey = null;
+                onLoaded("file:" + saved, gen, targetFbW, targetFbH, image);
                 AlpakaNotifications.send("Background Added", saved);
             });
         } catch (IOException | RuntimeException e) {
@@ -284,6 +437,7 @@ public final class InventoryBackground {
         AlpakaConfig.instance.inventoryBackgroundFileName = left.isEmpty()
                 ? PACK_CHOICE : left.get(Math.max(0, Math.min(left.size() - 1, index)));
         AlpakaConfig.save();
+        if (AlpakaConfig.instance.inventoryBackgroundEnabled) preload();
         AlpakaNotifications.send("Background Removed", choice);
     }
 
@@ -294,6 +448,7 @@ public final class InventoryBackground {
         } catch (IOException e) {
             LOGGER.warn("Could not create the backgrounds folder", e);
         }
+        forgetSavedList();
         net.minecraft.util.Util.getPlatform().openPath(folder());
     }
 
@@ -301,14 +456,70 @@ public final class InventoryBackground {
         Minecraft.getInstance().execute(() -> AlpakaNotifications.send(title, body));
     }
 
-    // ---- Decoding -------------------------------------------------------------------------------
+    // ---- Sizing & Decoding ----------------------------------------------------------------------
 
     /**
-     * Reads a PNG or JPG into an image the game can upload, scaled down when it is larger than
-     * {@link #MAX_SIDE}. Null when stb_image cannot read the bytes.
+     * Computes the decoded pixel dimensions that preserve aspect ratio while fitting within
+     * {@code maxSide} and covering {@code targetWidth x targetHeight} at 1:1 native resolution
+     * without ever upscaling. Pass {@code 0} for target dimensions to cap by {@code maxSide} alone.
      */
-    static NativeImage decode(byte[] bytes) {
-        ByteBuffer encoded = MemoryUtil.memAlloc(Math.max(1, bytes.length));
+    static int[] targetSize(int srcW, int srcH, int targetWidth, int targetHeight, int maxSide) {
+        if (srcW <= 0 || srcH <= 0) return new int[]{0, 0};
+        double scale = Math.min(1.0, (double) Math.max(1, maxSide) / Math.max(srcW, srcH));
+        if (targetWidth > 0 && targetHeight > 0) {
+            double coverScale = Math.max((double) targetWidth / srcW, (double) targetHeight / srcH);
+            scale = Math.min(scale, coverScale);
+        }
+        int outW = Math.max(1, (int) Math.round(srcW * scale));
+        int outH = Math.max(1, (int) Math.round(srcH * scale));
+        return new int[]{outW, outH};
+    }
+
+    /** True when the window grew enough that re-decoding the source image would add visible detail. */
+    static boolean needsSharperTexture(int sourceWidth, int sourceHeight,
+            int currentWidth, int currentHeight, int targetWidth, int targetHeight, int maxSide) {
+        if (sourceWidth <= 0 || sourceHeight <= 0 || currentWidth <= 0 || currentHeight <= 0) return false;
+        if (targetWidth <= 0 || targetHeight <= 0) return false;
+        int[] desired = targetSize(sourceWidth, sourceHeight, targetWidth, targetHeight, maxSide);
+        return desired[0] > currentWidth * RESIZE_RELOAD_FACTOR
+                || desired[1] > currentHeight * RESIZE_RELOAD_FACTOR;
+    }
+
+    /** Number of full-width RGBA rows that fit inside one {@link #STRIP_MAX_BYTES} staging block. */
+    static int rowsPerStrip(int width, int height) {
+        if (width <= 0 || height <= 0) return 0;
+        int rowBytes = width * 4;
+        return Math.min(height, Math.max(1, STRIP_MAX_BYTES / rowBytes));
+    }
+
+    private static int[] currentFramebufferSize() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return new int[]{0, 0};
+        Window window = mc.getWindow();
+        if (window == null) return new int[]{0, 0};
+        return new int[]{Math.max(0, window.getWidth()), Math.max(0, window.getHeight())};
+    }
+
+    private static int effectiveMaxSide() {
+        int max = MAX_SIDE;
+        try {
+            GpuDevice device = RenderSystem.getDevice();
+            if (device != null) {
+                max = Math.min(max, device.getDeviceInfo().limits().maxTextureSize());
+            }
+        } catch (RuntimeException ignored) {
+            // Headless tests have no initialized RenderSystem device.
+        }
+        return Math.max(1, max);
+    }
+
+    /**
+     * Reads a PNG or JPG into an off-heap RGBA buffer sized for the viewport, adopting stb_image's
+     * allocation directly when no resize is needed. Null when stb_image cannot read the bytes.
+     */
+    static DecodedImage decodePixels(byte[] bytes, int targetWidth, int targetHeight, int maxSide) {
+        if (bytes == null || bytes.length == 0) return null;
+        ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
         try {
             encoded.put(bytes).flip();
             try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -317,24 +528,36 @@ public final class InventoryBackground {
                 IntBuffer channels = stack.mallocInt(1);
                 ByteBuffer pixels = STBImage.stbi_load_from_memory(encoded, w, h, channels, 4);
                 if (pixels == null) return null;
+                boolean adopted = false;
                 try {
-                    int width = w.get(0);
-                    int height = h.get(0);
-                    if (width <= 0 || height <= 0) return null;
-                    double scale = Math.min(1.0, (double) MAX_SIDE / Math.max(width, height));
-                    int outW = Math.max(1, (int) Math.round(width * scale));
-                    int outH = Math.max(1, (int) Math.round(height * scale));
-                    NativeImage image = new NativeImage(NativeImage.Format.RGBA, outW, outH, false);
-                    if (outW == width && outH == height) {
-                        MemoryUtil.memCopy(MemoryUtil.memAddress(pixels), image.getPointer(), (long) width * height * 4L);
-                    } else {
-                        ByteBuffer out = MemoryUtil.memByteBuffer(image.getPointer(), outW * outH * 4);
-                        STBImageResize.stbir_resize_uint8_linear(pixels, width, height, 0,
-                                out, outW, outH, 0, STBImageResize.STBIR_RGBA);
+                    int srcW = w.get(0);
+                    int srcH = h.get(0);
+                    if (srcW <= 0 || srcH <= 0) return null;
+                    int[] size = targetSize(srcW, srcH, targetWidth, targetHeight, maxSide);
+                    int outW = size[0];
+                    int outH = size[1];
+                    if (outW == srcW && outH == srcH) {
+                        adopted = true;
+                        return new DecodedImage(MemoryUtil.memAddress(pixels), outW, outH, srcW, srcH, true);
                     }
-                    return image;
+                    long byteCount = (long) outW * outH * 4L;
+                    if (byteCount <= 0L || byteCount > Integer.MAX_VALUE) return null;
+                    long outAddr = MemoryUtil.nmemAlloc(byteCount);
+                    if (outAddr == 0L) return null;
+                    try {
+                        ByteBuffer out = MemoryUtil.memByteBuffer(outAddr, (int) byteCount);
+                        if (STBImageResize.stbir_resize_uint8_linear(pixels, srcW, srcH, 0,
+                                out, outW, outH, 0, STBImageResize.STBIR_RGBA) == null) {
+                            MemoryUtil.nmemFree(outAddr);
+                            return null;
+                        }
+                        return new DecodedImage(outAddr, outW, outH, srcW, srcH, false);
+                    } catch (RuntimeException e) {
+                        MemoryUtil.nmemFree(outAddr);
+                        throw e;
+                    }
                 } finally {
-                    STBImage.stbi_image_free(pixels);
+                    if (!adopted) STBImage.stbi_image_free(pixels);
                 }
             }
         } finally {
@@ -342,9 +565,30 @@ public final class InventoryBackground {
         }
     }
 
+    /**
+     * Reads a PNG or JPG into an image the game can upload, scaled down when it is larger than
+     * {@link #MAX_SIDE}. Null when stb_image cannot read the bytes.
+     */
+    static NativeImage decode(byte[] bytes) {
+        try (DecodedImage decoded = decodePixels(bytes, 0, 0, MAX_SIDE)) {
+            if (decoded == null) return null;
+            NativeImage image = new NativeImage(NativeImage.Format.RGBA, decoded.width, decoded.height, false);
+            MemoryUtil.memCopy(decoded.address, image.getPointer(), (long) decoded.width * decoded.height * 4L);
+            return image;
+        }
+    }
+
     /** Reads the picture behind a key in the background; the result comes back to the render thread. */
     private static void startLoad(String key) {
         loadingKey = key;
+        int gen = loadGeneration.incrementAndGet();
+        if (pendingUpload != null && !key.equals(pendingUpload.key)) {
+            cancelPendingUpload();
+        }
+        int[] fb = currentFramebufferSize();
+        int targetFbW = fb[0];
+        int targetFbH = fb[1];
+        int maxSide = effectiveMaxSide();
         byte[] packBytes = null;
         Path file = null;
         if (key.startsWith("pack#")) {
@@ -358,7 +602,7 @@ public final class InventoryBackground {
                 }
             }
             if (packBytes == null) {
-                onLoaded(key, null);
+                onLoaded(key, gen, targetFbW, targetFbH, null);
                 return;
             }
         } else {
@@ -366,36 +610,122 @@ public final class InventoryBackground {
         }
         byte[] bytes = packBytes;
         Path path = file;
-        Thread thread = new Thread(() -> {
-            NativeImage image = null;
+        DECODER.execute(() -> {
+            if (gen != loadGeneration.get()) return;
+            DecodedImage image = null;
             try {
-                image = decode(bytes != null ? bytes : Files.readAllBytes(path));
+                byte[] encoded = bytes != null ? bytes : Files.readAllBytes(path);
+                if (gen != loadGeneration.get()) return;
+                image = decodePixels(encoded, targetFbW, targetFbH, maxSide);
             } catch (IOException | RuntimeException e) {
                 LOGGER.warn("Could not read the container background {}", key, e);
             }
-            NativeImage result = image;
-            Minecraft.getInstance().execute(() -> onLoaded(key, result));
-        }, "Alpaka Inventory Background");
-        thread.setDaemon(true);
-        thread.start();
+            if (gen != loadGeneration.get()) {
+                if (image != null) image.close();
+                return;
+            }
+            DecodedImage result = image;
+            Minecraft.getInstance().execute(() -> onLoaded(key, gen, targetFbW, targetFbH, result));
+        });
     }
 
-    /** Uploads a decoded picture if it is still the one wanted; on the render thread. */
-    private static void onLoaded(String key, NativeImage image) {
-        if (key.equals(loadingKey)) loadingKey = null;
+    /** Starts uploading a decoded picture if it is still the one wanted; on the render thread. */
+    private static void onLoaded(String key, int gen, int targetFbW, int targetFbH, DecodedImage image) {
+        if (key.equals(loadingKey) && gen == loadGeneration.get()) loadingKey = null;
         if (image == null) {
-            failedKey = key;
+            if (gen == loadGeneration.get()) {
+                failedKey = key;
+                if (textureKey != null && !key.equals(textureKey) && key.equals(wantedKeyForRender())) {
+                    releaseUploadedTexture();
+                }
+            }
             return;
         }
-        if (!key.equals(wantedKey())) {
+        if (gen != loadGeneration.get()
+                || !AlpakaConfig.instance.inventoryBackgroundEnabled
+                || !key.equals(wantedKeyForRender())) {
             image.close();
             return;
         }
-        textureWidth = image.getWidth();
-        textureHeight = image.getHeight();
-        Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, new SmoothTexture(image));
-        textureKey = key;
-        failedKey = null;
+        cancelPendingUpload();
+        BackgroundTexture texture;
+        try {
+            texture = new BackgroundTexture(image.width, image.height);
+        } catch (RuntimeException e) {
+            image.close();
+            failedKey = key;
+            LOGGER.warn("Could not allocate GPU texture for container background {}", key, e);
+            return;
+        }
+        pendingUpload = new PendingUpload(key, image, texture, targetFbW, targetFbH);
+        stepPendingUpload();
+    }
+
+    private static void stepPendingUpload() {
+        PendingUpload upload = pendingUpload;
+        if (upload == null) return;
+        if (!AlpakaConfig.instance.inventoryBackgroundEnabled || !upload.key.equals(wantedKeyForRender())) {
+            cancelPendingUpload();
+            return;
+        }
+        lastUploadStepNanos = System.nanoTime();
+        try {
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            GpuTexture gpuTexture = upload.texture.getTexture();
+            int width = upload.image.width;
+            int height = upload.image.height;
+            int stripRows = rowsPerStrip(width, height);
+            for (int strip = 0; strip < MAX_STRIPS_PER_STEP && upload.nextRow < height; strip++) {
+                int y = upload.nextRow;
+                int h = Math.min(stripRows, height - y);
+                encoder.writeToTexture(gpuTexture, upload.image.rowSlice(y, h), 0, 0, 0, y, width, h);
+                upload.nextRow += h;
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("Could not upload container background {}", upload.key, e);
+            failedKey = upload.key;
+            cancelPendingUpload();
+            return;
+        }
+        if (upload.nextRow >= upload.image.height) {
+            pendingUpload = null;
+            int w = upload.image.width;
+            int h = upload.image.height;
+            int srcW = upload.image.sourceWidth;
+            int srcH = upload.image.sourceHeight;
+            upload.image.close();
+            textureWidth = w;
+            textureHeight = h;
+            textureSourceWidth = srcW;
+            textureSourceHeight = srcH;
+            lastCheckedFbW = upload.targetFbW;
+            lastCheckedFbH = upload.targetFbH;
+            Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, upload.texture);
+            textureKey = upload.key;
+            failedKey = null;
+        }
+    }
+
+    private static void cancelPendingUpload() {
+        PendingUpload upload = pendingUpload;
+        if (upload != null) {
+            pendingUpload = null;
+            upload.abort();
+        }
+    }
+
+    private static void maybeReloadForWindowSize(String wanted) {
+        if (!wanted.equals(textureKey) || textureSourceWidth <= 0 || textureSourceHeight <= 0) return;
+        int[] fb = currentFramebufferSize();
+        int fbW = fb[0];
+        int fbH = fb[1];
+        if (fbW <= 0 || fbH <= 0 || (fbW == lastCheckedFbW && fbH == lastCheckedFbH)) return;
+        lastCheckedFbW = fbW;
+        lastCheckedFbH = fbH;
+        if (needsSharperTexture(textureSourceWidth, textureSourceHeight,
+                textureWidth, textureHeight, fbW, fbH, effectiveMaxSide())) {
+            startLoad(wanted);
+        }
     }
 
     /**
@@ -403,9 +733,17 @@ public final class InventoryBackground {
      * up so a switch does not flash the tint; a picture that cannot be read gives the tint back.
      */
     private static boolean ensureTexture() {
-        String wanted = wantedKey();
-        if (wanted.equals(textureKey)) return true;
+        String wanted = wantedKeyForRender();
+        if (wanted.equals(textureKey)) {
+            if (loadingKey == null && pendingUpload == null) {
+                maybeReloadForWindowSize(wanted);
+            }
+            return true;
+        }
         if (wanted.equals(failedKey)) return false;
+        if (pendingUpload != null && wanted.equals(pendingUpload.key)) {
+            return textureKey != null;
+        }
         if (!wanted.equals(loadingKey)) startLoad(wanted);
         return textureKey != null && !wanted.equals(failedKey);
     }
@@ -440,11 +778,85 @@ public final class InventoryBackground {
         return true;
     }
 
-    /** The picture with linear filtering, so a photo scaled to the screen looks smooth, not blocky. */
-    private static final class SmoothTexture extends DynamicTexture {
-        SmoothTexture(NativeImage image) {
-            super(() -> "Alpaka inventory background", image);
-            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+    /** Off-heap RGBA pixels awaiting GPU upload; freed as soon as the last strip is copied. */
+    static final class DecodedImage implements AutoCloseable {
+        final int width;
+        final int height;
+        final int sourceWidth;
+        final int sourceHeight;
+        final boolean stbOwned;
+        private long address;
+
+        DecodedImage(long address, int width, int height, int sourceWidth, int sourceHeight, boolean stbOwned) {
+            this.address = address;
+            this.width = width;
+            this.height = height;
+            this.sourceWidth = sourceWidth;
+            this.sourceHeight = sourceHeight;
+            this.stbOwned = stbOwned;
+        }
+
+        ByteBuffer rowSlice(int startRow, int rowCount) {
+            if (address == 0L) throw new IllegalStateException("Decoded image already closed");
+            int rowBytes = width * 4;
+            long offset = (long) startRow * rowBytes;
+            int len = rowCount * rowBytes;
+            return MemoryUtil.memByteBuffer(address + offset, len);
+        }
+
+        @Override
+        public void close() {
+            if (address != 0L) {
+                long ptr = address;
+                address = 0L;
+                if (stbOwned) STBImage.nstbi_image_free(ptr);
+                else MemoryUtil.nmemFree(ptr);
+            }
+        }
+    }
+
+    /** Tracks an in-progress multi-tick strip upload so a half-uploaded texture is never shown. */
+    private static final class PendingUpload {
+        final String key;
+        final DecodedImage image;
+        final BackgroundTexture texture;
+        final int targetFbW;
+        final int targetFbH;
+        int nextRow;
+
+        PendingUpload(String key, DecodedImage image, BackgroundTexture texture, int targetFbW, int targetFbH) {
+            this.key = key;
+            this.image = image;
+            this.texture = texture;
+            this.targetFbW = targetFbW;
+            this.targetFbH = targetFbH;
+        }
+
+        void abort() {
+            image.close();
+            texture.close();
+        }
+    }
+
+    /**
+     * GPU-only texture with linear filtering and clamp-to-edge sampling. Unlike DynamicTexture, it
+     * retains no CPU-side NativeImage after upload.
+     */
+    private static final class BackgroundTexture extends AbstractTexture {
+        BackgroundTexture(int width, int height) {
+            try {
+                GpuDevice device = RenderSystem.getDevice();
+                this.texture = device.createTexture(
+                        () -> "Alpaka inventory background",
+                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                        GpuFormat.RGBA8_UNORM,
+                        width, height, 1, 1);
+                this.textureView = device.createTextureView(this.texture);
+                this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            } catch (RuntimeException e) {
+                close();
+                throw e;
+            }
         }
     }
 }

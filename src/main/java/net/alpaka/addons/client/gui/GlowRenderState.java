@@ -38,8 +38,8 @@ public record GlowRenderState(
     public static final int RUNIC_CIRCLE = 6;
     /** Symmetrical layered guardian wings that unfurl and gently flap behind a pet drop. */
     public static final int PET_WINGS = 7;
-    /** Sweeping luminous gold and rarity-colored aurora light ribbons framing a valuable drop. */
-    public static final int LIGHT_RIBBONS = 8;
+    /** Curved luminous shooting star / comet tail for valuable drops; {@code accentRgb} is the tail tint. */
+    public static final int COMET = 8;
     /** Crisp glowing taming heart particle for pet drops. */
     public static final int HEART = 9;
 
@@ -89,6 +89,31 @@ public record GlowRenderState(
         float b = Math.max(Math.max(y0, y1), Math.max(y2, y3));
         return new GlowRenderState(pose, x0, y0, x1, y1, x2, y2, x3, y3,
                 -1, -1, -1, 1, 1, 1, 1, -1, shape, param, 0, 0, color, 0xFFFFFF, boundsOf(pose, l, t, r, b));
+    }
+
+    /**
+     * A shooting star / comet tail anchored at its head (hx, hy) moving in unit direction (dx, dy),
+     * trailing backward for {@code length} pixels with half-width {@code halfW}. {@code curveParam}
+     * bends the tail gently across {@code v} (500 = straight); {@code timeMs} animates tail shimmer.
+     */
+    public static GlowRenderState comet(Matrix3x2fc pose, float hx, float hy, float dx, float dy,
+                                        float length, float halfW, int curveParam, int timeMs,
+                                        int color, int accentRgb) {
+        float bx = -dx, by = -dy;
+        float px = -dy, py = dx;
+        float uMin = -0.14f;
+        float fx = hx + bx * (uMin * length), fy = hy + by * (uMin * length);
+        float ex = hx + bx * length, ey = hy + by * length;
+        float x0 = fx - px * halfW, y0 = fy - py * halfW;
+        float x1 = fx + px * halfW, y1 = fy + py * halfW;
+        float x2 = ex + px * halfW, y2 = ey + py * halfW;
+        float x3 = ex - px * halfW, y3 = ey - py * halfW;
+        float l = Math.min(Math.min(x0, x1), Math.min(x2, x3));
+        float r = Math.max(Math.max(x0, x1), Math.max(x2, x3));
+        float t = Math.min(Math.min(y0, y1), Math.min(y2, y3));
+        float b = Math.max(Math.max(y0, y1), Math.max(y2, y3));
+        return new GlowRenderState(pose, x0, y0, x1, y1, x2, y2, x3, y3,
+                uMin, -1, uMin, 1, 1, 1, 1, -1, COMET, curveParam, timeMs, 0, color, accentRgb, boundsOf(pose, l, t, r, b));
     }
 
     /**

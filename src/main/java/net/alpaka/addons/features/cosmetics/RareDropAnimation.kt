@@ -51,7 +51,7 @@ import kotlin.random.Random
  * and vanishes in a sparkle. The light is the drop's own ([Effect]): crossed greatswords and a
  * spiked crest in the slayer's color for a slayer drop, a rainbow behind the item for a dye, a
  * rotating runic magic circle for a dungeon reward, unfurling guardian wings and floating hearts
- * for a pet, and sweeping luminous gold and rarity-colored light ribbons with a glitter trail for
+ * for a pet, and diagonal shooting stars streaking behind the item with sparkling comet tails for
  * the rest; Special Effects off leaves the item alone. Bound to the screen, not the world, so it
  * stays where it is while the player turns, and it is drawn over an open menu too.
  *
@@ -141,7 +141,7 @@ object RareDropAnimation {
         ARCANE,
         /** A pet: layered guardian wings unfurling behind the item with floating taming hearts. */
         BLOOM,
-        /** Any other valuable drop: sweeping luminous gold and rarity-colored light ribbons with a glitter trail. */
+        /** Any other valuable drop: diagonal shooting stars with luminous comet tails and trailing sparks. */
         STARBURST,
     }
 
@@ -912,83 +912,113 @@ object RareDropAnimation {
     }
 
     /**
-     * Any other valuable drop: sweeping luminous gold and rarity-colored light ribbons that draw
-     * themselves gracefully around the item with leading stars, a glitter wave running along their
-     * silk streams, and softly drifting stardust.
+     * Any other valuable drop: a diagonal shower of luminous shooting stars streaking openly past
+     * the item with gently curved gold and rarity-tinted comet tails, bright star heads, and
+     * trailing sparks peeling off their wake.
      */
     private fun drawStarburst(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
         val accent = if (drop.accent == 0xFFAA00) 0xFF9E2C else vibrantRarity(drop.accent)
-        val reveal = easeInOutCubic(((t - 0.06f) / 1.15f).coerceIn(0f, 1f))
+        val breathe = 0.5f + 0.5f * sin(t * 2.2f)
         val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-        val param = (reveal * 1000f).toInt().coerceIn(0, 1000)
 
-        val halfH = 1.54f * r
-        val halfW = 2.772f * r // aspect = 1.80, matches drawLightRibbons in gui_glow.fsh
-        val xSpan = 1.62f
+        // Soft, open celestial backdrop glow cradling the item (no ring or closed outline).
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.85f + 0.16f * breathe) * r,
+            GlowRenderState.GLOW, 0, argb(GOLD, light * 0.42f)))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.18f + 0.10f * breathe) * r,
+            GlowRenderState.GLOW, 0, argb(accent, light * 0.34f)))
 
-        sink.`alpaka$submitElement`(GlowRenderState.box(pose, cx, cy, halfW, halfH,
-            GlowRenderState.LIGHT_RIBBONS, param, timeMs, 0, argb(GOLD, light), accent))
+        // Diagonal shooting stars sweeping upper-right -> lower-left across open lanes around the item.
+        // Perpendicular vector (px, py) = (-dy, dx) points up-left; positive lanes stay within 0.72r
+        // so tails remain cleanly below the top screen edge even on compact 480p displays.
+        val baseAngle = 2.74f // ~23° below horizontal, upper-right to lower-left
+        val lanes = floatArrayOf(0.58f, -0.78f, 0.14f, -0.34f, 0.72f, -0.96f, -0.10f, 0.38f)
+        val lengths = floatArrayOf(2.45f, 2.35f, 2.20f, 1.95f, 1.65f, 1.85f, 1.75f, 1.95f)
+        val widths = floatArrayOf(0.34f, 0.32f, 0.30f, 0.28f, 0.25f, 0.28f, 0.25f, 0.27f)
+        val periods = floatArrayOf(1.75f, 1.88f, 1.68f, 1.58f, 1.50f, 1.62f, 1.46f, 1.70f)
+        val phases = floatArrayOf(0.04f, 0.17f, 0.29f, 0.42f, 0.54f, 0.67f, 0.79f, 0.91f)
+        val headScales = floatArrayOf(1.18f, 1.14f, 1.06f, 0.96f, 0.90f, 0.98f, 0.88f, 0.94f)
 
-        // Exact curve helpers matching drawLightRibbons in gui_glow.fsh so leading stars and
-        // glitter sparkles ride pixel-exact along the sweeping ribbons.
-        fun ribbon1X(s: Float) = cx + s * xSpan * halfH
-        fun ribbon1Y(s: Float) = cy - (0.62f * cos(s * 2.08f) + 0.14f * s + 0.032f * sin(s * 4.2f - t * 2.2f) * (1f - s * s)) * halfH
-        fun ribbon2X(s: Float) = cx + s * xSpan * halfH
-        fun ribbon2Y(s: Float) = cy - (-0.60f * cos(s * 2.08f) + 0.14f * s + 0.032f * sin(s * 4.0f + t * 2.0f + 1.3f) * (1f - s * s)) * halfH
+        for (i in lanes.indices) {
+            val seed = AuraEffects.hash(i * 37 + 13)
+            val ang = baseAngle + (seed - 0.5f) * 0.08f
+            val dx = cos(ang)
+            val dy = sin(ang)
+            val bx = -dx
+            val by = -dy
+            val px = -dy
+            val py = dx
 
-        // Twin bright comet stars leading the tips of Ribbon 1 (left->right) and Ribbon 2 (right->left) as they draw.
-        if (reveal in 0.001f..0.999f) {
-            val s1 = 2f * reveal - 1f
-            val x1 = ribbon1X(s1)
-            val y1 = ribbon1Y(s1)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x1, y1, 0.58f * r, GlowRenderState.GLOW, 0, argb(GOLD_PALE, 0.72f * light)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x1, y1, (0.34f + 0.07f * sin(t * 28f)) * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light)))
+            val life = fract(t / periods[i] + phases[i])
+            val vis = smooth((life / 0.14f).coerceIn(0f, 1f)) * smooth(((1f - life) / 0.18f).coerceIn(0f, 1f))
+            if (vis <= 0.01f) continue
 
-            val s2 = 1f - 2f * reveal
-            val x2 = ribbon2X(s2)
-            val y2 = ribbon2Y(s2)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x2, y2, 0.54f * r, GlowRenderState.GLOW, 0, argb(accent, 0.68f * light)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x2, y2, (0.30f + 0.06f * sin(t * 26f + 1.4f)) * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light)))
-        }
+            // Center the comet + trailing tail around the item so both left and right sides stay lively.
+            val travel = (-1.65f + 4.55f * life) * r
+            val laneOff = lanes[i] * r
+            val hx = cx + dx * travel + px * laneOff
+            val hy = cy + dy * travel + py * laneOff
 
-        // Glitter running along both ribbons right after they finish drawing, then a living twinkle (like Dye's rainbow).
-        val run = (t - 1.20f) / 1.05f
-        val glints = 42
-        for (i in 0 until glints) {
-            val along = 0.08f + 0.84f * AuraEffects.hash(i * 23 + 5)
-            val across = (AuraEffects.hash(i * 7 + 2) - 0.5f) * 0.22f * halfH
-            val wave = if (run in -0.3f..1.3f) exp(-((run * 1.3f - 0.15f - along).let { it * it }) * 72f) else 0f
-            val twinkle = if (run > 0f) maxOf(0f, sin(t * (2.0f + AuraEffects.hash(i * 3 + 1) * 2.2f) + i * 1.3f)).let { it * it } * 0.82f else 0f
-            val flash = maxOf(wave, twinkle) * light
-            if (flash < 0.04f || reveal < along) continue
+            val curLen = lengths[i] * r * (0.42f + 0.58f * smooth((life / 0.24f).coerceIn(0f, 1f)))
+            val halfW = widths[i] * r
+            // Slight natural gravity arc (curveParam > 500 curves the trailing tail gently upward).
+            val curveParam = (605 + (seed * 70f).toInt()).coerceIn(560, 710)
+            val curve = (curveParam / 1000f - 0.5f) * 0.72f
 
-            val onFirst = (i % 2 == 0)
-            val s = if (onFirst) 2f * along - 1f else 1f - 2f * along
-            val gx = if (onFirst) ribbon1X(s) else ribbon2X(s)
-            val gy = (if (onFirst) ribbon1Y(s) else ribbon2Y(s)) + across
-            val col = when {
-                i % 3 == 0 -> 0xFFFFFF
-                onFirst -> GOLD_PALE
-                else -> AuraEffects.mix(accent, 0xFFFFFF, 0.45f)
+            val goldLead = (i % 2 == 0)
+            val headCol = if (goldLead) GOLD_PALE else AuraEffects.mix(accent, 0xFFFFFF, 0.42f)
+            val tailCol = if (goldLead) GOLD else accent
+
+            // Curved luminous comet tail.
+            sink.`alpaka$submitElement`(GlowRenderState.comet(pose, hx, hy, dx, dy, curLen, halfW,
+                curveParam, timeMs + i * 310, argb(headCol, light * vis * 0.96f), tailCol))
+
+            // Crisp cascade of sparks shedding off and drifting slightly downward behind each comet.
+            val sparks = if (i < 4) 9 else 7
+            for (k in 0 until sparks) {
+                val u = ((k + 0.28f + 0.48f * AuraEffects.hash(i * 53 + k * 17 + 3)) / sparks).coerceIn(0.06f, 0.94f)
+                val jitter = (AuraEffects.hash(i * 29 + k * 11 + 7) - 0.5f) * 0.85f
+                val vOff = (curve * u * u + jitter * (0.34f + 0.65f * u)) * halfW
+                val sx = hx + bx * (u * curLen) + px * vOff
+                val sy = hy + by * (u * curLen) + py * vOff + 0.14f * u * u * r
+                val tw = maxOf(0f, sin(t * (8.0f + 3.2f * seed) + i * 2.1f + k * 1.9f)).let { 0.48f + 0.52f * it * it }
+                val sAlpha = light * vis * (1f - u * 0.62f) * tw
+                if (sAlpha <= 0.03f) continue
+                val sCol = if (k % 3 == 0) 0xFFFFFF else if (goldLead) GOLD_PALE else AuraEffects.mix(accent, 0xFFFFFF, 0.30f)
+                val sSize = (0.085f + 0.085f * (1f - u * 0.65f)) * headScales[i] * r
+                if (k % 2 == 0) {
+                    sink.`alpaka$submitElement`(GlowRenderState.disc(pose, sx, sy, sSize * 1.65f,
+                        GlowRenderState.GLOW, 0, argb(tailCol, sAlpha * 0.58f)))
+                }
+                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, sx, sy, sSize,
+                    GlowRenderState.SPARKLE, 0, argb(sCol, sAlpha)))
             }
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, gx, gy, (0.11f + 0.16f * flash) * r,
-                GlowRenderState.SPARKLE, 0, argb(col, flash)))
+
+            // Radiant star head at the leading tip of the shooting star.
+            val hs = headScales[i]
+            val pulse = 0.90f + 0.10f * sin(t * 14f + i * 1.7f)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, hx, hy, 0.40f * hs * r,
+                GlowRenderState.GLOW, 0, argb(tailCol, light * vis * 0.74f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, hx, hy, 0.28f * hs * pulse * r,
+                GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light * vis)))
         }
 
-        // Soft drifting luminous stardust motes floating gently around the silk ribbons.
-        val motes = 16
-        for (i in 0 until motes) {
-            val seed = AuraEffects.hash(i * 31 + 11)
-            val life = fract(t / (2.0f + 1.1f * seed) + AuraEffects.hash(i * 17 + 3))
-            val spread = (AuraEffects.hash(i * 13 + 7) - 0.5f) * 4.4f * r
-            val sway = sin(life * 5.0f + i * 1.7f) * 0.18f * r
-            val x = cx + spread + sway
-            val y = cy + (0.85f - 1.95f * life) * r
-            val fade = sin(life * PI.toFloat())
-            val col = if (i % 2 == 0) GOLD_PALE else AuraEffects.mix(accent, 0xFFFFFF, 0.35f)
-            val mSize = (0.06f + 0.07f * seed) * r
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, mSize * 1.5f, GlowRenderState.GLOW, 0, argb(col, light * fade * 0.45f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, mSize, GlowRenderState.SPARKLE, 0, argb(col, light * fade * 0.85f)))
+        // Balanced ambient starlight twinkles framing both sides of the meteor shower.
+        val stars = 12
+        for (i in 0 until stars) {
+            val seed = AuraEffects.hash(i * 31 + 19)
+            val life = fract(t / (1.8f + 1.1f * seed) + AuraEffects.hash(i * 17 + 5))
+            val side = if (i % 2 == 0) -1f else 1f
+            val x = cx + side * (0.95f + 1.55f * AuraEffects.hash(i * 13 + 3)) * r
+            val y = cy + (AuraEffects.hash(i * 23 + 11) - 0.44f) * 2.0f * r
+            val fade = sin(life * PI.toFloat()).let { it * it }
+            if (fade < 0.04f) continue
+            val col = when (i % 3) {
+                0 -> 0xFFFFFF
+                1 -> GOLD_PALE
+                else -> AuraEffects.mix(accent, 0xFFFFFF, 0.42f)
+            }
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.07f + 0.075f * seed) * r,
+                GlowRenderState.SPARKLE, 0, argb(col, light * fade * 0.88f)))
         }
     }
 

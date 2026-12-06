@@ -3,7 +3,6 @@ package net.alpaka.addons.features.itemvalue;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.AlpakaKeyCategory;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.features.market.MarketScreen;
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.client.AlpakaKeyBinds;
 import net.alpaka.addons.utils.TextInputFocus;
@@ -89,11 +88,9 @@ public final class ItemValueFeature {
     }
 
     /**
-     * The item under the mouse: the card or slot the market screens draw there, or the slot of a
-     * vanilla menu. Empty while the mouse is over the popup itself, which hides the slots from the menu.
+     * The item under the mouse: the slot of a vanilla menu. Empty while the mouse is over the popup itself, which hides the slots from the menu.
      */
     static ItemStack hovered(Screen screen) {
-        if (screen instanceof MarketScreen market && !market.hoveredItem().isEmpty()) return market.hoveredItem();
         if (screen instanceof AbstractContainerScreen<?> container) {
             Slot slot = ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot();
             if (slot != null && slot.hasItem()) return slot.getItem();

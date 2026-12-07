@@ -502,6 +502,21 @@ class MarketParsingTest {
     }
 
     @Test
+    void anOddEntryInHypixelsItemListIsSkippedNotTheWholeList() {
+        ItemIcons.Catalog catalog = ItemIcons.index(com.google.gson.JsonParser.parseString("""
+                {"items":[
+                 {"id":"ODD_DURABILITY","material":"PAPER","name":"Odd","durability":{"x":1}},
+                 {"id":"ODD_MUSEUM","material":"PAPER","name":"Odder","museum":{"donated":true}},
+                 {"id":"ODD_GLOW","material":"PAPER","name":"Oddest","glowing":{}},
+                 {"id":"HYPERION","material":"IRON_SWORD","name":"Hyperion"}]}"""));
+        assertNotNull(catalog.byId().get("HYPERION"));
+        assertEquals("Hyperion", catalog.names().get("HYPERION"));
+        assertNull(catalog.byId().get("ODD_DURABILITY"));
+        assertFalse(catalog.ids().contains("ODD_MUSEUM"));
+        assertNull(catalog.byId().get("ODD_GLOW"));
+    }
+
+    @Test
     void suggestionIconsGoByTagNotByName() {
         ItemIcons.Catalog catalog = ItemIcons.index(com.google.gson.JsonParser.parseString("""
                 {"items":[

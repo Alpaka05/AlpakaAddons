@@ -30,6 +30,9 @@ public final class SearchSuggestions {
         if (q.isEmpty() || limit <= 0) return List.of();
         // Levels are written in Roman numerals (Chimera IV, Tidal Rune III); "chimera 4" means the same.
         String roman = romanLevels(q);
+        // Split once here, not once per name: a keystroke scores thousands of names.
+        Query typed = new Query(q);
+        Query romanTyped = roman.equals(q) ? null : new Query(roman);
 
         record Scored(Match match, int score) {}
         List<Scored> scored = new ArrayList<>();
@@ -38,9 +41,9 @@ public final class SearchSuggestions {
             if (name == null || name.isBlank()) continue;
             String n = name.toLowerCase(Locale.ROOT);
             if (!seen.add(n)) continue;
-            int[] best = score(n, q);
-            if (!roman.equals(q)) {
-                int[] other = score(n, roman);
+            int[] best = score(n, typed);
+            if (romanTyped != null) {
+                int[] other = score(n, romanTyped);
                 if (other != null && (best == null || other[0] < best[0])) best = other;
             }
             if (best == null) continue;
@@ -54,10 +57,18 @@ public final class SearchSuggestions {
         return out;
     }
 
+    /** A query with its words and its letters without spaces. */
+    private record Query(String text, String[] tokens, String compact) {
+        Query(String text) {
+            this(text, text.split(" "), text.replace(" ", ""));
+        }
+    }
+
     /** How well a lowercase name matches the query: the score, then the matched ranges; null for no match. */
-    private static int[] score(String n, String q) {
-        String[] tokens = q.split(" ");
-        String compact = q.replace(" ", "");
+    private static int[] score(String n, Query query) {
+        String q = query.text();
+        String[] tokens = query.tokens();
+        String compact = query.compact();
         int score;
         int[] ranges;
         int at = n.indexOf(q);

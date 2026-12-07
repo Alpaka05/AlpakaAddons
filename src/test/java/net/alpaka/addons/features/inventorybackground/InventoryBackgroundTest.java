@@ -7,7 +7,10 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -111,5 +114,29 @@ class InventoryBackgroundTest {
     @Test
     void rejectsSomethingElse() {
         assertNull(InventoryBackground.decode("not an image".getBytes()));
+    }
+
+    /** A PNG that is only a header declaring its size, as a hostile resource pack could ship. */
+    private static byte[] pngHeader(int width, int height) {
+        ByteBuffer ihdr = ByteBuffer.allocate(17);
+        ihdr.put("IHDR".getBytes(StandardCharsets.US_ASCII)).putInt(width).putInt(height)
+                .put((byte) 8).put((byte) 6).put((byte) 0).put((byte) 0).put((byte) 0);
+        CRC32 crc = new CRC32();
+        crc.update(ihdr.array());
+        ByteBuffer png = ByteBuffer.allocate(8 + 4 + 17 + 4);
+        png.put(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'});
+        png.putInt(13).put(ihdr.array()).putInt((int) crc.getValue());
+        return png.array();
+    }
+
+    @Test
+    void refusesPicturesTooLargeToDecode() {
+        assertNull(InventoryBackground.decode(pngHeader(20000, 20000)), "the declared size alone is too large");
+        assertNull(InventoryBackground.decode(pngHeader(16384, 16384)), "too many pixels in all");
+        assertTrue(InventoryBackground.decodable(7680, 4320));
+        assertTrue(InventoryBackground.decodable(16384, 4096));
+        assertFalse(InventoryBackground.decodable(16385, 10));
+        assertFalse(InventoryBackground.decodable(10, 0));
+        assertFalse(InventoryBackground.decodable(16384, 16384));
     }
 }

@@ -61,7 +61,8 @@ public final class ThreeWeirdosRiddle {
 
     private static final Pattern[] REWARD = {
             statement("The reward is not in my chest"),
-            statement("At least one of them is lying, and the reward is not in " + NAME + "'s chest"),
+            // Skytils and Odin match Hypixel's text as "them's lying", the wikis write "them is lying".
+            statement("At least one of them(?:'s| is) lying, and the reward is not in " + NAME + "'s chest"),
             statement("My chest doesn't have the reward" + STOP + "We are all telling the truth"),
             statement("My chest has the reward and I'm telling the truth"),
             statement("The reward isn't in any of our chests"),

@@ -436,6 +436,9 @@ internal class AuraCanvas(
 
         private class UnitCircle(val cos: FloatArray, val sin: FloatArray)
 
+        // Unsynchronized on purpose: an entry only ever holds the same values, so two threads
+        // building it at once just do the work twice, and the final fields of UnitCircle make
+        // a published entry safe to read.
         private val circleCache = arrayOfNulls<UnitCircle>(MAX_CACHED_SEGMENTS + 1)
 
         private fun unitCircle(segments: Int): UnitCircle {

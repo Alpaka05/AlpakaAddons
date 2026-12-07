@@ -22,7 +22,11 @@ class DungeonMapCalibration {
     /** Width of a drawn room in map pixels, read off the entrance; 0 until then. */
     var roomSize = 0
         private set
-    /** Bumped whenever scale, room grid or the effective marker offset changes. */
+    /**
+     * Bumped whenever scale, room grid or the effective marker offset changes. The map only
+     * rebuilds its room labels when this moves, so any new code that changes one of those
+     * fields has to bump it too, or the labels stay where they were.
+     */
     var revision = 0
         private set
     private var startX = 0

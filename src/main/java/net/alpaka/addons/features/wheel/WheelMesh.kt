@@ -474,6 +474,9 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
         }
 
         private val trigScratch = ThreadLocal.withInitial(::TrigScratch)
+        // Unsynchronized on purpose: an entry only ever holds the same values, so two threads
+        // building it at once just do the work twice, and the final fields of UnitCircle make
+        // a published entry safe to read.
         private val circleCache = arrayOfNulls<UnitCircle>(MAX_CACHED_CIRCLE_STEPS + 1)
 
         private fun unitCircle(steps: Int): UnitCircle {

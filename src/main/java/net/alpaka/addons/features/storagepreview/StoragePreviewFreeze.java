@@ -24,7 +24,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2ic;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,8 +66,8 @@ public final class StoragePreviewFreeze {
     private static int boxX, boxY;
 
     public static void register() {
-        KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.storage_preview_freeze", InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_UNKNOWN, AlpakaKeyCategory.CATEGORY));
+        KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.storage_preview_freeze", InputConstants.Type.KEYBOARD,
+                InputConstants.UNKNOWN.getValue(), AlpakaKeyCategory.CATEGORY));
         ScreenEvents.AFTER_INIT.register((client, s, w, h) -> {
             if (!(s instanceof AbstractContainerScreen<?>)) return;
             ScreenKeyboardEvents.allowKeyPress(s).register((in, event) -> !KEY.matches(event) || !keyPressed(in));

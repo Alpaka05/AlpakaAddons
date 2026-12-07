@@ -19,7 +19,7 @@ public class ClientLevelClutterMixin {
 
     @Inject(method = "createFireworks", at = @At("HEAD"), cancellable = true)
     private void alpaka$hideFireworkBurst(double x, double y, double z, double xd, double yd, double zd,
-                                          List<FireworkExplosion> explosions, CallbackInfo ci) {
+                                          List<FireworkExplosion> explosions, boolean silent, CallbackInfo ci) {
         if (HideVisualClutterFeature.shouldHideFireworkBurst()) ci.cancel();
     }
 }

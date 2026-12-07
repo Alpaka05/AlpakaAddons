@@ -15,7 +15,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +24,7 @@ import java.util.Locale;
  * shooters. Which animations it can play depends on the item (see {@link InspectAnimation.Kind}),
  * and each press picks one of them at random.
  *
- * Purely on the player's screen: it only moves the first-person hand (ItemInHandRendererMixin), and
+ * Purely on the player's screen: it only moves the first-person hand (FirstPersonHandsAndItemsRendererMixin), and
  * nothing is sent to the server. Like an inspect in those games it gives way to anything the player
  * does with the item - attacking, using it, or switching to another one - by easing back to rest in
  * a moment rather than snapping there.
@@ -62,8 +61,8 @@ public final class ItemInspectFeature {
     public static void register() {
         INSPECT_KEY = AlpakaKeyBinds.register(new KeyMapping(
                 "key.alpaka.inspect_item",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.UNKNOWN.getValue(),
                 net.alpaka.addons.client.AlpakaKeyCategory.CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(ItemInspectFeature::tick);
@@ -82,11 +81,12 @@ public final class ItemInspectFeature {
             return;
         }
         if (kind == null || cancelNanos != 0L) return;
-        if (!player.swinging) swingingAtStart = false;
+        boolean swinging = player.getCurrentSwing() != null;
+        if (!swinging) swingingAtStart = false;
         boolean otherItem = player.getInventory().getSelectedSlot() != slot
                 || !ItemStack.isSameItem(player.getMainHandItem(), stack);
         boolean acting = mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()
-                || (player.swinging && !swingingAtStart);
+                || (swinging && !swingingAtStart);
         if (otherItem || acting || !HandInThirdPerson.handShown(mc.options.getCameraType())) cancel();
     }
 
@@ -95,7 +95,7 @@ public final class ItemInspectFeature {
         slot = player.getInventory().getSelectedSlot();
         kind = kindOf(stack);
         variant = pickVariant(kind);
-        swingingAtStart = player.swinging;
+        swingingAtStart = player.getCurrentSwing() != null;
         startNanos = System.nanoTime();
         durationNanos = variant.seconds() * 1.0e9f / Math.max(0.1f, AlpakaConfig.instance.itemInspectSpeed);
         cancelNanos = 0L;

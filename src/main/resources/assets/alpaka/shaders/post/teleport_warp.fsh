@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // The screen warp after a teleport. Reads a copy of the frame and draws it back pulled towards the
 // middle, as if the view lunged forward: the centre zooms in, a ring of distortion runs outward,
@@ -16,9 +17,9 @@ layout(std140) uniform WarpConfig {
     float Aspect;
 };
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const int SAMPLES = 8;
 

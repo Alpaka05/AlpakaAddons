@@ -2,7 +2,7 @@ package net.alpaka.addons.features.inventorybackground;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.fabricmc.loader.api.FabricLoader;
@@ -13,12 +13,13 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.lwjgl.PointerBuffer;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.sdl.SDL_DialogFileFilter;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.stb.STBImageResize;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -258,32 +259,67 @@ public final class InventoryBackground {
 
     // ---- Adding, removing, the folder -----------------------------------------------------------
 
-    /** Opens the system's file dialog and, once a picture is picked, saves it and shows it. */
+    /**
+     * Opens the system's file dialog and, once a picture is picked, saves it and shows it.
+     *
+     * SDL shows the dialog without blocking (on the Mac as a sheet on the game window) and answers
+     * through a callback, possibly on another thread. Called on the render thread, as SDL asks.
+     */
     public static void addImage() {
         if (dialogOpen) return;
         dialogOpen = true;
-        Thread thread = new Thread(() -> {
-            try {
-                String picked = openDialog();
-                if (picked != null) useFile(Path.of(picked));
-            } finally {
-                dialogOpen = false;
+        String[][] types = {{"Images (PNG, JPG)", "png;jpg;jpeg"}};
+        // SDL reads the filters and the start folder until the callback has run, so they live off
+        // the stack and are freed with it.
+        List<ByteBuffer> strings = new ArrayList<>();
+        SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(types.length);
+        for (int i = 0; i < types.length; i++) {
+            ByteBuffer name = MemoryUtil.memUTF8(types[i][0]);
+            ByteBuffer pattern = MemoryUtil.memUTF8(types[i][1]);
+            strings.add(name);
+            strings.add(pattern);
+            filters.get(i).name(name).pattern(pattern);
+        }
+        ByteBuffer start = MemoryUtil.memUTF8(System.getProperty("user.home") + java.io.File.separator);
+        strings.add(start);
+        SDL_DialogFileCallback[] callback = new SDL_DialogFileCallback[1];
+        callback[0] = SDL_DialogFileCallback.create((userdata, fileList, filter) -> {
+            String picked = null;
+            if (fileList != MemoryUtil.NULL) {
+                long first = MemoryUtil.memGetAddress(fileList);
+                if (first != MemoryUtil.NULL) picked = MemoryUtil.memUTF8(first);
             }
-        }, "Alpaka Inventory Background");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    private static String openDialog() {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            PointerBuffer filters = stack.mallocPointer(3);
-            filters.put(stack.UTF8("*.png"));
-            filters.put(stack.UTF8("*.jpg"));
-            filters.put(stack.UTF8("*.jpeg"));
-            filters.flip();
-            String start = System.getProperty("user.home") + java.io.File.separator;
-            return TinyFileDialogs.tinyfd_openFileDialog("Add Container Background", start, filters,
-                    "Images (PNG, JPG)", false);
+            // The callback is still running, so its stub and the strings are freed afterwards.
+            Minecraft.getInstance().execute(() -> {
+                callback[0].free();
+                filters.free();
+                strings.forEach(MemoryUtil::memFree);
+            });
+            if (picked == null) {
+                dialogOpen = false;
+                return;
+            }
+            Path source = Path.of(picked);
+            Thread thread = new Thread(() -> {
+                try {
+                    useFile(source);
+                } finally {
+                    dialogOpen = false;
+                }
+            }, "Alpaka Inventory Background");
+            thread.setDaemon(true);
+            thread.start();
+        });
+        try {
+            SDLDialog.SDL_ShowOpenFileDialog(callback[0], MemoryUtil.NULL,
+                    Minecraft.getInstance().getWindow().handle(), filters, start, false);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("Could not open the file dialog", e);
+            callback[0].free();
+            filters.free();
+            strings.forEach(MemoryUtil::memFree);
+            dialogOpen = false;
+            AlpakaNotifications.send("No File Dialog", "The file dialog could not be opened.");
         }
     }
 
@@ -346,7 +382,7 @@ public final class InventoryBackground {
         } catch (IOException e) {
             LOGGER.warn("Could not create the backgrounds folder", e);
         }
-        net.minecraft.util.Util.getPlatform().openPath(folder());
+        com.mojang.blaze3d.Blaze3D.openUri(folder().toUri());
     }
 
     private static void notifyOnMainThread(String title, String body) {

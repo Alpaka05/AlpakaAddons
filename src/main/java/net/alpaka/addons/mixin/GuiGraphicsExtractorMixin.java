@@ -114,7 +114,7 @@ public abstract class GuiGraphicsExtractorMixin implements AlpakaGuiElementSink 
     /** The durability and cooldown bars fade with their item. */
     @ModifyArg(
             method = {"itemBar", "itemCooldown"},
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(Lcom/mojang/blaze3d/pipeline/RenderPipeline;IIIII)V"),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;IIIII)V"),
             index = 5
     )
     private int alpaka$fadeItemBar(int color) {

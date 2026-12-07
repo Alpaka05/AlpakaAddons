@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.profile;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.alpaka.addons.utils.MouseButtons;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.alpaka.addons.client.gui.AlpakaStyle;
@@ -26,7 +28,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -54,7 +55,7 @@ import java.util.Map;
  * Nothing here talks to the game server: it is a window of the mod's own, drawn in the config
  * menu's design.
  */
-public class ProfileDashboardScreen extends Screen {
+public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.client.gui.TakesTypedText {
     /** Compiled once: these run per row, every frame the page is on. */
     private static final java.util.regex.Pattern CAMEL_HUMP = java.util.regex.Pattern.compile("([a-z])([A-Z])");
     private static final java.util.regex.Pattern BACKPACK_KEY = java.util.regex.Pattern.compile("backpack_\\d+");
@@ -469,10 +470,10 @@ public class ProfileDashboardScreen extends Screen {
             AlpakaStyle.tooltip(graphics, this.font, this.width, this.height, mouseX, mouseY, hoveredTip);
         }
         if (hoveredItem != null) {
-            graphics.setComponentTooltipForNextFrame(this.font, InventoryItems.tooltip(hoveredItem), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(this.font, InventoryItems.tooltip(hoveredItem), java.util.Optional.empty(), mouseX, mouseY, null, true);
             hoveredItem = null;
         } else if (hoveredLines != null) {
-            graphics.setComponentTooltipForNextFrame(this.font, hoveredLines, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(this.font, hoveredLines, java.util.Optional.empty(), mouseX, mouseY, null, true);
         }
         hoveredLines = null;
         AlpakaStyle.endOpen(graphics, pushed);
@@ -5182,7 +5183,7 @@ public class ProfileDashboardScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         mc.gui.setScreen(new net.alpaka.addons.client.AlpakaConfirmScreen(this, title,
                 "Opens this profile in your browser: " + url, "Open", false,
-                () -> net.minecraft.util.Util.getPlatform().openUri(url)));
+                () -> com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(url))));
     }
 
     private void lookUp(String name) {
@@ -5275,8 +5276,8 @@ public class ProfileDashboardScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 1) rightHeld = true;
-        if (event.button() != 0) return true;
+        if (event.button() == MouseButtons.RIGHT) rightHeld = true;
+        if (event.button() != MouseButtons.LEFT) return true;
         click = event;
         clickFrom = searchFocused ? search : itemSearchFocused ? itemSearch : null;
         searchFocused = false;
@@ -5319,7 +5320,7 @@ public class ProfileDashboardScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         scrollDragging = false;
-        if (event.button() == 1) rightHeld = false;
+        if (event.button() == MouseButtons.RIGHT) rightHeld = false;
         return super.mouseReleased(event);
     }
 
@@ -5361,14 +5362,14 @@ public class ProfileDashboardScreen extends Screen {
                 return true;
             }
             int key = event.key();
-            if (!recent.isEmpty() && (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP)) {
+            if (!recent.isEmpty() && (key == InputConstants.KEY_DOWN || key == InputConstants.KEY_UP)) {
                 // The arrows walk the recent players, and past either end back to what is typed.
                 int at = recentPicked == null ? -1 : recent.indexOf(recentPicked);
-                int next = key == GLFW.GLFW_KEY_DOWN ? at + 1 : (at < 0 ? recent.size() : at) - 1;
+                int next = key == InputConstants.KEY_DOWN ? at + 1 : (at < 0 ? recent.size() : at) - 1;
                 recentPicked = next >= 0 && next < recent.size() ? recent.get(next) : null;
                 return true;
             }
-            if (!recent.isEmpty() && key == GLFW.GLFW_KEY_TAB) {
+            if (!recent.isEmpty() && key == InputConstants.KEY_TAB) {
                 // Fills the field with the picked player, or the first; the pick stays, so a second
                 // Tab fills the same name again.
                 String player = recentPicked != null ? recentPicked : recent.get(0);

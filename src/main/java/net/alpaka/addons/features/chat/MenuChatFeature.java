@@ -17,7 +17,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Chat in Menus: the chat key (T) or the command key (/) opens the chat on top of an open menu, and
@@ -32,7 +31,7 @@ import org.lwjgl.glfw.GLFW;
  *
  * Every key goes to the chat and nowhere else, so a typed q drops nothing, a number swaps no item
  * and e does not close the menu - the hook in KeyboardHandler takes them before the menu, its key
- * mappings and other mods' key handlers. Only F1 to F25 pass, for screenshots and the like. Escape
+ * mappings and other mods' key handlers. Only F1 to F24 pass, for screenshots and the like. Escape
  * closes the chat alone, Enter sends and closes it. The mouse is the chat's where the chat has
  * something under it (the input line, a suggestion, a tab, a clickable line) and the menu's
  * everywhere else, so items can still be moved while a line is half typed. The wheel scrolls the
@@ -50,7 +49,7 @@ public final class MenuChatFeature {
     /** The menu the chat lies over. */
     private static Screen host;
     /**
-     * The chat key also types its letter: GLFW delivers the character right after the press that
+     * The chat key also types its letter: the window delivers the character right after the press that
      * opened the chat. One character is dropped, and only before the next frame, which that one
      * always arrives before - a chat key that types nothing must not cost the first real letter.
      */
@@ -59,7 +58,10 @@ public final class MenuChatFeature {
     private static int heldButtons;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> current());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            MenuChatScreen open = current();
+            if (open != null) open.keepTextInput();
+        });
     }
 
     public static boolean isEnabled() {
@@ -106,6 +108,8 @@ public final class MenuChatFeature {
                 return null;
             }
             host = screen;
+            // Setting the new menu switched text input off.
+            chat.keepTextInput();
         }
         if (chat.width != screen.width || chat.height != screen.height) {
             chat.resize(screen.width, screen.height);
@@ -143,13 +147,13 @@ public final class MenuChatFeature {
 
     /**
      * A key press, repeat or release, ahead of everything else. Returns true when the chat took it,
-     * which is every key but F1 to F25 while it is open.
+     * which is every key but F1 to F24 while it is open.
      */
     public static boolean onKey(int action, KeyEvent event) {
         MenuChatScreen open = current();
         if (open == null) return false;
         int key = event.key();
-        if (key >= GLFW.GLFW_KEY_F1 && key <= GLFW.GLFW_KEY_F25) return false;
+        if (isFunctionKey(key)) return false;
         if (action == InputConstants.RELEASE) {
             open.keyReleased(event);
             return true;
@@ -161,6 +165,12 @@ public final class MenuChatFeature {
         open.keyPressed(event);
         finishIfAsked(open);
         return true;
+    }
+
+    /** F1 to F24, which are scancodes in two runs since 26.3. */
+    private static boolean isFunctionKey(int key) {
+        return (key >= InputConstants.KEY_F1 && key <= InputConstants.KEY_F12)
+                || (key >= InputConstants.KEY_F13 && key <= InputConstants.KEY_F24);
     }
 
     /** A typed character. True when the chat took it. */

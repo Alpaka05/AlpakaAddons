@@ -5,7 +5,7 @@ import net.alpaka.addons.features.prompts.ChatPrompt.Kind;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,11 +51,15 @@ class ChatPromptsFeatureTest {
 
     @Test
     void numbersComeFromTheTopRowAndTheNumberPad() {
-        assertEquals(1, ChatPromptsFeature.digit(GLFW.GLFW_KEY_1));
-        assertEquals(5, ChatPromptsFeature.digit(GLFW.GLFW_KEY_5));
-        assertEquals(3, ChatPromptsFeature.digit(GLFW.GLFW_KEY_KP_3));
-        assertEquals(0, ChatPromptsFeature.digit(GLFW.GLFW_KEY_0));
-        assertEquals(0, ChatPromptsFeature.digit(GLFW.GLFW_KEY_Y));
+        assertEquals(1, ChatPromptsFeature.digit(InputConstants.KEY_1));
+        assertEquals(5, ChatPromptsFeature.digit(InputConstants.KEY_5));
+        assertEquals(9, ChatPromptsFeature.digit(InputConstants.KEY_9));
+        assertEquals(3, ChatPromptsFeature.digit(InputConstants.KEY_NUMPAD3));
+        assertEquals(9, ChatPromptsFeature.digit(InputConstants.KEY_NUMPAD9));
+        // The 0 keys follow the 9s in 26.3's key numbers, and are no answer.
+        assertEquals(0, ChatPromptsFeature.digit(InputConstants.KEY_0));
+        assertEquals(0, ChatPromptsFeature.digit(InputConstants.KEY_NUMPAD0));
+        assertEquals(0, ChatPromptsFeature.digit(InputConstants.KEY_Y));
     }
 
     @Test

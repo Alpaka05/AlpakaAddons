@@ -47,15 +47,15 @@ public class KeyboardHandlerMixin {
         // mapping down - the player list's, for Tab - even though the press itself was taken. So a
         // repeat of a taken key is swallowed too, without acting on it again.
         boolean repeat = action == InputConstants.REPEAT;
-        if (PartyInviteFeature.onKey(event.key(), event.scancode(), repeat)) {
+        if (PartyInviteFeature.onKey(event.key(), event.keycode(), repeat)) {
             ci.cancel();
             return;
         }
-        if (net.alpaka.addons.features.party.PartyCommandsFeature.onKey(event.key(), event.scancode(), repeat)) {
+        if (net.alpaka.addons.features.party.PartyCommandsFeature.onKey(event.key(), event.keycode(), repeat)) {
             ci.cancel();
             return;
         }
-        if (net.alpaka.addons.features.prompts.ChatPromptsFeature.onKey(event.key(), event.scancode(), repeat)) {
+        if (net.alpaka.addons.features.prompts.ChatPromptsFeature.onKey(event.key(), event.keycode(), repeat)) {
             ci.cancel();
             return;
         }

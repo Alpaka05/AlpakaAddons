@@ -1,17 +1,18 @@
 package net.alpaka.addons.features.teleportwarp;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.etherwarp.EtherwarpDetector;
 import net.alpaka.addons.features.sound.LocalAttackTracker;
@@ -98,9 +99,12 @@ public final class TeleportWarpFeature {
                             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "post/" + name))
                             .withBindGroupLayout(BindGroupLayout.builder()
-                                    .withSampler("InSampler")
+                                    .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                     .withUniform("WarpConfig", UniformType.UNIFORM_BUFFER)
                                     .build())
+                            // Since 26.3 a pipeline draws to no target unless it names one; the
+                            // main target it draws to is in the default format.
+                            .withColorTargetState(ColorTargetState.DEFAULT)
                             .build());
         }
     }
@@ -222,11 +226,11 @@ public final class TeleportWarpFeature {
         GpuTexture source = main.getColorTexture();
         if (source == null || main.width <= 0 || main.height <= 0) return;
         if (snapshot == null) {
-            snapshot = new TextureTarget("Alpaka teleport warp", main.width, main.height, false, source.getFormat());
+            snapshot = new TextureTarget("Alpaka teleport warp", main.width, main.height, source.getFormat(), null);
         } else if (snapshot.width != main.width || snapshot.height != main.height) {
             // The old one may still be read by this frame's commands so far; closed next frame.
             retired = snapshot;
-            snapshot = new TextureTarget("Alpaka teleport warp", main.width, main.height, false, source.getFormat());
+            snapshot = new TextureTarget("Alpaka teleport warp", main.width, main.height, source.getFormat(), null);
         }
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -245,10 +249,10 @@ public final class TeleportWarpFeature {
         encoder.copyTextureToTexture(source, snapshot.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
         try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka teleport warp",
                 main.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("WarpConfig", config);
-            pass.bindTexture("InSampler", snapshot.getColorTextureView(),
+            pass.setUniform("InSampler", snapshot.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.draw(3, 1, 0, 0);
         }

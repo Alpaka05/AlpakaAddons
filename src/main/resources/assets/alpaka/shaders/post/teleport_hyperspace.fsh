@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // The Hyperspace style of Teleport Effects: a jump to light speed. The frame zooms in and blurs
 // outward from the middle, and thin streaks of light shoot past towards the edges, each a dash that
@@ -16,9 +17,9 @@ layout(std140) uniform WarpConfig {
     float Aspect;
 };
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const int SAMPLES = 10;
 const float TAU = 6.28318530718;

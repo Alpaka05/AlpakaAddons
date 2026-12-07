@@ -46,6 +46,18 @@ public final class MenuChatScreen extends ChatScreen {
     private void close(ExitReason reason) {
         this.exitReason = reason;
         this.removed();
+        // The input line never loses its focus, which is what would switch text input off; the
+        // menu stays, so no screen change does it either.
+        this.minecraft.textInputManager().stopTextInput(this.input);
+    }
+
+    /**
+     * Keeps typed characters coming (26.3: only while text input is on). The input line switches
+     * it on when it takes the focus, but setting a screen switches it off - the next menu, when
+     * the chat moves on to it.
+     */
+    void keepTextInput() {
+        this.minecraft.textInputManager().startTextInput(this.input);
     }
 
     /** Escape: vanilla would clear the game's screen here. */

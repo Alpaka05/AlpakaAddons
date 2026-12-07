@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.prompts;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
@@ -12,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -199,12 +199,12 @@ public final class ChatPromptsFeature {
      * no further - so a number answers the dialog instead of changing the hotbar slot, for as long
      * as the notice is up.
      */
-    public static boolean onKey(int key, int scancode, boolean repeat) {
+    public static boolean onKey(int key, int keycode, boolean repeat) {
         if (!isShowing()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
 
-        int picked = pick(PartyInviteFeature.keyCharacter(key, scancode), digit(key), current.choices().size());
+        int picked = pick(PartyInviteFeature.keyCharacter(key, keycode), digit(key), current.choices().size());
         if (picked == NONE) return false;
         // A held key's repeats are taken as well, so nothing else sees them, but act only once.
         if (!repeat) {
@@ -238,8 +238,9 @@ public final class ChatPromptsFeature {
      * are: on a French keyboard the top row types "&é" without Shift but is still slots 1 and 2.
      */
     static int digit(int key) {
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) return key - GLFW.GLFW_KEY_0;
-        if (key >= GLFW.GLFW_KEY_KP_1 && key <= GLFW.GLFW_KEY_KP_9) return key - GLFW.GLFW_KEY_KP_0;
+        // 1 to 9 run in a row; the 0 key comes after the 9, not before the 1.
+        if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) return key - InputConstants.KEY_1 + 1;
+        if (key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9) return key - InputConstants.KEY_NUMPAD1 + 1;
         return 0;
     }
 

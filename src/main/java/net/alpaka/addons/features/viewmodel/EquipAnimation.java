@@ -210,8 +210,8 @@ public final class EquipAnimation {
                 // Drops away turning about its own upright axis, and the next one rises turning back.
                 pose.translate(-0.12f * side * k * e, -0.6f * k * e, 0.0f);
                 aroundItem(pose, side, () -> {
-                    pose.mulPose(Axis.YP.rotationDegrees(side * 360.0f * k * e));
-                    pose.mulPose(Axis.ZP.rotationDegrees(side * 25.0f * k * e));
+                    pose.rotateDegrees(Axis.YP, side * 360.0f * k * e);
+                    pose.rotateDegrees(Axis.ZP, side * 25.0f * k * e);
                 });
             }
             case POP -> {
@@ -229,8 +229,8 @@ public final class EquipAnimation {
                 // swings in.
                 pose.translate(0.55f * side * k * e, -0.35f * k * e * e, 0.0f);
                 aroundItem(pose, side, () -> {
-                    pose.mulPose(Axis.ZP.rotationDegrees(-side * 80.0f * k * e));
-                    pose.mulPose(Axis.YP.rotationDegrees(side * 20.0f * k * e));
+                    pose.rotateDegrees(Axis.ZP, -side * 80.0f * k * e);
+                    pose.rotateDegrees(Axis.YP, side * 20.0f * k * e);
                 });
             }
         }

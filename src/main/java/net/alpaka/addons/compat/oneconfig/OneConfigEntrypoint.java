@@ -105,10 +105,8 @@ public final class OneConfigEntrypoint implements ConfigEntrypoint, OneConfigTre
     private static OneConfigTree.Bound bound(InputConstants.Key key) {
         if (key.equals(InputConstants.UNKNOWN)) return null;
         return switch (key.getType()) {
-            case KEYSYM -> new OneConfigTree.Bound(key.getValue(), false);
+            case KEYBOARD -> new OneConfigTree.Bound(key.getValue(), false);
             case MOUSE -> new OneConfigTree.Bound(key.getValue(), true);
-            // A key known by its position only, which OneConfig's field has no name for.
-            case SCANCODE -> null;
         };
     }
 
@@ -117,7 +115,7 @@ public final class OneConfigEntrypoint implements ConfigEntrypoint, OneConfigTre
         KeyMapping mapping = option.getKeyMapping();
         if (mapping == null) return;
         AlpakaKeyBinds.set(mapping, key == null ? InputConstants.UNKNOWN
-                : (key.mouse() ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM).getOrCreate(key.code()));
+                : (key.mouse() ? InputConstants.Type.MOUSE : InputConstants.Type.KEYBOARD).getOrCreate(key.code()));
     }
 
     @Override

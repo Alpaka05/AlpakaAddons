@@ -1,5 +1,6 @@
 package net.alpaka.addons.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.client.hud.HudEditorScreen;
 import net.alpaka.addons.config.AlpakaConfig;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -81,33 +81,33 @@ public final class DevScreenshotTour {
                 placeMouseAt(storageSlotCenter(27));
             }, () -> true, 20),
             new Stop("menu-chat-2-open", () -> {
-                rawKey(GLFW.GLFW_KEY_T, GLFW.GLFW_PRESS);
+                rawKey(InputConstants.KEY_T, InputConstants.PRESS);
                 rawChar('t');
-                rawKey(GLFW.GLFW_KEY_T, GLFW.GLFW_RELEASE);
+                rawKey(InputConstants.KEY_T, InputConstants.RELEASE);
             }, () -> true, 20),
             new Stop("menu-chat-3-typed", () -> {
                 for (char c : "hello q".toCharArray()) {
-                    int key = c == ' ' ? GLFW.GLFW_KEY_SPACE : GLFW.GLFW_KEY_A + (c - 'a');
-                    rawKey(key, GLFW.GLFW_PRESS);
+                    int key = c == ' ' ? InputConstants.KEY_SPACE : InputConstants.KEY_A + (c - 'a');
+                    rawKey(key, InputConstants.PRESS);
                     rawChar(c);
-                    rawKey(key, GLFW.GLFW_RELEASE);
+                    rawKey(key, InputConstants.RELEASE);
                 }
             }, () -> true, 10),
-            new Stop("menu-chat-4-escaped", () -> rawKey(GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_PRESS), () -> true, 10),
+            new Stop("menu-chat-4-escaped", () -> rawKey(InputConstants.KEY_ESCAPE, InputConstants.PRESS), () -> true, 10),
             new Stop("menu-chat-5-command", () -> {
-                rawKey(GLFW.GLFW_KEY_SLASH, GLFW.GLFW_PRESS);
+                rawKey(InputConstants.KEY_SLASH, InputConstants.PRESS);
                 rawChar('/');
                 for (char c : "help".toCharArray()) rawChar(c);
             }, () -> true, 20),
-            new Stop("menu-chat-6-sent", () -> rawKey(GLFW.GLFW_KEY_ENTER, GLFW.GLFW_PRESS), () -> true, 20),
+            new Stop("menu-chat-6-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop(null, () -> {
-                rawKey(GLFW.GLFW_KEY_T, GLFW.GLFW_PRESS);
+                rawKey(InputConstants.KEY_T, InputConstants.PRESS);
                 rawChar('t');
             }, () -> true, 2),
             new Stop("menu-chat-7-message-typed", () -> {
                 for (char c : "hi from a chest".toCharArray()) rawChar(c);
             }, () -> true, 5),
-            new Stop("menu-chat-8-message-sent", () -> rawKey(GLFW.GLFW_KEY_ENTER, GLFW.GLFW_PRESS), () -> true, 20),
+            new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
             // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
@@ -121,16 +121,16 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(storageMenu());
                 placeMouseAt(storageSlotCenter(27));
             }, () -> true, 20),
-            new Stop("storage-freeze-2-pinned", () -> storageFreezePress(GLFW.GLFW_PRESS), () -> true, 10),
+            new Stop("storage-freeze-2-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-3-other-icon", () -> placeMouseAt(storageSlotCenter(9)), () -> true, 10),
             new Stop("storage-freeze-4-item", () -> placeMouseAt(
                     net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(3)), () -> true, 10),
             new Stop("storage-freeze-5-item", () -> placeMouseAt(
                     net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devSlotCenter(31)), () -> true, 10),
-            new Stop("storage-freeze-6-released", () -> storageFreezePress(GLFW.GLFW_PRESS), () -> true, 10),
+            new Stop("storage-freeze-6-released", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop(null, () -> placeMouseAt(storageSlotCenter(28)), () -> true, 5),
-            new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(GLFW.GLFW_PRESS), () -> true, 10),
-            new Stop("storage-freeze-8-repeat", () -> storageFreezePress(GLFW.GLFW_REPEAT), () -> true, 10),
+            new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
+            new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
@@ -394,18 +394,18 @@ public final class DevScreenshotTour {
                     () -> true, 2),
             new Stop("textedit-config-type", () -> type("XY"), () -> true, 2),
             new Stop("textedit-config-shift-left", () -> {
-                key(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT);
-                key(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT);
-                key(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT);
+                key(InputConstants.KEY_LEFT, InputConstants.MOD_SHIFT);
+                key(InputConstants.KEY_LEFT, InputConstants.MOD_SHIFT);
+                key(InputConstants.KEY_LEFT, InputConstants.MOD_SHIFT);
             }, () -> true, 2),
-            new Stop("textedit-config-home", () -> key(org.lwjgl.glfw.GLFW.GLFW_KEY_HOME, 0), () -> true, 2),
-            new Stop("textedit-config-select-all", () -> key(org.lwjgl.glfw.GLFW.GLFW_KEY_A, org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL),
+            new Stop("textedit-config-home", () -> key(InputConstants.KEY_HOME, 0), () -> true, 2),
+            new Stop("textedit-config-select-all", () -> key(InputConstants.KEY_A, InputConstants.MOD_CONTROL),
                     () -> true, 2),
             new Stop("textedit-config-replace", () -> type("Bot"), () -> true, 2),
-            new Stop("textedit-config-undo", () -> key(org.lwjgl.glfw.GLFW.GLFW_KEY_Z, org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL),
+            new Stop("textedit-config-undo", () -> key(InputConstants.KEY_Z, InputConstants.MOD_CONTROL),
                     () -> true, 2),
             new Stop(null, () -> {
-                key(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0);
+                key(InputConstants.KEY_ESCAPE, 0);
                 AlpakaConfig.instance.bridgeBotName = "";
                 java.util.List<java.util.List<String>> pages = new java.util.ArrayList<>();
                 pages.add(new java.util.ArrayList<>(java.util.List.of("/hub")));
@@ -415,10 +415,10 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 click(((CommandWheelConfigScreen) screen()).devInputPoint(0.5));
                 type("warp garden");
-                key(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL);
+                key(InputConstants.KEY_LEFT, InputConstants.MOD_CONTROL);
             }, () -> true, 2),
-            new Stop("textedit-wheel-word-select", () -> key(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT,
-                    org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL | org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT), () -> true, 2),
+            new Stop("textedit-wheel-word-select", () -> key(InputConstants.KEY_RIGHT,
+                    InputConstants.MOD_CONTROL | InputConstants.MOD_SHIFT), () -> true, 2),
             screen("confirm-config-player-scale",() -> AlpakaConfigScreen.openOn("Cosmetics", "Player Scale")),
             new Stop("confirm-dialog-player-scale", () -> trigger("player_scale_reset"), () -> true, 30),
             // Quick commands with one of the player's own: Reset asks, Cancel keeps it, Reset for
@@ -613,7 +613,7 @@ public final class DevScreenshotTour {
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
                     net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, "aotd")), () -> true, 10),
             new Stop("market-input-suggest-initials", () -> screen().keyPressed(
-                    new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, 0, 0)), () -> true, 5),
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0)), () -> true, 5),
             new Stop("market-input-suggest-bazaar", () -> Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
                     net.alpaka.addons.features.market.MarketKind.BAZAAR, "ench hay")), () -> true, 20),
@@ -629,8 +629,8 @@ public final class DevScreenshotTour {
             screen("market-input-rancher", () -> net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "^^^^^^", "Set your", "speed cap!"}, null, null)),
             new Stop("market-input-rancher-keys", () -> {
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, 0, 0));
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, 0, 0));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
             }, () -> true, 5),
             new Stop("market-classic", () -> {
                 net.alpaka.addons.features.market.MarketPreview.classic(net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, true);
@@ -1191,7 +1191,7 @@ public final class DevScreenshotTour {
         if (screen != null) screen.mouseScrolled(screen.width * x, screen.height * y, 0, amount);
     }
 
-    /** A key press on the open screen, with these GLFW modifier bits held. */
+    /** A key press on the open screen, with these modifier bits held. */
     private static void key(int key, int modifiers) {
         screen().keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, modifiers));
     }
@@ -1223,7 +1223,7 @@ public final class DevScreenshotTour {
     /** A left click at this point of the open screen, as the player's mouse would deliver it. */
     private static void click(int[] point) {
         screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(point[0], point[1],
-                new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0)), false);
     }
 
     /** What clicking the config row of the action with this id does, on the config screen that is open. */
@@ -1329,11 +1329,11 @@ public final class DevScreenshotTour {
     /** Binds the freeze key to F8 for the tour. */
     private static void storageFreezeKey() {
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.KEY.setKey(
-                com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F8));
+                InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F8));
         net.minecraft.client.KeyMapping.resetMapping();
     }
 
-    /** A key through the keyboard handler, as GLFW hands it over; dev only. */
+    /** A key through the keyboard handler, as the window hands it over; dev only. */
     private static void rawKey(int key, int action) {
         Minecraft mc = Minecraft.getInstance();
         try {
@@ -1346,7 +1346,7 @@ public final class DevScreenshotTour {
         }
     }
 
-    /** A typed character through the keyboard handler, as GLFW hands it over; dev only. */
+    /** A typed character through the keyboard handler, as the window hands it over; dev only. */
     private static void rawChar(int codepoint) {
         Minecraft mc = Minecraft.getInstance();
         try {
@@ -1359,7 +1359,7 @@ public final class DevScreenshotTour {
         }
     }
 
-    /** F8 pressed (or repeating) through the keyboard handler, as GLFW hands a key to it; dev only. */
+    /** F8 pressed (or repeating) through the keyboard handler, as the window hands a key to it; dev only. */
     private static void storageFreezePress(int action) {
         Minecraft mc = Minecraft.getInstance();
         try {
@@ -1367,10 +1367,10 @@ public final class DevScreenshotTour {
                     long.class, int.class, net.minecraft.client.input.KeyEvent.class);
             keyPress.setAccessible(true);
             keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action,
-                    new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_F8, 0, 0));
-            if (action == GLFW.GLFW_PRESS) {
-                keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), GLFW.GLFW_RELEASE,
-                        new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_F8, 0, 0));
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0));
+            if (action == InputConstants.PRESS) {
+                keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), InputConstants.RELEASE,
+                        new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0));
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -1514,8 +1514,14 @@ public final class DevScreenshotTour {
             java.lang.reflect.Field ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
             xpos.setAccessible(true);
             ypos.setAccessible(true);
-            xpos.setDouble(mc.mouseHandler, mc.getWindow().getScreenWidth() * x);
-            ypos.setDouble(mc.mouseHandler, mc.getWindow().getScreenHeight() * y);
+            double px = mc.getWindow().getScreenWidth() * x;
+            double py = mc.getWindow().getScreenHeight() * y;
+            xpos.setDouble(mc.mouseHandler, px);
+            ypos.setDouble(mc.mouseHandler, py);
+            // The pointer itself goes there too: 26.3 reads the real one again when a screen is set
+            // and with every move the window reports (setting a screen from the world moves it to
+            // the middle), which put the fields back before the picture was taken.
+            org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) px, (float) py);
         } catch (ReflectiveOperationException e) {
             AlpakaAddons.LOGGER.warn("Screenshot tour: could not place the mouse", e);
         }

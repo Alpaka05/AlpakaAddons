@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.market;
 
+import net.alpaka.addons.utils.MouseButtons;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.alpaka.addons.client.gui.EditableText;
 import net.alpaka.addons.client.gui.GuiFont;
@@ -38,7 +40,7 @@ import java.util.List;
  * no answer. The chips only fill the field; the player still confirms. The paste button, the
  * Lowest BIN prices and the recent prices confirm at once, as the player's click.
  */
-public class MarketInputScreen extends SignEditScreen {
+public class MarketInputScreen extends SignEditScreen implements net.alpaka.addons.client.gui.TakesTypedText {
     private static final int HEADER_H = AlpakaStyle.HEADER_H;
     private static final int PAD = AlpakaStyle.PAD;
     private static final int FIELD_H = 24;
@@ -114,13 +116,13 @@ public class MarketInputScreen extends SignEditScreen {
         }
     }
 
-    public MarketInputScreen(SignBlockEntity sign, boolean isFrontText, boolean filtered, SignPrompt prompt, MarketKind context) {
-        this(sign, isFrontText, filtered, prompt, context, false);
+    public MarketInputScreen(SignBlockEntity sign, SignTextSlot slot, boolean filtered, SignPrompt prompt, MarketKind context) {
+        this(sign, slot, filtered, prompt, context, false);
     }
 
-    public MarketInputScreen(SignBlockEntity sign, boolean isFrontText, boolean filtered, SignPrompt prompt, MarketKind context,
+    public MarketInputScreen(SignBlockEntity sign, SignTextSlot slot, boolean filtered, SignPrompt prompt, MarketKind context,
                              boolean accessories) {
-        super(sign, isFrontText, filtered);
+        super(sign, slot, filtered);
         this.prompt = prompt;
         this.context = context;
         this.accessories = accessories;
@@ -132,20 +134,20 @@ public class MarketInputScreen extends SignEditScreen {
      * Opens the input bar for a sign Hypixel is opening, if it is one of its prompts. Returns false,
      * leaving the sign to vanilla, for every other sign.
      */
-    public static boolean tryOpen(SignBlockEntity sign, boolean isFrontText) {
+    public static boolean tryOpen(SignBlockEntity sign, SignTextSlot slot) {
         if (!Markets.signInput() || sign instanceof HangingSignBlockEntity) return false;
         Minecraft mc = Minecraft.getInstance();
         boolean filtered = mc.isTextFilteringEnabled();
         String[] lines = new String[4];
         for (int i = 0; i < 4; i++) {
-            lines[i] = SkyblockUtils.cleanColor(sign.getText(isFrontText).getMessage(i, filtered).getString());
+            lines[i] = SkyblockUtils.cleanColor(sign.getText(slot).getMessages(filtered).get(i).getString());
         }
         SignPrompt prompt = SignPrompt.of(lines);
         if (prompt == null) return false;
         // The Accessory Bag's search belongs to no market, even right after one was open.
         boolean accessories = prompt.type() == SignPrompt.Type.SEARCH && AccessorySearch.from(mc.gui.screen());
         MarketKind context = accessories ? null : Markets.recentContext(mc.gui.screen());
-        mc.gui.setScreen(new MarketInputScreen(sign, isFrontText, filtered, prompt, context, accessories));
+        mc.gui.setScreen(new MarketInputScreen(sign, slot, filtered, prompt, context, accessories));
         return true;
     }
 
@@ -836,7 +838,7 @@ public class MarketInputScreen extends SignEditScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == MouseButtons.LEFT) {
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit hit = hits.get(i);
                 if (hit.contains(event.x(), event.y())) {

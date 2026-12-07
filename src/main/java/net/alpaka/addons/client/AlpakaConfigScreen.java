@@ -673,7 +673,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** What the mouse does on the open view in setup mode: what to press, and what it changes. */
     private static final String[][] MOUSE_CONTROLS = {
             {"Drag", "Move"},
-            {"Shift + Drag (or Scroll)", "Forward / Back"},
+            {"Shift + Drag/Scroll", "Forward/Back"},
             {MAC ? "Right Drag or Option + Drag" : "Right Drag or Alt + Drag", "Turn"},
             {"Shift + Right Drag", "Roll"},
             {"Scroll", "Size"},
@@ -682,6 +682,11 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     private static final String MOUSE_CONTROLS_OFF = "Turn on Viewmodel Modifiers to adjust the item with the mouse.";
     private static final int CONTROLS_LINE_H = 11;
     private static final int CONTROLS_PAD = 6;
+    /**
+     * Whether the mouse controls are unfolded. Folded, only their heading is left, which gives a
+     * small window's settings their room back; kept for the rest of the session.
+     */
+    private static boolean mouseControlsOpen = true;
 
     /** Whether the settings column ends in the mouse controls: in setup mode, once folded. */
     private boolean mouseControlsShown() {
@@ -689,6 +694,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     private int mouseControlsHeight(int w) {
+        if (!mouseControlsOpen) return CONTROLS_PAD * 2 + CONTROLS_LINE_H;
         int lines = ViewmodelMouse.available() ? MOUSE_CONTROLS.length
                 : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), w - PAD * 2).size();
         return CONTROLS_PAD * 2 + CONTROLS_LINE_H * (lines + 1) + 2;
@@ -705,6 +711,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int right = x + w - PAD - 2;
         int ty = y + CONTROLS_PAD + 1;
         AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty);
+        AlpakaStyle.chevron(graphics, right - 4, ty + 4, mouseControlsOpen, AlpakaStyle.TEXT_SOFT);
+        hits.add(new Hit(x, y + 1, w, CONTROLS_PAD + CONTROLS_LINE_H, (mx, my) -> mouseControlsOpen = !mouseControlsOpen));
+        if (!mouseControlsOpen) return;
         ty += CONTROLS_LINE_H + 2;
         if (!ViewmodelMouse.available()) {
             for (net.minecraft.util.FormattedCharSequence line : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), right - left)) {

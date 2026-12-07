@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.WorldOptionsScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.input.InputWithModifiers;
@@ -27,7 +28,7 @@ import net.minecraft.network.chat.Component;
  *
  * There is deliberately no card. The world stays visible through the menu blur and a light dim,
  * and on it sit the logo (which is also the way into the Alpaka config) and the buttons in the
- * shape vanilla uses - one full-width row, two rows of two, one full-width row. The buttons are
+ * shape vanilla uses - one full-width row, rows of two, one full-width row to leave. The buttons are
  * glass, a faint white fill and hairline that brighten on hover, with the main menu's line icons;
  * Resume Game is the main menu's hero tile, with its washed panel and circling edge, and the leaving
  * one is tinted red like the main menu's Quit. All of them share one corner radius.
@@ -51,8 +52,8 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
     private static final int LOGO_SIZE = 44;
     private static final int LOGO_GAP = 14;
 
-    /** Logo, gap, three row pitches and the last row: the whole stack, centred on the screen. */
-    private static final int STACK_HEIGHT = LOGO_SIZE + LOGO_GAP + 3 * ROW_PITCH + BUTTON_HEIGHT;
+    /** Rows of buttons the menu shows when nothing optional is added. */
+    private static final int BASE_ROWS = 4;
 
     // --------------------------------------------------------------- appearance
 
@@ -78,8 +79,12 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
     private PauseButton serverListButton;
     private PauseButton modsButton;
     private PauseButton optionsButton;
+    private PauseButton worldOptionsButton;
     private PauseButton wikiButton;
     private PauseButton disconnectButton;
+
+    /** How many rows of buttons init() laid out; the stack is centred by it. */
+    private int rows = BASE_ROWS;
 
     /**
      * A {@link PauseScreen} by inheritance, with vanilla's own title, so that other mods recognise
@@ -92,8 +97,13 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
         super(true);
     }
 
+    /** Logo, gap, a row pitch per row after the first and the last row: the whole stack. */
+    private int stackHeight() {
+        return LOGO_SIZE + LOGO_GAP + (this.rows - 1) * ROW_PITCH + BUTTON_HEIGHT;
+    }
+
     private int stackTop() {
-        return (this.height - STACK_HEIGHT) / 2;
+        return (this.height - stackHeight()) / 2;
     }
 
     private int logoLeft() {
@@ -115,7 +125,7 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
 
     /**
      * 0 → 1 progress of the element with this stagger index through its entrance, linear; the dim is
-     * index 0, the logo 1, the rows 2 to 5.
+     * index 0, the logo 1, the rows 2 onwards.
      */
     static float progressAt(float elapsedSeconds, int index) {
         float t = (elapsedSeconds - index * STAGGER_SECONDS) / APPEAR_SECONDS;
@@ -145,22 +155,28 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
         this.returningFromDialog = false;
 
         int centerX = this.width / 2;
-        int centerY = this.height / 2;
         int fullX = centerX - BUTTON_WIDTH / 2;
         int rightX = fullX + HALF_WIDTH + HALF_GAP;
-        int rowY = stackTop() + LOGO_SIZE + LOGO_GAP;
 
-        // Row 1: back to the game, full width.
-        this.resumeButton = new PauseButton(Kind.HERO, 2, fullX, rowY, BUTTON_WIDTH, BUTTON_HEIGHT,
+        // World Options only in a world of this game (singleplayer or opened to LAN): vanilla shows it
+        // on servers too, but there it can change nothing, and the menu is made for Hypixel.
+        boolean worldOptions = this.minecraft != null && this.minecraft.level != null && this.minecraft.hasSingleplayerServer();
+        this.rows = BASE_ROWS + (worldOptions ? 1 : 0);
+        int firstRowY = stackTop() + LOGO_SIZE + LOGO_GAP;
+        int row = 0;
+
+        // Back to the game, full width.
+        this.resumeButton = new PauseButton(Kind.HERO, 2 + row, fullX, firstRowY + ROW_PITCH * row, BUTTON_WIDTH, BUTTON_HEIGHT,
                 MenuStyle.ICON_PLAY, "Resume Game", btn -> this.onClose());
         this.addRenderableWidget(this.resumeButton);
+        row++;
 
-        // Row 2: the server list and the mods.
+        // The server list and the mods.
         //
         // The server list opens with this screen as its parent, which is what makes it a detour
         // rather than an exit: JoinMultiplayerScreen's own Escape hands control back to whatever it
         // was opened from, so the player returns here and then to the game, still connected.
-        this.serverListButton = new PauseButton(Kind.GLASS, 3, fullX, rowY + ROW_PITCH, HALF_WIDTH, BUTTON_HEIGHT,
+        this.serverListButton = new PauseButton(Kind.GLASS, 2 + row, fullX, firstRowY + ROW_PITCH * row, HALF_WIDTH, BUTTON_HEIGHT,
                 MenuStyle.ICON_SERVER, "Server List", btn -> {
             if (this.minecraft != null) {
                 this.minecraft.gui.setScreen(new JoinMultiplayerScreen(this));
@@ -168,7 +184,7 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
         });
         this.addRenderableWidget(this.serverListButton);
 
-        this.modsButton = new PauseButton(Kind.GLASS, 3, rightX, rowY + ROW_PITCH, HALF_WIDTH, BUTTON_HEIGHT,
+        this.modsButton = new PauseButton(Kind.GLASS, 2 + row, rightX, firstRowY + ROW_PITCH * row, HALF_WIDTH, BUTTON_HEIGHT,
                 MenuStyle.ICON_PUZZLE, "Mods", btn -> {
             if (this.minecraft != null) {
                 // Falls back to the options screen without Mod Menu; see ModMenuCompat for why the
@@ -181,19 +197,37 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
             }
         });
         this.addRenderableWidget(this.modsButton);
+        row++;
 
-        // Row 3: options and the wiki.
-        this.optionsButton = new PauseButton(Kind.GLASS, 4, fullX, rowY + ROW_PITCH * 2, HALF_WIDTH, BUTTON_HEIGHT,
+        // Options, with World Options beside it as in vanilla's menu; the wiki then gets a row of
+        // its own. Without a world the wiki keeps its place next to the options.
+        this.optionsButton = new PauseButton(Kind.GLASS, 2 + row, fullX, firstRowY + ROW_PITCH * row, HALF_WIDTH, BUTTON_HEIGHT,
                 MenuStyle.ICON_SLIDERS, "Options", btn -> {
             if (this.minecraft != null) {
-                // In a world, as vanilla's pause menu opens it: without that the singleplayer
-                // difficulty and the world's own options are missing.
                 this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options));
             }
         });
         this.addRenderableWidget(this.optionsButton);
 
-        this.wikiButton = new PauseButton(Kind.GLASS, 4, rightX, rowY + ROW_PITCH * 2, HALF_WIDTH, BUTTON_HEIGHT,
+        this.worldOptionsButton = null;
+        if (worldOptions) {
+            // Since 26.3 the difficulty, its lock and the game rules live in their own World Options
+            // screen rather than in the options; without this a local world could not change them.
+            // No icon: the icon font has nothing that says "world", and a second sliders icon would
+            // read as a copy of Options.
+            this.worldOptionsButton = new PauseButton(Kind.GLASS, 2 + row, rightX, firstRowY + ROW_PITCH * row, HALF_WIDTH, BUTTON_HEIGHT,
+                    null, "World Options", btn -> {
+                if (this.minecraft != null && this.minecraft.level != null) {
+                    this.minecraft.gui.setScreen(new WorldOptionsScreen(this, this.minecraft.level));
+                }
+            });
+            this.addRenderableWidget(this.worldOptionsButton);
+            row++;
+        }
+
+        int wikiX = worldOptions ? fullX : rightX;
+        int wikiWidth = worldOptions ? BUTTON_WIDTH : HALF_WIDTH;
+        this.wikiButton = new PauseButton(Kind.GLASS, 2 + row, wikiX, firstRowY + ROW_PITCH * row, wikiWidth, BUTTON_HEIGHT,
                 MenuStyle.ICON_BOOK, "Wiki", btn -> {
             if (this.minecraft != null) {
                 // A link out of the game asks first, in the dialog every such question in the mod uses.
@@ -204,10 +238,11 @@ public class CustomPauseScreen extends PauseScreen implements net.alpaka.addons.
             }
         });
         this.addRenderableWidget(this.wikiButton);
+        row++;
 
-        // Row 4: leaving, full width, tinted red.
+        // Leaving, full width, tinted red.
         String leaveText = isSingleplayerWorld() ? "Save & Quit" : "Disconnect";
-        this.disconnectButton = new PauseButton(Kind.QUIT, 5, fullX, rowY + ROW_PITCH * 3, BUTTON_WIDTH, BUTTON_HEIGHT,
+        this.disconnectButton = new PauseButton(Kind.QUIT, 2 + row, fullX, firstRowY + ROW_PITCH * row, BUTTON_WIDTH, BUTTON_HEIGHT,
                 MenuStyle.ICON_DOOR, leaveText, btn -> {
             // Leaving asks first, in the dialog every such question in the mod uses.
             if (this.minecraft == null) return;

@@ -123,6 +123,9 @@ public final class ChestValuePanel {
     private static boolean dirty = true;
     /** What the menu held when its prices first came in, valued again at today's prices; null before. */
     private static List<Held> baseline = null;
+    /** When the panel first drew this menu; a menu still empty this long after is taken as empty. */
+    private static long openedAt = 0L;
+    private static final long BASELINE_SETTLE_MS = 1_000L;
     private static boolean unpricedOpen = false;
 
     private static long shownAt = 0L;
@@ -287,6 +290,7 @@ public final class ChestValuePanel {
         List<Stack> stacks = new ArrayList<>();
         List<Held> heldNow = new ArrayList<>();
         boolean any = false;
+        boolean menuFilled = inventoryScreen;
         java.util.IdentityHashMap<ItemStack, Listed> listedNow = new java.util.IdentityHashMap<>();
         List<Slot> slots = c.getMenu().slots;
         for (int i = 0; i < slots.size(); i++) {
@@ -296,6 +300,7 @@ public final class ChestValuePanel {
             ItemStack item = slot.getItem();
             if (item.isEmpty()) continue;
             any = true;
+            if (!player) menuFilled = true;
             CustomData custom = item.get(DataComponents.CUSTOM_DATA);
             if (custom == null) continue;
             Valuation v = value(custom);
@@ -313,7 +318,10 @@ public final class ChestValuePanel {
         listedBefore = listedNow;
         anyItems = any;
         summary = ChestValue.of(stacks, Sort.of(AlpakaConfig.instance.chestValueSort));
-        if (baseline == null && !waiting()) baseline = List.copyOf(heldNow);
+        // Not before the menu's contents came: the screen opens a moment before Hypixel fills it,
+        // and a baseline of the empty chest would show its whole total as gained since opening.
+        boolean settled = menuFilled || now - openedAt >= BASELINE_SETTLE_MS;
+        if (baseline == null && !waiting() && settled) baseline = List.copyOf(heldNow);
     }
 
     /**
@@ -393,6 +401,7 @@ public final class ChestValuePanel {
         builtAt = 0L;
         dirty = true;
         baseline = null;
+        openedAt = System.currentTimeMillis();
         listedBefore = new java.util.IdentityHashMap<>();
         scroll = scrollTarget = 0;
         maxScroll = 0;
@@ -512,6 +521,9 @@ public final class ChestValuePanel {
             graphics.pose().pushMatrix();
             graphics.pose().scaleAround(scale, scale, leftSide ? x + w : x, y);
         }
+        // Items are never drawn under a fractional scale, where some of their texels come out one
+        // pixel wide and others two: the icons join the list once the pop-in (a fifth of a second) ends.
+        iconsHidden = scaling;
         AlpakaStyle.popover(graphics, x, y, w, h);
 
         int cy = y;
@@ -928,6 +940,9 @@ public final class ChestValuePanel {
         return tip;
     }
 
+    /** Set while the panel pops in under a fractional scale, when the list leaves its icons out. */
+    private static boolean iconsHidden = false;
+
     private static void drawEntry(GuiGraphicsExtractor graphics, Font font, Entry e, Integer color, int x, int y, int w, int h,
                                   boolean hover, boolean linked, boolean narrow) {
         if (hover || linked) ModernGuiUtils.drawRoundedRect(graphics, x + 4, y, w - 8, h, AlpakaStyle.ROW_RADIUS, AlpakaStyle.ROW);
@@ -944,7 +959,7 @@ public final class ChestValuePanel {
         // Far enough in that a three-digit amount on the icon stays clear of the color mark.
         int ix = x + PAD + 3;
         ItemStack stack = e.handle instanceof ItemStack s ? s : ItemStack.EMPTY;
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && !iconsHidden) {
             graphics.item(stack, ix, y + 1);
             // The icon carries the amount of the whole line, not of the first stack.
             graphics.itemDecorations(font, stack, ix, y + 1, e.count > 1 ? compactCount(e.count) : "");

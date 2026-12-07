@@ -233,11 +233,29 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
         graphics.disableScissor()
     }
 
-    /** The first character shown, so that the caret is always inside the field. */
+    // What visibleStart last worked out, and from what.
+    private var visibleText: String? = null
+    private var visibleCaret = -1
+    private var visibleWidth = -1
+    private var visibleFont = -1
+    private var visibleFrom = 0
+
+    /**
+     * The first character shown, so that the caret is always inside the field. Worked out again only
+     * when the text, the caret, the width or the font changed: the walk measures a substring per
+     * character, too much to repeat every frame for a long pasted message.
+     */
     private fun visibleStart(text: String, maxWidth: Int): Int {
-        var start = 0
         val caret = input.caret
+        val fontIndex = GuiFont.selectedIndex()
+        if (text == visibleText && caret == visibleCaret && maxWidth == visibleWidth && fontIndex == visibleFont) return visibleFrom
+        var start = 0
         while (start < caret && GuiFont.width(this.font, text.substring(start, caret)) > maxWidth) start++
+        visibleText = text
+        visibleCaret = caret
+        visibleWidth = maxWidth
+        visibleFont = fontIndex
+        visibleFrom = start
         return start
     }
 
@@ -351,8 +369,7 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
 
     override fun charTyped(event: CharacterEvent): Boolean {
         if (inputFocused) {
-            val codePoint = event.codepoint()
-            if (Character.isBmpCodePoint(codePoint)) input.insert(codePoint.toChar())
+            input.insert(event.codepoint())
             caretFrom = System.currentTimeMillis()
             return true
         }

@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -27,8 +28,36 @@ public final class AtomicJsonFile {
 
     /** The file's text, or null when it does not exist. */
     public static String read(File file) throws IOException {
+        removeStrayTemps(file);
         if (!file.exists()) return null;
         return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Deletes temporary files {@link #write} left beside the file when the game was killed in the
+     * middle of a write ({@code finally} never ran). Only ones older than a minute, so a write going
+     * on in another thread keeps its own.
+     */
+    private static void removeStrayTemps(File file) {
+        File dir = file.getAbsoluteFile().getParentFile();
+        if (dir == null || !dir.isDirectory()) return;
+        long cutoff = System.currentTimeMillis() - 60_000L;
+        String prefix = file.getName() + ".";
+        try (DirectoryStream<Path> temps = Files.newDirectoryStream(dir.toPath(), glob(prefix) + "*.tmp")) {
+            for (Path temp : temps) {
+                String middle = temp.getFileName().toString();
+                middle = middle.substring(prefix.length(), middle.length() - ".tmp".length());
+                if (!middle.matches("-?[0-9a-f]{1,16}")) continue;
+                if (Files.getLastModifiedTime(temp).toMillis() < cutoff) Files.deleteIfExists(temp);
+            }
+        } catch (IOException | RuntimeException e) {
+            AlpakaAddons.LOGGER.debug("Could not clean up temporary files beside {}", file, e);
+        }
+    }
+
+    /** The name with the characters a glob treats specially escaped. */
+    private static String glob(String name) {
+        return name.replaceAll("([\\\\*?\\[\\]{}])", "\\\\$1");
     }
 
     /**

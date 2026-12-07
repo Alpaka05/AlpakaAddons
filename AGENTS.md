@@ -47,6 +47,17 @@ offer both. Wherever this file says 26.2 below, read 26.3 on this branch (the ja
   - **Tooltips** only keep the gap under their first line when asked to: pass `true` as the last
     argument of `setTooltipForNextFrame(font, lines, image, x, y, style, true)` for a title over
     its details.
+- **When this line becomes main** (only when the maintainer says so), in one go:
+  1. `git log --no-merges origin/mc-26.3..origin/main` is empty (merge main in first, porting it).
+  2. If 26.2 keeps getting releases, cut `mc-26.2` from the old main and add it to the push list
+     in `.github/workflows/build.yml`.
+  3. Point the Mac deploys at 26.3 clusters: `CLUSTER` in `alpaka-main-build` and the `main` case
+     of `alpaka-test-build` (both refuse a jar whose Minecraft version doesn't match the cluster
+     until then).
+  4. Rewrite "Branches" and this section here and in `.agents/rules/shipping.md` (no more twin
+     PRs against `mc-26.3`), and close the obsolete draft #462.
+  5. Before the first 26.3 release tag: one session on the Mac (Vulkan/MoltenVK) with Improved
+     Transparency on, and OneConfig's own menu opened once.
 
 ## Build and test
 

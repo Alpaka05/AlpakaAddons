@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.ModVersion;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
@@ -53,6 +54,7 @@ public final class ItemTags {
     private static Object suggestionsFrom = null;
     private static volatile boolean fetching = false;
     private static volatile long retryAt = 0L;
+    private static HttpClient client;
 
     /** The item's tag, from its data if it has one, else from its name. */
     public static Tag of(ItemStack stack, String plainName, MarketKind kind) {
@@ -189,7 +191,14 @@ public final class ItemTags {
         return fetching || ItemIcons.loading();
     }
 
+    private static synchronized HttpClient client() {
+        if (client == null) client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        return client;
+    }
+
     private static synchronized void load() {
+        // Every lookup that needs the list comes through here, so nothing reaches SkyCofl with Network Features off.
+        if (!AlpakaConfig.instance.allowApiCalls) return;
         if (fetching || bazaarByName != null || System.currentTimeMillis() < retryAt) return;
         fetching = true;
         HttpRequest request = HttpRequest.newBuilder(URI.create(ITEMS))
@@ -197,8 +206,7 @@ public final class ItemTags {
                 .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
                 .GET()
                 .build();
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+        client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((response, error) -> {
                     try {
                         if (error != null || response == null || response.statusCode() != 200) {
@@ -321,7 +329,8 @@ public final class ItemTags {
 
     private static String string(JsonObject o, String key) {
         JsonElement e = o.get(key);
-        return e == null || e.isJsonNull() ? "" : e.getAsString();
+        // Only a plain value is text; an object or list here would throw and lose the whole list.
+        return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
     }
 
     /** The tag a name stands for after {@link #index}, for the tests. */

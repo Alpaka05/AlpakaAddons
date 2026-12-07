@@ -69,6 +69,8 @@ public final class LowestBin {
     }
 
     private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
+    /** A session of auctions must not grow the cache without end, as {@link AveragePrice}'s doesn't. */
+    private static final int MAX_ENTRIES = 2048;
     private static HttpClient client;
 
     public static void register() {
@@ -138,6 +140,7 @@ public final class LowestBin {
      */
     public static Result get(Item item, String ownUuid) {
         String key = item.tag() + "|" + item.rarity() + "|" + ownUuid;
+        if (CACHE.size() > MAX_ENTRIES && !CACHE.containsKey(key)) CACHE.clear();
         Entry entry = CACHE.computeIfAbsent(key, k -> new Entry());
         long now = System.currentTimeMillis();
         boolean due = entry.fetchedAt == 0L || entry.state == State.FAILED ? now >= entry.retryAt : now - entry.fetchedAt > FRESH_MS;

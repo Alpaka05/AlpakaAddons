@@ -4,6 +4,7 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
@@ -42,9 +43,11 @@ public class WorldAgeFeature {
     public static void registerEvents() {
         ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity == Minecraft.getInstance().player) {
+                leaveCurrentServer();
                 onServerJoin();
             }
         });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leaveCurrentServer());
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             stampPresence();
@@ -53,6 +56,17 @@ public class WorldAgeFeature {
                 processServerJoin();
             }
         });
+    }
+
+    /**
+     * Stamps the server being left one last time and forgets it, so its "last visited" time is when
+     * the player actually left, not whenever they come back to it. The next server only becomes the
+     * current one once it has been recognized as a SkyBlock server.
+     */
+    private static void leaveCurrentServer() {
+        if (currentServerKey.isEmpty()) return;
+        SERVER_LEAVE_MAP.put(currentServerKey, System.currentTimeMillis());
+        currentServerKey = "";
     }
 
     /**
@@ -133,11 +147,17 @@ public class WorldAgeFeature {
         long now = System.currentTimeMillis();
         boolean recentlyVisited = false;
         long timeAgoSec = 0L;
+        long thresholdMs = (long) AlpakaConfig.instance.worldAgeRecentThresholdSec * 1000L;
+        // Servers left longer ago than that never count as recently visited, so the map need not
+        // keep them; without this it grows by one entry per server for the whole session.
+        SERVER_LEAVE_MAP.values().removeIf(leftMs -> now - leftMs > thresholdMs);
 
         if (SERVER_LEAVE_MAP.containsKey(newServerKey)) {
             long lastLeftMs = SERVER_LEAVE_MAP.get(newServerKey);
-            long diffMs = now - lastLeftMs;
-            long thresholdMs = (long) AlpakaConfig.instance.worldAgeRecentThresholdSec * 1000L;
+            // Time away is up to the join, not to now: the server left was stamped when the player
+            // entity changed, and this runs the join delay later. A respawn on the same server
+            // comes out near zero, as before.
+            long diffMs = currentServerJoinTime - lastLeftMs;
             if (diffMs <= thresholdMs && diffMs >= 2000L) {
                 recentlyVisited = true;
                 timeAgoSec = diffMs / 1000L;

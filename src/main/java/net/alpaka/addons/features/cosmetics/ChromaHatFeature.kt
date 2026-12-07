@@ -174,9 +174,37 @@ object ChromaHatFeature {
         val cornerRadius = halfWidth * sqrt(2f)
         val tAtCorner = (cornerRadius / radius).coerceIn(0f, 1f).pow(1f / FLARE)
         val apexY = headTop - height * tAtCorner - cfg.chromaHatHeightOffset
-        val brimY = apexY + height
 
-        val profile = ArrayList<ProfilePoint>()
+        // The profile only changes with the settings and a helmet, so it is kept, one for the
+        // translucent hat and one for the opaque, instead of being rebuilt every frame.
+        val cached = PROFILES[if (opaque) 1 else 0]
+        if (cached.alpha != alpha || cached.size != size || cached.apexY != apexY) {
+            cached.alpha = alpha
+            cached.size = size
+            cached.apexY = apexY
+            cached.points.clear()
+            buildProfile(cached.points, alpha, size, apexY, opaque)
+        }
+
+        emitLathe(pose, consumer, cached.points, rainbow, plainRgb, hueShift, vertexLight)
+    }
+
+    /** A kept profile and the settings it was built for; NaN until it is first built. */
+    private class CachedProfile {
+        var alpha = Float.NaN
+        var size = Float.NaN
+        var apexY = Float.NaN
+        val points = ArrayList<ProfilePoint>()
+    }
+
+    /** The translucent hat's profile and the opaque one's. Render thread only. */
+    private val PROFILES = arrayOf(CachedProfile(), CachedProfile())
+
+    /** Traces the hat's outline, top first and outwards, into [profile]; see [emitLathe]. */
+    private fun buildProfile(profile: MutableList<ProfilePoint>, alpha: Float, size: Float, apexY: Float, opaque: Boolean) {
+        val height = CROWN_HEIGHT * size
+        val radius = BRIM_RADIUS * size
+        val brimY = apexY + height
 
         // Knob: bulb on a short neck, standing on the apex.
         val knobTop = apexY - KNOB_HEIGHT * size
@@ -212,8 +240,6 @@ object ChromaHatFeature {
             if (!opaque && r < UNDERSIDE_INNER_RADIUS * size) break
             profile += ProfilePoint(r, apexY + height * t + lip, UNDERSIDE_SHADE, undersideAlpha)
         }
-
-        emitLathe(pose, consumer, profile, rainbow, plainRgb, hueShift, vertexLight)
     }
 
     /**
@@ -222,6 +248,18 @@ object ChromaHatFeature {
      * thread, one hat at a time.
      */
     private val SEGMENT_RGB = IntArray(SEGMENTS + 1)
+
+    /**
+     * Scratch corners and edges, refilled for every quad instead of six new vectors each time, and
+     * kept between hats like [SEGMENT_RGB]; vertex() copies the coordinates out straight away, so
+     * nothing holds on to them.
+     */
+    private val P00 = Vector3f()
+    private val P01 = Vector3f()
+    private val P10 = Vector3f()
+    private val P11 = Vector3f()
+    private val EDGE1 = Vector3f()
+    private val EDGE2 = Vector3f()
 
     /**
      * Color of a vertex: the segment edge it sits on around the brim, a shade multiplier, an alpha
@@ -252,14 +290,12 @@ object ChromaHatFeature {
         hueShift: Double,
         light: Int,
     ) {
-        // Scratch corners and edges, refilled for every quad instead of six new vectors each time;
-        // vertex() copies the coordinates out straight away, so nothing holds on to them.
-        val p00 = Vector3f()
-        val p01 = Vector3f()
-        val p10 = Vector3f()
-        val p11 = Vector3f()
-        val edge1 = Vector3f()
-        val edge2 = Vector3f()
+        val p00 = P00
+        val p01 = P01
+        val p10 = P10
+        val p11 = P11
+        val edge1 = EDGE1
+        val edge2 = EDGE2
         if (rainbow) {
             for (i in 0..SEGMENTS) SEGMENT_RGB[i] = Mth.hsvToRgb(fract(i.toDouble() / SEGMENTS + hueShift), rainbowSaturation, 1.0f)
         }

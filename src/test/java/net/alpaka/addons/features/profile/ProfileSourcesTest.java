@@ -235,4 +235,12 @@ class ProfileSourcesTest {
         ProfileSession.calibrateSkyKingsNetworth(old, 84, 10 * day);
         assertNull(old.get(Metrics.NETWORTH));
     }
+
+    @Test
+    void idsFromAnAnswerCannotChangeTheUrl() {
+        // Plain ids stay as they are; the NEU repository names a pet's rarity after a semicolon.
+        assertEquals("8f16f5a695d3468392aed51c1a5bb037", ProfileApi.encode("8f16f5a695d3468392aed51c1a5bb037"));
+        assertEquals("GOLDEN_DRAGON%3B4", ProfileApi.encode("GOLDEN_DRAGON;4"));
+        assertEquals("..%2F..%2Fx%3Fa%3D1%20b", ProfileApi.encode("../../x?a=1 b"));
+    }
 }

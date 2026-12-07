@@ -112,7 +112,7 @@ public final class PetIcons {
         String value = known(id);
         if (value != null) return value;
         if (ASKED.putIfAbsent(id, true) == null) {
-            ProfileApi.neuItem(NEU_ITEMS + id.replace(";", "%3B") + ".json").whenComplete((body, failure) -> {
+            ProfileApi.neuItem(NEU_ITEMS + ProfileApi.encode(id) + ".json").whenComplete((body, failure) -> {
                 if (failure != null && !(failure.getCause() instanceof ProfileApi.NotFound) && !(failure instanceof ProfileApi.NotFound)) {
                     // Offline or the repository slow: try again on a later look.
                     ASKED.remove(id);

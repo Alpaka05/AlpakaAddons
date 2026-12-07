@@ -134,7 +134,8 @@ public class ProfileDashboardScreen extends Screen {
     private final Map<Page, String> chosen = new EnumMap<>(Page.class);
     private long openTimeMs = 0L;
     private long lastFrameMs = System.currentTimeMillis();
-    private final EditableText search = new EditableText(16);
+    /** A Minecraft name: what {@link #lookUp} takes. The filter holds for pasting too, which skips {@link #charTyped}. */
+    private final EditableText search = new EditableText(16).filter(c -> c < 128 && Character.isLetterOrDigit(c) || c == '_');
     /** The click being handled, so a text field's hit can put the caret under it, and the field edited before it. */
     private MouseButtonEvent click = null;
     private EditableText clickFrom = null;
@@ -145,6 +146,9 @@ public class ProfileDashboardScreen extends Screen {
      * picked with the arrow keys (null for none), and where the list is drawn.
      */
     private List<String> recent = List.of();
+    /** {@link ProfileHistory#players()} as of {@link #playersVersion}, so the lock isn't taken every frame. */
+    private List<String> players = List.of();
+    private int playersVersion = -1;
     /**
      * The query of a player looked up by name, noted as searched for once their profile is there;
      * by query rather than session, so Try Again, which makes a new session, still counts.
@@ -314,6 +318,13 @@ public class ProfileDashboardScreen extends Screen {
         // The built items hold the profile's JSON; nothing needs them while no dashboard is open.
         InventoryItems.forget();
         ProfileChart.forgetVisible();
+        // Several megabytes each: those past their time go now, not only at the next opening.
+        pruneSessions(System.currentTimeMillis());
+    }
+
+    /** Drops the kept sessions past {@link #SESSION_KEEP_MS}; they are never handed out again. */
+    private static void pruneSessions(long now) {
+        SESSIONS.values().removeIf(kept -> now - kept.at() >= SESSION_KEEP_MS);
     }
 
     private static ProfileSession session(String player) {
@@ -325,7 +336,7 @@ public class ProfileDashboardScreen extends Screen {
         long now = System.currentTimeMillis();
         // Sessions past their time are never handed out again, so they go now instead of waiting to
         // be pushed out by newer ones.
-        SESSIONS.values().removeIf(kept -> now - kept.at() >= SESSION_KEEP_MS);
+        pruneSessions(now);
         KeptSession cached = SESSIONS.get(key);
         if (cached != null && cached.session().state != ProfileSession.State.FAILED) {
             return cached.session();
@@ -419,7 +430,7 @@ public class ProfileDashboardScreen extends Screen {
         clipW = w - sideW - 1;
         clipH = h - HEADER_H - 4;
         // The mark of a search result goes once its page, tab or profile isn't shown any more.
-        if (focused() && (session.data != focusData || !viewKey().equals(focusView))) dropMark();
+        if (focused() && (!sameProfile(session.data, focusData) || !viewKey().equals(focusView))) dropMark();
         focusY = Integer.MIN_VALUE;
         // A search is a view of its own, and every new query starts at the top.
         String detail = searching() ? "\u0000search:" + itemSearch.getText() : skillDetail;
@@ -461,7 +472,8 @@ public class ProfileDashboardScreen extends Screen {
         my = mouseY;
         if (!recent.isEmpty()) drawRecent(graphics);
 
-        if (hoveredTipKey != lastTipKey) {
+        // By value: many keys are strings built while drawing ("goal" + i), new objects every frame.
+        if (!java.util.Objects.equals(hoveredTipKey, lastTipKey)) {
             lastTipKey = hoveredTipKey;
             tipSince = now;
         }
@@ -562,7 +574,13 @@ public class ProfileDashboardScreen extends Screen {
             });
             if (hoverSearch && !searchFocused) tip("search", "Type a player's name and press Enter to see their profile. Click in to pick one you looked up before.");
             if (searchFocused) {
-                recent = ProfileHistory.recent(ProfileHistory.players(), search.getText(), name, RECENT_MAX);
+                int version = ProfileHistory.playersVersion();
+                if (version != playersVersion) {
+                    // Read before the list, so a change in between is picked up next frame.
+                    playersVersion = version;
+                    players = ProfileHistory.players();
+                }
+                recent = ProfileHistory.recent(players, search.getText(), name, RECENT_MAX);
                 if (recentPicked != null && !recent.contains(recentPicked)) recentPicked = null;
                 int widest = 0;
                 for (String player : recent) widest = Math.max(widest, textW(player));
@@ -930,7 +948,10 @@ public class ProfileDashboardScreen extends Screen {
             hit(bx, by, bw, AlpakaStyle.BUTTON_H, () -> {
                 AlpakaConfig.instance.allowApiCalls = true;
                 AlpakaConfig.save();
-                session = new ProfileSession(s.query, s.own);
+                // Kept like any other, so the next opening doesn't load the profile again; the one
+                // made while the features were off never loads.
+                SESSIONS.remove(s.query.toLowerCase(Locale.ROOT));
+                session = session(s.own ? null : s.query);
             });
             return y + h;
         }
@@ -1046,7 +1067,8 @@ public class ProfileDashboardScreen extends Screen {
                 break;
             }
         }
-        int petSize = w >= 130 ? 32 : 24;
+        // 16 pixels or twice that: a whole multiple keeps every texel of the head the same size.
+        int petSize = w >= 130 ? 32 : 16;
         int petW = pet != null ? petSize + 2 : 0;
         int statusH = onlineStatus(graphics, x, y, w);
         // The figure's box: what is left beside the pet and below the status.
@@ -1084,9 +1106,9 @@ public class ProfileDashboardScreen extends Screen {
         }
         if (pet == null) return;
         ItemStack head = PetIcons.icon(pet);
-        // Floating up and down, a little over a second each way. Moved by fractions of a pixel, not
-        // whole ones: stepping a pixel at a time read as lag.
-        float bob = (float) Math.sin(now * (2 * Math.PI / 2600.0)) * petSize * 0.2f;
+        // Floating up and down, a little over a second each way, a whole pixel at a time: at a
+        // fraction of one, some texels of the head come out a pixel wider than others.
+        int bob = Math.round((float) Math.sin(now * (2 * Math.PI / 2600.0)) * petSize * 0.2f);
         int px = x + w - 6 - petSize;
         int py = by + Math.max((int) Math.ceil(petSize * 0.2f), (int) (bh / 2 - scale * 0.85f));
         if (head != null) {
@@ -1523,6 +1545,21 @@ public class ProfileDashboardScreen extends Screen {
      * by XP among the maxed ones, else the first skill.
      */
     private String fastestSkill(ProfileData d) {
+        // Asked several times a frame on the Skills and Overview pages; it only changes with the history.
+        int version = session.version();
+        if (d != fastestKeptFor || version != fastestKeptVersion) {
+            fastestKept = findFastestSkill(d);
+            fastestKeptFor = d;
+            fastestKeptVersion = version;
+        }
+        return fastestKept;
+    }
+
+    private ProfileData fastestKeptFor;
+    private int fastestKeptVersion;
+    private String fastestKept;
+
+    private String findFastestSkill(ProfileData d) {
         String best = null;
         double bestRate = 0;
         for (ProfileData.Level s : d.skills) {
@@ -1593,14 +1630,14 @@ public class ProfileDashboardScreen extends Screen {
                 fastestRate > 0 ? Coins.compact(fastestRate) + " XP a day" : "needs a week of history"));
         y = tiles(graphics, tiles, x, y, w, 4) + 6;
 
-        y = levelGrid(graphics, d.skills, Metrics.SKILL, x, y, w, Double.NaN);
+        y = levelGrid(graphics, d, d.skills, Metrics.SKILL, x, y, w, Double.NaN);
         String metric = metricFor(Page.SKILLS);
         return chartCard(graphics, metric, metricMaxLevel(d, metric), x, y + 6, w, 130);
     }
 
     /** Levels as rows of two: icon, name, level, the bar to the next one and the recent pace. */
     /** {@code average}, unless NaN, is a last card after the levels: the class average, as a level of its own. */
-    private int levelGrid(GuiGraphicsExtractor graphics, List<ProfileData.Level> levels, String prefix, int x, int y, int w, double average) {
+    private int levelGrid(GuiGraphicsExtractor graphics, ProfileData d, List<ProfileData.Level> levels, String prefix, int x, int y, int w, double average) {
         int cols = w >= 380 ? 2 : 1;
         int gap = 6;
         int cw = (w - (cols - 1) * gap) / cols;
@@ -1619,7 +1656,7 @@ public class ProfileDashboardScreen extends Screen {
             if (icon != null) icon(graphics, icon, cx + 4, cy + 3, 2.0f);
             int tx = cx + 42;
             int tw = cw - 42 - 8;
-            boolean isSelectedClass = prefix.equals(Metrics.CLASS) && l.id().equals(session.data.selectedClass);
+            boolean isSelectedClass = prefix.equals(Metrics.CLASS) && l.id().equals(d.selectedClass);
             // Farming, Mining, Combat, Foraging and Fishing open a page of their own, which the arrow promises.
             boolean opens = prefix.equals(Metrics.SKILL) && SKILL_PAGES.contains(l.id());
             String name = l.name();
@@ -1775,7 +1812,7 @@ public class ProfileDashboardScreen extends Screen {
         String metric = metricFor(Page.SKILLS);
         y = chartCard(graphics, metric, metricMaxLevel(d, metric), x, y, w, 120) + 6;
         if (!Json.obj(r, "garden.crops").isEmpty()) y = crops(graphics, d, x, y, w) + 6;
-        return cards(graphics, farmingCards(d), x, y, w);
+        return cards(graphics, keptCards(d, "farming", () -> farmingCards(d)), x, y, w);
     }
 
     /** Every crop: its milestone, how much was farmed, its share of the weight and the best contest. */
@@ -1901,7 +1938,7 @@ public class ProfileDashboardScreen extends Screen {
         y = skillTree(graphics, "Heart of the Mountain", SkillTrees.hotm(), Json.obj(r, "stats.mining.nodes"),
                 Json.obj(r, "stats.mining.nodeToggles"), "core_of_the_mountain", (int) Json.num(r, "stats.mining.hotmLevel", 0),
                 tokens, x, y, w) + 6;
-        return cards(graphics, miningCards(d), x, y, w);
+        return cards(graphics, keptCards(d, "mining", () -> miningCards(d)), x, y, w);
     }
 
     private static List<Card> miningCards(ProfileData d) {
@@ -1984,7 +2021,7 @@ public class ProfileDashboardScreen extends Screen {
         y = tiles(graphics, tiles, x, y, w, 4) + 6;
         String metric = metricFor(Page.SKILLS);
         y = chartCard(graphics, metric, metricMaxLevel(d, metric), x, y, w, 120) + 6;
-        return cards(graphics, combatCards(d), x, y, w);
+        return cards(graphics, keptCards(d, "combat", () -> combatCards(d)), x, y, w);
     }
 
     private static List<Card> combatCards(ProfileData d) {
@@ -2080,7 +2117,7 @@ public class ProfileDashboardScreen extends Screen {
         y = skillTree(graphics, "Heart of the Forest", SkillTrees.hotf(), Json.obj(r, "stats.foraging.nodes"),
                 Json.obj(r, "stats.foraging.nodeToggles"), "center_of_the_forest", (int) Json.num(r, "stats.foraging.hotfLevel", 0),
                 spent > 0 ? Coins.full(spent) + " tokens spent" : null, x, y, w) + 6;
-        return cards(graphics, foragingCards(d), x, y, w);
+        return cards(graphics, keptCards(d, "foraging", () -> foragingCards(d)), x, y, w);
     }
 
     private static List<Card> foragingCards(ProfileData d) {
@@ -2133,7 +2170,7 @@ public class ProfileDashboardScreen extends Screen {
         String metric = metricFor(Page.SKILLS);
         y = chartCard(graphics, metric, metricMaxLevel(d, metric), x, y, w, 120) + 6;
         y = trophyFish(graphics, d, x, y, w) + 6;
-        return cards(graphics, fishingCards(d), x, y, w);
+        return cards(graphics, keptCards(d, "fishing", () -> fishingCards(d)), x, y, w);
     }
 
     /** Tier colours of the Trophy Fish, bronze to diamond. */
@@ -2207,6 +2244,7 @@ public class ProfileDashboardScreen extends Screen {
     private static ItemStack trophyHead(String hash) {
         ItemStack known = TROPHY_HEADS.get(hash);
         if (known != null) return known;
+        if (!componentsBound()) return null;
         try {
             ItemStack built = ItemIcons.head(TrophyFish.texture(hash));
             TROPHY_HEADS.put(hash, built);
@@ -2349,7 +2387,7 @@ public class ProfileDashboardScreen extends Screen {
         // Per completed run, Entrance and Master Mode included, as the profile viewers count it.
         tiles.add(new Tile(null, "Secrets / Run", d.totalRuns > 0 ? String.format(Locale.US, "%.2f", d.secretsFound / d.totalRuns) : "—", null));
         y = tiles(graphics, tiles, x, y, w, 4) + 6;
-        y = levelGrid(graphics, d.classes, Metrics.CLASS, x, y, w, d.classAverageOverflow) + 6;
+        y = levelGrid(graphics, d, d.classes, Metrics.CLASS, x, y, w, d.classAverageOverflow) + 6;
 
         // Floors: completions and the fastest S+ of each, Entrance to F7 and M1 to M7.
         int h = 24 + 2 * 34 + 6;
@@ -2862,24 +2900,16 @@ public class ProfileDashboardScreen extends Screen {
             ry += 13;
         }
         // How top-heavy it is: the share of the dearest item and of the ten dearest, one stack each.
-        double top1 = worthIn.isEmpty() ? 0 : maxValue(worthIn);
+        double top1 = topSum(worthIn, 1);
         double top10 = topSum(worthIn, 10);
         String line = "Top item " + percent(top1 / worthTotal) + " · Top 10 " + percent(top10 / worthTotal);
         text(graphics, AlpakaStyle.ellipsize(this.font, line, w - 16), x + 8, y + h - 13, AlpakaStyle.TEXT_MUTED);
     }
 
-    private static double maxValue(List<Holding> list) {
-        double max = 0;
-        for (Holding h : list) max = Math.max(max, h.value());
-        return max;
-    }
-
+    /** The worth of the {@code n} dearest holdings; the list is the holdings' own order, dearest first. */
     private static double topSum(List<Holding> list, int n) {
-        List<Double> values = new ArrayList<>(list.size());
-        for (Holding h : list) values.add(h.value());
-        values.sort(java.util.Comparator.reverseOrder());
         double sum = 0;
-        for (int i = 0; i < Math.min(n, values.size()); i++) sum += values.get(i);
+        for (int i = 0; i < Math.min(n, list.size()); i++) sum += list.get(i).value();
         return sum;
     }
 
@@ -3255,11 +3285,11 @@ public class ProfileDashboardScreen extends Screen {
             ProfileData.Pet p = d.pets.get(i);
             int cx = x + (i % cols) * (cw + gap);
             int cy = y + (i / cols) * (ch + gap);
-            if (p == focusPet) focusAt(cy, ch);
+            if (p.equals(focusPet)) focusAt(cy, ch);
             if (cy > clipY + clipH + 40 || cy + ch < clipY - 40) continue;
             boolean hover = hover(cx, cy, cw, ch);
             ModernGuiUtils.drawRoundedRect(graphics, cx, cy, cw, ch, AlpakaStyle.CARD_RADIUS, hover ? AlpakaStyle.ROW_HOVER : AlpakaStyle.ROW);
-            if (p == focusPet) focusMark(graphics, cx, cy, cw, ch, AlpakaStyle.CARD_RADIUS);
+            if (p.equals(focusPet)) focusMark(graphics, cx, cy, cw, ch, AlpakaStyle.CARD_RADIUS);
             else if (p.active()) ModernGuiUtils.drawRoundedOutline(graphics, cx, cy, cw, ch, AlpakaStyle.CARD_RADIUS, MarketIcons.fade(AlpakaStyle.accent(), 0.8f));
             // The pet's head, in the skin it wears, as the game shows it; a placeholder while it loads.
             ItemStack head = PetIcons.icon(p);
@@ -3631,6 +3661,7 @@ public class ProfileDashboardScreen extends Screen {
         String key = texture != null ? texture : "item:" + item;
         ItemStack known = BESTIARY_ICONS.get(key);
         if (known != null) return known;
+        if (!componentsBound()) return ItemStack.EMPTY;
         ItemStack built = ItemStack.EMPTY;
         try {
             if (texture != null) {
@@ -3674,7 +3705,8 @@ public class ProfileDashboardScreen extends Screen {
     }
 
     private static final List<String[]> BAGS_SHOWN = List.of(
-            new String[] {"potion_bag", "Potion Bag"}, new String[] {"quiver", "Quiver"}, new String[] {"sacks_bag", "Sack of Sacks"},
+            new String[] {"potion_bag", "Potion Bag"}, new String[] {"fishing_bag", "Fishing Bag"}, new String[] {"quiver", "Quiver"},
+            new String[] {"sacks_bag", "Sack of Sacks"},
             new String[] {"farming_toolkit", "Farming Toolkit"}, new String[] {"hunting_toolkit", "Hunting Toolkit"});
     private static InvTab invTab = InvTab.INVENTORY;
     /** Which of the Rift's two inventories its page shows: false the inventory, true the Ender Chest. */
@@ -3775,10 +3807,10 @@ public class ProfileDashboardScreen extends Screen {
     private int invContent(GuiGraphicsExtractor graphics, ProfileData d, int x, int y, int w) {
         return switch (invTab) {
             case INVENTORY -> playerInventory(graphics, "Inventory", "inventory", "armor", "equipment", true, x, y, w);
-            case ENDER_CHEST -> pagedSections(graphics, "ender_chest", "Page", x, y, w);
+            case ENDER_CHEST -> pagedSections(graphics, d, "ender_chest", "Page", x, y, w);
             case BACKPACKS -> backpackSections(graphics, d, x, y, w);
             case WARDROBE -> wardrobe(graphics, d, x, y, w);
-            case ACCESSORIES -> accessories(graphics, x, pagedSections(graphics, "talisman_bag", "Page", x, y, w) + 12, w);
+            case ACCESSORIES -> accessories(graphics, x, pagedSections(graphics, d, "talisman_bag", "Page", x, y, w) + 12, w);
             case VAULT -> single(graphics, new Section("Personal Vault", null, "personal_vault", range(0, slotsOf(d, "personal_vault"))), x, y, w);
             case BAGS -> {
                 List<Section> sections = new ArrayList<>();
@@ -3803,6 +3835,13 @@ public class ProfileDashboardScreen extends Screen {
 
     /** A card of slots: a title, an optional icon beside it, and the slots of one inventory by key. */
     private record Section(String title, JsonElement icon, String inventory, List<String> keys) {}
+
+    /**
+     * The sections of a paged inventory or of the backpacks, with what they were made from (compared
+     * by identity), so finding the pages that hold something isn't done every frame.
+     */
+    private record KeptSections(Object source, int slots, List<Section> sections) {}
+    private final Map<String, KeptSections> keptSections = new HashMap<>();
 
     /**
      * Sections side by side as far as they fit, each into the shortest column, as the More page does.
@@ -4032,20 +4071,27 @@ public class ProfileDashboardScreen extends Screen {
     }
 
     /** One inventory in pages of 45 slots, such as the Ender Chest; pages with nothing in them are left out. */
-    private int pagedSections(GuiGraphicsExtractor graphics, String name, String label, int x, int y, int w) {
-        return pagedSections(graphics, name, label, slotsOf(session.data, name), x, y, w);
+    private int pagedSections(GuiGraphicsExtractor graphics, ProfileData d, String name, String label, int x, int y, int w) {
+        return pagedSections(graphics, name, label, slotsOf(d, name), x, y, w);
     }
 
     private int pagedSections(GuiGraphicsExtractor graphics, String name, String label, int slots, int x, int y, int w) {
         JsonElement inv = session.inventory(name);
         if (inv == null) return flow(graphics, List.of(new Section(label + " 1", null, name, range(0, Math.min(45, slots)))), x, y, w);
-        com.google.gson.JsonObject items = Json.obj(inv, "items");
-        List<Section> sections = new ArrayList<>();
-        for (int page = 0; page * 45 < slots; page++) {
-            List<String> keys = range(page * 45, Math.min(45, slots - page * 45));
-            boolean any = false;
-            for (String k : keys) any |= InventoryItems.present(items.get(k));
-            if (any) sections.add(new Section(label + " " + (page + 1), null, name, keys));
+        KeptSections kept = keptSections.get(name);
+        List<Section> sections;
+        if (kept != null && kept.source() == inv && kept.slots() == slots) {
+            sections = kept.sections();
+        } else {
+            com.google.gson.JsonObject items = Json.obj(inv, "items");
+            sections = new ArrayList<>();
+            for (int page = 0; page * 45 < slots; page++) {
+                List<String> keys = range(page * 45, Math.min(45, slots - page * 45));
+                boolean any = false;
+                for (String k : keys) any |= InventoryItems.present(items.get(k));
+                if (any) sections.add(new Section(label + " " + (page + 1), null, name, keys));
+            }
+            keptSections.put(name, new KeptSections(inv, slots, sections));
         }
         if (sections.isEmpty()) return note(graphics, "Empty.", x, y, w);
         return flow(graphics, sections, x, y, w);
@@ -4053,6 +4099,9 @@ public class ProfileDashboardScreen extends Screen {
 
     /** Every backpack in its own card, named as the Storage menu names its slot and drawn with its own icon. */
     private int backpackSections(GuiGraphicsExtractor graphics, ProfileData d, int x, int y, int w) {
+        // The session reads the profile anew whenever its inventories change, so the reading stands for them.
+        KeptSections kept = keptSections.get("backpacks");
+        if (kept != null && kept.source() == d) return flow(graphics, kept.sections(), x, y, w);
         JsonElement icons = session.inventory("icons_backpack");
         List<Section> sections = new ArrayList<>();
         for (String name : backpacks(d)) {
@@ -4060,6 +4109,7 @@ public class ProfileDashboardScreen extends Screen {
             JsonElement icon = icons == null ? null : Json.obj(icons, "items").get(String.valueOf(number));
             sections.add(new Section("Backpack " + (number + 1), InventoryItems.present(icon) ? icon : null, name, range(0, slotsOf(d, name))));
         }
+        keptSections.put("backpacks", new KeptSections(d, 0, sections));
         return flow(graphics, sections, x, y, w);
     }
 
@@ -4138,6 +4188,30 @@ public class ProfileDashboardScreen extends Screen {
     // ---- Cards ----------------------------------------------------------------------------------
 
     private record Card(String title, List<String[]> rows) {}
+
+    /**
+     * The cards of the skill pages, the Rift and the Factory, kept per reading of the profile: making
+     * them walks its JSON and formats every number, too much for each frame. Made again each minute
+     * too, for the "3m ago" among them.
+     */
+    private ProfileData cardsFor;
+    private long cardsMinute;
+    private final Map<String, List<Card>> cardsKept = new HashMap<>();
+
+    private List<Card> keptCards(ProfileData d, String page, java.util.function.Supplier<List<Card>> make) {
+        long minute = System.currentTimeMillis() / 60_000L;
+        if (d != cardsFor || minute != cardsMinute) {
+            cardsFor = d;
+            cardsMinute = minute;
+            cardsKept.clear();
+        }
+        List<Card> cards = cardsKept.get(page);
+        if (cards == null) {
+            cards = make.get();
+            cardsKept.put(page, cards);
+        }
+        return cards;
+    }
 
     /** Cards of rows, each into the shortest of up to three columns. */
     private int cards(GuiGraphicsExtractor graphics, List<Card> cards, int x, int y, int w) {
@@ -4322,7 +4396,7 @@ public class ProfileDashboardScreen extends Screen {
             if (sy > clipY + clipH || sy + CELL < clipY) continue;
             JsonElement shown = museumItem(repo, e);
             ItemStack stack = shown != null ? InventoryItems.stack(shown) : ItemIcons.forItem(Museum.iconId(repo, e.id()), null);
-            museumSlot(graphics, stack, sx, sy, !e.donated(), e.borrowed(), museumTip(repo, e), focus);
+            museumSlot(graphics, stack, sx, sy, !e.donated(), e.borrowed(), () -> museumTip(repo, e), focus);
         }
         return y + ((entries.size() + cols - 1) / cols) * CELL - 2;
     }
@@ -4338,20 +4412,25 @@ public class ProfileDashboardScreen extends Screen {
             if (item == focusItem) focusAt(sy, CELL - 2);
             if (sy > clipY + clipH || sy + CELL < clipY) continue;
             boolean out = Museum.borrowed(item);
-            List<Component> lines = new ArrayList<>();
-            String name = Json.str(item, "name");
-            lines.add(Component.literal(name == null ? ProfileData.title(String.valueOf(Json.str(item, "skyblockId"))) : name));
-            lines.add(Component.literal(out ? "§eDonated, taken out right now" : "§aDonated"));
-            double value = museumValue(List.of(item));
-            if (value > 0) lines.add(Component.literal("§7Value: §6" + Coins.compact(value)));
-            museumSlot(graphics, InventoryItems.stack(item), sx, sy, false, out, lines, item == focusItem);
+            museumSlot(graphics, InventoryItems.stack(item), sx, sy, false, out, () -> {
+                List<Component> lines = new ArrayList<>();
+                String name = Json.str(item, "name");
+                lines.add(Component.literal(name == null ? ProfileData.title(String.valueOf(Json.str(item, "skyblockId"))) : name));
+                lines.add(Component.literal(out ? "§eDonated, taken out right now" : "§aDonated"));
+                double value = museumValue(List.of(item));
+                if (value > 0) lines.add(Component.literal("§7Value: §6" + Coins.compact(value)));
+                return lines;
+            }, item == focusItem);
         }
         return y + ((m.special().size() + cols - 1) / cols) * CELL - 2;
     }
 
-    /** A slot of the museum: greyed out while missing, with a dot in the corner while taken out. */
-    private void museumSlot(GuiGraphicsExtractor graphics, ItemStack stack, int sx, int sy, boolean missing, boolean out, List<Component> tip,
-                            boolean focus) {
+    /**
+     * A slot of the museum: greyed out while missing, with a dot in the corner while taken out. The
+     * tooltip is only made for the slot under the mouse.
+     */
+    private void museumSlot(GuiGraphicsExtractor graphics, ItemStack stack, int sx, int sy, boolean missing, boolean out,
+                            java.util.function.Supplier<List<Component>> tip, boolean focus) {
         int size = CELL - 2;
         boolean hover = hover(sx, sy, size, size);
         ModernGuiUtils.drawRoundedRect(graphics, sx, sy, size, size, 2, hover ? AlpakaStyle.ROW_SELECTED : AlpakaStyle.ROW);
@@ -4359,7 +4438,7 @@ public class ProfileDashboardScreen extends Screen {
         if (!stack.isEmpty()) graphics.item(stack, sx + 1, sy + 1);
         if (missing) veils.add(new int[] {sx, sy, size, size});
         if (out) borrowedDots.add(new int[] {sx + size - 5, sy + 1});
-        if (hover) hoveredLines = tip;
+        if (hover) hoveredLines = tip.get();
     }
 
     /** The donated item an entry is drawn by: a set's piece NEU shows it by when that is there. */
@@ -4436,7 +4515,11 @@ public class ProfileDashboardScreen extends Screen {
         tiles.add(new Tile(null, "Montezuma's Cats", Json.arr(r, "foundCats").size() + " / 9", null));
         tiles.add(new Tile(null, "Timecharms", secured.size() + " / " + TIMECHARMS.length, null));
         y = tiles(graphics, tiles, x, y, w, 4) + 6;
+        y = cards(graphics, keptCards(d, "rift", () -> riftCards(r, secured)), x, y, w) + 12;
+        return riftInventories(graphics, x, y, w);
+    }
 
+    private static List<Card> riftCards(JsonElement r, Map<String, Double> secured) {
         List<Card> cards = new ArrayList<>();
         List<String[]> charms = new ArrayList<>();
         for (String[] t : TIMECHARMS) {
@@ -4457,8 +4540,7 @@ public class ProfileDashboardScreen extends Screen {
         count(stacks, "Motes Orbs Picked Up", Json.num(r, "motesOrbPickup"));
         count(stacks, "Grubber Stacks", Json.num(r, "grubberStacks"));
         add(cards, "Stats", stacks);
-        y = cards(graphics, cards, x, y, w) + 12;
-        return riftInventories(graphics, x, y, w);
+        return cards;
     }
 
     /**
@@ -4506,7 +4588,10 @@ public class ProfileDashboardScreen extends Screen {
         tiles.add(new Tile(null, "Unique Rabbits", Coins.full(unique) + (collection > 0 ? " / " + collection : ""), null));
         y = tiles(graphics, tiles, x, y, w, 4) + 6;
         y = rabbits(graphics, found, all, x, y, w) + 6;
+        return cards(graphics, keptCards(d, "factory", () -> factoryCards(c)), x, y, w);
+    }
 
+    private static List<Card> factoryCards(JsonElement c) {
         List<Card> cards = new ArrayList<>();
         List<String[]> factory = new ArrayList<>();
         double sincePrestige = Json.num(c, "chocolateSincePrestige");
@@ -4519,7 +4604,7 @@ public class ProfileDashboardScreen extends Screen {
         double viewed = Json.num(c, "lastViewed");
         if (viewed > 0) factory.add(row("Last Visited", Metrics.ago((long) viewed)));
         add(cards, "Factory", factory);
-        return cards(graphics, cards, x, y, w);
+        return cards;
     }
 
     /** Hoppity's collection by rarity: the rabbits found of each, and how often one turned up. */
@@ -4581,7 +4666,8 @@ public class ProfileDashboardScreen extends Screen {
 
     // ---- Item search ----------------------------------------------------------------------------
 
-    private final EditableText itemSearch = new EditableText(40);
+    /** No formatting codes, pasted ones neither. */
+    private final EditableText itemSearch = new EditableText(40).filter(c -> c >= 32 && c != 127 && c != '§');
     /** The field is shown in place of the sidebar's label: opened from its magnifier, closed again once empty. */
     private boolean itemSearchOpen;
     private boolean itemSearchFocused;
@@ -4706,8 +4792,9 @@ public class ProfileDashboardScreen extends Screen {
     // ---- Search target --------------------------------------------------------------------------
 
     /**
-     * The item or pet a search result was opened on, by identity: the page scrolls to it once and
-     * marks it until another page, tab or profile is shown. Null for none.
+     * The item or pet a search result was opened on, the item by identity and the pet by value (the
+     * pets are made anew with every reading): the page scrolls to it once and marks it until another
+     * page, tab or profile is shown. Null for none.
      */
     private JsonElement focusItem;
     private ProfileData.Pet focusPet;
@@ -4730,6 +4817,15 @@ public class ProfileDashboardScreen extends Screen {
 
     private boolean focused() {
         return focusItem != null || focusPet != null;
+    }
+
+    /**
+     * Whether two readings are of the same player's same profile. The session reads the profile
+     * anew when its networth or museum arrives, so the mark can't hold on to the reading itself.
+     */
+    private static boolean sameProfile(ProfileData a, ProfileData b) {
+        if (a == b) return true;
+        return a != null && b != null && java.util.Objects.equals(a.uuid, b.uuid) && java.util.Objects.equals(a.profileId, b.profileId);
     }
 
     private void dropMark() {
@@ -5048,6 +5144,14 @@ public class ProfileDashboardScreen extends Screen {
     private static final Map<Item, ItemStack> STACKS = new HashMap<>();
 
     /**
+     * Whether items can be built yet. Asked first, so that from the main menu the icons are skipped
+     * each frame instead of every one throwing and being caught.
+     */
+    private static boolean componentsBound() {
+        return Items.STONE.builtInRegistryHolder().areComponentsBound();
+    }
+
+    /**
      * An item drawn as an icon. Items only get their components once a world is joined, so opened
      * from the main menu's config there are no icons, rather than a crash.
      */
@@ -5062,6 +5166,7 @@ public class ProfileDashboardScreen extends Screen {
     private static void icon(GuiGraphicsExtractor graphics, Item item, int x, int y, float scale) {
         ItemStack stack = STACKS.get(item);
         if (stack == null) {
+            if (!componentsBound()) return;
             try {
                 stack = new ItemStack(item);
             } catch (RuntimeException notBoundYet) {

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,6 +24,7 @@ class AtomicJsonFileTest {
         AtomicJsonFile.write(file, "{\"a\":2}");
         assertEquals("{\"a\":2}", AtomicJsonFile.read(file));
         assertFalse(dir.resolve("alpaka.json.tmp").toFile().exists());
+        assertArrayEquals(new String[] {"alpaka.json"}, dir.toFile().list(), "no temporary file of any name is left");
     }
 
     @Test

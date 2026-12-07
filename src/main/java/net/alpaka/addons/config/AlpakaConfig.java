@@ -2158,7 +2158,8 @@ public class AlpakaConfig {
         }
     }
 
-    public static void save() {
+    /** Synchronized: a save from another thread must not interleave with the render thread's. */
+    public static synchronized void save() {
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

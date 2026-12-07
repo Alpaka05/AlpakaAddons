@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,7 +13,6 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.Util;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.stb.STBImageResize;
@@ -36,7 +34,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Container Background's picture: one of the player's saved pictures, or the one a resource pack
@@ -66,15 +63,6 @@ public final class InventoryBackground {
     static final String PACK_FOLDER_CHOICE = PACK_CHOICE + ":";
     /** Larger pictures are scaled down to this on their longer side; more only costs video memory. */
     private static final int MAX_SIDE = 3840;
-    /**
-     * Pictures larger than this on a side, or in all, are not decoded: stb_image reads the whole
-     * picture before it is scaled down, and a resource pack from a server could otherwise make it
-     * take gigabytes.
-     */
-    static final int MAX_DECODE_SIDE = 16384;
-    static final long MAX_DECODE_PIXELS = 64L * 1024 * 1024;
-    /** Files larger than this are not read at all. */
-    static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
     /** How long the list of saved pictures is trusted before the folder is read again. */
     private static final long LIST_REFRESH_MS = 1000L;
 
@@ -90,13 +78,8 @@ public final class InventoryBackground {
     private static List<String> packChoices = List.of();
     private static volatile boolean dialogOpen;
 
-    private static volatile List<String> savedCache = List.of();
-    /** When the list was read; 0 means it has to be read before it is used. */
-    private static volatile long savedCacheTime;
-    /** Goes up whenever the mod changes the folder, so a listing started before that is thrown away. */
-    private static int savedGeneration;
-    private static final AtomicBoolean savedListing = new AtomicBoolean();
-    private static boolean releaseHookRegistered;
+    private static List<String> savedCache = List.of();
+    private static long savedCacheTime;
 
     private InventoryBackground() {}
 
@@ -117,51 +100,14 @@ public final class InventoryBackground {
         return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
     }
 
-    /**
-     * The saved pictures' file names, sorted. The folder is read right away only the first time and
-     * after the mod itself changed it; after that, pictures added or removed by hand are picked up by
-     * a listing in the background at most once a second, because this runs on the render thread for
-     * every container frame and a slow or network drive must not hold up a frame.
-     */
+    /** The saved pictures' file names, sorted; read from disk at most once a second. */
     public static List<String> savedImages() {
-        if (savedCacheTime == 0L) {
-            int generation;
-            synchronized (InventoryBackground.class) {
-                generation = savedGeneration;
-            }
-            storeSavedList(generation, listSavedFolder(true));
-        } else if (System.currentTimeMillis() - savedCacheTime >= LIST_REFRESH_MS && savedListing.compareAndSet(false, true)) {
-            int generation;
-            synchronized (InventoryBackground.class) {
-                generation = savedGeneration;
-            }
-            try {
-                Util.ioPool().execute(() -> {
-                    try {
-                        storeSavedList(generation, listSavedFolder(false));
-                    } finally {
-                        savedListing.set(false);
-                    }
-                });
-            } catch (RuntimeException e) {
-                savedListing.set(false);
-                LOGGER.warn("Could not list the saved backgrounds in the background", e);
-            }
-        }
-        return savedCache;
-    }
-
-    private static synchronized void storeSavedList(int generation, List<String> names) {
-        if (generation != savedGeneration) return;
-        savedCache = names;
-        savedCacheTime = System.currentTimeMillis();
-    }
-
-    /** Reads the folder. The old single file is only moved on the render thread, as it changes the config. */
-    private static List<String> listSavedFolder(boolean migrate) {
+        long now = System.currentTimeMillis();
+        if (now - savedCacheTime < LIST_REFRESH_MS) return savedCache;
+        savedCacheTime = now;
         List<String> names = new ArrayList<>();
         try {
-            if (migrate) migrateOldSingleFile();
+            migrateOldSingleFile();
             Path dir = folder();
             if (Files.isDirectory(dir)) {
                 try (DirectoryStream<Path> files = Files.newDirectoryStream(dir)) {
@@ -176,11 +122,11 @@ public final class InventoryBackground {
             LOGGER.warn("Could not list the saved backgrounds", e);
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
-        return List.copyOf(names);
+        savedCache = List.copyOf(names);
+        return savedCache;
     }
 
-    private static synchronized void forgetSavedList() {
-        savedGeneration++;
+    private static void forgetSavedList() {
         savedCacheTime = 0L;
     }
 
@@ -344,9 +290,9 @@ public final class InventoryBackground {
     /** Reads, checks and saves the picked picture, then shows it; runs off the render thread. */
     private static void useFile(Path source) {
         try {
-            NativeImage image = Files.size(source) > MAX_FILE_BYTES ? null : decode(Files.readAllBytes(source));
+            NativeImage image = decode(Files.readAllBytes(source));
             if (image == null) {
-                notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read, or it is too large.");
+                notifyOnMainThread("Image Not Loaded", "That file is not a PNG or JPG the game can read.");
                 return;
             }
             String name = source.getFileName().toString();
@@ -363,7 +309,7 @@ public final class InventoryBackground {
                 onLoaded("file:" + saved, image);
                 AlpakaNotifications.send("Background Added", saved);
             });
-        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+        } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not add the container background", e);
             notifyOnMainThread("Image Not Loaded", "The file could not be read.");
         }
@@ -411,11 +357,9 @@ public final class InventoryBackground {
 
     /**
      * Reads a PNG or JPG into an image the game can upload, scaled down when it is larger than
-     * {@link #MAX_SIDE}. Null when stb_image cannot read the bytes, or when the picture is too large
-     * to decode safely ({@link #MAX_DECODE_SIDE}, {@link #MAX_DECODE_PIXELS}).
+     * {@link #MAX_SIDE}. Null when stb_image cannot read the bytes.
      */
     static NativeImage decode(byte[] bytes) {
-        if (bytes.length > MAX_FILE_BYTES) return null;
         ByteBuffer encoded = MemoryUtil.memAlloc(Math.max(1, bytes.length));
         try {
             encoded.put(bytes).flip();
@@ -423,13 +367,6 @@ public final class InventoryBackground {
                 IntBuffer w = stack.mallocInt(1);
                 IntBuffer h = stack.mallocInt(1);
                 IntBuffer channels = stack.mallocInt(1);
-                // The header alone says how large the picture is; check that before stb_image
-                // allocates the whole of it.
-                if (!STBImage.stbi_info_from_memory(encoded, w, h, channels)) return null;
-                if (!decodable(w.get(0), h.get(0))) {
-                    LOGGER.warn("Not reading a {}x{} container background: too large", w.get(0), h.get(0));
-                    return null;
-                }
                 ByteBuffer pixels = STBImage.stbi_load_from_memory(encoded, w, h, channels, 4);
                 if (pixels == null) return null;
                 try {
@@ -457,50 +394,36 @@ public final class InventoryBackground {
         }
     }
 
-    static boolean decodable(int width, int height) {
-        return width > 0 && height > 0 && width <= MAX_DECODE_SIDE && height <= MAX_DECODE_SIDE
-                && (long) width * height <= MAX_DECODE_PIXELS;
-    }
-
-    /** All of a stream, or null when it is larger than {@link #MAX_FILE_BYTES}. */
-    private static byte[] readLimited(InputStream in) throws IOException {
-        byte[] bytes = in.readNBytes((int) MAX_FILE_BYTES + 1);
-        return bytes.length > MAX_FILE_BYTES ? null : bytes;
-    }
-
     /** Reads the picture behind a key in the background; the result comes back to the render thread. */
     private static void startLoad(String key) {
         loadingKey = key;
-        Resource packResource = null;
+        byte[] packBytes = null;
         Path file = null;
         if (key.startsWith("pack#")) {
-            // The resource manager is asked here, on the render thread; reading and decoding move off it.
+            // The resource manager is read here, on the render thread; only the decoding moves off it.
             String choice = key.substring(key.indexOf('#', "pack#".length()) + 1);
             Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(packImage(choice));
-            if (resource.isEmpty()) {
+            if (resource.isPresent()) {
+                try (InputStream in = resource.get().open()) {
+                    packBytes = in.readAllBytes();
+                } catch (IOException e) {
+                    LOGGER.warn("Could not read the resource pack's container background", e);
+                }
+            }
+            if (packBytes == null) {
                 onLoaded(key, null);
                 return;
             }
-            packResource = resource.get();
         } else {
             file = folder().resolve(key.substring("file:".length()));
         }
-        Resource pack = packResource;
+        byte[] bytes = packBytes;
         Path path = file;
         Thread thread = new Thread(() -> {
             NativeImage image = null;
             try {
-                byte[] bytes;
-                if (pack != null) {
-                    try (InputStream in = pack.open()) {
-                        bytes = readLimited(in);
-                    }
-                } else {
-                    bytes = Files.size(path) > MAX_FILE_BYTES ? null : Files.readAllBytes(path);
-                }
-                if (bytes == null) LOGGER.warn("Not reading the container background {}: the file is too large", key);
-                else image = decode(bytes);
-            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                image = decode(bytes != null ? bytes : Files.readAllBytes(path));
+            } catch (IOException | RuntimeException e) {
                 LOGGER.warn("Could not read the container background {}", key, e);
             }
             NativeImage result = image;
@@ -517,7 +440,7 @@ public final class InventoryBackground {
             failedKey = key;
             return;
         }
-        if (!AlpakaConfig.instance.inventoryBackgroundEnabled || !key.equals(wantedKey())) {
+        if (!key.equals(wantedKey())) {
             image.close();
             return;
         }
@@ -525,20 +448,6 @@ public final class InventoryBackground {
         textureHeight = image.getHeight();
         Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, new SmoothTexture(image));
         textureKey = key;
-        failedKey = null;
-        if (!releaseHookRegistered) {
-            releaseHookRegistered = true;
-            // The picture can take tens of megabytes of video memory; switching the feature off
-            // gives it back instead of keeping it for the rest of the session.
-            ClientTickEvents.END_CLIENT_TICK.register(client -> {
-                if (textureKey != null && !AlpakaConfig.instance.inventoryBackgroundEnabled) releaseTexture();
-            });
-        }
-    }
-
-    private static void releaseTexture() {
-        Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
-        textureKey = null;
         failedKey = null;
     }
 

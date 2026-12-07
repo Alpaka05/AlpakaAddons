@@ -7,6 +7,7 @@ import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -86,10 +88,16 @@ public final class HideMobDeathsFeature {
             if (body.box().contains(x, y, z)) return true;
         }
 
-        AABB around = new AABB(x, y, z, x, y, z).inflate(SMOKE_MARGIN);
+        AABB around = new AABB(x - SMOKE_MARGIN, y - SMOKE_MARGIN, z - SMOKE_MARGIN,
+                x + SMOKE_MARGIN, y + SMOKE_MARGIN, z + SMOKE_MARGIN);
         // Stops at the first dying mob instead of collecting every one.
-        return level.hasEntities(LIVING, around,
-                living -> isDyingMob(living) && living.getBoundingBox().inflate(SMOKE_MARGIN).contains(x, y, z));
+        return level.hasEntities(LIVING, around, living -> {
+            if (!isDyingMob(living)) return false;
+            AABB bb = living.getBoundingBox();
+            return x >= bb.minX - SMOKE_MARGIN && x < bb.maxX + SMOKE_MARGIN
+                    && y >= bb.minY - SMOKE_MARGIN && y < bb.maxY + SMOKE_MARGIN
+                    && z >= bb.minZ - SMOKE_MARGIN && z < bb.maxZ + SMOKE_MARGIN;
+        });
     }
 
     private static final net.minecraft.world.level.entity.EntityTypeTest<Entity, LivingEntity> LIVING =
@@ -124,6 +132,10 @@ public final class HideMobDeathsFeature {
         return name != null && readsZeroHealth(stand.getId(), name);
     }
 
+    private static final Optional<Boolean> HEART_FOUND = Optional.of(Boolean.TRUE);
+    private static final FormattedText.ContentConsumer<Boolean> HAS_HEART =
+            text -> text.indexOf('❤') >= 0 ? HEART_FOUND : Optional.empty();
+
     /**
      * {@link #readsZeroHealth(String)} for a stand's name, remembered with the name object it was read
      * from. This runs for every named stand on every frame, and a name only changes when the server
@@ -133,7 +145,8 @@ public final class HideMobDeathsFeature {
     private static boolean readsZeroHealth(int standId, Component name) {
         ZeroHealthVerdict cached = ZERO_HEALTH_BY_ID.get(standId);
         if (cached != null && cached.name() == name) return cached.zero();
-        boolean zero = readsZeroHealth(name.getString());
+        // Skip string flattening and regex for holograms/NPCs without a heart symbol.
+        boolean zero = name.visit(HAS_HEART).isPresent() && readsZeroHealth(name.getString());
         // Removed stands are never taken out one by one; past the limit the whole map goes.
         if (ZERO_HEALTH_BY_ID.size() >= ZERO_HEALTH_CACHE_LIMIT) ZERO_HEALTH_BY_ID.clear();
         ZERO_HEALTH_BY_ID.put(standId, new ZeroHealthVerdict(name, zero));

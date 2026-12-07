@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * What the rare forms of items cost ({@link ItemValue#VARIANTS}): the median of what they sold for
@@ -58,7 +59,7 @@ final class VariantPrices {
         for (ItemValue.Variant v : ItemValue.VARIANTS) ENTRIES.put(v.key(), new Entry(v));
     }
 
-    private static boolean diskRead;
+    private static volatile boolean diskRead;
 
     /** The price kept under a variant's key; null for any other id, or while none is known. */
     static Double price(String key) {
@@ -77,15 +78,20 @@ final class VariantPrices {
     }
 
     /** Asks for whichever price is missing or older than an hour, in the background; {@code changed} runs on news. */
-    static void refresh(HttpClient client, Runnable changed) {
-        readDisk();
+    static void refresh(Supplier<HttpClient> clientSupplier, Runnable changed) {
+        if (!diskRead) readDisk();
         long now = System.currentTimeMillis();
+        HttpClient resolvedClient = null;
         for (Entry entry : ENTRIES.values()) {
+            if (entry.fetching || now < entry.retryAt || (entry.fetchedAt > 0 && now - entry.fetchedAt < FRESH_MS)) continue;
+            // Obtain the client before marking entry.fetching = true so a client initialization
+            // failure cannot strand the entry in a permanent fetching state.
+            if (resolvedClient == null) resolvedClient = clientSupplier.get();
             synchronized (entry) {
                 if (entry.fetching || now < entry.retryAt || (entry.fetchedAt > 0 && now - entry.fetchedAt < FRESH_MS)) continue;
                 entry.fetching = true;
             }
-            fetch(client, entry, changed);
+            fetch(resolvedClient, entry, changed);
         }
     }
 
@@ -166,23 +172,26 @@ final class VariantPrices {
 
     private static synchronized void readDisk() {
         if (diskRead) return;
-        diskRead = true;
-        File file = file();
-        if (!file.isFile()) return;
-        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-            JsonElement root = JsonParser.parseReader(reader);
-            if (!root.isJsonObject()) return;
-            for (Map.Entry<String, JsonElement> e : root.getAsJsonObject().entrySet()) {
-                Entry entry = ENTRIES.get(e.getKey());
-                if (entry == null || !e.getValue().isJsonPrimitive()) continue;
-                double price = e.getValue().getAsDouble();
-                if (price > 0 && Double.isFinite(price)) {
-                    entry.price = price;
-                    entry.settled = true;
+        try {
+            File file = file();
+            if (!file.isFile()) return;
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                JsonElement root = JsonParser.parseReader(reader);
+                if (!root.isJsonObject()) return;
+                for (Map.Entry<String, JsonElement> e : root.getAsJsonObject().entrySet()) {
+                    Entry entry = ENTRIES.get(e.getKey());
+                    if (entry == null || !e.getValue().isJsonPrimitive()) continue;
+                    double price = e.getValue().getAsDouble();
+                    if (price > 0 && Double.isFinite(price)) {
+                        entry.price = price;
+                        entry.settled = true;
+                    }
                 }
+            } catch (IOException | RuntimeException e) {
+                AlpakaAddons.LOGGER.warn("Could not read {}", file, e);
             }
-        } catch (IOException | RuntimeException e) {
-            AlpakaAddons.LOGGER.warn("Could not read {}", file, e);
+        } finally {
+            diskRead = true;
         }
     }
 

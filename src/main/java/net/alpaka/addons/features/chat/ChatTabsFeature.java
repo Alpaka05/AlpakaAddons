@@ -170,8 +170,21 @@ public final class ChatTabsFeature {
     /** Stands in for a tab in {@link #TAB_OF}: the line shows on every tab. */
     private static final int URGENT = -1;
 
+    /** Last message text classified by {@link #onMessage}, reused by {@link #tabOf} when unchanged. */
+    private static String lastClassifiedRaw;
+    private static int lastClassifiedTab;
+
+    /** Releases the last classified text reference when chat is cleared or disconnected. */
+    public static void forgetLastClassified() {
+        lastClassifiedRaw = null;
+    }
+
     private static int tabOf(GuiMessage message) {
-        String text = ChatTab.strip(message.content().getString());
+        String raw = message.content().getString();
+        if (raw.equals(lastClassifiedRaw)) {
+            return lastClassifiedTab;
+        }
+        String text = ChatTab.strip(raw);
         if (ChatTab.isUrgent(text)) return URGENT;
         return ChatTab.classify(text).ordinal();
     }
@@ -185,7 +198,11 @@ public final class ChatTabsFeature {
     /** Counts a newly arrived message for the channel tab it belongs to, if that tab is not up. */
     public static void onMessage(Component content) {
         if (!isEnabled()) return;
-        ChatTab tab = ChatTab.classify(content);
+        String raw = content.getString();
+        String text = ChatTab.strip(raw);
+        ChatTab tab = ChatTab.classify(text);
+        lastClassifiedRaw = raw;
+        lastClassifiedTab = ChatTab.isUrgent(text) ? URGENT : tab.ordinal();
         if (tab != ChatTab.ALL && tab != active && isShown(tab)) {
             unread[tab.ordinal()]++;
         }

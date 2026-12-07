@@ -45,6 +45,14 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
     private var colors = IntArray(64)
     private var count = 0
 
+    private fun ensureVertexCapacity(needed: Int) {
+        if (needed <= colors.size) return
+        var cap = colors.size
+        while (cap < needed) cap *= 2
+        xy = xy.copyOf(cap * 2)
+        colors = colors.copyOf(cap)
+    }
+
     private fun vertex(x: Float, y: Float, color: Int) {
         if (count == colors.size) {
             xy = xy.copyOf(xy.size * 2)
@@ -89,6 +97,85 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
         ringSector(cx, cy, innerRadius, outerRadius, 0f, TAU, 0f, TAU, color, color, fullCircle = true)
     }
 
+    private fun angleAt(rIn: Float, rOut: Float, aIn0: Float, aIn1: Float, aOut0: Float, aOut1: Float, r: Float, t: Float): Float {
+        val inner = aIn0 + (aIn1 - aIn0) * t
+        val outer = aOut0 + (aOut1 - aOut0) * t
+        val k = ((r - rIn) / (rOut - rIn)).coerceIn(0f, 1f)
+        return inner + (outer - inner) * k
+    }
+
+    private fun colorAt(rIn: Float, rOut: Float, colorIn: Int, colorOut: Int, r: Float, alphaScale: Float): Int {
+        val k = ((r - rIn) / (rOut - rIn)).coerceIn(0f, 1f)
+        return scaleAlpha(lerpColor(colorIn, colorOut, k), alphaScale)
+    }
+
+    private fun uniformBand(
+        cx: Float, cy: Float, r0: Float, c0: Int, r1: Float, c1: Int,
+        cosA: FloatArray, sinA: FloatArray, steps: Int
+    ) {
+        if (r1 <= r0) return
+        ensureVertexCapacity(count + steps * 4)
+        // Each step's far edge is the next step's near edge - the same t, so the same angles and
+        // points - and the colors depend only on the band's two radii. Carrying the edge over and
+        // taking the colors once halves the sines and cosines, which are most of what a mesh
+        // costs to build.
+        var x0 = cx + r0 * cosA[0]; var y0 = cy + r0 * sinA[0]
+        var x1 = cx + r1 * cosA[0]; var y1 = cy + r1 * sinA[0]
+        for (i in 1..steps) {
+            val ca = cosA[i]; val sa = sinA[i]
+            val nextX0 = cx + r0 * ca; val nextY0 = cy + r0 * sa
+            val nextX1 = cx + r1 * ca; val nextY1 = cy + r1 * sa
+            quad(x0, y0, c0, nextX0, nextY0, c0, nextX1, nextY1, c1, x1, y1, c1)
+            x0 = nextX0; y0 = nextY0; x1 = nextX1; y1 = nextY1
+        }
+    }
+
+    private fun taperedBand(
+        cx: Float, cy: Float,
+        rIn: Float, rOut: Float,
+        aIn0: Float, aIn1: Float, aOut0: Float, aOut1: Float,
+        r0: Float, c0: Int, r1: Float, c1: Int, steps: Int
+    ) {
+        if (r1 <= r0) return
+        ensureVertexCapacity(count + steps * 4)
+        val start0 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r0, 0f)
+        val start1 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r1, 0f)
+        var x0 = cx + r0 * cos(start0); var y0 = cy + r0 * sin(start0)
+        var x1 = cx + r1 * cos(start1); var y1 = cy + r1 * sin(start1)
+        for (i in 0 until steps) {
+            val t = (i + 1).toFloat() / steps
+            val a0 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r0, t)
+            val a1 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r1, t)
+            val nextX0 = cx + r0 * cos(a0); val nextY0 = cy + r0 * sin(a0)
+            val nextX1 = cx + r1 * cos(a1); val nextY1 = cy + r1 * sin(a1)
+            quad(x0, y0, c0, nextX0, nextY0, c0, nextX1, nextY1, c1, x1, y1, c1)
+            x0 = nextX0; y0 = nextY0; x1 = nextX1; y1 = nextY1
+        }
+    }
+
+    private fun radialEdgeBand(
+        cx: Float, cy: Float,
+        rIn: Float, rOut: Float,
+        aIn0: Float, aIn1: Float, aOut0: Float, aOut1: Float,
+        colorIn: Int, colorOut: Int,
+        t: Float, direction: Float,
+        r0: Float, alpha0: Float, r1: Float, alpha1: Float
+    ) {
+        if (r1 <= r0) return
+        val a0 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r0, t)
+        val a1 = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, r1, t)
+        val off0 = if (r0 > 0.01f) direction * feather / r0 else 0f
+        val off1 = direction * feather / r1
+        val c0 = colorAt(rIn, rOut, colorIn, colorOut, r0, alpha0)
+        val c1 = colorAt(rIn, rOut, colorIn, colorOut, r1, alpha1)
+        quad(
+            cx + r0 * cos(a0), cy + r0 * sin(a0), c0,
+            cx + r1 * cos(a1), cy + r1 * sin(a1), c1,
+            cx + r1 * cos(a1 + off1), cy + r1 * sin(a1 + off1), scaleAlpha(c1, 0f),
+            cx + r0 * cos(a0 + off0), cy + r0 * sin(a0 + off0), scaleAlpha(c0, 0f)
+        )
+    }
+
     /**
      * A ring segment. The inner and outer arcs may cover different angle ranges: a segment that
      * wants a constant pixel gap to its neighbour needs a wider angular gap at the inner radius than
@@ -128,74 +215,95 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
         val span = abs(aOut1 - aOut0)
         val perTurn = if (feather > 0f) ceil(TAU * rOut / (feather * 1.5f)).toInt().coerceIn(MIN_STEPS, MAX_FINE_STEPS) else 1
         val steps = max(max(1, ceil(span * rOut / 3f).toInt()), ceil(perTurn * span / TAU).toInt())
-        val radialSpan = rOut - rIn
 
-        fun angleAt(r: Float, t: Float): Float {
-            val inner = aIn0 + (aIn1 - aIn0) * t
-            val outer = aOut0 + (aOut1 - aOut0) * t
-            val k = ((r - rIn) / radialSpan).coerceIn(0f, 1f)
-            return inner + (outer - inner) * k
-        }
+        val cInner0 = if (hasInnerEdge) colorAt(rIn, rOut, colorIn, colorOut, innermost, 0f) else 0
+        val cBodyStart = colorAt(rIn, rOut, colorIn, colorOut, bodyStart, 1f)
+        val cBodyEnd = colorAt(rIn, rOut, colorIn, colorOut, bodyEnd, 1f)
+        val cOuter1 = colorAt(rIn, rOut, colorIn, colorOut, outermost, 0f)
 
-        fun colorAt(r: Float, alphaScale: Float): Int {
-            val k = ((r - rIn) / radialSpan).coerceIn(0f, 1f)
-            return scaleAlpha(lerpColor(colorIn, colorOut, k), alphaScale)
-        }
-
-        fun band(r0: Float, alpha0: Float, r1: Float, alpha1: Float) {
-            if (r1 <= r0) return
-            // Each step's far edge is the next step's near edge - the same t, so the same angles and
-            // points - and the colors depend only on the band's two radii. Carrying the edge over and
-            // taking the colors once halves the sines and cosines, which are most of what a mesh
-            // costs to build.
-            val c0 = colorAt(r0, alpha0)
-            val c1 = colorAt(r1, alpha1)
-            val start0 = angleAt(r0, 0f)
-            val start1 = angleAt(r1, 0f)
-            var x0 = cx + r0 * cos(start0); var y0 = cy + r0 * sin(start0)
-            var x1 = cx + r1 * cos(start1); var y1 = cy + r1 * sin(start1)
-            for (i in 0 until steps) {
-                val t = (i + 1) / steps.toFloat()
-                val a0 = angleAt(r0, t)
-                val a1 = angleAt(r1, t)
-                val nextX0 = cx + r0 * cos(a0); val nextY0 = cy + r0 * sin(a0)
-                val nextX1 = cx + r1 * cos(a1); val nextY1 = cy + r1 * sin(a1)
-                quad(x0, y0, c0, nextX0, nextY0, c0, nextX1, nextY1, c1, x1, y1, c1)
-                x0 = nextX0; y0 = nextY0; x1 = nextX1; y1 = nextY1
+        if (aIn0.toRawBits() == aOut0.toRawBits() && aIn1.toRawBits() == aOut1.toRawBits()) {
+            val cosA: FloatArray
+            val sinA: FloatArray
+            if (aOut0.toRawBits() == 0 && aOut1 == TAU && steps <= MAX_CACHED_CIRCLE_STEPS) {
+                val cached = unitCircle(steps)
+                cosA = cached.cos
+                sinA = cached.sin
+            } else {
+                val scratch = trigScratch.get()
+                scratch.ensure(steps + 1)
+                cosA = scratch.cos
+                sinA = scratch.sin
+                for (i in 0..steps) {
+                    val a = angleAt(rIn, rOut, aIn0, aIn1, aOut0, aOut1, rIn, i.toFloat() / steps)
+                    cosA[i] = cos(a)
+                    sinA[i] = sin(a)
+                }
             }
+            if (hasInnerEdge) uniformBand(cx, cy, innermost, cInner0, bodyStart, cBodyStart, cosA, sinA, steps)
+            uniformBand(cx, cy, bodyStart, cBodyStart, bodyEnd, cBodyEnd, cosA, sinA, steps)
+            uniformBand(cx, cy, bodyEnd, cBodyEnd, outermost, cOuter1, cosA, sinA, steps)
+        } else {
+            if (hasInnerEdge) taperedBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, innermost, cInner0, bodyStart, cBodyStart, steps)
+            taperedBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, bodyStart, cBodyStart, bodyEnd, cBodyEnd, steps)
+            taperedBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, bodyEnd, cBodyEnd, outermost, cOuter1, steps)
         }
-
-        if (hasInnerEdge) band(innermost, 0f, bodyStart, 1f)
-        band(bodyStart, 1f, bodyEnd, 1f)
-        band(bodyEnd, 1f, outermost, 0f)
 
         if (fullCircle) return
 
         // The two radial edges: a strip just outside each edge fading out, one quad per radial band
         // so it follows the body's color gradient and its feathered ends.
-        fun radialEdge(t: Float, direction: Float) {
-            fun edgeBand(r0: Float, alpha0: Float, r1: Float, alpha1: Float) {
-                if (r1 <= r0) return
-                val a0 = angleAt(r0, t)
-                val a1 = angleAt(r1, t)
-                val off0 = if (r0 > 0.01f) direction * feather / r0 else 0f
-                val off1 = direction * feather / r1
-                val c0 = colorAt(r0, alpha0)
-                val c1 = colorAt(r1, alpha1)
-                quad(
-                    cx + r0 * cos(a0), cy + r0 * sin(a0), c0,
-                    cx + r1 * cos(a1), cy + r1 * sin(a1), c1,
-                    cx + r1 * cos(a1 + off1), cy + r1 * sin(a1 + off1), scaleAlpha(c1, 0f),
-                    cx + r0 * cos(a0 + off0), cy + r0 * sin(a0 + off0), scaleAlpha(c0, 0f)
-                )
-            }
-            if (hasInnerEdge) edgeBand(innermost, 0f, bodyStart, 1f)
-            edgeBand(bodyStart, 1f, bodyEnd, 1f)
-            edgeBand(bodyEnd, 1f, outermost, 0f)
-        }
+        if (hasInnerEdge) radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 0f, -1f, innermost, 0f, bodyStart, 1f)
+        radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 0f, -1f, bodyStart, 1f, bodyEnd, 1f)
+        radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 0f, -1f, bodyEnd, 1f, outermost, 0f)
 
-        radialEdge(0f, -1f)
-        radialEdge(1f, 1f)
+        if (hasInnerEdge) radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 1f, 1f, innermost, 0f, bodyStart, 1f)
+        radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 1f, 1f, bodyStart, 1f, bodyEnd, 1f)
+        radialEdgeBand(cx, cy, rIn, rOut, aIn0, aIn1, aOut0, aOut1, colorIn, colorOut, 1f, 1f, bodyEnd, 1f, outermost, 0f)
+    }
+
+    /**
+     * Allocation-free 4-vertex form of [convexPolygon]: emits the exact same triangulated fill and
+     * feathered edge strips without allocating a temporary coordinate array per line segment.
+     */
+    fun convexQuad(
+        x0: Float, y0: Float,
+        x1: Float, y1: Float,
+        x2: Float, y2: Float,
+        x3: Float, y3: Float,
+        color: Int
+    ) {
+        ensureVertexCapacity(count + 24)
+        val centroidX = (x0 + x1 + x2 + x3) / 4f
+        val centroidY = (y0 + y1 + y2 + y3) / 4f
+        quad(x0, y0, color, x1, y1, color, x2, y2, color, x2, y2, color)
+        quad(x0, y0, color, x2, y2, color, x3, y3, color, x3, y3, color)
+        val transparent = scaleAlpha(color, 0f)
+        featherEdge(x0, y0, x1, y1, centroidX, centroidY, color, transparent)
+        featherEdge(x1, y1, x2, y2, centroidX, centroidY, color, transparent)
+        featherEdge(x2, y2, x3, y3, centroidX, centroidY, color, transparent)
+        featherEdge(x3, y3, x0, y0, centroidX, centroidY, color, transparent)
+    }
+
+    private fun featherEdge(
+        x0: Float, y0: Float, x1: Float, y1: Float,
+        centroidX: Float, centroidY: Float, color: Int, transparent: Int
+    ) {
+        val ex = x1 - x0
+        val ey = y1 - y0
+        val len = sqrt(ex * ex + ey * ey)
+        if (len < 0.0001f) return
+        var nx = ey / len
+        var ny = -ex / len
+        if (nx * (centroidX - x0) + ny * (centroidY - y0) > 0f) {
+            nx = -nx
+            ny = -ny
+        }
+        quad(
+            x0, y0, color,
+            x1, y1, color,
+            x1 + nx * feather, y1 + ny * feather, transparent,
+            x0 + nx * feather, y0 + ny * feather, transparent
+        )
     }
 
     /**
@@ -350,6 +458,37 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
         /** The fewest and the most steps a full turn gets from the real-pixel rule above. */
         private const val MIN_STEPS = 8
         private const val MAX_FINE_STEPS = 64
+        private const val MAX_CACHED_CIRCLE_STEPS = 256
+
+        private class UnitCircle(val cos: FloatArray, val sin: FloatArray)
+
+        private class TrigScratch {
+            var cos = FloatArray(128)
+            var sin = FloatArray(128)
+            fun ensure(needed: Int) {
+                if (cos.size < needed) {
+                    cos = FloatArray(needed)
+                    sin = FloatArray(needed)
+                }
+            }
+        }
+
+        private val trigScratch = ThreadLocal.withInitial(::TrigScratch)
+        private val circleCache = arrayOfNulls<UnitCircle>(MAX_CACHED_CIRCLE_STEPS + 1)
+
+        private fun unitCircle(steps: Int): UnitCircle {
+            circleCache[steps]?.let { return it }
+            val c = FloatArray(steps + 1)
+            val s = FloatArray(steps + 1)
+            for (i in 0..steps) {
+                val a = TAU * (i.toFloat() / steps)
+                c[i] = cos(a)
+                s[i] = sin(a)
+            }
+            val built = UnitCircle(c, s)
+            circleCache[steps] = built
+            return built
+        }
 
         /** Linear blend of two ARGB colors, alpha included. */
         @JvmStatic

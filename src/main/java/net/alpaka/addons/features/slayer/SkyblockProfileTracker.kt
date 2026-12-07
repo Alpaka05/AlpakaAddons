@@ -73,7 +73,9 @@ object SkyblockProfileTracker {
     }
 
     private fun onChat(raw: String) {
+        if (!raw.contains("profile", ignoreCase = true) && raw.indexOf('§') < 0) return
         val clean = SkyblockUtils.cleanColor(raw)
+        if (!clean.contains("profile", ignoreCase = true)) return
         val match = PROFILE_PATTERN.find(clean) ?: return
         val name = match.groups["profile"]?.value?.trim()?.lowercase() ?: return
         if (name.isEmpty()) return

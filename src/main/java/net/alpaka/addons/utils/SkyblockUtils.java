@@ -2,6 +2,7 @@ package net.alpaka.addons.utils;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -151,9 +152,11 @@ public class SkyblockUtils {
     static boolean isEndIslandZoneLine(String line) {
         int marker = line.indexOf(AREA_MARKER);
         if (marker < 0) return false;
-        String zone = line.substring(marker + AREA_MARKER.length()).trim();
+        int start = marker + AREA_MARKER.length();
+        int len = line.length();
+        while (start < len && line.charAt(start) <= ' ') start++;
         for (String endZone : END_ISLAND_ZONES) {
-            if (zone.startsWith(endZone)) return true;
+            if (line.startsWith(endZone, start)) return true;
         }
         return false;
     }
@@ -284,7 +287,7 @@ public class SkyblockUtils {
         if (row != null && row.prefix() == prefix && row.display() == display && row.suffix() == suffix) {
             return row.text();
         }
-        String text = cleanColor(lineText(scoreboard, entry));
+        String text = cleanColor(lineText(team, prefix, suffix, entry));
         SIDEBAR_ROWS.put(entry.owner(), new SidebarRow(prefix, display, suffix, text));
         return text;
     }
@@ -293,19 +296,19 @@ public class SkyblockUtils {
      * Reassembles one sidebar row. Hypixel splits the visible text across the entry's team prefix
      * and suffix, so reading only the entry name would miss most of the line.
      */
-    private static String lineText(Scoreboard scoreboard, PlayerScoreEntry entry) {
-        PlayerTeam team = scoreboard.getPlayersTeam(entry.owner());
+    private static String lineText(PlayerTeam team, Component prefix, Component suffix, PlayerScoreEntry entry) {
         if (team != null) {
-            String prefix = team.getPlayerPrefix() != null ? team.getPlayerPrefix().getString() : "";
+            String p = prefix != null ? prefix.getString() : "";
             String name = entry.ownerName() != null ? entry.ownerName().getString() : "";
-            String suffix = team.getPlayerSuffix() != null ? team.getPlayerSuffix().getString() : "";
-            return prefix + name + suffix;
+            String s = suffix != null ? suffix.getString() : "";
+            return p + name + s;
         }
         return entry.ownerName() != null ? entry.ownerName().getString() : entry.owner();
     }
 
     /**
-     * Strips every legacy formatting code, not just the ones Minecraft itself defines.
+     * Strips every legacy formatting code without trimming surrounding whitespace, not just the
+     * ones Minecraft itself defines.
      *
      * Scoreboard entries have to be unique strings, so Hypixel pads each sidebar row with otherwise
      * meaningless codes drawn from outside the standard set - {@code §g}-{@code §j}, {@code §p}-{@code
@@ -313,13 +316,13 @@ public class SkyblockUtils {
      * {@code "Inferno Demonl§jord IV"}. Matching only {@code §[0-9A-FK-OR]} left those in place and
      * silently broke every substring test done against a sidebar line.
      */
-    public static String cleanColor(String input) {
+    public static String stripColor(String input) {
         if (input == null) return "";
         // Walked by hand rather than with a regex: this is reached per sidebar line, per chat line
         // and per entity name from render hooks, and most of those strings carry no code at all -
         // they now come back without a Matcher or a copy being made.
         int first = input.indexOf('§');
-        if (first < 0) return input.trim();
+        if (first < 0) return input;
 
         int length = input.length();
         StringBuilder out = new StringBuilder(length);
@@ -341,12 +344,84 @@ public class SkyblockUtils {
             out.append(c);
             i++;
         }
-        return out.toString().trim();
+        return out.toString();
     }
 
-    /** The characters a regex '.' does not match without DOTALL. */
-    private static boolean isLineTerminator(char c) {
+    /** Strips every legacy {@code §.} formatting code (see {@link #stripColor(String)}) and trims outer whitespace. */
+    public static String cleanColor(String input) {
+        return stripColor(input).trim();
+    }
+
+    /**
+     * Whether {@code needle} appears in {@link #stripColor(String)} of {@code text}, without
+     * allocating on the common path. Uses the exact same {@code §.} stripping rules as
+     * {@link #stripColor(String)} (dropping surrogate pairs whole and leaving line terminators).
+     */
+    public static boolean containsAfterStripColor(String text, String needle) {
+        if (text == null || needle == null) return false;
+        int needleLength = needle.length();
+        if (needleLength == 0) return true;
+        int textLength = text.length();
+        if (textLength < needleLength) return false;
+
+        char first = needle.charAt(0);
+        if (first == '§' || Character.isLowSurrogate(first)) {
+            return stripColor(text).contains(needle);
+        }
+        boolean firstIsLineTerm = isLineTerminator(first);
+        int limit = textLength - needleLength;
+        int pos = text.indexOf(first);
+        while (pos >= 0 && pos <= limit) {
+            if (firstIsLineTerm || pos == 0 || text.charAt(pos - 1) != '§' || !isOddSectionRunBefore(text, pos)) {
+                if (needleLength == 1) return true;
+                int at = pos + 1;
+                int matched = 1;
+                while (at < textLength) {
+                    char c = text.charAt(at);
+                    if (c == '§' && at + 1 < textLength) {
+                        char next = text.charAt(at + 1);
+                        if (!isLineTerminator(next)) {
+                            boolean pair = Character.isHighSurrogate(next) && at + 2 < textLength
+                                    && Character.isLowSurrogate(text.charAt(at + 2));
+                            at += pair ? 3 : 2;
+                            continue;
+                        }
+                    }
+                    if (c != needle.charAt(matched)) break;
+                    at++;
+                    if (++matched == needleLength) return true;
+                }
+            }
+            pos = text.indexOf(first, pos + 1);
+        }
+        return false;
+    }
+
+    /** The characters a regex {@code .} does not match without DOTALL. */
+    public static boolean isLineTerminator(char c) {
         return c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029';
+    }
+
+    /** Exact match for Java regex {@code \s} (ASCII whitespace only). */
+    public static boolean isRegexSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
+    }
+
+    /** Whether {@code c} is a vanilla legacy {@code §} formatting code character ({@code [0-9a-fk-or]} case-insensitively). */
+    public static boolean isFormatCode(char c) {
+        return (c >= '0' && c <= '9')
+                || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+                || (c >= 'k' && c <= 'o') || (c >= 'K' && c <= 'O')
+                || c == 'r' || c == 'R';
+    }
+
+    /** Deep-copies a component tree (styles and siblings included) so callers cannot mutate cached components. */
+    public static MutableComponent deepCopy(Component component) {
+        MutableComponent copy = component.plainCopy().setStyle(component.getStyle());
+        for (Component child : component.getSiblings()) {
+            copy.append(deepCopy(child));
+        }
+        return copy;
     }
 
     /**
@@ -362,31 +437,40 @@ public class SkyblockUtils {
      */
     public static boolean containsIgnoringFormatting(String text, String needle) {
         if (text == null || needle == null) return false;
-        int textLength = text.length();
         int needleLength = needle.length();
         if (needleLength == 0) return true;
+        int textLength = text.length();
+        if (textLength < needleLength) return false;
 
-        for (int start = 0; start < textLength; start++) {
-            if (text.charAt(start) == '§') {
-                start++; // Skip the code's second character too.
-                continue;
-            }
-
-            int at = start;
-            int matched = 0;
-            while (at < textLength && matched < needleLength) {
-                char c = text.charAt(at);
-                if (c == '§') {
-                    at += 2;
-                    continue;
+        char first = needle.charAt(0);
+        if (first == '§') return false;
+        int limit = textLength - needleLength;
+        int pos = text.indexOf(first);
+        while (pos >= 0 && pos <= limit) {
+            if (pos == 0 || text.charAt(pos - 1) != '§' || !isOddSectionRunBefore(text, pos)) {
+                if (needleLength == 1) return true;
+                int at = pos + 1;
+                int matched = 1;
+                while (at < textLength) {
+                    char c = text.charAt(at);
+                    if (c == '§') {
+                        at += 2;
+                        continue;
+                    }
+                    if (c != needle.charAt(matched)) break;
+                    at++;
+                    if (++matched == needleLength) return true;
                 }
-                if (c != needle.charAt(matched)) break;
-                at++;
-                matched++;
             }
-            if (matched == needleLength) return true;
+            pos = text.indexOf(first, pos + 1);
         }
         return false;
+    }
+
+    private static boolean isOddSectionRunBefore(String text, int pos) {
+        int run = 0;
+        for (int p = pos - 1; p >= 0 && text.charAt(p) == '§'; p--) run++;
+        return (run & 1) == 1;
     }
 
     /**
@@ -429,8 +513,9 @@ public class SkyblockUtils {
     /** Builds the snapshot. Callers want {@link #getTabListLines()}, which shares one per tick. */
     private static List<String> readTabListLines(Minecraft mc) {
         try {
-            List<String> lines = new ArrayList<>();
-            for (var info : mc.player.connection.getListedOnlinePlayers()) {
+            var players = mc.player.connection.getListedOnlinePlayers();
+            List<String> lines = new ArrayList<>(players.size());
+            for (var info : players) {
                 Component name = info.getTabListDisplayName();
                 if (name == null) continue;
                 // A changed tab line is a new component, so the cleaned text is kept per object.

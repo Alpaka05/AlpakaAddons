@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -112,7 +113,10 @@ public final class StoragePreviewFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leavePage());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            leavePage();
+            clearHoverCache();
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> onStopping());
         ClientTooltipComponentCallback.EVENT.register(StoragePreviewFeature::clientComponent);
     }
@@ -132,7 +136,11 @@ public final class StoragePreviewFeature {
                 || !(screen.getMenu() instanceof ChestMenu menu)
                 || !isEnabled() || !SkyblockUtils.isOnSkyblock()) {
             leavePage();
+            clearHoverCache();
             return;
+        }
+        if (hoveredScreen != null && hoveredScreen != screen) {
+            clearHoverCache();
         }
         String key = titleKey(screen.getTitle());
         if (key == null) {
@@ -174,7 +182,7 @@ public final class StoragePreviewFeature {
         RegistryOps<JsonElement> ops = connection.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         JsonArray items = new JsonArray();
         for (ItemStack stack : content) {
-            items.add(ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(new JsonObject()));
+            items.add(ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElseGet(JsonObject::new));
         }
         JsonObject root = file();
         JsonObject stored = root.get(id) instanceof JsonObject existing ? existing : new JsonObject();
@@ -199,6 +207,14 @@ public final class StoragePreviewFeature {
             dirty = false;
             save();
         }
+    }
+
+    private static void clearHoverCache() {
+        hoveredScreen = null;
+        hoveredIconName = null;
+        hoveredIconKey = null;
+        hoveredPreviewContent = null;
+        hoveredPreviewTooltip = null;
     }
 
     /** The last title read and what it said: a menu's title stays the same object while it is open, and is read every tick. */
@@ -237,12 +253,20 @@ public final class StoragePreviewFeature {
      * The tooltip image for a hovered stack: the remembered page behind a Storage menu icon, or the
      * stack's own image for anything else.
      */
-    public static java.util.Optional<TooltipComponent> tooltipImage(AbstractContainerScreen<?> screen, ItemStack stack,
-                                                                    java.util.Optional<TooltipComponent> original) {
+    public static Optional<TooltipComponent> tooltipImage(AbstractContainerScreen<?> screen, ItemStack stack,
+                                                          Optional<TooltipComponent> original) {
         if (original.isPresent()) return original;
         StoragePreviewTooltip preview = previewFor(screen, stack);
-        return preview == null ? original : java.util.Optional.of(preview);
+        return preview == null ? original : Optional.of(preview);
     }
+
+    // Single-slot hover cache keyed on effective hover text so hovering a Storage icon avoids
+    // cleanColor + regex + allocation every frame while staying exact across all hover-name inputs.
+    private static AbstractContainerScreen<?> hoveredScreen = null;
+    private static String hoveredIconName = null;
+    private static String hoveredIconKey = null;
+    private static List<ItemStack> hoveredPreviewContent = null;
+    private static StoragePreviewTooltip hoveredPreviewTooltip = null;
 
     /** The remembered page behind a Storage menu icon, or null for any other stack or menu. */
     static StoragePreviewTooltip previewFor(AbstractContainerScreen<?> screen, ItemStack stack) {
@@ -253,12 +277,28 @@ public final class StoragePreviewFeature {
             plainTitleOf = title;
         }
         if (!"Storage".equals(plainTitle)) return null;
-        String key = iconKey(SkyblockUtils.cleanColor(stack.getHoverName().getString()).trim());
+        if (screen != hoveredScreen) {
+            clearHoverCache();
+            hoveredScreen = screen;
+        }
+        String rawHover = stack.getHoverName().getString();
+        String key;
+        if (rawHover.equals(hoveredIconName)) {
+            key = hoveredIconKey;
+        } else {
+            key = iconKey(SkyblockUtils.cleanColor(rawHover).trim());
+            hoveredIconName = rawHover;
+            hoveredIconKey = key;
+        }
         if (key == null) return null;
         Map<String, List<ItemStack>> profile = currentProfile();
         List<ItemStack> content = profile == null ? null : profile.get(key);
         if (content == null || content.isEmpty()) return null;
-        return new StoragePreviewTooltip(content);
+        if (content == hoveredPreviewContent && hoveredPreviewTooltip != null) return hoveredPreviewTooltip;
+        StoragePreviewTooltip tip = new StoragePreviewTooltip(content);
+        hoveredPreviewContent = content;
+        hoveredPreviewTooltip = tip;
+        return tip;
     }
 
     /**

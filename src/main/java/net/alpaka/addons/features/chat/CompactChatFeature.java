@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.chat;
 
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
@@ -13,7 +14,6 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Folds a message that repeats an earlier one into one line with a counter: "(x2)", "(x3)"...
@@ -55,10 +55,6 @@ public final class CompactChatFeature {
 
     private CompactChatFeature() {
     }
-
-    private static final Pattern COLOR_CODES = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
-    /** A line that is only separator glyphs: Hypixel's dashes, the thick "▬" rows and their kin. */
-    private static final Pattern SEPARATOR = Pattern.compile("^[\\s\\-─═▬■=_*~•·.]+$");
 
     private static final Style COUNTER_STYLE = Style.EMPTY
             .withColor(ChatFormatting.GRAY)
@@ -115,7 +111,7 @@ public final class CompactChatFeature {
         Entry match = find(content, text, window, allMessages);
         if (match != null) {
             recent.remove(match);
-            if (remove(withFrame(match.message, allMessages), allMessages, trimmedMessages)) {
+            if (removeWithFrame(match.message, allMessages, trimmedMessages)) {
                 count = match.count + 1;
             }
         }
@@ -139,10 +135,35 @@ public final class CompactChatFeature {
         pending = null;
     }
 
+    private static boolean isSeparatorChar(char c) {
+        return SkyblockUtils.isRegexSpace(c) || c == '-' || c == '─' || c == '═' || c == '▬'
+                || c == '■' || c == '=' || c == '_' || c == '*' || c == '~'
+                || c == '•' || c == '·' || c == '.';
+    }
+
+    /** Classifies {@code text} ignoring legacy §-codes without allocating: 0=blank, 1=separator, 2=foldable. */
+    private static int lineKind(String text) {
+        int len = text.length();
+        boolean hasNonBlank = false;
+        boolean allSep = true;
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < len && SkyblockUtils.isFormatCode(text.charAt(i + 1))) {
+                i++;
+                continue;
+            }
+            if (!Character.isWhitespace(c)) hasNonBlank = true;
+            if (!isSeparatorChar(c)) {
+                allSep = false;
+                if (hasNonBlank) return 2;
+            }
+        }
+        if (!hasNonBlank) return 0;
+        return allSep ? 1 : 2;
+    }
+
     private static boolean isFoldable(String text) {
-        String plain = text.indexOf('§') < 0 ? text : COLOR_CODES.matcher(text).replaceAll("");
-        if (plain.isBlank()) return false;
-        return !SEPARATOR.matcher(plain).matches();
+        return lineKind(text) == 2;
     }
 
     /**
@@ -172,32 +193,12 @@ public final class CompactChatFeature {
         return null;
     }
 
-    /**
-     * The message together with its box: the separator line on each side of it, and any blank lines
-     * between those and the message. Only a complete box counts - an edge on one side alone may
-     * belong to a neighbouring box - otherwise the message stands alone.
-     */
-    private static List<GuiMessage> withFrame(GuiMessage message, List<GuiMessage> allMessages) {
-        int index = -1;
-        for (int i = 0; i < allMessages.size(); i++) {
-            if (allMessages.get(i) == message) {
-                index = i;
-                break;
-            }
-        }
-        if (index < 0) return List.of(message);
-        int newer = frameEdge(allMessages, index, -1);
-        int older = frameEdge(allMessages, index, 1);
-        if (newer < 0 || older < 0) return List.of(message);
-        return List.copyOf(allMessages.subList(newer, older + 1));
-    }
-
     /** The index of the separator line next to the message in the given direction, past blank lines; -1 if there is none. */
     private static int frameEdge(List<GuiMessage> allMessages, int index, int step) {
         for (int i = index + step; i >= 0 && i < allMessages.size(); i += step) {
-            String plain = COLOR_CODES.matcher(allMessages.get(i).content().getString()).replaceAll("");
-            if (plain.isBlank()) continue;
-            return SEPARATOR.matcher(plain).matches() ? i : -1;
+            int kind = lineKind(allMessages.get(i).content().getString());
+            if (kind == 0) continue;
+            return kind == 1 ? i : -1;
         }
         return -1;
     }
@@ -229,33 +230,77 @@ public final class CompactChatFeature {
     }
 
     /**
-     * Takes the given messages - one message, or one message with its box, next to each other - out
-     * of both lists, wherever they sit: their lines each point back at them, and there may be none if
-     * a chat tab was hiding them. Returns false when the first message was already gone, in which
-     * case there is nothing to fold into.
+     * Takes {@code message} (together with its complete separator box, if any) out of both lists.
+     * Returns false when {@code message} was already gone from {@code allMessages}.
      */
-    private static boolean remove(List<GuiMessage> messages, List<GuiMessage> allMessages, List<GuiMessage.Line> trimmedMessages) {
-        Set<GuiMessage> doomed = Collections.newSetFromMap(new IdentityHashMap<>());
-        doomed.addAll(messages);
-        int before = allMessages.size();
-        allMessages.removeIf(doomed::contains);
-        boolean removed = allMessages.size() < before;
-        if (removed) {
-            int first = -1;
-            int count = 0;
-            for (int i = 0; i < trimmedMessages.size(); i++) {
-                if (doomed.contains(trimmedMessages.get(i).parent())) {
-                    if (first < 0) first = i;
-                    count++;
-                }
-            }
-            trimmedMessages.removeIf(line -> doomed.contains(line.parent()));
-            if (count > 0) {
-                removedIndex = first;
-                removedCount = count;
+    private static boolean removeWithFrame(GuiMessage message, List<GuiMessage> allMessages, List<GuiMessage.Line> trimmedMessages) {
+        int index = -1;
+        for (int i = 0, n = allMessages.size(); i < n; i++) {
+            if (allMessages.get(i) == message) {
+                index = i;
+                break;
             }
         }
-        return removed;
+        if (index < 0) return false;
+
+        int newer = frameEdge(allMessages, index, -1);
+        int older = frameEdge(allMessages, index, 1);
+        int start = (newer >= 0 && older >= 0) ? newer : index;
+        int end = (newer >= 0 && older >= 0) ? older : index;
+
+        if (start == end) {
+            allMessages.remove(start);
+            removeTrimmedSingle(message, trimmedMessages);
+            return true;
+        }
+
+        Set<GuiMessage> doomed = Collections.newSetFromMap(new IdentityHashMap<>(end - start + 2));
+        for (int i = start; i <= end; i++) doomed.add(allMessages.get(i));
+        allMessages.subList(start, end + 1).clear();
+        removeTrimmedSet(doomed, trimmedMessages);
+        return true;
+    }
+
+    private static void removeTrimmedSingle(GuiMessage target, List<GuiMessage.Line> trimmedMessages) {
+        int first = -1;
+        int last = -1;
+        int count = 0;
+        for (int i = 0, n = trimmedMessages.size(); i < n; i++) {
+            if (trimmedMessages.get(i).parent() == target) {
+                if (first < 0) first = i;
+                last = i;
+                count++;
+            }
+        }
+        if (count == 0) return;
+        if (last - first + 1 == count) {
+            trimmedMessages.subList(first, last + 1).clear();
+        } else {
+            trimmedMessages.removeIf(line -> line.parent() == target);
+        }
+        removedIndex = first;
+        removedCount = count;
+    }
+
+    private static void removeTrimmedSet(Set<GuiMessage> doomed, List<GuiMessage.Line> trimmedMessages) {
+        int first = -1;
+        int last = -1;
+        int count = 0;
+        for (int i = 0, n = trimmedMessages.size(); i < n; i++) {
+            if (doomed.contains(trimmedMessages.get(i).parent())) {
+                if (first < 0) first = i;
+                last = i;
+                count++;
+            }
+        }
+        if (count == 0) return;
+        if (last - first + 1 == count) {
+            trimmedMessages.subList(first, last + 1).clear();
+        } else {
+            trimmedMessages.removeIf(line -> doomed.contains(line.parent()));
+        }
+        removedIndex = first;
+        removedCount = count;
     }
 
     /** The content without the counter {@link #withCounter} added, or the content itself when it has none. */

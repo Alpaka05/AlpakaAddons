@@ -2,11 +2,13 @@ package net.alpaka.addons.features.tooltip;
 
 import net.minecraft.network.chat.FormattedText;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.PlainTextContents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +52,7 @@ public final class OldMasterStarsFeature {
 
     /** The name with its master star number turned into red stars, or the name itself if it has none. */
     public static Component apply(Component name) {
-        return isEnabled() ? convert(name) : name;
+        return isEnabled() ? convertCached(name) : name;
     }
 
     /**
@@ -71,9 +73,65 @@ public final class OldMasterStarsFeature {
     private static Component heldName;
     private static Component heldResult;
 
+    // Small per-thread FIFO ring buffer for apply() so hovering a master-starred item doesn't flatten/rebuild every frame
+    // while remaining completely thread-safe for vanilla background tooltip/search-tree threads.
+    private static final int TOOLTIP_CACHE_SIZE = 8;
+
+    private static final class TooltipCache {
+        final Component[] in = new Component[TOOLTIP_CACHE_SIZE];
+        final Component[] out = new Component[TOOLTIP_CACHE_SIZE];
+        int next;
+    }
+
+    private static final ThreadLocal<TooltipCache> TOOLTIP_CACHE = ThreadLocal.withInitial(TooltipCache::new);
+
+    private static boolean containsMasterNumber(Component name) {
+        if (name.getSiblings().isEmpty() && name.getContents() instanceof PlainTextContents plain) {
+            return hasMasterNumber(plain.text());
+        }
+        return name.visit(HAS_MASTER_NUMBER).isPresent();
+    }
+
+    /**
+     * Only cache trees made exclusively of immutable literal contents without hover or click events
+     * (TranslatableContents arguments, HoverEvent payloads, and ClickEvent.Custom NBT tags can be mutated).
+     */
+    private static boolean isCacheablePlainTree(Component component) {
+        if (!(component.getContents() instanceof PlainTextContents)) return false;
+        Style style = component.getStyle();
+        if (style.getHoverEvent() != null || style.getClickEvent() != null) return false;
+        for (Component child : component.getSiblings()) {
+            if (!isCacheablePlainTree(child)) return false;
+        }
+        return true;
+    }
+
+    private static Component convertCached(Component name) {
+        if (!containsMasterNumber(name)) return name;
+        if (!isCacheablePlainTree(name)) return convertPresent(name);
+        TooltipCache cache = TOOLTIP_CACHE.get();
+        for (int i = 0; i < TOOLTIP_CACHE_SIZE; i++) {
+            Component in = cache.in[i];
+            if (in != null && in.equals(name)) {
+                Component out = cache.out[i];
+                // Hand back a deep copy so in-place edits to root or nested siblings cannot mutate the cache.
+                return out == null ? name : SkyblockUtils.deepCopy(out);
+            }
+        }
+        Component result = convertPresent(name);
+        cache.in[cache.next] = SkyblockUtils.deepCopy(name);
+        cache.out[cache.next] = result == name ? null : result;
+        cache.next = (cache.next + 1) & (TOOLTIP_CACHE_SIZE - 1);
+        return result == name ? name : SkyblockUtils.deepCopy(result);
+    }
+
     static Component convert(Component name) {
         // Asked every frame for the held item's name: look for the number without building a string.
-        if (name.visit(HAS_MASTER_NUMBER).isEmpty()) return name;
+        if (!containsMasterNumber(name)) return name;
+        return convertPresent(name);
+    }
+
+    private static Component convertPresent(Component name) {
 
         // Flatten into one style per character, resolving any legacy § codes inside the text so the
         // stars can be recoloured one by one however Hypixel happened to split the name.

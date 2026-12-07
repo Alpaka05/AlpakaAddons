@@ -112,9 +112,11 @@ public enum Deployable {
         return other == null || ordinal() < other.ordinal();
     }
 
+    private static final Deployable[] VALUES = values();
+
     /** The deployable a "Name 52s" tag (color codes removed) belongs to, or null. */
     public static Deployable fromTagName(String name) {
-        for (Deployable d : values()) {
+        for (Deployable d : VALUES) {
             if (d.kind == Kind.TAG && name.equals(d.displayName)) return d;
         }
         return null;
@@ -122,7 +124,7 @@ public enum Deployable {
 
     /** The flare whose skin a decoded head texture uses, or null. */
     public static Deployable flareFromTexture(String decodedTexture) {
-        for (Deployable d : values()) {
+        for (Deployable d : VALUES) {
             if (d.kind == Kind.FLARE && decodedTexture.contains(d.skinHash)) return d;
         }
         return null;

@@ -30,6 +30,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.locale.Language;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -231,10 +232,13 @@ public final class ItemValuePopup {
     private static JsonObject skyblockData(ItemStack item) {
         CustomData custom = item.get(DataComponents.CUSTOM_DATA);
         if (custom != null) {
-            JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, ItemData.view(custom));
-            // Only a SkyBlock id (a string); anything else under "id" is another server's, found by name.
-            if (json.isJsonObject() && json.getAsJsonObject().get("id") instanceof JsonPrimitive id && id.isString()) {
-                return json.getAsJsonObject();
+            CompoundTag tag = ItemData.view(custom);
+            if (tag.getString("id").isPresent()) {
+                JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, tag);
+                // Only a SkyBlock id (a string); anything else under "id" is another server's, found by name.
+                if (json.isJsonObject() && json.getAsJsonObject().get("id") instanceof JsonPrimitive id && id.isString()) {
+                    return json.getAsJsonObject();
+                }
             }
         }
         return null;

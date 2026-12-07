@@ -2742,7 +2742,12 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
         worthIn = List.copyOf(in);
         worthLines = List.copyOf(lines);
         worthTotal = total;
+        worthTop1 = worthIn.isEmpty() ? 0 : maxValue(worthIn);
+        worthTop10 = topSum(worthIn, 10);
     }
+
+    private double worthTop1 = 0;
+    private double worthTop10 = 0;
 
     /**
      * What makes two holdings the same item for the grouped list: the same id under the same name.
@@ -2863,9 +2868,7 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
             ry += 13;
         }
         // How top-heavy it is: the share of the dearest item and of the ten dearest, one stack each.
-        double top1 = worthIn.isEmpty() ? 0 : maxValue(worthIn);
-        double top10 = topSum(worthIn, 10);
-        String line = "Top item " + percent(top1 / worthTotal) + " · Top 10 " + percent(top10 / worthTotal);
+        String line = "Top item " + percent(worthTop1 / worthTotal) + " · Top 10 " + percent(worthTop10 / worthTotal);
         text(graphics, AlpakaStyle.ellipsize(this.font, line, w - 16), x + 8, y + h - 13, AlpakaStyle.TEXT_MUTED);
     }
 
@@ -4323,7 +4326,9 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
             if (sy > clipY + clipH || sy + CELL < clipY) continue;
             JsonElement shown = museumItem(repo, e);
             ItemStack stack = shown != null ? InventoryItems.stack(shown) : ItemIcons.forItem(Museum.iconId(repo, e.id()), null);
-            museumSlot(graphics, stack, sx, sy, !e.donated(), e.borrowed(), museumTip(repo, e), focus);
+            if (museumSlot(graphics, stack, sx, sy, !e.donated(), e.borrowed(), focus)) {
+                hoveredLines = museumTip(repo, e);
+            }
         }
         return y + ((entries.size() + cols - 1) / cols) * CELL - 2;
     }
@@ -4339,20 +4344,22 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
             if (item == focusItem) focusAt(sy, CELL - 2);
             if (sy > clipY + clipH || sy + CELL < clipY) continue;
             boolean out = Museum.borrowed(item);
-            List<Component> lines = new ArrayList<>();
-            String name = Json.str(item, "name");
-            lines.add(Component.literal(name == null ? ProfileData.title(String.valueOf(Json.str(item, "skyblockId"))) : name));
-            lines.add(Component.literal(out ? "§eDonated, taken out right now" : "§aDonated"));
-            double value = museumValue(List.of(item));
-            if (value > 0) lines.add(Component.literal("§7Value: §6" + Coins.compact(value)));
-            museumSlot(graphics, InventoryItems.stack(item), sx, sy, false, out, lines, item == focusItem);
+            if (museumSlot(graphics, InventoryItems.stack(item), sx, sy, false, out, item == focusItem)) {
+                List<Component> lines = new ArrayList<>(3);
+                String name = Json.str(item, "name");
+                lines.add(Component.literal(name == null ? ProfileData.title(String.valueOf(Json.str(item, "skyblockId"))) : name));
+                lines.add(Component.literal(out ? "§eDonated, taken out right now" : "§aDonated"));
+                double value = museumValue(List.of(item));
+                if (value > 0) lines.add(Component.literal("§7Value: §6" + Coins.compact(value)));
+                hoveredLines = lines;
+            }
         }
         return y + ((m.special().size() + cols - 1) / cols) * CELL - 2;
     }
 
-    /** A slot of the museum: greyed out while missing, with a dot in the corner while taken out. */
-    private void museumSlot(GuiGraphicsExtractor graphics, ItemStack stack, int sx, int sy, boolean missing, boolean out, List<Component> tip,
-                            boolean focus) {
+    /** A slot of the museum: greyed out while missing, with a dot in the corner while taken out. Returns true when hovered. */
+    private boolean museumSlot(GuiGraphicsExtractor graphics, ItemStack stack, int sx, int sy, boolean missing, boolean out,
+                               boolean focus) {
         int size = CELL - 2;
         boolean hover = hover(sx, sy, size, size);
         ModernGuiUtils.drawRoundedRect(graphics, sx, sy, size, size, 2, hover ? AlpakaStyle.ROW_SELECTED : AlpakaStyle.ROW);
@@ -4360,7 +4367,7 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
         if (!stack.isEmpty()) graphics.item(stack, sx + 1, sy + 1);
         if (missing) veils.add(new int[] {sx, sy, size, size});
         if (out) borrowedDots.add(new int[] {sx + size - 5, sy + 1});
-        if (hover) hoveredLines = tip;
+        return hover;
     }
 
     /** The donated item an entry is drawn by: a set's piece NEU shows it by when that is there. */

@@ -40,32 +40,86 @@ public final class Coins {
     }
 
     /**
-     * A comma with one or two digits after it and nothing more but a suffix: "1,5m", "2,25k". A
-     * thousands separator always has three digits after it, so this can only be a decimal comma.
-     */
-    private static final java.util.regex.Pattern DECIMAL_COMMA = java.util.regex.Pattern.compile("(\\d+),(\\d{1,2})([kmb]?)");
-
-    /**
      * A number as the player types it into one of Hypixel's inputs: digits with commas or a point,
      * optionally followed by k, m or b ("1.5m", "250k"). A comma before the last one or two digits
      * is a decimal point, as players from much of Europe write it ("1,5m"); one before three digits
      * separates thousands ("1,500,000"). Null for anything else.
      */
     public static Double parseInput(String text) {
-        if (text == null) return null;
-        String t = text.replace(" ", "").toLowerCase(Locale.ROOT);
-        java.util.regex.Matcher decimal = DECIMAL_COMMA.matcher(t);
-        t = decimal.matches() ? decimal.group(1) + "." + decimal.group(2) + decimal.group(3) : t.replace(",", "");
-        if (t.isEmpty()) return null;
+        if (text == null || text.isEmpty()) return null;
+        int len = text.length();
+        // Strip spaces and lowercase ASCII (plus Kelvin sign U+212A -> 'k' per Locale.ROOT) in one pass.
+        char[] buf = new char[len];
+        int n = 0;
+        int commaCount = 0;
+        int commaIdx = -1;
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if (c == ' ') continue;
+            if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
+            else if (c == '\u212A') c = 'k';
+            if (c == ',') {
+                commaCount++;
+                commaIdx = n;
+            }
+            buf[n++] = c;
+        }
+        if (n == 0) return null;
+
+        // A comma with one or two digits after it and nothing more but a suffix ("1,5m", "2,25k"):
+        // a thousands separator always has three digits after it, so this can only be a decimal comma.
+        boolean decimalComma = false;
+        if (commaCount == 1 && commaIdx > 0) {
+            int endDigits = n;
+            char tail = buf[n - 1];
+            if (tail == 'k' || tail == 'm' || tail == 'b') endDigits = n - 1;
+            int after = endDigits - commaIdx - 1;
+            if (after == 1 || after == 2) {
+                decimalComma = true;
+                for (int i = 0; i < commaIdx; i++) {
+                    if (buf[i] < '0' || buf[i] > '9') { decimalComma = false; break; }
+                }
+                if (decimalComma) {
+                    for (int i = commaIdx + 1; i < endDigits; i++) {
+                        if (buf[i] < '0' || buf[i] > '9') { decimalComma = false; break; }
+                    }
+                }
+            }
+        }
+        if (decimalComma) {
+            buf[commaIdx] = '.';
+        } else if (commaCount > 0) {
+            int write = 0;
+            for (int i = 0; i < n; i++) {
+                if (buf[i] != ',') buf[write++] = buf[i];
+            }
+            n = write;
+            if (n == 0) return null;
+        }
+
         double factor = 1;
-        char last = t.charAt(t.length() - 1);
+        char last = buf[n - 1];
         if (last == 'k' || last == 'm' || last == 'b') {
             factor = last == 'k' ? 1e3 : last == 'm' ? 1e6 : 1e9;
-            t = t.substring(0, t.length() - 1);
+            n--;
         }
-        if (t.isEmpty() || !t.matches("\\d*\\.?\\d+|\\d+\\.")) return null;
+        if (n == 0) return null;
+        // Validate \d*\.?\d+|\d+\.
+        int dots = 0;
+        boolean anyDigit = false;
+        for (int i = 0; i < n; i++) {
+            char c = buf[i];
+            if (c >= '0' && c <= '9') {
+                anyDigit = true;
+            } else if (c == '.') {
+                if (++dots > 1) return null;
+            } else {
+                return null;
+            }
+        }
+        if (!anyDigit) return null;
         try {
-            return Double.parseDouble(t) * factor;
+            return Double.parseDouble(new String(buf, 0, n)) * factor;
         } catch (NumberFormatException e) {
             return null;
         }

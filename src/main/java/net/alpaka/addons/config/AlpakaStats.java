@@ -17,6 +17,7 @@ import net.minecraft.client.User;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.Locale;
 
 /**
@@ -149,12 +150,20 @@ public class AlpakaStats {
 
     public static AlpakaStats instance = new AlpakaStats();
 
+    private record CachedAccount(UUID uuid, String key) {}
+    private static volatile CachedAccount cachedAccount;
+
     /** The active account's UUID, or a placeholder while the game has no user. */
     private static String accountKey() {
         Minecraft mc = Minecraft.getInstance();
         User user = mc == null ? null : mc.getUser();
-        if (user == null || user.getProfileId() == null) return UNKNOWN_ACCOUNT;
-        return user.getProfileId().toString();
+        UUID id = user == null ? null : user.getProfileId();
+        if (id == null) return UNKNOWN_ACCOUNT;
+        CachedAccount cached = cachedAccount;
+        if (cached != null && id.equals(cached.uuid())) return cached.key();
+        String key = id.toString();
+        cachedAccount = new CachedAccount(id, key);
+        return key;
     }
 
     /** The record for the account and profile in play, created on first use. */

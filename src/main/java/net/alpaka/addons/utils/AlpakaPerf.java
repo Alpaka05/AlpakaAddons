@@ -216,7 +216,7 @@ public final class AlpakaPerf {
     /** Called as each pass of the client loop begins: closes the frame before it. */
     public static void frameStart() {
         if (!enabled) {
-            frameStartNanos = 0L;
+            if (frameStartNanos != 0L) frameStartNanos = 0L;
             return;
         }
         long now = System.nanoTime();

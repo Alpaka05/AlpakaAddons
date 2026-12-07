@@ -3,8 +3,10 @@ package net.alpaka.addons.features.prompts;
 import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.features.prompts.ChatPrompt.Choice;
 import net.alpaka.addons.features.prompts.ChatPrompt.Kind;
+import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 
@@ -43,7 +45,6 @@ public final class ChatPromptParser {
     private static final int MAX_DETAIL = 84;
     private static final int MAX_LABEL = 24;
 
-    private static final Pattern FORMATTING = Pattern.compile("§.");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private static final Pattern OPTIONS_MARKER = Pattern.compile("(?m)^[ \\t]*(?:Select|Click) an option:");
@@ -77,7 +78,7 @@ public final class ChatPromptParser {
      */
     public static ChatPrompt parse(Component message, String npcName, String npcLine, String caller) {
         // Nearly every chat line has nothing a key could answer: found out before anything is built.
-        if (message.visit(CLICKABLE, Style.EMPTY).isEmpty()) return null;
+        if (!mayHoldPrompt(message)) return null;
 
         List<Piece> pieces = new ArrayList<>();
         message.visit((style, text) -> {
@@ -102,9 +103,9 @@ public final class ChatPromptParser {
             }
         }
 
-        if (plain.toLowerCase(Locale.ROOT).contains("to say gg")) {
+        if (containsIgnoreCase(plain, "to say gg", false)) {
             for (Piece piece : pieces) {
-                if (piece.click() instanceof ClickEvent.RunCommand && piece.text().toUpperCase(Locale.ROOT).contains("CLICK HERE")) {
+                if (piece.click() instanceof ClickEvent.RunCommand && containsIgnoreCase(piece.text(), "CLICK HERE", true)) {
                     return single(Kind.GG, "Rare Drop", "Congratulate with gg?", "Say GG", piece.click());
                 }
             }
@@ -118,32 +119,38 @@ public final class ChatPromptParser {
         for (Piece piece : pieces) {
             if (!(piece.click() instanceof ClickEvent.RunCommand run)) continue;
             String command = run.command();
+            if (command.length() < 3 || command.charAt(0) != '/') continue;
 
-            Matcher friend = FRIEND_ACCEPT.matcher(command);
-            if (friend.matches()) {
-                return single(Kind.FRIEND, "Friend Request", "From " + friend.group("player"), "Accept", run);
-            }
-            Matcher guild = GUILD_ACCEPT.matcher(command);
-            if (guild.matches()) {
-                Matcher name = GUILD_NAME.matcher(plain);
-                String detail = guild.group("player") + " invited you"
-                        + (name.find() ? " to " + name.group(1).trim() : "");
-                return single(Kind.GUILD, "Guild Invite", detail, "Join", run);
-            }
-            Matcher duel = DUEL_ACCEPT.matcher(command);
-            if (duel.matches()) {
-                Matcher kind = DUEL_KIND.matcher(plain);
-                String detail = duel.group("player") + " invited you"
-                        + (kind.find() ? " to " + kind.group(1).trim() : "");
-                return single(Kind.DUEL, "Duel Invite", detail, "Accept", run);
-            }
-            if (TRADE_ACCEPT.matcher(command).matches()) {
-                Matcher from = TRADE_FROM.matcher(plain);
-                if (from.find()) {
-                    return single(Kind.TRADE, "Trade Request", "From " + from.group(1), "Accept", run);
+            char c1 = command.charAt(1);
+            if (c1 == 'f' && (command.startsWith("/f accept ") || command.startsWith("/friend accept "))) {
+                Matcher friend = FRIEND_ACCEPT.matcher(command);
+                if (friend.matches()) {
+                    return single(Kind.FRIEND, "Friend Request", "From " + friend.group("player"), "Accept", run);
                 }
-            }
-            if (command.equals(REQUEUE_COMMAND)) {
+            } else if (c1 == 'g' && (command.startsWith("/g accept ") || command.startsWith("/guild accept "))) {
+                Matcher guild = GUILD_ACCEPT.matcher(command);
+                if (guild.matches()) {
+                    Matcher name = GUILD_NAME.matcher(plain);
+                    String detail = guild.group("player") + " invited you"
+                            + (name.find() ? " to " + name.group(1).trim() : "");
+                    return single(Kind.GUILD, "Guild Invite", detail, "Join", run);
+                }
+            } else if (c1 == 'd' && command.startsWith("/duel accept ")) {
+                Matcher duel = DUEL_ACCEPT.matcher(command);
+                if (duel.matches()) {
+                    Matcher kind = DUEL_KIND.matcher(plain);
+                    String detail = duel.group("player") + " invited you"
+                            + (kind.find() ? " to " + kind.group(1).trim() : "");
+                    return single(Kind.DUEL, "Duel Invite", detail, "Accept", run);
+                }
+            } else if (c1 == 't' && command.startsWith("/trade")) {
+                if (TRADE_ACCEPT.matcher(command).matches()) {
+                    Matcher from = TRADE_FROM.matcher(plain);
+                    if (from.find()) {
+                        return single(Kind.TRADE, "Trade Request", "From " + from.group(1), "Accept", run);
+                    }
+                }
+            } else if (c1 == 'i' && command.equals(REQUEUE_COMMAND)) {
                 Matcher into = REQUEUE_INTO.matcher(plain);
                 String place = into.find() ? into.group(1).trim() : "the same floor";
                 // The floor is only in the tooltip of the link.
@@ -158,6 +165,7 @@ public final class ChatPromptParser {
     }
 
     private static ChatPrompt dialog(List<Piece> pieces, String plain, String npcName, String npcLine) {
+        if (!plain.contains("an option:")) return null;
         Matcher marker = OPTIONS_MARKER.matcher(plain);
         if (!marker.find()) return null;
 
@@ -220,9 +228,98 @@ public final class ChatPromptParser {
     }
 
     private static final Optional<Boolean> FOUND = Optional.of(Boolean.TRUE);
-    /** Stops at the first part of a message with a click event a key may send. */
-    private static final net.minecraft.network.chat.FormattedText.StyledContentConsumer<Boolean> CLICKABLE =
-            (style, text) -> answers(style.getClickEvent()) ? FOUND : Optional.empty();
+
+    /**
+     * Zero-allocation pre-filter: requires at least one part whose click event satisfies
+     * {@link #answers(ClickEvent)} AND at least one part that could form a prompt.
+     * Hypixel attaches /socialoptions and /viewprofile to nearly every player chat line; those can
+     * only ever match a bracketed dialog choice, an Abiphone PICK UP link, or a GG link, so checking
+     * both conditions skips ordinary player chat and unanswerable clicks without allocating pieces.
+     */
+    private static final class PromptPrefilter implements FormattedText.StyledContentConsumer<Boolean> {
+        boolean seenAnswer;
+        boolean seenCandidate;
+
+        boolean matches(Component message) {
+            seenAnswer = false;
+            seenCandidate = false;
+            return message.visit(this, Style.EMPTY).isPresent();
+        }
+
+        @Override
+        public Optional<Boolean> accept(Style style, String text) {
+            ClickEvent click = style.getClickEvent();
+            if (!seenAnswer && answers(click)) seenAnswer = true;
+            if (!seenCandidate && isPromptCandidate(click, text)) seenCandidate = true;
+            return seenAnswer && seenCandidate ? FOUND : Optional.empty();
+        }
+    }
+
+    private static final ThreadLocal<PromptPrefilter> PREFILTER = ThreadLocal.withInitial(PromptPrefilter::new);
+
+    private static boolean mayHoldPrompt(Component message) {
+        return PREFILTER.get().matches(message);
+    }
+
+    private static boolean isPromptCandidate(ClickEvent click, String text) {
+        if (click instanceof ClickEvent.RunCommand run) {
+            String command = run.command();
+            if (command.startsWith("/socialoptions ") || command.startsWith("/viewprofile ")) {
+                return couldBeDialogOrLinkText(text);
+            }
+            return true;
+        }
+        return isDialogueResponse(click);
+    }
+
+    /** True if {@code text} (after stripping legacy codes) could match a bracketed dialog choice, PICK UP, or click here. */
+    private static boolean couldBeDialogOrLinkText(String text) {
+        if (text.isEmpty()) return false;
+        if (text.indexOf('[') >= 0 && text.indexOf(']') >= 0) {
+            String trimmed = strip(text).trim();
+            if (trimmed.length() >= 3 && trimmed.charAt(0) == '[' && trimmed.charAt(trimmed.length() - 1) == ']') {
+                return true;
+            }
+        }
+        if (SkyblockUtils.containsAfterStripColor(text, "PICK UP")) return true;
+        return containsIgnoreCase(text.indexOf('§') >= 0 ? strip(text) : text, "CLICK HERE", true);
+    }
+
+    /**
+     * ASCII case-insensitive substring match against an already lower- or upper-cased ASCII needle.
+     * Non-ASCII text goes through {@code Locale.ROOT} case conversion so special folds (dotless ı,
+     * Kelvin sign, 1-to-many expansions) behave identically to calling {@code toLowerCase}/{@code toUpperCase}.
+     */
+    private static boolean containsIgnoreCase(String haystack, String needle, boolean upperNeedle) {
+        int hLen = haystack.length();
+        int nLen = needle.length();
+        for (int i = 0; i < hLen; i++) {
+            if (haystack.charAt(i) >= 128) {
+                String folded = upperNeedle ? haystack.toUpperCase(Locale.ROOT) : haystack.toLowerCase(Locale.ROOT);
+                return folded.contains(needle);
+            }
+        }
+        int max = hLen - nLen;
+        if (max < 0) return false;
+        char lo = upperNeedle ? 'a' : 'A';
+        char hi = upperNeedle ? 'z' : 'Z';
+        int delta = upperNeedle ? -32 : 32;
+        char first = needle.charAt(0);
+        for (int i = 0; i <= max; i++) {
+            char c = haystack.charAt(i);
+            if (c >= lo && c <= hi) c = (char) (c + delta);
+            if (c != first) continue;
+            int j = 1;
+            while (j < nLen) {
+                char hc = haystack.charAt(i + j);
+                if (hc >= lo && hc <= hi) hc = (char) (hc + delta);
+                if (hc != needle.charAt(j)) break;
+                j++;
+            }
+            if (j == nLen) return true;
+        }
+        return false;
+    }
 
     /** Whether a click event is one a key may send: a command, or an NPC dialog's click action. */
     static boolean answers(ClickEvent click) {
@@ -251,7 +348,7 @@ public final class ChatPromptParser {
     }
 
     private static String strip(String text) {
-        return text.indexOf('§') < 0 ? text : FORMATTING.matcher(text).replaceAll("");
+        return SkyblockUtils.stripColor(text);
     }
 
     private static String shorten(String text, int max) {

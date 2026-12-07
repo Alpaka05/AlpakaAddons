@@ -246,16 +246,20 @@ object SlayerQuestDetector {
         var foundTier = 0
         var foundProgress = ""
 
-        val lines = linesToScan(now, SkyblockUtils.getSidebarLines(), SkyblockUtils::getTabListLines)
+        val sidebar = SkyblockUtils.getSidebarLines()
+        val lines = linesToScan(now, sidebar, SkyblockUtils::getTabListLines)
 
         // Scanned rather than indexed relative to a header line: the scoreboard API hands back rows
         // in no guaranteed order, so "the line after the boss name" is not a safe assumption.
-        for (line in lines) {
-            val type = SlayerType.fromScoreboardLine(line)
-            if (type != null && foundType == null) {
-                foundType = type
-                foundTier = parseTier(line)
-                continue
+        for (i in 0 until lines.size) {
+            val line = lines[i]
+            if (foundType == null) {
+                val type = SlayerType.fromScoreboardLine(line)
+                if (type != null) {
+                    foundType = type
+                    foundTier = parseTier(line)
+                    continue
+                }
             }
             if (line == STATE_BOSS_FIGHT || line == STATE_BOSS_SLAIN) {
                 foundProgress = line

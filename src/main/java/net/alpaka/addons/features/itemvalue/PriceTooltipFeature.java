@@ -15,6 +15,7 @@ import net.alpaka.addons.features.market.ItemIcons;
 import net.alpaka.addons.features.market.LowestBin;
 import net.alpaka.addons.features.market.MarketKind;
 import net.alpaka.addons.utils.ItemData;
+import net.alpaka.addons.utils.SkyblockUtils;
 import net.alpaka.addons.utils.TextInputFocus;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -24,15 +25,18 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Price Tooltip: what a SkyBlock item costs, written under its tooltip - its lowest BIN and average
@@ -89,6 +93,17 @@ public final class PriceTooltipFeature {
 
     // ---- The lines ------------------------------------------------------------------------------
 
+    // Single-slot formatted tooltip cache for the currently hovered item to avoid per-frame DecimalFormat & Component churn.
+    private static Info cachedTipInfo;
+    private static int cachedTipCount;
+    private static int cachedTipFlags;
+    private static double cachedTipBuy = Double.NaN;
+    private static double cachedTipSell = Double.NaN;
+    private static AveragePrice.State cachedTipAvgState;
+    private static double cachedTipAvg = Double.NaN;
+    private static boolean cachedTipLoading;
+    private static List<Component> cachedTipLines;
+
     private static void append(ItemStack stack, List<Component> lines) {
         AlpakaConfig config = AlpakaConfig.instance;
         if (!config.priceTooltipEnabled || !config.allowApiCalls || stack.isEmpty()) return;
@@ -99,31 +114,76 @@ public final class PriceTooltipFeature {
         ItemPrices.refresh();
 
         int count = stack.getCount();
-        int before = lines.size();
-        if (info.base != null && info.base.market() == MarketKind.BAZAAR) {
+        int flags = (config.priceTooltipBazaar ? 1 : 0)
+                | (config.priceTooltipLowestBin ? 2 : 0)
+                | (config.priceTooltipAverage ? 4 : 0)
+                | (config.priceTooltipItemValue ? 8 : 0);
+
+        boolean isBazaar = info.base != null && info.base.market() == MarketKind.BAZAAR;
+        double buy = Double.NaN;
+        double sell = Double.NaN;
+        AveragePrice.State avgState = null;
+        double avgVal = Double.NaN;
+        if (isBazaar) {
             ItemPrices.Product product = ItemPrices.bazaar(info.base.id());
             if (config.priceTooltipBazaar && product != null) {
-                line(lines, "Bazaar Buy", product.buy(), count, false);
-                line(lines, "Bazaar Sell", product.sell(), count, false);
+                buy = product.buy();
+                sell = product.sell();
+            }
+        } else if (config.priceTooltipAverage && info.cofl != null) {
+            AveragePrice.Result avg = AveragePrice.get(info.cofl);
+            avgState = avg.state();
+            avgVal = avg.average();
+        }
+        boolean pricesLoading = info.base == null && ItemPrices.loading();
+
+        if (cachedTipInfo == info && cachedTipCount == count && cachedTipFlags == flags
+                && Double.compare(cachedTipBuy, buy) == 0 && Double.compare(cachedTipSell, sell) == 0
+                && cachedTipAvgState == avgState && Double.compare(cachedTipAvg, avgVal) == 0
+                && cachedTipLoading == pricesLoading && cachedTipLines != null) {
+            // Return deep copies so another mod mutating tooltip lines or nested siblings cannot corrupt the cache.
+            for (int i = 0; i < cachedTipLines.size(); i++) {
+                lines.add(SkyblockUtils.deepCopy(cachedTipLines.get(i)));
+            }
+            return;
+        }
+
+        List<Component> built = new ArrayList<>(5);
+        if (isBazaar) {
+            if (config.priceTooltipBazaar && (!Double.isNaN(buy) || !Double.isNaN(sell))) {
+                line(built, "Bazaar Buy", buy, count, false);
+                line(built, "Bazaar Sell", sell, count, false);
             }
         } else {
             if (config.priceTooltipLowestBin && info.base != null && info.base.priced()) {
-                line(lines, "Lowest BIN", info.base.unit(), count, false);
+                line(built, "Lowest BIN", info.base.unit(), count, false);
             }
-            if (config.priceTooltipAverage && info.cofl != null) {
-                AveragePrice.Result avg = AveragePrice.get(info.cofl);
-                if (avg.state() == AveragePrice.State.READY) line(lines, "Average Price", avg.average(), count, false);
-                else if (avg.state() == AveragePrice.State.LOADING) loading(lines, "Average Price");
+            if (config.priceTooltipAverage && avgState != null) {
+                if (avgState == AveragePrice.State.READY) line(built, "Average Price", avgVal, count, false);
+                else if (avgState == AveragePrice.State.LOADING) loading(built, "Average Price");
             }
         }
         if (config.priceTooltipItemValue && info.value > 0 && info.addsToBase) {
-            line(lines, "Item Value", info.value, count, info.incomplete);
+            line(built, "Item Value", info.value, count, info.incomplete);
         }
-        if (lines.size() == before && ItemPrices.loading() && info.base == null) {
-            loading(lines, "Prices");
+        if (built.isEmpty() && pricesLoading) {
+            loading(built, "Prices");
         }
         // One empty line between the item's own lore and the prices.
-        if (lines.size() > before) lines.add(before, Component.empty());
+        if (!built.isEmpty()) built.add(0, Component.empty());
+
+        cachedTipInfo = info;
+        cachedTipCount = count;
+        cachedTipFlags = flags;
+        cachedTipBuy = buy;
+        cachedTipSell = sell;
+        cachedTipAvgState = avgState;
+        cachedTipAvg = avgVal;
+        cachedTipLoading = pricesLoading;
+        cachedTipLines = built;
+        for (int i = 0; i < built.size(); i++) {
+            lines.add(SkyblockUtils.deepCopy(built.get(i)));
+        }
     }
 
     private static void line(List<Component> lines, String label, double each, int count, boolean atLeast) {
@@ -186,10 +246,12 @@ public final class PriceTooltipFeature {
     }
 
     private static Info compute(CustomData custom, ItemStack stack) {
-        JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, ItemData.view(custom));
+        CompoundTag tag = ItemData.view(custom);
+        Optional<String> rawId = tag.getString("id");
+        if (rawId.isEmpty() || rawId.get().equals("SKYBLOCK_MENU")) return NONE;
+        JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, tag);
         // Other servers can store anything under "id"; only a SkyBlock id (a plain string) is priced.
         if (!json.isJsonObject() || !(json.getAsJsonObject().get("id") instanceof JsonPrimitive id) || !id.isString()) return NONE;
-        if (id.getAsString().equals("SKYBLOCK_MENU")) return NONE;
         JsonObject data = json.getAsJsonObject();
         ItemValue.Breakdown breakdown = ItemValue.of(data, PRICES, CATALOG);
         ItemValue.Part base = null;

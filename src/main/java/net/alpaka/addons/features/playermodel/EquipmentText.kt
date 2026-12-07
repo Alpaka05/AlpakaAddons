@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.playermodel
 
+import net.alpaka.addons.utils.SkyblockUtils
+import net.minecraft.network.chat.Component
 import java.util.Locale
 
 /**
@@ -54,8 +56,6 @@ internal object EquipmentText {
         """\b(?:COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|MYTHIC|DIVINE|SPECIAL|VERY SPECIAL|ULTIMATE|ADMIN)\b.*?\b(NECKLACE|CLOAK|BELT|GLOVES|BRACELET)\b"""
     )
 
-    private val COLOR_CODE = Regex("§.")
-
     fun menu(title: String): Menu? = when {
         STATS_TITLE.containsMatchIn(title) -> Menu.STATS
         LOADOUTS_TITLE.matches(title) -> Menu.LOADOUTS
@@ -70,12 +70,41 @@ internal object EquipmentText {
     fun kind(lore: List<String>): Kind? {
         // From the bottom: the type line is the last line, unless a menu added hints under it.
         for (i in lore.indices.reversed()) {
-            // Hypixel writes some lines with color codes inside the text; "§lLEGENDARY" has no word start.
-            val match = TYPE_LINE.find(lore[i].replace(COLOR_CODE, "")) ?: continue
-            val word = match.groupValues[1]
-            return Kind.entries.first { word in it.words }
+            val match = kindOfLine(lore[i])
+            if (match != null) return match
         }
         return null
+    }
+
+    /** Same as [kind], reading directly from vanilla lore components without allocating a string list. */
+    fun kindOfComponents(lore: List<Component>): Kind? {
+        for (i in lore.indices.reversed()) {
+            val match = kindOfLine(lore[i].string)
+            if (match != null) return match
+        }
+        return null
+    }
+
+    private fun kindOfLine(line: String): Kind? {
+        // Fast zero-alloc rejection: every equipment type line contains one of these five words.
+        if (!couldHaveKindWord(line)) return null
+        // Hypixel writes some lines with color codes inside the text; "§lLEGENDARY" has no word start.
+        val clean = SkyblockUtils.stripColor(line)
+        val match = TYPE_LINE.find(clean) ?: return null
+        val word = match.groupValues[1]
+        return Kind.entries.first { word in it.words }
+    }
+
+    private fun couldHaveKindWord(line: String): Boolean {
+        if (line.indexOf('§') < 0) {
+            return line.contains("NECKLACE") || line.contains("CLOAK") || line.contains("BELT")
+                || line.contains("GLOVES") || line.contains("BRACELET")
+        }
+        return SkyblockUtils.containsAfterStripColor(line, "NECKLACE")
+            || SkyblockUtils.containsAfterStripColor(line, "CLOAK")
+            || SkyblockUtils.containsAfterStripColor(line, "BELT")
+            || SkyblockUtils.containsAfterStripColor(line, "GLOVES")
+            || SkyblockUtils.containsAfterStripColor(line, "BRACELET")
     }
 
     /**

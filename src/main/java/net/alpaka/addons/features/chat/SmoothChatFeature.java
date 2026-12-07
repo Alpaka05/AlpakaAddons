@@ -34,6 +34,7 @@ public final class SmoothChatFeature {
 
     /** Newest first. */
     private static final ArrayDeque<Arrival> ARRIVALS = new ArrayDeque<>();
+    private static int totalAnimatingLines = 0;
     private static boolean replaying;
 
     private SmoothChatFeature() {}
@@ -68,9 +69,11 @@ public final class SmoothChatFeature {
         if (newest != null && now - newest.startNanos < MERGE_NANOS) {
             ARRIVALS.pollFirst();
             ARRIVALS.addFirst(new Arrival(newest.startNanos, newest.lines + count));
+            totalAnimatingLines += count;
             return;
         }
         ARRIVALS.addFirst(new Arrival(now, count));
+        totalAnimatingLines += count;
     }
 
     /**
@@ -82,21 +85,28 @@ public final class SmoothChatFeature {
         if (count <= 0 || ARRIVALS.isEmpty()) return;
         int end = index + count;
         int covered = 0;
+        int remaining = 0;
         ArrayDeque<Arrival> kept = new ArrayDeque<>();
         for (Arrival arrival : ARRIVALS) {
             int from = covered;
             int to = covered + arrival.lines;
             int overlap = Math.max(0, Math.min(to, end) - Math.max(from, index));
-            if (arrival.lines - overlap > 0) kept.addLast(new Arrival(arrival.startNanos, arrival.lines - overlap));
+            int keep = arrival.lines - overlap;
+            if (keep > 0) {
+                kept.addLast(new Arrival(arrival.startNanos, keep));
+                remaining += keep;
+            }
             covered = to;
         }
         ARRIVALS.clear();
         ARRIVALS.addAll(kept);
+        totalAnimatingLines = remaining;
     }
 
     /** The chat was cleared; nothing left to animate. */
     public static void clear() {
         ARRIVALS.clear();
+        totalAnimatingLines = 0;
     }
 
     /** 0 → 1 over the duration, easing out so the movement is quick to start and settles gently. */
@@ -110,8 +120,9 @@ public final class SmoothChatFeature {
 
     private static void prune(long now) {
         while (!ARRIVALS.isEmpty() && progress(ARRIVALS.peekLast(), now) >= 1.0f) {
-            ARRIVALS.pollLast();
+            totalAnimatingLines -= ARRIVALS.pollLast().lines;
         }
+        if (ARRIVALS.isEmpty()) totalAnimatingLines = 0;
     }
 
     /**
@@ -134,7 +145,7 @@ public final class SmoothChatFeature {
      * progress of the arrival that brought it, or 1 for a line that is not animating.
      */
     public static float lineAlpha(int trimmedIndex) {
-        if (ARRIVALS.isEmpty()) return 1.0f;
+        if (trimmedIndex >= totalAnimatingLines || ARRIVALS.isEmpty()) return 1.0f;
         long now = System.nanoTime();
         int covered = 0;
         Iterator<Arrival> it = ARRIVALS.iterator();

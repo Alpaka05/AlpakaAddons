@@ -759,10 +759,10 @@ object SnowOverlayRenderer {
      * plain quads plus one per texture in use. Sprites are turned and squeezed here rather than
      * through the pose, so a whole frame shares one pose: the one the screen drew with.
      *
-     * Quads go straight into a bucket per texture, so handing them over needs no sorting and
-     * allocates nothing but each element's copy. The buckets live as long as the overlay and only
-     * grow; each element gets its own copy, since the GUI builds its vertices after this frame's
-     * drawing has returned.
+     * Quads go straight into a bucket per texture, so handing them over needs no sorting. Each
+     * bucket maintains a small free-list pool of vertex buffers: [Bucket.takeBuffer] hands the
+     * active buffer to [QuadsElement] so deferred GUI vertex building never aliases with a later
+     * frame, and [QuadsElement.buildVertices] returns it to the pool once consumed.
      */
     private class ParticleBatch {
         /** Plain quads first, then one bucket per texture in the order they were first used. */
@@ -777,10 +777,7 @@ object SnowOverlayRenderer {
         fun rect(x0: Float, y0: Float, x1: Float, y1: Float, argb: Int) {
             val b = buckets[0]
             val q = b.next(argb)
-            b.corner(q, 0, x0, y0, 0.0f, 0.0f)
-            b.corner(q, 1, x0, y1, 0.0f, 0.0f)
-            b.corner(q, 2, x1, y1, 0.0f, 0.0f)
-            b.corner(q, 3, x1, y0, 0.0f, 0.0f)
+            b.quadCorners(q, x0, y0, x0, y1, x1, y1, x1, y0)
         }
 
         /**
@@ -793,46 +790,53 @@ object SnowOverlayRenderer {
             val q = b.next(argb)
             val cos = if (rotation == 0.0f) 1.0f else cos(rotation)
             val sin = if (rotation == 0.0f) 0.0f else sin(rotation)
-            fun put(c: Int, lx: Float, ly: Float, u: Float, v: Float) {
-                val sx = lx * scaleX
-                b.corner(q, c, cx + sx * cos - ly * sin, cy + sx * sin + ly * cos, u, v)
-            }
-            put(0, x0, y0, 0.0f, 0.0f)
-            put(1, x0, y1, 0.0f, 1.0f)
-            put(2, x1, y1, 1.0f, 1.0f)
-            put(3, x1, y0, 1.0f, 0.0f)
+            val sx0 = x0 * scaleX
+            val sx1 = x1 * scaleX
+            b.quadCorners(
+                q,
+                cx + sx0 * cos - y0 * sin, cy + sx0 * sin + y0 * cos,
+                cx + sx0 * cos - y1 * sin, cy + sx0 * sin + y1 * cos,
+                cx + sx1 * cos - y1 * sin, cy + sx1 * sin + y1 * cos,
+                cx + sx1 * cos - y0 * sin, cy + sx1 * sin + y0 * cos,
+            )
         }
 
-        /** A type uses a handful of textures and mostly draws runs of the same one, hence no map. */
+        private val byTexture = HashMap<Identifier, Bucket>()
+
+        /** O(1) texture bucket lookup; avoids linear Identifier.equals scan on random sprite runs. */
         private fun bucket(texture: Identifier): Bucket {
-            if (last.texture == texture) return last
-            for (i in 1 until buckets.size) {
-                if (buckets[i].texture == texture) {
-                    last = buckets[i]
-                    return last
-                }
+            if (last.texture === texture || last.texture == texture) return last
+            var b = byTexture[texture]
+            if (b == null) {
+                b = Bucket(texture)
+                buckets.add(b)
+                byTexture[texture] = b
             }
-            last = Bucket(texture)
-            buckets.add(last)
-            return last
+            last = b
+            return b
         }
 
         /** Adds the frame's quads to the GUI: plain ones first, then each texture's. */
         fun submit(graphics: GuiGraphicsExtractor, width: Int, height: Int) {
-            if (buckets.all { it.quads == 0 }) return
+            var any = false
+            for (i in 0 until buckets.size) {
+                if (buckets[i].quads > 0) {
+                    any = true
+                    break
+                }
+            }
+            if (!any) return
             val pose = Matrix3x2f(graphics.pose())
             val scissor = graphics.scissorStack.peek()
             var bounds: ScreenRectangle? = ScreenRectangle(0, 0, width, height).transformMaxBounds(pose)
             if (scissor != null && bounds != null) bounds = bounds.intersection(scissor)
             if (bounds == null) return
 
-            for (bucket in buckets) {
+            for (i in 0 until buckets.size) {
+                val bucket = buckets[i]
                 val quads = bucket.quads
                 if (quads == 0) continue
                 val texture = bucket.texture
-                val ownXy = bucket.xy.copyOf(8 * quads)
-                val ownUv = if (texture == null) null else bucket.uv.copyOf(8 * quads)
-                val ownColors = bucket.colors.copyOf(quads)
                 val setup = if (texture == null) {
                     TextureSetup.noTexture()
                 } else {
@@ -840,60 +844,99 @@ object SnowOverlayRenderer {
                     TextureSetup.singleTexture(loaded.textureView, loaded.sampler)
                 }
                 val pipeline = if (texture == null) RenderPipelines.GUI else RenderPipelines.GUI_TEXTURED
+                // Hand off the active pooled buffer to QuadsElement; buildVertices returns it to the pool.
+                val buf = bucket.takeBuffer()
                 graphics.guiRenderState.addGuiElement(
-                    QuadsElement(pose, pipeline, setup, ownXy, ownUv, ownColors, scissor, bounds))
+                    QuadsElement(pose, pipeline, setup, bucket, buf, quads, texture != null, scissor, bounds))
             }
         }
     }
 
-    /** The quads of one texture, or the plain ones for a null [texture]. */
+    private class QuadBuf(var xy: FloatArray = FloatArray(8 * 64), var colors: IntArray = IntArray(64))
+
+    /** The quads of one texture, or the plain ones for a null [texture]. Uses a free-list pool so deferred draws never alias. */
     private class Bucket(val texture: Identifier?) {
-        var xy = FloatArray(8 * 64)
-        var uv = if (texture == null) FloatArray(0) else FloatArray(8 * 64)
-        var colors = IntArray(64)
+        private val pool = ArrayDeque<QuadBuf>(4)
+        private var active = QuadBuf()
         var quads = 0
 
+        fun takeBuffer(): QuadBuf {
+            val out = active
+            active = pool.removeFirstOrNull() ?: QuadBuf()
+            quads = 0
+            return out
+        }
+
+        fun releaseBuffer(buf: QuadBuf) {
+            if (pool.size < 4) pool.addFirst(buf)
+        }
+
         fun next(argb: Int): Int {
-            if (quads == colors.size) {
+            val buf = active
+            if (quads == buf.colors.size) {
                 val size = quads * 2
-                xy = xy.copyOf(8 * size)
-                if (texture != null) uv = uv.copyOf(8 * size)
-                colors = colors.copyOf(size)
+                buf.xy = buf.xy.copyOf(8 * size)
+                buf.colors = buf.colors.copyOf(size)
             }
-            colors[quads] = argb
+            buf.colors[quads] = argb
             return quads++
         }
 
-        fun corner(q: Int, c: Int, x: Float, y: Float, u: Float, v: Float) {
-            val at = 8 * q + 2 * c
-            xy[at] = x
-            xy[at + 1] = y
-            if (texture != null) {
-                uv[at] = u
-                uv[at + 1] = v
-            }
+        fun quadCorners(
+            q: Int,
+            x0: Float, y0: Float,
+            x1: Float, y1: Float,
+            x2: Float, y2: Float,
+            x3: Float, y3: Float,
+        ) {
+            val at = 8 * q
+            val arr = active.xy
+            arr[at] = x0; arr[at + 1] = y0
+            arr[at + 2] = x1; arr[at + 3] = y1
+            arr[at + 4] = x2; arr[at + 5] = y2
+            arr[at + 6] = x3; arr[at + 7] = y3
         }
     }
 
-    /** A batch of quads in one pose, with one pipeline and texture; UVs only for the textured kind. */
+    /** A batch of quads in one pose, with one pipeline and texture; constant sprite UVs avoid storing 8 floats/quad. */
     private class QuadsElement(
         private val pose: Matrix3x2f,
         private val pipeline: RenderPipeline,
         private val textures: TextureSetup,
-        private val xy: FloatArray,
-        private val uv: FloatArray?,
-        private val colors: IntArray,
+        private val bucket: Bucket,
+        private val buf: QuadBuf,
+        private val quadCount: Int,
+        private val textured: Boolean,
         private val scissor: ScreenRectangle?,
         private val bounds: ScreenRectangle,
     ) : GuiElementRenderState {
+        private var released = false
+
         override fun buildVertices(consumer: VertexConsumer) {
-            for (q in colors.indices) {
-                for (c in 0 until 4) {
-                    val at = 8 * q + 2 * c
-                    val vertex = consumer.addVertexWith2DPose(pose, xy[at], xy[at + 1])
-                    if (uv != null) vertex.setUv(uv[at], uv[at + 1])
-                    vertex.setColor(colors[q])
+            val arr = buf.xy
+            val cols = buf.colors
+            if (textured) {
+                for (q in 0 until quadCount) {
+                    val at = 8 * q
+                    val col = cols[q]
+                    consumer.addVertexWith2DPose(pose, arr[at], arr[at + 1]).setUv(0.0f, 0.0f).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 2], arr[at + 3]).setUv(0.0f, 1.0f).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 4], arr[at + 5]).setUv(1.0f, 1.0f).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 6], arr[at + 7]).setUv(1.0f, 0.0f).setColor(col)
                 }
+            } else {
+                for (q in 0 until quadCount) {
+                    val at = 8 * q
+                    val col = cols[q]
+                    consumer.addVertexWith2DPose(pose, arr[at], arr[at + 1]).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 2], arr[at + 3]).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 4], arr[at + 5]).setColor(col)
+                    consumer.addVertexWith2DPose(pose, arr[at + 6], arr[at + 7]).setColor(col)
+                }
+            }
+            if (!released) {
+                released = true
+                bucket.releaseBuffer(buf)
             }
         }
 

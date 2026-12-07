@@ -83,11 +83,14 @@ public final class PerformanceStats {
     /** Whether this packet is new here; the second call for the same packet returns false. */
     private static boolean firstSighting(Object packet) {
         synchronized (SEEN) {
-            for (Object seen : SEEN) {
+            // Walk backwards from most recent: the client-thread replay almost always hits in 1-3 steps.
+            for (int i = 1; i <= SEEN_CAPACITY; i++) {
+                Object seen = SEEN[(seenHead - i) & (SEEN_CAPACITY - 1)];
                 if (seen == packet) return false;
+                if (seen == null) break;
             }
             SEEN[seenHead] = packet;
-            seenHead = (seenHead + 1) % SEEN_CAPACITY;
+            seenHead = (seenHead + 1) & (SEEN_CAPACITY - 1);
             return true;
         }
     }

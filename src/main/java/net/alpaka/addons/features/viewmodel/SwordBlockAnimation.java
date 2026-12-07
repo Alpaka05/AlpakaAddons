@@ -36,6 +36,15 @@ public final class SwordBlockAnimation {
     /** For the screenshot tour: a fixed point of the transition instead of the clock, or -1. */
     private static float devWeight = -1.0f;
 
+    private static final Matrix4f SCRATCH_TO_HAND = new Matrix4f();
+    private static final Matrix4f SCRATCH_FROM = new Matrix4f();
+    private static final Vector3f SCRATCH_POS_A = new Vector3f();
+    private static final Vector3f SCRATCH_POS_B = new Vector3f();
+    private static final Vector3f SCRATCH_SCALE_A = new Vector3f();
+    private static final Vector3f SCRATCH_SCALE_B = new Vector3f();
+    private static final Quaternionf SCRATCH_ROT_A = new Quaternionf();
+    private static final Quaternionf SCRATCH_ROT_B = new Quaternionf();
+
     /**
      * How far this hand's item is into the blocking pose this frame: 0 vanilla's pose, 1 the blocking
      * one, in between on the way in or out. Called once a frame, as the main hand is drawn; it eases
@@ -57,6 +66,7 @@ public final class SwordBlockAnimation {
             return weight;
         }
         float target = blocking() ? 1.0f : 0.0f;
+        if (weight == target) return weight;
         float transitionMs = AlpakaConfig.instance.swordBlockTransition;
         if (transitionMs <= 0.0f || devBlocking) {
             weight = target;
@@ -87,13 +97,13 @@ public final class SwordBlockAnimation {
      * move in a straight line, the turn along the shortest arc.
      */
     public static void blend(PoseStack.Pose start, PoseStack.Pose vanilla, PoseStack.Pose into, float weight) {
-        Matrix4f toHand = new Matrix4f(start.pose()).invert();
-        Matrix4f from = new Matrix4f(toHand).mul(vanilla.pose());
+        Matrix4f toHand = SCRATCH_TO_HAND.set(start.pose()).invert();
+        Matrix4f from = SCRATCH_FROM.set(toHand).mul(vanilla.pose());
         Matrix4f to = toHand.mul(into.pose());
-        Vector3f position = from.getTranslation(new Vector3f()).lerp(to.getTranslation(new Vector3f()), weight);
-        Vector3f size = from.getScale(new Vector3f()).lerp(to.getScale(new Vector3f()), weight);
-        Quaternionf turn = from.getNormalizedRotation(new Quaternionf())
-                .slerp(to.getNormalizedRotation(new Quaternionf()), weight);
+        Vector3f position = from.getTranslation(SCRATCH_POS_A).lerp(to.getTranslation(SCRATCH_POS_B), weight);
+        Vector3f size = from.getScale(SCRATCH_SCALE_A).lerp(to.getScale(SCRATCH_SCALE_B), weight);
+        Quaternionf turn = from.getNormalizedRotation(SCRATCH_ROT_A)
+                .slerp(to.getNormalizedRotation(SCRATCH_ROT_B), weight);
         into.set(start);
         into.translate(position.x, position.y, position.z);
         into.rotate(turn);

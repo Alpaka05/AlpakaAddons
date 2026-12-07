@@ -2,11 +2,11 @@ package net.alpaka.addons.features.dungeon.puzzle;
 
 import net.alpaka.addons.features.dungeon.puzzle.BoulderBoard.Push;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -83,40 +83,94 @@ public final class BoulderSearch {
 
     static Result solve(long boxes, FirstPush firstPush, Set<Push> pushes, int maxBoards) {
         boxes &= BoulderBoard.BOARD;
-        if (BoulderBoard.open(boxes)) return new Result(Outcome.OPEN, List.of(), 1);
-        Push[] order = Arrays.stream(Push.values()).filter(pushes::contains).toArray(Push[]::new);
+        long startReach = BoulderBoard.reachable(boxes);
+        if ((startReach & BoulderBoard.BACK_ROW) != 0) return new Result(Outcome.OPEN, List.of(), 1);
+        boolean allowForward = pushes.contains(Push.FORWARD);
+        boolean allowRight = pushes.contains(Push.RIGHT);
+        boolean allowLeft = pushes.contains(Push.LEFT);
+        boolean allowBack = pushes.contains(Push.BACK);
+        if (!allowForward && !allowRight && !allowLeft && !allowBack) return new Result(Outcome.NO_PLAN, List.of(), 1);
 
-        // The boards in the order they were found, each with the board it came from and the push
-        // that made it, so the plan can be read back from the end.
-        long[] boards = new long[1024];
-        int[] parent = new int[1024];
-        int[] move = new int[1024];
-        Set<Long> seen = new HashSet<>();
+        // The boards in the order they were found, each with its cached reachable mask, parent,
+        // and the push that made it, so reachable() is only computed once per board.
+        int initCap = Math.max(1, Math.min(maxBoards, 2048));
+        long[] boards = new long[initCap];
+        long[] reaches = new long[initCap];
+        int[] parent = new int[initCap];
+        int[] move = new int[initCap];
+        // Primitive open-addressing set avoids Long boxing and HashMap.Node overhead across up to 200k states.
+        LongOpenHashSet seen = new LongOpenHashSet(Math.max(16, Math.min(maxBoards, 4096)));
         boards[0] = boxes;
+        reaches[0] = startReach;
         parent[0] = -1;
         int size = 1;
         seen.add(boxes);
 
+        final int cols = BoulderBoard.COLS;
+        final long boardMask = BoulderBoard.BOARD;
+        final long firstCol = BoulderBoard.FIRST_COL;
+        final long lastCol = BoulderBoard.LAST_COL;
+        final long backRow = BoulderBoard.BACK_ROW;
+
         for (int head = 0; head < size; head++) {
             long board = boards[head];
-            long reach = BoulderBoard.reachable(board);
-            for (long rest = board; rest != 0; rest &= rest - 1) {
+            long reach = reaches[head];
+            long empty = boardMask & ~board;
+
+            // Bitboard-parallel detection of every legal box push per direction, preserving exact
+            // cell-ascending then Push-ordinal BFS visit order while skipping unpushable boxes.
+            long fwdMask = allowForward ? (board & (empty << cols) & (reach >>> cols)) : 0L;
+            long rightMask = allowRight ? (board & ((empty & ~firstCol) >>> 1) & ((reach & ~lastCol) << 1)) : 0L;
+            long leftMask = allowLeft ? (board & ((empty & ~lastCol) << 1) & ((reach & ~firstCol) >>> 1)) : 0L;
+            long backMask = allowBack ? (board & (empty >>> cols) & (reach << cols)) : 0L;
+
+            // On the initial board with a custom FirstPush callback, consult firstPush for every
+            // box and allowed direction before legality filtering so stateful callbacks see the exact same calls.
+            boolean customFirst = head == 0 && firstPush != FirstPush.ANY;
+            long iterMask = customFirst ? board : (fwdMask | rightMask | leftMask | backMask);
+
+            for (long rest = iterMask; rest != 0; rest &= rest - 1) {
                 int cell = Long.numberOfTrailingZeros(rest);
-                for (Push push : order) {
-                    if (head == 0 && !firstPush.allowed(cell, push)) continue;
-                    long next = BoulderBoard.push(board, reach, cell, push);
-                    if (next < 0 || !seen.add(next)) continue;
+                long bit = 1L << cell;
+                for (int pOrd = 0; pOrd < 4; pOrd++) {
+                    long next;
+                    if (pOrd == 0) {
+                        if (!allowForward) continue;
+                        if (customFirst && !firstPush.allowed(cell, Push.FORWARD)) continue;
+                        if ((fwdMask & bit) == 0) continue;
+                        next = (board ^ bit) | (bit >>> cols);
+                    } else if (pOrd == 1) {
+                        if (!allowRight) continue;
+                        if (customFirst && !firstPush.allowed(cell, Push.RIGHT)) continue;
+                        if ((rightMask & bit) == 0) continue;
+                        next = (board ^ bit) | (bit << 1);
+                    } else if (pOrd == 2) {
+                        if (!allowLeft) continue;
+                        if (customFirst && !firstPush.allowed(cell, Push.LEFT)) continue;
+                        if ((leftMask & bit) == 0) continue;
+                        next = (board ^ bit) | (bit >>> 1);
+                    } else {
+                        if (!allowBack) continue;
+                        if (customFirst && !firstPush.allowed(cell, Push.BACK)) continue;
+                        if ((backMask & bit) == 0) continue;
+                        next = (board ^ bit) | (bit << cols);
+                    }
+                    if (!seen.add(next)) continue;
                     if (size == maxBoards) return new Result(Outcome.TOO_HARD, List.of(), size);
                     if (size == boards.length) {
-                        boards = Arrays.copyOf(boards, size * 2);
-                        parent = Arrays.copyOf(parent, size * 2);
-                        move = Arrays.copyOf(move, size * 2);
+                        int newCap = Math.min(maxBoards, size * 2);
+                        boards = Arrays.copyOf(boards, newCap);
+                        reaches = Arrays.copyOf(reaches, newCap);
+                        parent = Arrays.copyOf(parent, newCap);
+                        move = Arrays.copyOf(move, newCap);
                     }
+                    long nextReach = BoulderBoard.reachable(next);
                     boards[size] = next;
+                    reaches[size] = nextReach;
                     parent[size] = head;
-                    move[size] = cell * 4 + push.ordinal();
+                    move[size] = cell * 4 + pOrd;
                     size++;
-                    if (BoulderBoard.open(next)) return new Result(Outcome.PLAN, planTo(size - 1, parent, move), size);
+                    if ((nextReach & backRow) != 0) return new Result(Outcome.PLAN, planTo(size - 1, parent, move), size);
                 }
             }
         }

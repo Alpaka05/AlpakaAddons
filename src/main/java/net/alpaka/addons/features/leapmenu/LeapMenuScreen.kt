@@ -15,10 +15,15 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.resources.DefaultPlayerSkin
 import net.minecraft.core.UUIDUtil
+import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
+import net.minecraft.world.Container
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.ContainerInput
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.ItemLore
+import net.minecraft.world.item.component.ResolvableProfile
 
 /**
  * Hypixel's Spirit Leap chest, drawn as up to four big buttons in the middle of the screen: each
@@ -38,13 +43,17 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     private val buttons = ArrayList<Button>()
     /** The teammate under the mouse, on a button or on the map. */
     private var hovered: String? = null
+    private val targetCache = LeapTargetCache()
+
+    private fun currentTargets(): List<LeapTarget> =
+        targetCache.get(menu.container, menu.rowCount * 9) { LeapMenu.targets(menu).take(MAX_BUTTONS) }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
         AlpakaStyle.backdrop(graphics, width, height)
     }
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
-        val targets = LeapMenu.targets(menu).take(MAX_BUTTONS)
+        val targets = currentTargets()
         val columns = if (targets.size <= 1) 1 else 2
         val rows = maxOf(1, (targets.size + 1) / 2)
         val gridW = columns * BUTTON_W + (columns - 1) * GAP
@@ -181,5 +190,73 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
         const val MARGIN = 10
         const val TITLE_H = 16
         val UNKNOWN = 0xFF9A9A9A.toInt()
+    }
+}
+
+/**
+ * Caches parsed leap targets across frames while every player head slot keeps the same effective
+ * hover name string, profile and lore line strings (catching ITEM_NAME updates and in-place
+ * component mutations on an unchanged ItemStack).
+ */
+internal class LeapTargetCache {
+    private var slotHoverNames: Array<String?>? = null
+    private var slotLores: Array<Array<String>?>? = null
+    private var slotProfiles: Array<ResolvableProfile?>? = null
+    private var cached: List<LeapTarget> = emptyList()
+
+    fun get(container: Container, size: Int, compute: () -> List<LeapTarget>): List<LeapTarget> {
+        val hoverNames = slotHoverNames
+        val lores = slotLores
+        val profiles = slotProfiles
+        if (hoverNames != null && lores != null && profiles != null && hoverNames.size == size) {
+            var unchanged = true
+            for (i in 0 until size) {
+                val cur = container.getItem(i)
+                if (!cur.`is`(Items.PLAYER_HEAD)) {
+                    if (hoverNames[i] != null) {
+                        unchanged = false
+                        break
+                    }
+                    continue
+                }
+                if (hoverNames[i] != cur.hoverName.string
+                    || profiles[i] != cur.get(DataComponents.PROFILE)
+                    || !sameLoreStrings(cur.get(DataComponents.LORE), lores[i])) {
+                    unchanged = false
+                    break
+                }
+            }
+            if (unchanged) return cached
+        }
+        val newHoverNames = arrayOfNulls<String>(size)
+        val newLores = arrayOfNulls<Array<String>>(size)
+        val newProfiles = arrayOfNulls<ResolvableProfile>(size)
+        for (i in 0 until size) {
+            val cur = container.getItem(i)
+            if (!cur.`is`(Items.PLAYER_HEAD)) continue
+            newHoverNames[i] = cur.hoverName.string
+            newProfiles[i] = cur.get(DataComponents.PROFILE)
+            val lines = cur.get(DataComponents.LORE)?.lines()
+            if (lines != null && lines.isNotEmpty()) {
+                newLores[i] = Array(lines.size) { idx -> lines[idx].string }
+            }
+        }
+        val parsed = compute()
+        slotHoverNames = newHoverNames
+        slotLores = newLores
+        slotProfiles = newProfiles
+        cached = parsed
+        return parsed
+    }
+
+    private fun sameLoreStrings(lore: ItemLore?, cached: Array<String>?): Boolean {
+        val lines = lore?.lines()
+        val count = lines?.size ?: 0
+        if (count == 0) return cached == null
+        if (cached == null || cached.size != count) return false
+        for (i in 0 until count) {
+            if (lines!![i].string != cached[i]) return false
+        }
+        return true
     }
 }

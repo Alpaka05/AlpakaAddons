@@ -1,12 +1,18 @@
 package net.alpaka.addons.features.market;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.utils.ModVersion;
 
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.StringReader;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -54,12 +60,13 @@ public final class PriceHistory {
             this.label = label;
         }
 
+        private static final Range[] VALUES = values();
+
         /** The names the config's choice shows. */
         public static final String[] LABELS = {"Day", "Week", "Month", "All Time"};
 
         public static Range of(int index) {
-            Range[] all = values();
-            return all[Math.max(0, Math.min(all.length - 1, index))];
+            return VALUES[Math.max(0, Math.min(VALUES.length - 1, index))];
         }
     }
 
@@ -90,6 +97,12 @@ public final class PriceHistory {
 
     private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
 
+    private static boolean isHistoryDue(Entry entry, Range range, long now) {
+        return !entry.everAnswered
+                ? now >= entry.retryAt
+                : entry.state == State.FAILED ? now >= entry.retryAt : now - entry.fetchedAt > freshFor(range);
+    }
+
     private static HttpClient client;
 
     private static synchronized HttpClient client() {
@@ -103,12 +116,21 @@ public final class PriceHistory {
      */
     public static Result get(MarketKind kind, String tag, Range range) {
         String key = kind + "|" + tag + "|" + range;
-        Entry entry = CACHE.computeIfAbsent(key, k -> new Entry());
         long now = System.currentTimeMillis();
-        boolean due = !entry.everAnswered
-                ? now >= entry.retryAt
-                : entry.state == State.FAILED ? now >= entry.retryAt : now - entry.fetchedAt > freshFor(range);
-        if (due && !entry.fetching && RateLimit.take(now)) fetch(entry, url(kind, tag, range, now), kind);
+        Entry entry = CACHE.get(key);
+        if (entry != null && (entry.fetching || !isHistoryDue(entry, range, now))) {
+            return new Result(entry.state, entry.points);
+        }
+        boolean[] reserved = { false };
+        entry = CACHE.compute(key, (k, existing) -> {
+            Entry e = existing != null ? existing : new Entry();
+            if (!e.fetching && isHistoryDue(e, range, now) && RateLimit.take(now)) {
+                e.fetching = true;
+                reserved[0] = true;
+            }
+            return e;
+        });
+        if (reserved[0]) fetch(entry, url(kind, tag, range, now), kind);
         return new Result(entry.state, entry.points);
     }
 
@@ -124,7 +146,6 @@ public final class PriceHistory {
     }
 
     private static void fetch(Entry entry, String url, MarketKind kind) {
-        entry.fetching = true;
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
@@ -200,49 +221,135 @@ public final class PriceHistory {
 
     /** The page on SkyCofl's site that the graph's data comes from, for its attribution link. */
     public static String pageUrl(String tag) {
-        return "https://sky.coflnet.com/item/" + URLEncoder.encode(tag, StandardCharsets.UTF_8);
+        return "https://sky.coflnet.com/item/" + encodeTag(tag);
     }
 
     // ---- Answers --------------------------------------------------------------------------------
 
-    /** The Bazaar's history: the buy and sell price at each moment, oldest first. */
-    static List<Point> parseBazaar(String json) {
+    private interface PointObjectReader {
+        Point read(JsonReader reader) throws IOException;
+    }
+
+    /**
+     * Streams a top-level JSON array of point objects with the same strictness and trailing-token
+     * rules as {@link JsonParser#parseString(String)}, sorted oldest first.
+     */
+    private static List<Point> parsePointArray(String json, PointObjectReader objectReader) {
         List<Point> points = new ArrayList<>();
-        for (JsonElement element : array(json)) {
-            if (!element.isJsonObject()) continue;
-            JsonObject o = element.getAsJsonObject();
-            long time = time(o, "timestamp");
-            double buy = number(o, "buy");
-            double sell = number(o, "sell");
-            if (time < 0 || (Double.isNaN(buy) && Double.isNaN(sell))) continue;
-            points.add(new Point(time, buy, sell));
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
+            Strictness originalStrictness = reader.getStrictness();
+            if (originalStrictness == Strictness.LEGACY_STRICT) {
+                reader.setStrictness(Strictness.LENIENT);
+            }
+            JsonToken root;
+            try {
+                root = reader.peek();
+            } catch (EOFException e) {
+                return points;
+            }
+            if (root == JsonToken.NULL) {
+                reader.nextNull();
+                return points;
+            }
+            if (root != JsonToken.BEGIN_ARRAY) {
+                reader.skipValue();
+                reader.setStrictness(originalStrictness);
+                if (reader.peek() != JsonToken.END_DOCUMENT) {
+                    throw new JsonSyntaxException("Did not consume the entire document.");
+                }
+                return points;
+            }
+            reader.beginArray();
+            while (reader.hasNext()) {
+                if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                    reader.skipValue();
+                    continue;
+                }
+                Point point = objectReader.read(reader);
+                if (point != null) points.add(point);
+            }
+            reader.endArray();
+            reader.setStrictness(originalStrictness);
+            if (reader.peek() != JsonToken.END_DOCUMENT) {
+                throw new JsonSyntaxException("Did not consume the entire document.");
+            }
+        } catch (IOException | IllegalStateException | NumberFormatException e) {
+            throw new JsonSyntaxException(e);
         }
         points.sort(Comparator.comparingLong(Point::timeMs));
         return points;
+    }
+
+    /** The Bazaar's history: the buy and sell price at each moment, oldest first. */
+    static List<Point> parseBazaar(String json) {
+        return parsePointArray(json, reader -> {
+            long time = -1L;
+            double buy = Double.NaN;
+            double sell = Double.NaN;
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                switch (name) {
+                    case "timestamp" -> time = readTime(reader);
+                    case "buy" -> buy = readPositiveNumber(reader);
+                    case "sell" -> sell = readPositiveNumber(reader);
+                    default -> reader.skipValue();
+                }
+            }
+            reader.endObject();
+            if (time < 0 || (Double.isNaN(buy) && Double.isNaN(sell))) return null;
+            return new Point(time, buy, sell);
+        });
     }
 
     /** The Auction House's history: the average and the lowest sale at each moment, oldest first. */
     static List<Point> parseAuction(String json) {
-        List<Point> points = new ArrayList<>();
-        for (JsonElement element : array(json)) {
-            if (!element.isJsonObject()) continue;
-            JsonObject o = element.getAsJsonObject();
-            long time = time(o, "time");
-            double avg = number(o, "avg");
-            double min = number(o, "min");
-            double max = number(o, "max");
-            JsonElement v = o.get("volume");
-            double volume = v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber() ? Math.max(0, v.getAsDouble()) : Double.NaN;
-            if (time < 0 || Double.isNaN(avg)) continue;
-            points.add(new Point(time, avg, min, max, volume));
-        }
-        points.sort(Comparator.comparingLong(Point::timeMs));
-        return points;
+        return parsePointArray(json, reader -> {
+            long time = -1L;
+            double avg = Double.NaN;
+            double min = Double.NaN;
+            double max = Double.NaN;
+            double volume = Double.NaN;
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                switch (name) {
+                    case "time" -> time = readTime(reader);
+                    case "avg" -> avg = readPositiveNumber(reader);
+                    case "min" -> min = readPositiveNumber(reader);
+                    case "max" -> max = readPositiveNumber(reader);
+                    case "volume" -> {
+                        if (reader.peek() == JsonToken.NUMBER) {
+                            volume = Math.max(0, reader.nextDouble());
+                        } else {
+                            reader.skipValue();
+                            volume = Double.NaN;
+                        }
+                    }
+                    default -> reader.skipValue();
+                }
+            }
+            reader.endObject();
+            if (time < 0 || Double.isNaN(avg)) return null;
+            return new Point(time, avg, min, max, volume);
+        });
     }
 
-    private static JsonArray array(String json) {
-        JsonElement root = JsonParser.parseString(json);
-        return root.isJsonArray() ? root.getAsJsonArray() : new JsonArray();
+    private static double readPositiveNumber(JsonReader reader) throws IOException {
+        if (reader.peek() != JsonToken.NUMBER) {
+            reader.skipValue();
+            return Double.NaN;
+        }
+        double v = reader.nextDouble();
+        return v > 0 && Double.isFinite(v) ? v : Double.NaN;
+    }
+
+    private static long readTime(JsonReader reader) throws IOException {
+        if (reader.peek() != JsonToken.STRING) {
+            reader.skipValue();
+            return -1L;
+        }
+        return parseTimestamp(reader.nextString());
     }
 
     /** A positive price, or NaN for a missing, zero or broken one - no orders, no sales. */
@@ -254,20 +361,134 @@ public final class PriceHistory {
     }
 
     /** SkyCofl's times are UTC, mostly written without a zone. */
-    private static long time(JsonObject o, String key) {
-        JsonElement e = o.get(key);
-        if (e == null || !e.isJsonPrimitive()) return -1;
-        String text = e.getAsString();
-        try {
-            return OffsetDateTime.parse(text).toInstant().toEpochMilli();
-        } catch (RuntimeException ignored) {
-            // No zone written: UTC.
+    static long parseTimestamp(String text) {
+        long fast = parseFastIsoUtc(text);
+        if (fast != Long.MIN_VALUE) return fast;
+        boolean zoned = hasZoneSuffix(text);
+        if (zoned) {
+            try {
+                return OffsetDateTime.parse(text).toInstant().toEpochMilli();
+            } catch (RuntimeException ignored) {
+            }
+            try {
+                return LocalDateTime.parse(text).toInstant(ZoneOffset.UTC).toEpochMilli();
+            } catch (RuntimeException ignored) {
+                return -1;
+            }
         }
         try {
             return LocalDateTime.parse(text).toInstant(ZoneOffset.UTC).toEpochMilli();
         } catch (RuntimeException ignored) {
+        }
+        try {
+            return OffsetDateTime.parse(text).toInstant().toEpochMilli();
+        } catch (RuntimeException ignored) {
             return -1;
         }
+    }
+
+    /**
+     * Fast zero-allocation parser for ISO-8601 UTC timestamps of the form
+     * {@code YYYY-MM-DDTHH:MM:SS[.fff...][Z]} (SkyCofl's standard format).
+     * Returns {@link Long#MIN_VALUE} to fall back to {@code java.time} on any non-standard input.
+     */
+    private static long parseFastIsoUtc(String s) {
+        int len = s.length();
+        if (len < 19) return Long.MIN_VALUE;
+        if (s.charAt(4) != '-' || s.charAt(7) != '-' || s.charAt(13) != ':' || s.charAt(16) != ':') {
+            return Long.MIN_VALUE;
+        }
+        char sep = s.charAt(10);
+        if (sep != 'T' && sep != 't') return Long.MIN_VALUE;
+        int year = digits4(s, 0);
+        int month = digits2(s, 5);
+        int day = digits2(s, 8);
+        int hour = digits2(s, 11);
+        int minute = digits2(s, 14);
+        int second = digits2(s, 17);
+        if (year < 1970 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)
+                || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+            return Long.MIN_VALUE;
+        }
+        int idx = 19;
+        int millis = 0;
+        if (idx < len && s.charAt(idx) == '.') {
+            idx++;
+            int fracStart = idx;
+            int scale = 100;
+            while (idx < len) {
+                char c = s.charAt(idx);
+                if (c < '0' || c > '9') break;
+                if (scale > 0) {
+                    millis += (c - '0') * scale;
+                    scale /= 10;
+                }
+                idx++;
+            }
+            if (idx == fracStart || idx - fracStart > 9) return Long.MIN_VALUE;
+        }
+        if (idx < len) {
+            char z = s.charAt(idx);
+            if ((z != 'Z' && z != 'z') || idx + 1 != len) return Long.MIN_VALUE;
+        }
+        long epochDays = daysFromCivil(year, month, day);
+        return ((epochDays * 86_400L + hour * 3600L + minute * 60L + second) * 1000L) + millis;
+    }
+
+    private static int digits2(String s, int i) {
+        int a = s.charAt(i) - '0';
+        int b = s.charAt(i + 1) - '0';
+        return (a | b) < 0 || a > 9 || b > 9 ? -1 : a * 10 + b;
+    }
+
+    private static int digits4(String s, int i) {
+        int hi = digits2(s, i);
+        int lo = digits2(s, i + 2);
+        return (hi | lo) < 0 ? -1 : hi * 100 + lo;
+    }
+
+    private static int daysInMonth(int y, int m) {
+        return switch (m) {
+            case 2 -> ((y & 3) == 0 && (y % 100 != 0 || y % 400 == 0)) ? 29 : 28;
+            case 4, 6, 9, 11 -> 30;
+            default -> 31;
+        };
+    }
+
+    /** Proleptic Gregorian days since 1970-01-01 (Howard Hinnant's algorithm). */
+    private static long daysFromCivil(int y, int m, int d) {
+        long yr = m <= 2 ? y - 1 : y;
+        long era = (yr >= 0 ? yr : yr - 399) / 400;
+        long yoe = yr - era * 400;
+        long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+        long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        return era * 146097 + doe - 719468;
+    }
+
+    private static boolean hasZoneSuffix(String text) {
+        int len = text.length();
+        if (len == 0) return false;
+        char last = text.charAt(len - 1);
+        if (last == 'Z' || last == 'z') return true;
+        int t = text.indexOf('T');
+        if (t < 0) t = text.indexOf('t');
+        if (t < 0) return false;
+        for (int i = t + 1; i < len; i++) {
+            char c = text.charAt(i);
+            if (c == '+' || c == '-') return true;
+        }
+        return false;
+    }
+
+    /** Fast URL encoding: SkyBlock tags are almost always pure safe ASCII (no allocation). */
+    private static String encodeTag(String tag) {
+        for (int i = 0; i < tag.length(); i++) {
+            char c = tag.charAt(i);
+            boolean safe = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                    || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
+            if (!safe) return URLEncoder.encode(tag, StandardCharsets.UTF_8);
+        }
+        return tag;
     }
 
     // ---- The Auction House's summary -----------------------------------------------------------
@@ -292,7 +513,7 @@ public final class PriceHistory {
 
     /** The summary for an auctioned item, asked for in the background like the history. Never waits. */
     public static Summary summary(String tag) {
-        String t = URLEncoder.encode(tag, StandardCharsets.UTF_8);
+        String t = encodeTag(tag);
         ObjectEntry prices = object(BASE + "/item/price/" + t);
         ObjectEntry current = object(BASE + "/item/price/" + t + "/current");
         State state = prices.state == State.READY || current.state == State.READY ? State.READY
@@ -310,16 +531,30 @@ public final class PriceHistory {
         return new Summary(state, median, mode, volume, lowest);
     }
 
+    private static boolean isObjectDue(ObjectEntry entry, long now) {
+        return entry.state == State.READY ? now - entry.fetchedAt > SUMMARY_FRESH_MS : now >= entry.retryAt;
+    }
+
     private static ObjectEntry object(String url) {
-        ObjectEntry entry = OBJECTS.computeIfAbsent(url, k -> new ObjectEntry());
         long now = System.currentTimeMillis();
-        boolean due = entry.state == State.READY ? now - entry.fetchedAt > SUMMARY_FRESH_MS : now >= entry.retryAt;
-        if (due && !entry.fetching && RateLimit.take(now)) fetchObject(entry, url);
+        ObjectEntry entry = OBJECTS.get(url);
+        if (entry != null && (entry.fetching || !isObjectDue(entry, now))) {
+            return entry;
+        }
+        boolean[] reserved = { false };
+        entry = OBJECTS.compute(url, (k, existing) -> {
+            ObjectEntry e = existing != null ? existing : new ObjectEntry();
+            if (!e.fetching && isObjectDue(e, now) && RateLimit.take(now)) {
+                e.fetching = true;
+                reserved[0] = true;
+            }
+            return e;
+        });
+        if (reserved[0]) fetchObject(entry, url);
         return entry;
     }
 
     private static void fetchObject(ObjectEntry entry, String url) {
-        entry.fetching = true;
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())

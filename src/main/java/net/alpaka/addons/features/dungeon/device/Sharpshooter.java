@@ -58,6 +58,16 @@ public final class Sharpshooter extends DungeonSolver {
     }
 
     @Override
+    public boolean listensToBlockChanges() {
+        return true;
+    }
+
+    @Override
+    public boolean wantsBlockChange(BlockPos pos) {
+        return pos.equals(SharpshooterTargets.PLATE) || SharpshooterTargets.isTarget(pos);
+    }
+
+    @Override
     public void onBlockChange(BlockPos pos, BlockState oldState, BlockState newState) {
         if (pos.equals(SharpshooterTargets.PLATE)) {
             targets.onPlate(platePower(oldState), platePower(newState));

@@ -28,6 +28,15 @@ public class GuiEntityRendererMixin {
             EntityRenderDispatcher dispatcher, EntityRenderState state, CameraRenderState camera,
             double x, double y, double z, PoseStack pose, SubmitNodeCollector collector, Operation<Void> original
     ) {
-        PlayerModelRenderer.drawGuiEntity(state, () -> original.call(dispatcher, state, camera, x, y, z, pose, collector));
+        if (!PlayerModelRenderer.isAvatarState(state)) {
+            original.call(dispatcher, state, camera, x, y, z, pose, collector);
+            return;
+        }
+        PlayerModelRenderer.beginDrawingAvatar();
+        try {
+            original.call(dispatcher, state, camera, x, y, z, pose, collector);
+        } finally {
+            PlayerModelRenderer.endDrawingAvatar();
+        }
     }
 }

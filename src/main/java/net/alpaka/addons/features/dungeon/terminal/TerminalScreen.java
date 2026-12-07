@@ -11,6 +11,7 @@ import net.alpaka.addons.features.market.MarketIcons;
 import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -18,6 +19,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
@@ -207,10 +209,6 @@ public class TerminalScreen extends ContainerScreen {
         return previewItems;
     }
 
-    private boolean pending(int slot, long nowMs) {
-        return session != null ? session.pending(slot, nowMs) : previewState.isPending(slot);
-    }
-
     /** The chest part's size as the client has it; slots from here on are the player's inventory. */
     private int chestSize() {
         return Math.min(menu.getRowCount() * 9, menu.slots.size());
@@ -245,36 +243,42 @@ public class TerminalScreen extends ContainerScreen {
         return item.empty() || item.filler() ? -1 : slot;
     }
 
-    /** What to draw in a slot: the item there, or while its click is pending the one it held. */
-    private ItemStack stackToDraw(int slot, long nowMs) {
-        if (slot < 0 || slot >= chestSize()) return ItemStack.EMPTY;
-        ItemStack stack = menu.getSlot(slot).getItem();
-        if (!stack.isEmpty()) {
-            shown[slot] = stack;
-            return stack;
-        }
-        if (pending(slot, nowMs) && shown[slot] != null) return shown[slot];
-        shown[slot] = null;
-        return ItemStack.EMPTY;
-    }
-
     private boolean carrying() {
         return !menu.getCarried().isEmpty();
     }
 
     // ---- Geometry of the header -----------------------------------------------------------------
 
+    private static final TerminalClicks.Verdict[] VERDICTS = TerminalClicks.Verdict.values();
+    private int cachedMinPanelWidth = -1;
+    private int cachedMinPanelWidthFontGen = -1;
+    private Font cachedMinPanelWidthFont;
+    private Style cachedMinPanelWidthStyle;
+    private TerminalGuiLayout cachedLayout;
+    private int cachedLayoutW = -1, cachedLayoutH = -1, cachedLayoutMinW = -1;
+    private float cachedLayoutScale = Float.NaN;
+
     /** How wide the header's content needs the panel: name, argument, room for a refusal note, buttons. */
     private int minPanelWidth() {
+        int gen = AlpakaStyle.fontGeneration;
+        Style style = GuiFont.style();
+        if (cachedMinPanelWidth >= 0 && cachedMinPanelWidthFontGen == gen
+                && cachedMinPanelWidthFont == this.font && cachedMinPanelWidthStyle == style) {
+            return cachedMinPanelWidth;
+        }
         int width = TerminalGuiLayout.PAD + 2 + GuiFont.width(this.font, kind.displayName());
         if (argument != null) width += 6 + GuiFont.width(this.font, argument);
         int note = 0;
-        for (TerminalClicks.Verdict verdict : TerminalClicks.Verdict.values()) {
+        for (TerminalClicks.Verdict verdict : VERDICTS) {
             String text = TerminalGuiText.refusal(verdict);
             if (text != null) note = Math.max(note, GuiFont.width(this.font, text));
         }
         if (practice != null) note = Math.max(note, GuiFont.width(this.font, "Solved in 99.99 s  New Best!"));
-        return width + 10 + note + 8 + BUTTON + 4 + BUTTON + TerminalGuiLayout.PAD;
+        cachedMinPanelWidth = width + 10 + note + 8 + BUTTON + 4 + BUTTON + TerminalGuiLayout.PAD;
+        cachedMinPanelWidthFontGen = gen;
+        cachedMinPanelWidthFont = this.font;
+        cachedMinPanelWidthStyle = style;
+        return cachedMinPanelWidth;
     }
 
     private static TerminalGuiLayout.Rect closeButton(TerminalGuiLayout l) {
@@ -302,8 +306,20 @@ public class TerminalScreen extends ContainerScreen {
         TerminalSettings settings = TerminalSettings.current();
         TerminalGuiPalette palette = TerminalGuiPalette.current();
         TerminalSolution solution = solution();
+        // Refresh already ran inside solution(); read items once and reuse pending state across slots.
         List<TerminalItem> items = items();
-        TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth());
+        int minW = minPanelWidth();
+        float scale = settings.guiScale();
+        TerminalGuiLayout l = cachedLayout;
+        if (l == null || cachedLayoutW != this.width || cachedLayoutH != this.height
+                || cachedLayoutMinW != minW || cachedLayoutScale != scale) {
+            l = TerminalGuiLayout.of(kind, scale, this.width, this.height, minW);
+            cachedLayout = l;
+            cachedLayoutW = this.width;
+            cachedLayoutH = this.height;
+            cachedLayoutMinW = minW;
+            cachedLayoutScale = scale;
+        }
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
@@ -448,8 +464,9 @@ public class TerminalScreen extends ContainerScreen {
             float alpha = fill != 0 ? 1.0f
                     : mark == TerminalSolution.Mark.DONE ? 0.5f
                     : solution.loaded() ? 0.45f : 1.0f;
-            if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
-            ItemStack stack = stackToDraw(slot, now);
+            boolean isPending = isPendingFast(slot);
+            if (isPending) alpha = Math.min(alpha, 0.5f);
+            ItemStack stack = stackToDrawFast(slot, isPending);
             if (!stack.isEmpty()) drawItem(graphics, stack, r, alpha);
         }
 
@@ -458,7 +475,8 @@ public class TerminalScreen extends ContainerScreen {
             TerminalGuiLayout.Rect r = l.cell(slot);
             if (clickable(slot, items) < 0) continue;
             int fill = palette.fill(solution, slot);
-            if (pending(slot, now)) {
+            boolean isPending = isPendingFast(slot);
+            if (isPending) {
                 // Neutral, and the same for a right or a wrong click: only "the server has not answered yet".
                 ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
                         TerminalGuiPalette.withAlpha(palette.background(), 0x70));
@@ -484,10 +502,27 @@ public class TerminalScreen extends ContainerScreen {
             } else if (kind == TerminalKind.NUMBERS && fill == 0 && solution.mark(slot) != TerminalSolution.Mark.DONE) {
                 // A pane of Click in Order the solution gives no label: its number as the stack
                 // says it, so nothing the vanilla chest shows goes missing.
-                ItemStack stack = stackToDraw(slot, now);
+                ItemStack stack = stackToDrawFast(slot, isPending);
                 if (!stack.isEmpty()) drawCount(graphics, stack.getCount(), r, palette.mutedText());
             }
         }
+    }
+
+    /** Reads pending status after this frame's single {@link #solution()} refresh without re-scanning slots. */
+    private boolean isPendingFast(int slot) {
+        return session != null ? session.state().isPending(slot) : previewState.isPending(slot);
+    }
+
+    /** What to draw in a slot: the item there, or while its click is pending the one it held. */
+    private ItemStack stackToDrawFast(int slot, boolean isPending) {
+        ItemStack stack = menu.getSlot(slot).getItem();
+        if (!stack.isEmpty()) {
+            shown[slot] = stack;
+            return stack;
+        }
+        if (isPending && shown[slot] != null) return shown[slot];
+        shown[slot] = null;
+        return ItemStack.EMPTY;
     }
 
     /**

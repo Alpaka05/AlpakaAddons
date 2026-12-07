@@ -1,6 +1,6 @@
 package net.alpaka.addons.features.chat;
 
-import net.minecraft.network.chat.Component;
+import net.alpaka.addons.utils.SkyblockUtils;
 
 import java.util.regex.Pattern;
 
@@ -35,13 +35,7 @@ public enum ChatTab {
         this.label = label;
     }
 
-    private static final Pattern COLOR_CODES = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
-
-    private static final Pattern PARTY_CHAT = Pattern.compile("^(?:Party|Party Finder) > ");
-    private static final Pattern GUILD_CHAT = Pattern.compile("^(?:Guild|Officer) > ");
-    private static final Pattern COOP_CHAT = Pattern.compile("^Co-op > ");
     private static final Pattern PRIVATE_CHAT = Pattern.compile("^(?!From stash: )(?:From|To) (?:\\[[^\\]]+\\] )?[^:]{1,40}: ");
-    private static final Pattern NPC_CHAT = Pattern.compile("^\\[NPC\\] ");
 
     /**
      * A line a player wrote in public: an optional SkyBlock level, an optional emblem, an optional
@@ -85,46 +79,60 @@ public enum ChatTab {
      */
     private static final Pattern PARTY_INVITE = Pattern.compile("^" + NAME + " has invited you to join their party");
 
-    /**
-     * The dashed rule Hypixel puts above and below its boxed notices, invites among them. It would
-     * otherwise stand in front of the notice and keep the anchored patterns from seeing it.
-     */
-    private static final Pattern LEADING_RULE = Pattern.compile("^[-▬]{10,}\\s*");
-
-    /** The tab a message belongs on besides All. Never returns null; a line nobody claims is ALL. */
-    public static ChatTab classify(Component message) {
-        return classify(strip(message.getString()));
-    }
-
-    /** {@link #classify(Component)} for color-stripped, trimmed text. */
+    /** The tab a color-stripped, trimmed message belongs on besides All. Never returns null; a line nobody claims is ALL. */
     public static ChatTab classify(String text) {
         text = withoutLeadingRule(text);
         if (text.isEmpty()) return ALL;
-        if (PARTY_CHAT.matcher(text).find()) return PARTY;
-        if (GUILD_CHAT.matcher(text).find()) return GUILD;
-        if (COOP_CHAT.matcher(text).find()) return COOP;
-        if (PRIVATE_CHAT.matcher(text).find()) return PRIVATE;
+        char c0 = text.charAt(0);
+        if (c0 == 'P' && (text.startsWith("Party > ") || text.startsWith("Party Finder > "))) return PARTY;
+        if ((c0 == 'G' && text.startsWith("Guild > ")) || (c0 == 'O' && text.startsWith("Officer > "))) return GUILD;
+        if (c0 == 'C' && text.startsWith("Co-op > ")) return COOP;
+        if ((c0 == 'F' && text.startsWith("From ") && !text.startsWith("From stash: "))
+                || (c0 == 'T' && text.startsWith("To "))) {
+            if (text.indexOf(": ") > 0 && PRIVATE_CHAT.matcher(text).find()) return PRIVATE;
+        }
         // Before the player line, which "[NPC] name:" would pass for with [NPC] as the rank.
-        if (NPC_CHAT.matcher(text).find()) return NPC;
-        if (PLAYER_LINE.matcher(text).find()) return ALL;
-        if (PARTY_NOTICE.matcher(text).find()) return PARTY;
-        if (GUILD_NOTICE.matcher(text).find()) return GUILD;
+        if (c0 == '[' && text.startsWith("[NPC] ")) return NPC;
+        if (text.indexOf(": ") > 0 && PLAYER_LINE.matcher(text).find()) return ALL;
+        if ((text.contains("party") || text.startsWith("Party ")) && PARTY_NOTICE.matcher(text).find()) return PARTY;
+        if ((text.contains("guild") || text.contains("promoted") || text.contains("demoted") || text.startsWith("Guild "))
+                && GUILD_NOTICE.matcher(text).find()) return GUILD;
         return ALL;
     }
 
     /** Whether a line must stay visible on every tab: an invite the player has to answer. */
     public static boolean isUrgent(String text) {
+        if (!text.contains(" has invited you to join their party")) return false;
         return PARTY_INVITE.matcher(withoutLeadingRule(text)).find();
     }
 
+    /** Strips a leading boxed-notice rule ({@code ^[-▬]{10,}\s*}) so anchored patterns see the notice. */
     private static String withoutLeadingRule(String text) {
-        // Classified per chat line; only a line starting with a rule character can lose anything.
         if (text.isEmpty() || (text.charAt(0) != '-' && text.charAt(0) != '▬')) return text;
-        return LEADING_RULE.matcher(text).replaceFirst("");
+        int len = text.length();
+        int i = 0;
+        while (i < len && (text.charAt(i) == '-' || text.charAt(i) == '▬')) i++;
+        if (i < 10) return text;
+        while (i < len && SkyblockUtils.isRegexSpace(text.charAt(i))) i++;
+        return text.substring(i);
     }
 
     static String strip(String raw) {
-        if (raw.indexOf('§') < 0) return raw.trim();
-        return COLOR_CODES.matcher(raw).replaceAll("").trim();
+        int first = raw.indexOf('§');
+        if (first < 0) return raw.trim();
+        int len = raw.length();
+        StringBuilder out = new StringBuilder(len);
+        out.append(raw, 0, first);
+        int i = first;
+        while (i < len) {
+            char c = raw.charAt(i);
+            if (c == '§' && i + 1 < len && SkyblockUtils.isFormatCode(raw.charAt(i + 1))) {
+                i += 2;
+                continue;
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString().trim();
     }
 }

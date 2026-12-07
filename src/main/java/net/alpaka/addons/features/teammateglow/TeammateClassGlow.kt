@@ -34,6 +34,8 @@ object TeammateClassGlow {
 
     /** Lowercase player name to the color of their class, for this run. */
     private val colors = HashMap<String, Int>()
+    /** Exact-case player name to its lowercased key so per-frame lookups avoid String.lowercase(). */
+    private val lowerNames = HashMap<String, String>()
 
     /** Ticks until the tab list is read again. */
     private var readIn = 0
@@ -45,7 +47,10 @@ object TeammateClassGlow {
 
     private fun tick(mc: Minecraft) {
         if (!AlpakaConfig.instance.teammateClassGlowEnabled || !DungeonState.inDungeon() || !SkyblockUtils.isOnSkyblock()) {
-            if (colors.isNotEmpty()) colors.clear()
+            if (colors.isNotEmpty()) {
+                colors.clear()
+                lowerNames.clear()
+            }
             readIn = 0
             return
         }
@@ -59,18 +64,20 @@ object TeammateClassGlow {
     fun remember(party: List<PartyMember>) {
         for (member in party) {
             val color = DungeonParty.classColor(member.dungeonClass) ?: continue
-            colors[member.name.lowercase()] = color
+            val lower = lowerNames.computeIfAbsent(member.name) { it.lowercase() }
+            colors[lower] = color
         }
     }
 
     /** The class color remembered for this player name, or null. */
     @JvmStatic
-    fun colorOf(name: String): Int? = colors[name.lowercase()]
+    fun colorOf(name: String): Int? = colors[lowerNames[name] ?: name.lowercase()]
 
     /** Forgets the run's classes. */
     @JvmStatic
     fun reset() {
         colors.clear()
+        lowerNames.clear()
         readIn = 0
     }
 

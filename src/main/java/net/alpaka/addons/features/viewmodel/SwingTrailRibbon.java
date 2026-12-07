@@ -71,6 +71,34 @@ final class SwingTrailRibbon {
     /** Most floats {@link #build} can write: two quads for every pixel of length of every sweep. */
     static final int MAX_FLOATS = MAX_STROKES * MAX_COLUMNS * 2 * 4 * VERTEX_FLOATS;
 
+    /** Precomputed Catmull-Rom basis weights for piece = 0..PIECES-1, using the same formula the per-frame evaluation used. */
+    private static final float[] CR_W0 = new float[PIECES];
+    private static final float[] CR_W1 = new float[PIECES];
+    private static final float[] CR_W2 = new float[PIECES];
+    private static final float[] CR_W3 = new float[PIECES];
+    /** Precomputed crescent thickness profile sin(pi * (col - 0.5) / cols)^BLUNT for cols = 1..MAX_COLUMNS. */
+    private static final float[][] CRESCENT_LUT = new float[MAX_COLUMNS + 1][];
+
+    static {
+        for (int piece = 0; piece < PIECES; piece++) {
+            float u = piece / (float) PIECES;
+            float u2 = u * u;
+            float u3 = u2 * u;
+            CR_W0[piece] = 0.5f * (-u3 + 2.0f * u2 - u);
+            CR_W1[piece] = 0.5f * (3.0f * u3 - 5.0f * u2 + 2.0f);
+            CR_W2[piece] = 0.5f * (-3.0f * u3 + 4.0f * u2 + u);
+            CR_W3[piece] = 0.5f * (u3 - u2);
+        }
+        for (int cols = 1; cols <= MAX_COLUMNS; cols++) {
+            float[] row = new float[cols];
+            for (int col = 1; col <= cols; col++) {
+                float along = (col - 0.5f) / cols;
+                row[col - 1] = (float) Math.pow(Math.sin(Math.PI * along), BLUNT);
+            }
+            CRESCENT_LUT[cols] = row;
+        }
+    }
+
     /** One sweep: the frames of its strike, oldest first, tip and grip end in six floats each. */
     private static final class Stroke {
         final float[] points = new float[MAX_SAMPLES * 6];
@@ -79,8 +107,15 @@ final class SwingTrailRibbon {
         /** Whether the strike is still under way and the sweep hangs on the tip. */
         boolean attached;
         long releasedAt;
+        // Cached curve for immutable released strokes so Catmull-Rom + arc lengths are computed once.
+        float[] cachedFine;
+        long[] cachedFineTimes;
+        float[] cachedLengths;
+        int cachedPoints;
+        boolean curveCached;
 
         void add(float[] point, long time, float spacing) {
+            curveCached = false;
             // A frame that hardly moved on from the one before is replaced, not kept.
             if (count >= 2 && distance(points, (count - 2) * 6, points, (count - 1) * 6) < spacing) {
                 count--;
@@ -133,6 +168,7 @@ final class SwingTrailRibbon {
         for (Stroke stroke : strokes) {
             stroke.count = 0;
             stroke.attached = false;
+            stroke.curveCached = false;
         }
         active = null;
         restKnown = false;
@@ -192,6 +228,7 @@ final class SwingTrailRibbon {
                 active = free();
                 active.count = 0;
                 active.attached = true;
+                active.curveCached = false;
                 furthest = 0.0f;
                 // Every swing starts and ends at rest, so that is where the item was a frame ago.
                 active.add(rest, now - lastNanos <= GAP_RESET_NANOS ? lastNanos : now, 0.0f);
@@ -224,6 +261,7 @@ final class SwingTrailRibbon {
         for (Stroke stroke : strokes) {
             if (stroke != active && stroke.count > 0 && now - stroke.times[stroke.count - 1] >= lifeNanos) {
                 stroke.count = 0;
+                stroke.curveCached = false;
             }
         }
     }
@@ -263,45 +301,94 @@ final class SwingTrailRibbon {
         return written;
     }
 
+    private final float[] tailPoint = new float[6];
+
     private int build(Stroke stroke, long now, float texel, long lifeNanos, float width,
                       float eyeX, float eyeY, float eyeZ, float[] out, int written) {
-        // The frames, joined by a curve.
-        int segments = stroke.count - 1;
-        int points = segments * PIECES + 1;
-        for (int segment = 0; segment < segments; segment++) {
-            for (int piece = 0; piece < PIECES; piece++) {
-                float u = piece / (float) PIECES;
-                int at = segment * PIECES + piece;
-                curve(stroke, segment, u, fine, at * 6);
-                fineTimes[at] = stroke.times[segment] + (long) ((stroke.times[segment + 1] - stroke.times[segment]) * (double) u);
+        int points;
+        float[] curveFine;
+        long[] curveTimes;
+        float[] curveLengths;
+
+        if (!stroke.attached && stroke.curveCached) {
+            points = stroke.cachedPoints;
+            curveFine = stroke.cachedFine;
+            curveTimes = stroke.cachedFineTimes;
+            curveLengths = stroke.cachedLengths;
+        } else {
+            int segments = stroke.count - 1;
+            points = segments * PIECES + 1;
+            if (!stroke.attached) {
+                if (stroke.cachedFine == null || stroke.cachedFine.length < points * 6) {
+                    stroke.cachedFine = new float[points * 6];
+                    stroke.cachedFineTimes = new long[points];
+                    stroke.cachedLengths = new float[points];
+                }
+                curveFine = stroke.cachedFine;
+                curveTimes = stroke.cachedFineTimes;
+                curveLengths = stroke.cachedLengths;
+            } else {
+                curveFine = fine;
+                curveTimes = fineTimes;
+                curveLengths = lengths;
+            }
+            for (int segment = 0; segment < segments; segment++) {
+                long t0 = stroke.times[segment];
+                long dt = stroke.times[segment + 1] - t0;
+                int base = segment * PIECES;
+                System.arraycopy(stroke.points, segment * 6, curveFine, base * 6, 6);
+                curveTimes[base] = t0;
+                for (int piece = 1; piece < PIECES; piece++) {
+                    int at = base + piece;
+                    curvePiece(stroke, segment, piece, curveFine, at * 6);
+                    curveTimes[at] = t0 + (long) (dt * (double) (piece / (float) PIECES));
+                }
+            }
+            System.arraycopy(stroke.points, segments * 6, curveFine, (points - 1) * 6, 6);
+            curveTimes[points - 1] = stroke.times[segments];
+            if (!stroke.attached) {
+                curveLengths[points - 1] = 0.0f;
+                for (int i = points - 2; i >= 0; i--) {
+                    curveLengths[i] = curveLengths[i + 1] + distance(curveFine, i * 6, curveFine, (i + 1) * 6);
+                }
+                stroke.cachedPoints = points;
+                stroke.curveCached = true;
             }
         }
-        System.arraycopy(stroke.points, segments * 6, fine, (points - 1) * 6, 6);
-        fineTimes[points - 1] = stroke.times[segments];
 
         // The tail: whatever was drawn longer ago than the sweep stays is gone.
         long cutoff = now - lifeNanos;
         int first = 0;
-        while (first < points - 1 && fineTimes[first + 1] <= cutoff) {
+        while (first < points - 1 && curveTimes[first + 1] <= cutoff) {
             first++;
         }
-        if (fineTimes[points - 1] <= cutoff) {
+        if (curveTimes[points - 1] <= cutoff) {
             return written;
         }
-        if (fineTimes[first] < cutoff) {
-            float u = (float) ((cutoff - fineTimes[first]) / (double) (fineTimes[first + 1] - fineTimes[first]));
+        boolean clippedTail = curveTimes[first] < cutoff;
+        if (clippedTail) {
+            float u = (float) ((cutoff - curveTimes[first]) / (double) (curveTimes[first + 1] - curveTimes[first]));
             for (int k = 0; k < 6; k++) {
-                fine[first * 6 + k] += (fine[(first + 1) * 6 + k] - fine[first * 6 + k]) * u;
+                tailPoint[k] = curveFine[first * 6 + k] + (curveFine[(first + 1) * 6 + k] - curveFine[first * 6 + k]) * u;
             }
-            fineTimes[first] = cutoff;
         }
 
         // How far along the sweep each point is, from the front.
-        lengths[points - 1] = 0.0f;
-        for (int i = points - 2; i >= first; i--) {
-            lengths[i] = lengths[i + 1] + distance(fine, i * 6, fine, (i + 1) * 6);
+        float total;
+        if (stroke.attached) {
+            curveLengths[points - 1] = 0.0f;
+            int stop = clippedTail ? first + 1 : first;
+            for (int i = points - 2; i >= stop; i--) {
+                curveLengths[i] = curveLengths[i + 1] + distance(curveFine, i * 6, curveFine, (i + 1) * 6);
+            }
+            total = clippedTail
+                    ? curveLengths[first + 1] + distance(tailPoint, 0, curveFine, (first + 1) * 6)
+                    : curveLengths[first];
+        } else {
+            total = clippedTail
+                    ? curveLengths[first + 1] + distance(tailPoint, 0, curveFine, (first + 1) * 6)
+                    : curveLengths[first];
         }
-        float total = lengths[first];
         if (texel <= 0.0f) {
             return written;
         }
@@ -317,7 +404,7 @@ final class SwingTrailRibbon {
 
         // How thick it is at its middle, in pixels.
         int head = (points - 1) * 6;
-        float item = distance(fine, head, fine, head + 3);
+        float item = distance(curveFine, head, curveFine, head + 3);
         int thick = Math.max(1, Math.min(MAX_ROWS, Math.round(BLADE_SHARE * width * item / texel)));
         thick = Math.max(1, Math.min(thick, columns / ASPECT));
 
@@ -326,17 +413,23 @@ final class SwingTrailRibbon {
         int at = points - 1;
         for (int column = 0; column <= columns; column++) {
             float length = column * step;
-            while (at > first && lengths[at - 1] < length) {
+            while (at > first && (at - 1 == first ? total : curveLengths[at - 1]) < length) {
                 at--;
             }
+            float atLen = at == first ? total : curveLengths[at];
+            float prevLen = at > first ? (at - 1 == first ? total : curveLengths[at - 1]) : atLen;
             float u = 0.0f;
-            if (at > first && lengths[at - 1] > lengths[at]) {
-                u = Math.min(1.0f, (length - lengths[at]) / (lengths[at - 1] - lengths[at]));
+            if (at > first && prevLen > atLen) {
+                u = Math.min(1.0f, (length - atLen) / (prevLen - atLen));
             }
-            int a = at * 6;
-            int b = (at > first ? at - 1 : at) * 6;
+            boolean aIsTail = clippedTail && at == first;
+            boolean bIsTail = clippedTail && at - 1 == first;
+            float[] arrA = aIsTail ? tailPoint : curveFine;
+            int offA = aIsTail ? 0 : at * 6;
+            float[] arrB = bIsTail ? tailPoint : curveFine;
+            int offB = bIsTail ? 0 : (at > first ? at - 1 : at) * 6;
             for (int k = 0; k < 6; k++) {
-                places[column * 6 + k] = fine[a + k] + (fine[b + k] - fine[a + k]) * u;
+                places[column * 6 + k] = arrA[offA + k] + (arrB[offB + k] - arrA[offA + k]) * u;
             }
         }
 
@@ -380,9 +473,9 @@ final class SwingTrailRibbon {
         float sign = side < 0.0f ? -1.0f : 1.0f;
 
         // One column of pixels after the other.
+        float[] profile = CRESCENT_LUT[columns];
         for (int column = 1; column <= columns; column++) {
-            float along = (column - 0.5f) / columns;
-            int rows = Math.max(1, Math.round(thick * (float) Math.pow(Math.sin(Math.PI * along), BLUNT)));
+            int rows = Math.max(1, Math.round(thick * profile[column - 1]));
             // All of it is one brightness but the row along the inner edge.
             int body = rows > 1 ? rows - 1 : rows;
             written = quad(out, written, column, sign, 0, body, 1.0f);
@@ -394,19 +487,18 @@ final class SwingTrailRibbon {
     }
 
     /**
-     * Where the tip and the grip end were {@code u} of the way from one kept frame to the next, on
-     * the curve through the frames around them (Catmull-Rom).
+     * Where the tip and the grip end were at precomputed {@code piece} of the way from one kept
+     * frame to the next, on the curve through the frames around them (Catmull-Rom).
      */
-    private static void curve(Stroke stroke, int segment, float u, float[] out, int at) {
+    private static void curvePiece(Stroke stroke, int segment, int piece, float[] out, int at) {
         int p1 = segment * 6;
         int p2 = p1 + 6;
         int p0 = segment > 0 ? p1 - 6 : p1;
         int p3 = segment + 2 < stroke.count ? p2 + 6 : p2;
-        float u2 = u * u, u3 = u2 * u;
-        float w0 = 0.5f * (-u3 + 2.0f * u2 - u);
-        float w1 = 0.5f * (3.0f * u3 - 5.0f * u2 + 2.0f);
-        float w2 = 0.5f * (-3.0f * u3 + 4.0f * u2 + u);
-        float w3 = 0.5f * (u3 - u2);
+        float w0 = CR_W0[piece];
+        float w1 = CR_W1[piece];
+        float w2 = CR_W2[piece];
+        float w3 = CR_W3[piece];
         float[] points = stroke.points;
         for (int k = 0; k < 6; k++) {
             out[at + k] = points[p0 + k] * w0 + points[p1 + k] * w1 + points[p2 + k] * w2 + points[p3 + k] * w3;

@@ -22,6 +22,9 @@ class DungeonMapCalibration {
     /** Width of a drawn room in map pixels, read off the entrance; 0 until then. */
     var roomSize = 0
         private set
+    /** Bumped whenever scale, room grid or the effective marker offset changes. */
+    var revision = 0
+        private set
     private var startX = 0
     private var startY = 0
     private var roomX = Double.NaN
@@ -90,6 +93,7 @@ class DungeonMapCalibration {
         if (scale > 0) return
         val small = (floor?.drop(1)?.toIntOrNull() ?: 0) <= 3
         scale = (if (small) 22 else 20) / 32.0
+        revision++
     }
 
     private fun useRooms(left: Int, top: Int, size: Int) {
@@ -101,6 +105,9 @@ class DungeonMapCalibration {
         roomSize = size
         roomX = startX + size / 2.0 + ROOM_CENTER * scale
         roomY = startY + size / 2.0 + ROOM_CENTER * scale
+        lastRevisedOx = offset(roomX, sumX)
+        lastRevisedOy = offset(roomY, sumY)
+        revision++
     }
 
     private fun setScale(value: Double) {
@@ -109,6 +116,9 @@ class DungeonMapCalibration {
         scale = value
     }
 
+    private var lastRevisedOx = Double.NaN
+    private var lastRevisedOy = Double.NaN
+
     /** The own marker while the player has stood still long enough for it to catch up. */
     fun observe(worldX: Double, worldZ: Double, markerX: Float, markerY: Float) {
         if (scale == 0.0) return
@@ -116,7 +126,10 @@ class DungeonMapCalibration {
         val y = markerY - worldZ * scale
         if (samples >= TRUSTED && (abs(x - sumX / samples) > OUTLIER || abs(y - sumY / samples) > OUTLIER)) {
             // One stray reading is ignored; a long run of them means the map changed, so relearn.
-            if (++misses >= RELEARN) clearReadings()
+            if (++misses >= RELEARN) {
+                clearReadings()
+                maybeBumpRevision()
+            }
             return
         }
         misses = 0
@@ -128,6 +141,23 @@ class DungeonMapCalibration {
         sumX += x
         sumY += y
         samples++
+        maybeBumpRevision()
+    }
+
+    private fun maybeBumpRevision() {
+        val curOx = offset(roomX, sumX)
+        val curOy = offset(roomY, sumY)
+        if (offsetChanged(lastRevisedOx, curOx) || offsetChanged(lastRevisedOy, curOy)) {
+            lastRevisedOx = curOx
+            lastRevisedOy = curOy
+            revision++
+        }
+    }
+
+    private fun offsetChanged(a: Double, b: Double): Boolean {
+        if (a.isNaN() && b.isNaN()) return false
+        if (a.isNaN() != b.isNaN()) return true
+        return a != b
     }
 
     private fun clearReadings() {
@@ -144,7 +174,10 @@ class DungeonMapCalibration {
         startY = 0
         roomX = Double.NaN
         roomY = Double.NaN
+        lastRevisedOx = Double.NaN
+        lastRevisedOy = Double.NaN
         clearReadings()
+        revision++
     }
 
     private companion object {

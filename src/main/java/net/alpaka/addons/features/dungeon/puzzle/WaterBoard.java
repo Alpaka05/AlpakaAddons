@@ -32,6 +32,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -169,6 +170,15 @@ public final class WaterBoard extends PuzzleSolver {
     private String waitingFor = null;
     /** The state last written to the log, so that each change is written once. */
     private String logged = null;
+    private RoomFrame loggedRoom = null;
+    private Stage loggedStage = null;
+    private String loggedWaitingFor = null;
+    private Problem loggedProblem = null;
+    private int loggedVariant = -1;
+    private int loggedClosedMask = -1;
+    private WaterBoardSolutions.Table loggedTable = null;
+    private WaterBoardPlan.Phase loggedPlanPhase = null;
+    private int loggedPlanRemaining = -1;
     /** Rooms with some of the levers where the Water Board has them but not all, logged once each. */
     private final Set<RoomFrame> nearMisses = new HashSet<>();
 
@@ -410,6 +420,17 @@ public final class WaterBoard extends PuzzleSolver {
     }
 
     @Override
+    public boolean listensToBlockChanges() {
+        return true;
+    }
+
+    @Override
+    public boolean wantsBlockChange(BlockPos pos) {
+        BlockPos waterLever = leverPos[WaterBoardLever.WATER.ordinal()];
+        return plan != null && waterLever != null && pos.equals(waterLever);
+    }
+
+    @Override
     public void onBlockChange(BlockPos pos, BlockState oldState, BlockState newState) {
         BlockPos waterLever = leverPos[WaterBoardLever.WATER.ordinal()];
         if (plan == null || waterLever == null || !pos.equals(waterLever)) return;
@@ -499,6 +520,8 @@ public final class WaterBoard extends PuzzleSolver {
         stage = Stage.SEARCHING;
         inRoom = false;
         logged = null;
+        loggedRoom = null;
+        loggedStage = null;
         nearMisses.clear();
     }
 
@@ -561,18 +584,43 @@ public final class WaterBoard extends PuzzleSolver {
      */
     private void logState() {
         if (room == null) return;
+        WaterBoardSolutions.Table currentTable = plan != null ? table() : null;
+        WaterBoardPlan.Phase currentPhase = plan != null ? plan.phase() : null;
+        int currentRemaining = plan != null ? plan.remaining() : -1;
+        String currentWaiting = stage == Stage.WAITING ? waitingFor : null;
+        if (logged != null
+                && loggedRoom == room
+                && loggedStage == stage
+                && Objects.equals(loggedWaitingFor, currentWaiting)
+                && loggedProblem == problem
+                && loggedVariant == variant
+                && loggedClosedMask == closedMask
+                && loggedTable == currentTable
+                && loggedPlanPhase == currentPhase
+                && loggedPlanRemaining == currentRemaining) {
+            return;
+        }
+        loggedRoom = room;
+        loggedStage = stage;
+        loggedWaitingFor = currentWaiting;
+        loggedProblem = problem;
+        loggedVariant = variant;
+        loggedClosedMask = closedMask;
+        loggedTable = currentTable;
+        loggedPlanPhase = currentPhase;
+        loggedPlanRemaining = currentRemaining;
         StringBuilder out = new StringBuilder(stage.name().toLowerCase())
                 .append(" in cell ").append(room.cellX()).append(',').append(room.cellZ())
                 .append(" (clay ").append(room.corner()).append(", roof ").append(room.roofY()).append(')');
-        if (waitingFor != null && stage == Stage.WAITING) out.append(", waiting for ").append(waitingFor);
+        if (currentWaiting != null) out.append(", waiting for ").append(currentWaiting);
         if (problem != null) out.append(", ").append(problem.text);
         if (variant != 0 || problem != null) {
             out.append(", layout ").append(variant == 0 ? "?" : variant)
                     .append(", doors closed ").append(closedMask == 0 ? "none" : WaterBoardLayout.doorKey(closedMask));
         }
         if (plan != null) {
-            out.append(", ").append(table().key()).append(", ").append(plan.phase().name().toLowerCase())
-                    .append(", ").append(plan.remaining()).append(" steps left");
+            out.append(", ").append(currentTable.key()).append(", ").append(currentPhase.name().toLowerCase())
+                    .append(", ").append(currentRemaining).append(" steps left");
         }
         String state = out.toString();
         if (state.equals(logged)) return;

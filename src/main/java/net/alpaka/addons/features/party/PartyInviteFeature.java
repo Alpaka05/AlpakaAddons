@@ -7,9 +7,12 @@ import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -89,20 +92,34 @@ public final class PartyInviteFeature {
             return;
         }
 
-        String[] lines = SkyblockUtils.cleanColor(message.getString()).split("\n");
-        for (String raw : lines) {
-            String line = raw.trim();
-            Matcher invite = INVITE.matcher(line);
-            if (invite.matches()) {
-                String leader = invite.group("leader");
-                show(leader != null ? leader : invite.group("player"));
-                return;
+        String rawText = message.getString();
+        if (!SkyblockUtils.containsAfterStripColor(rawText, "party")) return;
+
+        String clean = SkyblockUtils.cleanColor(rawText);
+        int len = clean.length();
+        int pos = 0;
+        while (pos <= len) {
+            int nl = clean.indexOf('\n', pos);
+            int end = nl < 0 ? len : nl;
+            String line = (pos == 0 && nl < 0 ? clean : clean.substring(pos, end)).trim();
+            if (line.contains("invited you")) {
+                Matcher invite = INVITE.matcher(line);
+                if (invite.matches()) {
+                    String leader = invite.group("leader");
+                    show(leader != null ? leader : invite.group("player"));
+                    return;
+                }
             }
+            if (nl < 0) break;
+            pos = nl + 1;
         }
         if (inviter == null) return;
 
-        for (String raw : lines) {
-            String line = raw.trim();
+        pos = 0;
+        while (pos <= len) {
+            int nl = clean.indexOf('\n', pos);
+            int end = nl < 0 ? len : nl;
+            String line = (pos == 0 && nl < 0 ? clean : clean.substring(pos, end)).trim();
             Matcher expired = EXPIRED.matcher(line);
             if (expired.matches() && expired.group("player").equalsIgnoreCase(inviter)) {
                 dismiss();
@@ -112,18 +129,23 @@ public final class PartyInviteFeature {
                 dismiss();
                 return;
             }
+            if (nl < 0) break;
+            pos = nl + 1;
         }
     }
 
     /** The name in a "/party accept" click event anywhere in the message, or null. */
     private static String acceptTarget(Component message) {
         return message.visit((style, text) -> {
-            if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand run) {
-                Matcher matcher = ACCEPT_COMMAND.matcher(run.command());
-                if (matcher.matches()) return java.util.Optional.of(matcher.group("player"));
+            if (style.getClickEvent() instanceof ClickEvent.RunCommand run) {
+                String cmd = run.command();
+                if (cmd.startsWith("/p")) {
+                    Matcher matcher = ACCEPT_COMMAND.matcher(cmd);
+                    if (matcher.matches()) return Optional.of(matcher.group("player"));
+                }
             }
-            return java.util.Optional.<String>empty();
-        }, net.minecraft.network.chat.Style.EMPTY).orElse(null);
+            return Optional.<String>empty();
+        }, Style.EMPTY).orElse(null);
     }
 
     private static void show(String name) {

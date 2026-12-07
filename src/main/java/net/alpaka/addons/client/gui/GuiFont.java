@@ -198,7 +198,7 @@ public final class GuiFont {
      * character in the loops that trim a label to fit.
      */
     public static int width(Font font, String text) {
-        return font.width(FormattedText.of(text, style()));
+        return TextWidths.of(font, text, style());
     }
 
     /** Word-wraps the text in the configured font; the lines keep the font in their styles. */

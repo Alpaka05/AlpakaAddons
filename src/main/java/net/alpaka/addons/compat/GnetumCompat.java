@@ -116,12 +116,12 @@ public final class GnetumCompat {
 
     /** Whether this element, now added outside Gnetum's pass, was deferred for the layer under the HUD. */
     public static boolean takeUnderlay(GuiElementRenderState state) {
-        if (!mayHoldUnderlay) return false;
+        if (!mayHoldUnderlay || isDeferring()) return false;
         if (DEFERRED_UNDERLAY.isEmpty()) {
             mayHoldUnderlay = false;
             return false;
         }
-        return !isDeferring() && DEFERRED_UNDERLAY.remove(state);
+        return DEFERRED_UNDERLAY.remove(state);
     }
 
     private static boolean resolve() {

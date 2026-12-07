@@ -80,6 +80,16 @@ public final class SimonSays extends DungeonSolver {
     }
 
     @Override
+    public boolean listensToBlockChanges() {
+        return true;
+    }
+
+    @Override
+    public boolean wantsBlockChange(BlockPos pos) {
+        return SimonSaysSequence.isDevice(pos);
+    }
+
+    @Override
     public void onBlockChange(BlockPos pos, BlockState oldState, BlockState newState) {
         if (!SimonSaysSequence.isDevice(pos)) return;
         if (SimonSaysSequence.isDisplay(pos)) {

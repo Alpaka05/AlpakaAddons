@@ -597,7 +597,12 @@ object DungeonMapRenderer {
         fun upload(pixels: IntArray, version: Int) {
             if (revision == version) return
             val (current, image) = image() ?: return
-            for (i in pixels.indices) image.setPixel(i % size, i / size, pixels[i])
+            var idx = 0
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    image.setPixel(x, y, pixels[idx++])
+                }
+            }
             current.upload()
             revision = version
         }

@@ -25,6 +25,8 @@ public final class GuiItemFade {
      * no equals of their own, so they key by identity and drop out once the frame is done with them.
      */
     private static final Map<GuiItemRenderState, Float> FADED = new WeakHashMap<>();
+    /** Plain guard avoiding WeakHashMap.isEmpty()'s synchronized ReferenceQueue.poll() on every blitted item. */
+    private static boolean mayHaveFaded = false;
 
     private GuiItemFade() {}
 
@@ -39,7 +41,10 @@ public final class GuiItemFade {
 
     /** Called as an item is extracted. */
     public static void onItemExtracted(GuiItemRenderState state) {
-        if (current < 1.0f) FADED.put(state, current);
+        if (current < 1.0f) {
+            FADED.put(state, current);
+            mayHaveFaded = true;
+        }
     }
 
     /**
@@ -51,9 +56,14 @@ public final class GuiItemFade {
         // Runs for every item blitted from the atlas, every frame, while only the inventory HUD's open
         // and close animation ever marks one. Most frames nothing is fading, and looking a fresh render
         // state up in the map would still give it an identity hash for nothing.
-        if (FADED.isEmpty()) return color;
+        if (!mayHaveFaded) return color;
+        if (FADED.isEmpty()) {
+            mayHaveFaded = false;
+            return color;
+        }
         Float alpha = FADED.remove(state);
         if (alpha == null) return color;
+        if (FADED.isEmpty()) mayHaveFaded = false;
         int a = Math.round(alpha * 255.0f);
         return (a << 24) | (a << 16) | (a << 8) | a;
     }

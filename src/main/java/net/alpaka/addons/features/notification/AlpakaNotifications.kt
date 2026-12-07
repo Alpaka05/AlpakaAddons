@@ -165,6 +165,7 @@ object AlpakaNotifications {
     }
 
     private val active = ArrayList<Notice>()
+    @Volatile private var hasActive = false
     private var lastChimeMs = 0L
     /** Notices closer together than this share one chime. */
     private const val CHIME_GAP_MS = 400L
@@ -250,6 +251,7 @@ object AlpakaNotifications {
                 live--
             }
             while (active.size > MAX_KEPT) active.removeAt(0)
+            hasActive = active.isNotEmpty()
             return id
         }
     }
@@ -283,14 +285,18 @@ object AlpakaNotifications {
     }
 
     private fun draw(graphics: GuiGraphicsExtractor) {
+        if (!hasActive) return
         val mc = Minecraft.getInstance()
         val now = System.currentTimeMillis()
-        // Pruned before the early return, so expired notices leave even while nothing is drawn. With
-        // none up, which is nearly every frame, there is nothing to sweep.
-        synchronized(active) { if (active.isNotEmpty()) active.removeAll { now >= it.retireAtMs } }
         // A screen that hosts notices draws them over itself instead, so they are seen above it.
-        if (mc.gui.screen() is NoticeHost) return
-        if (mc.gui.hud.isHidden() || mc.level == null) return
+        if (mc.gui.screen() is NoticeHost || mc.gui.hud.isHidden() || mc.level == null) {
+            // Still prune expired notices even while hidden.
+            synchronized(active) {
+                if (active.isNotEmpty()) active.removeAll { now >= it.retireAtMs }
+                hasActive = active.isNotEmpty()
+            }
+            return
+        }
         draw(graphics, now)
     }
 
@@ -311,9 +317,16 @@ object AlpakaNotifications {
     @JvmStatic
     fun renderOverScreen(graphics: GuiGraphicsExtractor) {
         if (overScreenSuppressed) return
-        val now = System.currentTimeMillis()
-        synchronized(active) { active.removeAll { now >= it.retireAtMs } }
         graphics.nextStratum()
+        if (!hasActive) return
+        val now = System.currentTimeMillis()
+        val any: Boolean
+        synchronized(active) {
+            if (active.isNotEmpty()) active.removeAll { now >= it.retireAtMs }
+            any = active.isNotEmpty()
+            hasActive = any
+        }
+        if (!any) return
         drawingOverScreen = true
         try {
             draw(graphics, now)
@@ -335,7 +348,8 @@ object AlpakaNotifications {
         val snapshot: List<Notice>
         synchronized(active) {
             if (active.isNotEmpty()) active.removeAll { now >= it.retireAtMs }
-            if (active.isEmpty()) return
+            hasActive = active.isNotEmpty()
+            if (!hasActive) return
             snapshot = ArrayList(active)
         }
 

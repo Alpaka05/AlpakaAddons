@@ -35,10 +35,23 @@ public abstract class DungeonSolver {
     /** A chat line (game messages, also ones another mod hid; never the action bar), formatting stripped and trimmed. */
     public void onChat(String plain) {}
 
+    /** Whether this solver overrides {@link #onBlockChange} at all. */
+    public boolean listensToBlockChanges() {
+        return false;
+    }
+
+    /**
+     * Cheap position-only pre-filter called before fetching {@code oldState} or allocating an
+     * immutable {@link BlockPos}. Only called when {@link #listensToBlockChanges()} is true.
+     */
+    public boolean wantsBlockChange(BlockPos pos) {
+        return false;
+    }
+
     /**
      * A block the server changed, before the change is applied; {@code oldState} is what the client
-     * had there. Arrives for every changed block in the world, so return as fast as possible for
-     * positions the solver does not care about. {@code pos} is immutable.
+     * had there. Only called when {@link #listensToBlockChanges()} and {@link #wantsBlockChange(BlockPos)}
+     * both returned true. {@code pos} is immutable.
      */
     public void onBlockChange(BlockPos pos, BlockState oldState, BlockState newState) {}
 

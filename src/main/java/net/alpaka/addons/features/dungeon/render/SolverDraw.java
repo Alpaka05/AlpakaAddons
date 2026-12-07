@@ -41,8 +41,16 @@ public final class SolverDraw {
     /** A filled box, in the color as given. */
     public record Fill(AABB box, int argb) {}
 
+    /** A stroke drawn in the line pass: either a single segment or the twelve edges of a box. */
+    private sealed interface Stroke permits Line, BoxOutline {
+        int argb();
+    }
+
     /** A line between two world points. */
-    public record Line(Vec3 from, Vec3 to, int argb, float width) {}
+    public record Line(Vec3 from, Vec3 to, int argb, float width) implements Stroke {}
+
+    /** An axis-aligned box outline, avoiding per-edge allocations and sqrts per box. */
+    private record BoxOutline(AABB box, int argb, float width) implements Stroke {}
 
     /** A billboard text label. */
     public record Label(Vec3 at, String text, int argb, float scale) {}
@@ -55,8 +63,9 @@ public final class SolverDraw {
     private static final int MIN_TEXT_ALPHA = 8;
 
     private final List<Fill> fills = new ArrayList<>();
-    private final List<Line> lines = new ArrayList<>();
+    private final List<Stroke> strokes = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
+    private int linePrimitiveCount = 0;
     private AABB clip = null;
 
     // --- what solvers call ---
@@ -93,7 +102,8 @@ public final class SolverDraw {
     /** A straight line. Lift lines that lie on a floor a little (about 0.05) or the floor hides them. */
     public void line(Vec3 from, Vec3 to, int argb, float width) {
         if (!inside(from) || !inside(to)) return;
-        lines.add(new Line(from, to, argb, SolverColors.clampLineWidth(width)));
+        strokes.add(new Line(from, to, argb, SolverColors.clampLineWidth(width)));
+        linePrimitiveCount++;
     }
 
     public void line(Vec3 from, Vec3 to, int argb) {
@@ -124,8 +134,9 @@ public final class SolverDraw {
     /** Empties the frame. */
     public void clear() {
         fills.clear();
-        lines.clear();
+        strokes.clear();
         labels.clear();
+        linePrimitiveCount = 0;
         clip = null;
     }
 
@@ -135,12 +146,12 @@ public final class SolverDraw {
     }
 
     public boolean isEmpty() {
-        return fills.isEmpty() && lines.isEmpty() && labels.isEmpty();
+        return fills.isEmpty() && strokes.isEmpty() && labels.isEmpty();
     }
 
     /** How many primitives the frame holds, for the debug command. */
     public int size() {
-        return fills.size() + lines.size() + labels.size();
+        return fills.size() + linePrimitiveCount + labels.size();
     }
 
     /** Hands this frame's primitives to the renderer. */
@@ -156,9 +167,9 @@ public final class SolverDraw {
 
         // Copies: the callbacks run after this returns, when the lists may already hold the next frame.
         List<Fill> fillSnapshot = List.copyOf(fills);
-        List<Line> opaque = new ArrayList<>();
-        List<Line> translucent = new ArrayList<>();
-        for (Line line : lines) ((line.argb() >>> 24) == 0xFF ? opaque : translucent).add(line);
+        List<Stroke> opaque = new ArrayList<>();
+        List<Stroke> translucent = new ArrayList<>();
+        for (Stroke stroke : strokes) ((stroke.argb() >>> 24) == 0xFF ? opaque : translucent).add(stroke);
 
         if (!fillSnapshot.isEmpty()) {
             out.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> {
@@ -168,18 +179,25 @@ public final class SolverDraw {
         // Opaque lines write depth like terrain; translucent ones must not, or they would hide
         // each other where they cross. Since 26.3 plain linesTranslucent() writes depth, and is
         // the one line type "Improved Transparency" cannot draw.
-        // Both lists are new for this frame and nothing else holds them, so they serve as the copies.
+        // Both lists are new for this frame and nothing else holds them, so they serve as the copies,
+        // and keeping box edges and single lines together preserves exact blend order.
         if (!opaque.isEmpty()) {
             out.submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
-                for (Line line : opaque) line(buffer, pose, line, camX, camY, camZ);
+                for (Stroke s : opaque) emitStroke(buffer, pose, s, camX, camY, camZ);
             });
         }
         if (!translucent.isEmpty()) {
             out.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(), (pose, buffer) -> {
-                for (Line line : translucent) line(buffer, pose, line, camX, camY, camZ);
+                for (Stroke s : translucent) emitStroke(buffer, pose, s, camX, camY, camZ);
             });
         }
         if (!labels.isEmpty()) submitLabels(out.order(1), poseStack, camera);
+    }
+
+    private static void emitStroke(VertexConsumer buffer, PoseStack.Pose pose, Stroke stroke,
+                                   double camX, double camY, double camZ) {
+        if (stroke instanceof BoxOutline o) boxOutline(buffer, pose, o, camX, camY, camZ);
+        else line(buffer, pose, (Line) stroke, camX, camY, camZ);
     }
 
     // --- building ---
@@ -194,27 +212,51 @@ public final class SolverDraw {
 
     /** The twelve edges of a box. */
     private void edges(AABB b, int argb, float width) {
-        float w = SolverColors.clampLineWidth(width);
-        Vec3 p000 = new Vec3(b.minX, b.minY, b.minZ);
-        Vec3 p100 = new Vec3(b.maxX, b.minY, b.minZ);
-        Vec3 p010 = new Vec3(b.minX, b.maxY, b.minZ);
-        Vec3 p001 = new Vec3(b.minX, b.minY, b.maxZ);
-        Vec3 p110 = new Vec3(b.maxX, b.maxY, b.minZ);
-        Vec3 p101 = new Vec3(b.maxX, b.minY, b.maxZ);
-        Vec3 p011 = new Vec3(b.minX, b.maxY, b.maxZ);
-        Vec3 p111 = new Vec3(b.maxX, b.maxY, b.maxZ);
-        lines.add(new Line(p000, p100, argb, w));
-        lines.add(new Line(p001, p101, argb, w));
-        lines.add(new Line(p010, p110, argb, w));
-        lines.add(new Line(p011, p111, argb, w));
-        lines.add(new Line(p000, p001, argb, w));
-        lines.add(new Line(p100, p101, argb, w));
-        lines.add(new Line(p010, p011, argb, w));
-        lines.add(new Line(p110, p111, argb, w));
-        lines.add(new Line(p000, p010, argb, w));
-        lines.add(new Line(p100, p110, argb, w));
-        lines.add(new Line(p001, p011, argb, w));
-        lines.add(new Line(p101, p111, argb, w));
+        strokes.add(new BoxOutline(b, argb, SolverColors.clampLineWidth(width)));
+        linePrimitiveCount += 12;
+    }
+
+    private static void boxOutline(VertexConsumer buffer, PoseStack.Pose pose, BoxOutline o,
+                                   double camX, double camY, double camZ) {
+        AABB b = o.box();
+        float x0 = (float) (b.minX - camX), y0 = (float) (b.minY - camY), z0 = (float) (b.minZ - camZ);
+        float x1 = (float) (b.maxX - camX), y1 = (float) (b.maxY - camY), z1 = (float) (b.maxZ - camZ);
+        int argb = o.argb();
+        float w = o.width();
+        float dx = x1 - x0;
+        float lenX = (float) Math.sqrt(dx * dx);
+        if (lenX >= 1.0e-5f) {
+            float nx = dx / lenX;
+            axisLine(buffer, pose, argb, w, x0, y0, z0, x1, y0, z0, nx, 0f, 0f);
+            axisLine(buffer, pose, argb, w, x0, y0, z1, x1, y0, z1, nx, 0f, 0f);
+            axisLine(buffer, pose, argb, w, x0, y1, z0, x1, y1, z0, nx, 0f, 0f);
+            axisLine(buffer, pose, argb, w, x0, y1, z1, x1, y1, z1, nx, 0f, 0f);
+        }
+        float dz = z1 - z0;
+        float lenZ = (float) Math.sqrt(dz * dz);
+        if (lenZ >= 1.0e-5f) {
+            float nz = dz / lenZ;
+            axisLine(buffer, pose, argb, w, x0, y0, z0, x0, y0, z1, 0f, 0f, nz);
+            axisLine(buffer, pose, argb, w, x1, y0, z0, x1, y0, z1, 0f, 0f, nz);
+            axisLine(buffer, pose, argb, w, x0, y1, z0, x0, y1, z1, 0f, 0f, nz);
+            axisLine(buffer, pose, argb, w, x1, y1, z0, x1, y1, z1, 0f, 0f, nz);
+        }
+        float dy = y1 - y0;
+        float lenY = (float) Math.sqrt(dy * dy);
+        if (lenY >= 1.0e-5f) {
+            float ny = dy / lenY;
+            axisLine(buffer, pose, argb, w, x0, y0, z0, x0, y1, z0, 0f, ny, 0f);
+            axisLine(buffer, pose, argb, w, x1, y0, z0, x1, y1, z0, 0f, ny, 0f);
+            axisLine(buffer, pose, argb, w, x0, y0, z1, x0, y1, z1, 0f, ny, 0f);
+            axisLine(buffer, pose, argb, w, x1, y0, z1, x1, y1, z1, 0f, ny, 0f);
+        }
+    }
+
+    private static void axisLine(VertexConsumer buffer, PoseStack.Pose pose, int argb, float w,
+                                 float x0, float y0, float z0, float x1, float y1, float z1,
+                                 float nx, float ny, float nz) {
+        buffer.addVertex(pose, x0, y0, z0).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(w);
+        buffer.addVertex(pose, x1, y1, z1).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(w);
     }
 
     // --- vertices, relative to the camera ---

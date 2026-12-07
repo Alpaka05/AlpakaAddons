@@ -293,14 +293,17 @@ object CurrentEquipment {
             last.lastAtMs = now
             return
         }
-        val kind = EquipmentText.kind(stack.get(DataComponents.LORE)?.lines()?.map { it.string } ?: return) ?: return
+        val loreComp = stack.get(DataComponents.LORE) ?: return
+        val kind = EquipmentText.kindOfComponents(loreComp.lines()) ?: return
         held.addLast(Held(stack.copy(), stack.hoverName.string, kind, now))
         while (held.size > HELD_KEPT) held.removeFirst()
     }
 
     private fun onChat(message: Component) {
         if (!wanted()) return
-        val name = EquipmentText.equippedName(SkyblockUtils.cleanColor(message.string).trim()) ?: return
+        val raw = message.string
+        if (!SkyblockUtils.containsAfterStripColor(raw, "equipped")) return
+        val name = EquipmentText.equippedName(SkyblockUtils.cleanColor(raw).trim()) ?: return
         val key = place ?: return
         val now = System.currentTimeMillis()
         val piece = held.reversed().firstOrNull {

@@ -64,10 +64,17 @@ public final class FireOverlayFeature {
         return AlpakaConfig.instance.firstPersonFireStatic;
     }
 
+    private static TextureAtlasSprite cachedSprite;
+    private static Identifier cachedTextureId;
+
     /** The texture file behind an atlas sprite: block/fire_1 is textures/block/fire_1.png. */
     public static Identifier spriteTexture(TextureAtlasSprite sprite) {
+        if (sprite == cachedSprite && cachedTextureId != null) return cachedTextureId;
         Identifier name = sprite.contents().name();
-        return name.withPath("textures/" + name.getPath() + ".png");
+        Identifier id = name.withPath("textures/" + name.getPath() + ".png");
+        cachedSprite = sprite;
+        cachedTextureId = id;
+        return id;
     }
 
     /**

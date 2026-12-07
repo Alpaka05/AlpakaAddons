@@ -206,44 +206,59 @@ public final class DeployableTracker {
         int id = stand.getId();
         Tag cached = TAGS.get(id);
         if (cached != null && cached.name() == name) return cached;
-        Tag tag = parse(name, SkyblockUtils.cleanColor(name.getString()));
+        String raw = name.getString();
+        // Fast pre-filter: every deployable or owner tag contains ':', 's', 'T', or 'B'.
+        Tag tag;
+        if (raw.indexOf(':') < 0 && raw.indexOf('s') < 0 && raw.indexOf('T') < 0 && raw.indexOf('B') < 0) {
+            tag = new Tag(name, TagKind.NONE, null, -1, null, -1);
+        } else {
+            tag = parse(name, SkyblockUtils.cleanColor(raw));
+        }
         TAGS.put(id, tag);
         return tag;
     }
 
-    /** Reads one name tag (color codes gone) the way the scan used to read it every tick. */
+    /** Reads one name tag (color codes gone) with cheap prefix/suffix guards before running regexes. */
     private static Tag parse(Component name, String text) {
-        Matcher owner = OWNER_TAG.matcher(text);
-        // The name may carry a rank in front ("[MVP+] Name"), so only its last word counts.
-        String ownerWord = null;
-        if (owner.matches()) {
-            String full = owner.group(1).trim();
-            ownerWord = full.substring(full.lastIndexOf(' ') + 1);
-        }
-        Matcher remainingMatch = TOTEM_REMAINING.matcher(text);
-        int remaining = -1;
-        if (remainingMatch.matches()) {
-            int minutes = remainingMatch.group(1) == null ? 0 : Integer.parseInt(remainingMatch.group(1));
-            remaining = minutes * 60 + Integer.parseInt(remainingMatch.group(2));
-        }
-        Matcher timed = TIMED_TAG.matcher(text);
-        boolean isTimed = timed.matches();
-        int seconds = isTimed ? Integer.parseInt(timed.group(2)) : -1;
-
-        TagKind kind;
-        Deployable type = null;
         if (text.equals(Deployable.TOTEM_OF_CORRUPTION.displayName)) {
-            kind = TagKind.TOTEM;
-        } else if (text.startsWith(Deployable.BLACK_HOLE.displayName)) {
-            kind = TagKind.BLACK_HOLE;
-        } else if (text.startsWith("Remaining: ") || ownerWord != null) {
-            kind = TagKind.STACKED;
-        } else if (isTimed && (type = Deployable.fromTagName(timed.group(1))) != null) {
-            kind = TagKind.TIMED;
-        } else {
-            kind = TagKind.NONE;
+            return new Tag(name, TagKind.TOTEM, null, -1, null, -1);
         }
-        return new Tag(name, kind, type, seconds, ownerWord, remaining);
+        if (text.startsWith("Owner: ") || text.startsWith("Spawned by: ")) {
+            Matcher owner = OWNER_TAG.matcher(text);
+            if (owner.matches()) {
+                String full = owner.group(1).trim();
+                String ownerWord = full.substring(full.lastIndexOf(' ') + 1);
+                return new Tag(name, TagKind.STACKED, null, -1, ownerWord, -1);
+            }
+        }
+        if (text.startsWith("Remaining: ")) {
+            Matcher remainingMatch = TOTEM_REMAINING.matcher(text);
+            int remaining = -1;
+            if (remainingMatch.matches()) {
+                int minutes = remainingMatch.group(1) == null ? 0 : Integer.parseInt(remainingMatch.group(1));
+                remaining = minutes * 60 + Integer.parseInt(remainingMatch.group(2));
+            }
+            return new Tag(name, TagKind.STACKED, null, -1, null, remaining);
+        }
+        boolean endsWithS = !text.isEmpty() && text.charAt(text.length() - 1) == 's';
+        if (text.startsWith(Deployable.BLACK_HOLE.displayName)) {
+            int seconds = -1;
+            if (endsWithS) {
+                Matcher timed = TIMED_TAG.matcher(text);
+                if (timed.matches()) seconds = Integer.parseInt(timed.group(2));
+            }
+            return new Tag(name, TagKind.BLACK_HOLE, null, seconds, null, -1);
+        }
+        if (endsWithS) {
+            Matcher timed = TIMED_TAG.matcher(text);
+            if (timed.matches()) {
+                Deployable type = Deployable.fromTagName(timed.group(1));
+                if (type != null) {
+                    return new Tag(name, TagKind.TIMED, type, Integer.parseInt(timed.group(2)), null, -1);
+                }
+            }
+        }
+        return new Tag(name, TagKind.NONE, null, -1, null, -1);
     }
 
     private static double square(int blocks) {

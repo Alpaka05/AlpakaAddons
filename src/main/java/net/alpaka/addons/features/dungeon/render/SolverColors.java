@@ -93,33 +93,43 @@ public final class SolverColors {
         return pairColor(index, solution(), next(), wrong());
     }
 
+    private record PairCache(int solution, int next, int wrong, int slot2, int slot3) {}
+    private static volatile PairCache pairCache;
+
     /**
      * A color per Creeper Beams pair, from the configured colors: the first pair takes the Solution
      * Color, the second the Next Color, the third and fourth two hues of the Solution Color turned
      * as far as they go from the Solution, Next and Wrong hues (red would read as "wrong") and from
      * each other. Further pairs repeat the four; their numbers tell them apart. The turned hues keep
      * the Solution Color's alpha and are at least fairly saturated and bright, so a white or grey
-     * Solution Color still gives two clear colors. Pure.
+     * Solution Color still gives two clear colors.
      */
     public static int pairColor(int index, int solution, int next, int wrong) {
         int slot = Math.floorMod(index, 4);
         if (slot == 0) return solution;
         if (slot == 1) return next;
-        Hsv base = hsv(solution);
-        List<Float> avoid = new ArrayList<>();
-        for (int argb : new int[]{solution, next, wrong}) {
-            Hsv c = hsv(argb);
-            // A grey has no hue worth keeping away from.
-            if (c.sat() >= MIN_HUE_SATURATION) avoid.add(c.hue());
-        }
-        float third = farthestHue(base.hue(), avoid);
-        float hue = third;
-        if (slot == 3) {
+        PairCache c = pairCache;
+        if (c == null || c.solution != solution || c.next != next || c.wrong != wrong) {
+            Hsv base = hsv(solution);
+            List<Float> avoid = new ArrayList<>(4);
+            if (base.sat() >= MIN_HUE_SATURATION) avoid.add(base.hue());
+            Hsv c1 = hsv(next);
+            if (c1.sat() >= MIN_HUE_SATURATION) avoid.add(c1.hue());
+            Hsv c2 = hsv(wrong);
+            if (c2.sat() >= MIN_HUE_SATURATION) avoid.add(c2.hue());
+            float third = farthestHue(base.hue(), avoid);
             avoid.add(third);
-            hue = farthestHue(base.hue(), avoid);
+            float fourth = farthestHue(base.hue(), avoid);
+            float sat = Math.max(base.sat(), PAIR_SATURATION);
+            float val = Math.max(base.val(), PAIR_BRIGHTNESS);
+            int alpha = solution & 0xFF000000;
+            c = new PairCache(
+                    solution, next, wrong,
+                    alpha | (new Hsv(third, sat, val).rgb() & 0x00FFFFFF),
+                    alpha | (new Hsv(fourth, sat, val).rgb() & 0x00FFFFFF));
+            pairCache = c;
         }
-        int rgb = new Hsv(hue, Math.max(base.sat(), PAIR_SATURATION), Math.max(base.val(), PAIR_BRIGHTNESS)).rgb();
-        return (solution & 0xFF000000) | (rgb & 0x00FFFFFF);
+        return slot == 2 ? c.slot2 : c.slot3;
     }
 
     private static final float MIN_HUE_SATURATION = 0.15f;

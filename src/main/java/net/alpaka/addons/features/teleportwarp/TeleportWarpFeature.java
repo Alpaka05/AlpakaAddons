@@ -188,6 +188,7 @@ public final class TeleportWarpFeature {
             retired.destroyBuffers();
             retired = null;
         }
+        if (startNanos < 0 && snapshot == null) return;
         long now = System.nanoTime();
         if (startNanos < 0) {
             if (snapshot != null && now - lastWarpNanos > RELEASE_AFTER_NANOS) {

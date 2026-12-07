@@ -8,56 +8,33 @@ This file is for every coding agent (Claude Code, Codex, or any agent run throug
 `CLAUDE.md` only imports it. More rules live in `.agents/rules/`. The maintainer's words in a
 session always win over this file.
 
-## This branch: the Minecraft 26.3 line (`mc-26.3`)
+## Minecraft 26.3: what changed without a compile error
 
-`main` stays on Minecraft 26.2. This branch is the same mod for Minecraft 26.3, so a release can
-offer both. Wherever this file says 26.2 below, read 26.3 on this branch (the jar for `javap` is
-`~/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar`).
+`main` is on Minecraft 26.3 since 2026-12-07 (before, `mc-26.3` was a twin line next to a 26.2
+main). 26.3 swapped GLFW for SDL3 and moved the render API to `com.mojang.renderpearl`; that code
+compiles does not mean it works. Code taken over from the 26.2 line (`mc-26.2`, old PRs and drafts)
+has to be ported with these in mind:
 
-- Every change ships twice for now: the PR against `main`, and a twin against `mc-26.3` (branch
-  `<name>-26.3`, title ending in "(26.3)") with the same commits, ported. Only what concerns 26.3
-  alone gets a single PR against `mc-26.3`. `main` is merged into `mc-26.3` now and then, never
-  the other way round, so `git log origin/mc-26.3..origin/main` lists what this line still lacks.
-- `alpaka-test-build mc-26.3` builds this branch plus every open PR against it into the OneClient
-  cluster "uwu"; `alpaka-test-build main` leaves this branch out. Never put a 26.3 jar into a
-  26.2 cluster.
-- The dev client and the screenshot tour run on the server for this line too, with
-  `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it no GLX visual matches on Xvfb) and
-  `ALSOFT_DRIVERS=null`.
-- After a merge, port what main added. That it compiles does not mean it works: 26.3 swapped GLFW
-  for SDL3 and moved the render API to `com.mojang.renderpearl`, and several things changed
-  without a compile error.
-  - **Keys and mouse:** `KeyEvent.key()` is an SDL scancode (`InputConstants.KEY_*`; 1 to 9 run in
-    a row and 0 comes after 9), `keycode()` is the character on the player's layout, mouse buttons
-    count from 1 (`MouseButtons`; a container click is still left 0, right 1) and the modifier bits
-    are per side (`InputConstants.MOD_*`).
-  - **Typed characters** only arrive while text input is switched on. A screen with a `charTyped`
-    of its own implements `TakesTypedText` (see `TypedTextInput`); `TypedTextInputTest` fails for
-    one that does not.
-  - **Mixins:** a hook whose target moved or changed its signature still compiles. Apply them all
-    offline after a merge (`mixcheck`, see the maintainer's memory) and compare vanilla's hooked
-    methods with 26.2.
-  - **Rendering:** a pipeline draws to no target unless it calls `withColorTargetState`. Shaders
-    need `#extension GL_ARB_separate_shader_objects`, a `layout(location = ...)` on every `in` and
-    `out`, `#include` instead of `#moj_import`, and 26.3's member order in `DynamicTransforms` and
-    `Globals`. Every blended render type drawn in the level needs `setOitPipelines`. `pipecheck`
-    (maintainer's memory) compiles all pipelines without the game.
-  - **First-person hands** are two classes: `FirstPersonHandsAndItems` holds the items and hand
-    heights and ticks, `FirstPersonHandsAndItemsRenderer` draws.
-  - **Tooltips** only keep the gap under their first line when asked to: pass `true` as the last
-    argument of `setTooltipForNextFrame(font, lines, image, x, y, style, true)` for a title over
-    its details.
-- **When this line becomes main** (only when the maintainer says so), in one go:
-  1. `git log --no-merges origin/mc-26.3..origin/main` is empty (merge main in first, porting it).
-  2. If 26.2 keeps getting releases, cut `mc-26.2` from the old main and add it to the push list
-     in `.github/workflows/build.yml`.
-  3. Point the Mac deploys at 26.3 clusters: `CLUSTER` in `alpaka-main-build` and the `main` case
-     of `alpaka-test-build` (both refuse a jar whose Minecraft version doesn't match the cluster
-     until then).
-  4. Rewrite "Branches" and this section here and in `.agents/rules/shipping.md` (no more twin
-     PRs against `mc-26.3`), and close the obsolete draft #462.
-  5. Before the first 26.3 release tag: one session on the Mac (Vulkan/MoltenVK) with Improved
-     Transparency on, and OneConfig's own menu opened once.
+- **Keys and mouse:** `KeyEvent.key()` is an SDL scancode (`InputConstants.KEY_*`; 1 to 9 run in
+  a row and 0 comes after 9), `keycode()` is the character on the player's layout, mouse buttons
+  count from 1 (`MouseButtons`; a container click is still left 0, right 1) and the modifier bits
+  are per side (`InputConstants.MOD_*`).
+- **Typed characters** only arrive while text input is switched on. A screen with a `charTyped`
+  of its own implements `TakesTypedText` (see `TypedTextInput`); `TypedTextInputTest` fails for
+  one that does not.
+- **Mixins:** a hook whose target moved or changed its signature still compiles. Apply them all
+  offline after porting (`mixcheck`, see the maintainer's memory) and compare vanilla's hooked
+  methods with 26.2.
+- **Rendering:** a pipeline draws to no target unless it calls `withColorTargetState`. Shaders
+  need `#extension GL_ARB_separate_shader_objects`, a `layout(location = ...)` on every `in` and
+  `out`, `#include` instead of `#moj_import`, and 26.3's member order in `DynamicTransforms` and
+  `Globals`. Every blended render type drawn in the level needs `setOitPipelines`. `pipecheck`
+  (maintainer's memory) compiles all pipelines without the game.
+- **First-person hands** are two classes: `FirstPersonHandsAndItems` holds the items and hand
+  heights and ticks, `FirstPersonHandsAndItemsRenderer` draws.
+- **Tooltips** only keep the gap under their first line when asked to: pass `true` as the last
+  argument of `setTooltipForNextFrame(font, lines, image, x, y, style, true)` for a title over
+  its details.
 
 ## Build and test
 
@@ -68,10 +45,12 @@ offer both. Wherever this file says 26.2 below, read 26.3 on this branch (the ja
 - Only one Gradle build or dev client at a time (the server has 4 CPUs, 10 GB).
 - The version comes from git tags (`gitVersion()` in `build.gradle`). Never change a version or
   create, move or push a release tag unless asked (see `.agents/rules/versions.md`).
-- To look at the UI, there is a screenshot tour of the dev client on Xvfb (`alpaka-tour`, see the
-  maintainer's memory). Show every screenshot under a new, unique filename.
-- Check a Minecraft or Fabric API before using it instead of guessing from memory: 26.2 is not
-  obfuscated, so `javap -cp ~/.gradle/caches/fabric-loom/26.2/minecraft-merged.jar <class>` shows
+- To look at the UI, there is a screenshot tour of the dev client on Xvfb (`tour263`, see the
+  maintainer's memory). The dev client needs `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it no
+  GLX visual matches on Xvfb) and `ALSOFT_DRIVERS=null`. Show every screenshot under a new, unique
+  filename.
+- Check a Minecraft or Fabric API before using it instead of guessing from memory: 26.3 is not
+  obfuscated, so `javap -cp ~/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar <class>` shows
   the real signatures.
 
 ## Layout
@@ -113,15 +92,22 @@ offer both. Wherever this file says 26.2 below, read 26.3 on this branch (the ja
 
 ## Branches
 
-- `main`: Minecraft 26.2, the only line under development. It has the redesigned config menu
-  and design language (AlpakaStyle) and builds as 2.0.0-alpha (`version_line=2.0.0`). Every PR goes
-  against main, and only one PR per change.
+- `main`: Minecraft 26.3 (since 2026-12-07), the only line under development. It has the
+  redesigned config menu and design language (AlpakaStyle) and builds as 2.0.0-alpha
+  (`version_line=2.0.0`). Every PR goes against main, and only one PR per change. Releases are
+  26.3 only.
+- `mc-26.2`: the 26.2 line, kept as main was on 2026-12-07 (2254af049) when 26.3 took over. Frozen;
+  the maintainer may pick it up again. Only touched when the maintainer asks; nothing is synced or
+  twinned to it by default.
+- `mc-26.3`: where the 26.3 port was built next to the 26.2 main (2026-11-18 to 2026-12-07), with a
+  "(26.3)" twin PR for every change. Merged into main and frozen: don't base branches or PRs on it.
+  Older PRs and notes about "twin PRs" or "both versions" describe that earlier state.
 - `design-rework`: where the redesign was built until it was merged into main on 2026-10-29 (#354).
   It is finished and frozen: don't base branches or PRs on it, don't open "twin" PRs for it, and
-  don't deploy it. Older PRs, commits and notes that talk about "both lines", "the old config menu"
-  or a `-design-rework` twin describe that earlier state.
-- `mc-26.1.2`: backport line for Minecraft 26.1.2, discontinued since 2026-10-18 (releases are
-  26.2 only). Not synced any more; only touched when the maintainer asks.
+  don't deploy it. Older PRs, commits and notes that talk about "the old config menu" or a
+  `-design-rework` twin describe that earlier state.
+- `mc-26.1.2`: backport line for Minecraft 26.1.2, discontinued since 2026-10-18. Not synced any
+  more; only touched when the maintainer asks.
 - `test/*`: throwaway integration branches for test builds. Never base PRs on them.
 
 ## How changes are shipped
@@ -133,12 +119,12 @@ skill). In short:
    `origin/main`, Conventional Commit messages (`fix(block-overlay): ...`), pushed, and one PR
    against main. The maintainer merges PRs, agents don't, unless told to.
 2. **Every change is deployed to the maintainer's Mac on its own, without asking, into OneClient**
-   (cluster "26.2 Fabric"). The Modrinth App profile "Fabric 26.2" is no longer a deploy target
-   (since 2026-10-30).
+   (26.3 cluster "uwu").
 
    `alpaka-test-build main` (on the server) builds main plus every open PR against it and deploys
-   the result to OneClient, so the maintainer always tests the whole pending state, not just the
-   latest PR.
+   the result to "uwu", so the maintainer always tests the whole pending state, not just the
+   latest PR. Merged main alone goes to the cluster "Peak" by itself (`alpaka-main-build`). Never
+   put a 26.3 jar into a 26.2 cluster or the other way round; the deploy script refuses it.
 3. Report in German, short: what changed, PR links, what was deployed where.
 
 ## Working rules

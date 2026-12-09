@@ -146,7 +146,11 @@ object EntityHighlight {
         face(buffer, pose, color, bx, ay, az, bx, by, az, bx, by, bz, bx, ay, bz)
     }
 
-    /** One quad in both windings, since debug quads may be culled. */
+    /**
+     * One quad, in one winding: vanilla's debug quads (and their "Improved Transparency" set) draw
+     * without culling, so it shows from both sides. Sent twice it was blended twice, and a
+     * translucent hitbox came out more opaque than the chosen color.
+     */
     private fun face(buffer: VertexConsumer, pose: PoseStack.Pose, color: Int,
                      x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float,
                      x3: Float, y3: Float, z3: Float, x4: Float, y4: Float, z4: Float) {
@@ -154,9 +158,5 @@ object EntityHighlight {
         buffer.addVertex(pose, x2, y2, z2).setColor(color)
         buffer.addVertex(pose, x3, y3, z3).setColor(color)
         buffer.addVertex(pose, x4, y4, z4).setColor(color)
-        buffer.addVertex(pose, x4, y4, z4).setColor(color)
-        buffer.addVertex(pose, x3, y3, z3).setColor(color)
-        buffer.addVertex(pose, x2, y2, z2).setColor(color)
-        buffer.addVertex(pose, x1, y1, z1).setColor(color)
     }
 }

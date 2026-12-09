@@ -298,6 +298,17 @@ public class TerminalScreen extends ContainerScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
+        // One refresh of the session for the whole frame instead of one per slot read.
+        TerminalSession held = session;
+        if (held != null) held.holdForFrame(now);
+        try {
+            extractFrame(graphics, mouseX, mouseY, now);
+        } finally {
+            if (held != null) held.releaseFrame();
+        }
+    }
+
+    private void extractFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY, long now) {
         if (practice != null) practice.update(now);
         TerminalSettings settings = TerminalSettings.current();
         TerminalGuiPalette palette = TerminalGuiPalette.current();
@@ -512,11 +523,13 @@ public class TerminalScreen extends ContainerScreen {
     }
 
     private void drawItem(GuiGraphicsExtractor graphics, ItemStack stack, TerminalGuiLayout.Rect r, float alpha) {
-        float size = Math.max(8.0f, r.w() * 0.78f);
-        float scale = size / 16.0f;
+        // About 78% of the cell, rounded to 16 px or a whole multiple and placed on whole pixels:
+        // any other size or offset draws some of the item's texels one pixel wide and others two.
+        int scale = Math.max(1, Math.round(r.w() * 0.78f / 16.0f));
+        int size = 16 * scale;
         graphics.pose().pushMatrix();
-        graphics.pose().translate(r.x() + (r.w() - size) / 2.0f, r.y() + (r.h() - size) / 2.0f);
-        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(r.x() + (r.w() - size) / 2, r.y() + (r.h() - size) / 2);
+        if (scale != 1) graphics.pose().scale(scale, scale);
         if (alpha < 1.0f) GuiItemFade.begin(alpha);
         graphics.item(stack, 0, 0);
         GuiItemFade.end();

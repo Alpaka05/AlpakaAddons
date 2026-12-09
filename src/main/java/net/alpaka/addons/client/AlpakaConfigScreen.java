@@ -1579,7 +1579,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             return true;
         }
         if (searchFocused) {
-            if (search.insert((char) event.codepoint())) onSearchChanged();
+            if (search.insert(event.codepoint())) onSearchChanged();
             caretBlinkFrom = System.currentTimeMillis();
             return true;
         }
@@ -1611,7 +1611,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             }
             return true;
         }
-        if (event.hasControlDownWithQuirk() && key == InputConstants.KEY_F) {
+        // The letter the key types on the player's layout, as vanilla's shortcuts read it since 26.3,
+        // so Ctrl+F is the key that says F on an AZERTY keyboard too.
+        if (event.hasControlDownWithQuirk() && event.shortcutKey() == 'f') {
             searchFocused = true;
             caretBlinkFrom = System.currentTimeMillis();
             search.selectAll();

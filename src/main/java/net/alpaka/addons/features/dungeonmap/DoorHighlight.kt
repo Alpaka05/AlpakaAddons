@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
 
 /**
  * Wither and blood doors during the clear: red while nobody has the key, green once the team has
@@ -47,11 +48,9 @@ object DoorHighlight {
     @JvmStatic
     fun register() {
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
-        ClientReceiveMessageEvents.GAME.register { message, overlay ->
-            if (!overlay && AlpakaConfig.instance.dungeonDoorHighlight && DungeonState.inDungeon() && !DungeonState.inBossRoom) {
-                onChat(SkyblockUtils.cleanColor(message.string))
-            }
-        }
+        ClientReceiveMessageEvents.GAME.register { message, overlay -> onGameMessage(message, overlay) }
+        // A key or door line another mod hides still counts. Fabric hands a line to one of the two, never both.
+        ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay -> onGameMessage(message, overlay) }
         LevelRenderEvents.COLLECT_SUBMITS.register { context ->
             // Every frame everywhere; nothing to time without a door.
             if (doors.isEmpty()) return@register
@@ -63,6 +62,18 @@ object DoorHighlight {
             }
         }
     }
+
+    private fun onGameMessage(message: Component, overlay: Boolean) {
+        if (!overlay && AlpakaConfig.instance.dungeonDoorHighlight && DungeonState.inDungeon() && !inBossRoom()) {
+            onChat(SkyblockUtils.cleanColor(message.string))
+        }
+    }
+
+    /**
+     * The chat's boss line, or where the player stands for one who rejoined mid-boss and missed it,
+     * as the solvers decide it. Named in full: this package has a DungeonRooms of its own.
+     */
+    private fun inBossRoom(): Boolean = net.alpaka.addons.features.dungeon.room.DungeonRooms.inBossRoom()
 
     internal fun onChat(text: String) {
         val line = text.trim()
@@ -76,7 +87,7 @@ object DoorHighlight {
 
     private fun tick(mc: Minecraft) {
         val active = AlpakaConfig.instance.dungeonDoorHighlight && DungeonState.inDungeon() &&
-            !DungeonState.inBossRoom && SkyblockUtils.isOnSkyblock()
+            !inBossRoom() && SkyblockUtils.isOnSkyblock()
         if (!active || mc.level == null) {
             if (doors.isNotEmpty()) doors = emptyList()
             mapRevision = -1

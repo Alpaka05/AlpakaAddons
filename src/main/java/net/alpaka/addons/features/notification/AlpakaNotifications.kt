@@ -207,6 +207,17 @@ object AlpakaNotifications {
         }
     }
 
+    /**
+     * Whether notices are drawn on the HUD now. With the HUD hidden (F1) they are not, and a key
+     * hook must not answer a notice the player cannot see - Y would accept an invite unseen. Kept
+     * apart from [isShowing], which the hooks also use to drop a notice that is gone for good.
+     */
+    @JvmStatic
+    fun drawnOnHud(): Boolean {
+        val mc = Minecraft.getInstance()
+        return !mc.gui.hud.isHidden() && mc.level != null
+    }
+
     /** Slides the notice out now instead of at the end of its hold. */
     @JvmStatic
     fun dismiss(id: Long) {

@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.BindGroupLayouts
+import net.minecraft.client.renderer.oit.OitPipelineSet
 import net.minecraft.client.renderer.rendertype.RenderSetup
 import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.resources.Identifier
@@ -98,35 +99,59 @@ object AuraFeature {
         LevelRenderEvents.COLLECT_SUBMITS.register { submit(it) }
     }
 
-    /** Builds the pipeline up front, so it is precompiled with vanilla's rather than on first use. */
+    /**
+     * Builds the pipelines up front (the aura's own and its three for "Improved Transparency"), so
+     * they are precompiled with vanilla's rather than on first use.
+     */
     @JvmStatic
     fun init() {
         renderType()
     }
 
+    /**
+     * The aura's render type. Builds and registers its pipelines on the first call: the normal one
+     * and the three "Improved Transparency" draws it with (see [oitPipelines]).
+     */
     internal fun renderType(): RenderType {
         renderType?.let { return it }
         val pipeline = RenderPipelinesAccessor.`alpaka$register`(
-            RenderPipeline.builder()
+            auraPipeline()
                 .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/aura"))
-                .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/aura"))
-                .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/aura"))
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withCull(false)
                 .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                 .build()
         )
         val type = RenderTypeInvoker.`alpaka$create`(
             "alpaka_aura",
-            RenderSetup.builder(pipeline).sortOnUpload().createRenderSetup()
+            RenderSetup.builder(pipeline).setOitPipelines(oitPipelines()).sortOnUpload().createRenderSetup()
         )
         renderType = type
         return type
+    }
+
+    /** The aura's shaders and vertex layout, shared by the normal pipeline and the OIT ones. */
+    private fun auraPipeline(): RenderPipeline.Builder = RenderPipeline.builder()
+        .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/aura"))
+        .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/aura"))
+        .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withCull(false)
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+
+    /**
+     * The pipelines the aura is drawn with while "Improved Transparency" is on. 26.3 then draws
+     * everything that blends through three pipelines of its own and refuses a render type without
+     * them. They are the aura's shader with vanilla's OIT stages on top, which bring their own
+     * blending and depth test; `aura.fsh` answers each stage's define the way vanilla's shaders do.
+     */
+    private fun oitPipelines(): OitPipelineSet {
+        val set = OitPipelineSet.builder("alpaka_aura", auraPipeline()).build()
+        RenderPipelinesAccessor.`alpaka$register`(set.depthBoundsPipeline())
+        RenderPipelinesAccessor.`alpaka$register`(set.transmittancePipeline())
+        RenderPipelinesAccessor.`alpaka$register`(set.accumulatePipeline())
+        return set
     }
 
     private fun submit(context: LevelRenderContext) {

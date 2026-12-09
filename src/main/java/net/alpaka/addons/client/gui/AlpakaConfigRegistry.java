@@ -551,7 +551,12 @@ public class AlpakaConfigRegistry {
                 "Shows a picture of your choice behind your inventory and every other container, in place of the darkening.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
-                v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
+                v -> {
+                    AlpakaConfig.instance.inventoryBackgroundEnabled = v;
+                    AlpakaConfig.save();
+                    if (v) InventoryBackground.preload();
+                    else InventoryBackground.unload();
+                },
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",

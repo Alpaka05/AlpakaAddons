@@ -63,7 +63,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
      * The answer as one line, however many sign lines it takes. Kept to what fits the sign: an edit
      * that would not is refused.
      */
-    private final EditableText input = new EditableText(64);
+    private final EditableText input = new EditableText(64).filter(StringUtil::isAllowedChatCharacter);
     private boolean loaded = false;
     /** Text for the field before it exists, for the screenshot tour. */
     private String pendingText = null;
@@ -238,15 +238,27 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
      * last (their labels; {@link #drawChips} confirms those on click).
      */
     private List<String> chips() {
-        return switch (prompt.type()) {
+        if (frameChips != null) return frameChips;
+        frameChipPrices = prompt.type() == SignPrompt.Type.PRICE ? Markets.recentPrices(context) : List.of();
+        frameChips = switch (prompt.type()) {
             case SEARCH -> Markets.recentSearches(context);
             // Stack sizes make sense for the Bazaar's orders; an amount elsewhere, coins for the
             // bank say, gets no suggestions.
             case AMOUNT -> context == MarketKind.BAZAAR ? List.of("64", "160", "640", "1k") : List.of();
-            case PRICE -> Markets.recentPrices(context).stream().map(MarketInputScreen::priceLabel).toList();
+            case PRICE -> frameChipPrices.stream().map(MarketInputScreen::priceLabel).toList();
             default -> List.of();
         };
+        return frameChips;
     }
+
+    /**
+     * The chips of this frame, and for prices the coins behind each: worked out once a frame, as the
+     * panel's height and the row both ask for them.
+     */
+    private List<String> frameChips = null;
+    private List<Double> frameChipPrices = List.of();
+    /** The crops' items for the speed list, built once rather than every frame. */
+    private final java.util.Map<String, ItemStack> cropStacks = new java.util.HashMap<>();
 
     // ---- Drawing --------------------------------------------------------------------------------
 
@@ -258,6 +270,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int realMouseX, int realMouseY, float partialTick) {
         hits.clear();
+        frameChips = null;
         boolean scaling = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
         int w = panelW();
         int h = panelH();
@@ -622,14 +635,14 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
 
     private void drawChips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w) {
         boolean prices = prompt.type() == SignPrompt.Type.PRICE;
-        List<Double> recentPrices = prices ? Markets.recentPrices(context) : List.of();
+        List<String> chips = chips();
+        List<Double> recentPrices = frameChipPrices;
         String label = switch (prompt.type()) {
             case SEARCH, PRICE -> "Recent";
             default -> "Quick";
         };
         graphics.text(this.font, GuiFont.text(label), x + 2, y + 3, AlpakaStyle.TEXT_MUTED, false);
         int cx = x + GuiFont.width(this.font, label) + 10;
-        List<String> chips = chips();
         for (int i = 0; i < chips.size(); i++) {
             String chip = chips.get(i);
             String shown = AlpakaStyle.ellipsize(this.font, chip, 80);
@@ -707,7 +720,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
             // The crops' items, overlapping a little so four fit.
             int ix = x + 5;
             for (String crop : group.crops()) {
-                graphics.item(new ItemStack(RancherSpeeds.icon(crop)), ix, ry + 1);
+                graphics.item(cropStacks.computeIfAbsent(crop, c -> new ItemStack(RancherSpeeds.icon(c))), ix, ry + 1);
                 ix += 12;
             }
             int tx = x + 5 + 4 * 12 + 8;

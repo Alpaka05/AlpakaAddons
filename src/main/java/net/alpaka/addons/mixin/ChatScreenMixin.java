@@ -96,8 +96,10 @@ public class ChatScreenMixin {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void alpaka$tabCyclesChatTabs(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         // Chat search: Ctrl+F toggles it - Cmd+F on macOS, the platform's own find shortcut - and
-        // Enter sends nothing while it is on.
-        if (ChatSearchFeature.isEnabled() && event.key() == InputConstants.KEY_F && event.hasControlDownWithQuirk()) {
+        // Enter sends nothing while it is on. Matched on the layout's key rather than the physical
+        // one (event.key() is a scancode since 26.3), as vanilla's Ctrl+A/C/V are, so it is the key
+        // labelled F on AZERTY or Dvorak too.
+        if (ChatSearchFeature.isEnabled() && event.shortcutKey() == 'f' && event.hasControlDownWithQuirk()) {
             ChatSearchFeature.toggle(this.input);
             cir.setReturnValue(true);
             return;

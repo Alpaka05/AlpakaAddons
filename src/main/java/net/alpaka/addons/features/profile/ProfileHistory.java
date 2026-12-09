@@ -69,6 +69,11 @@ public final class ProfileHistory {
 
     private static Map<String, Entry> entries;
     private static boolean dirty;
+    /**
+     * Goes up whenever {@link #players()} may have changed, so the dashboard can keep its list until
+     * then instead of taking the lock every frame. Only changed under the lock.
+     */
+    private static volatile int playersVersion;
     /** Whether a write is waiting for {@link #SAVE_DELAY_MS}. */
     private static final java.util.concurrent.atomic.AtomicBoolean saveQueued = new java.util.concurrent.atomic.AtomicBoolean();
     /** Reads and writes the file, one after the other, so an older write can never land last. */
@@ -105,6 +110,7 @@ public final class ProfileHistory {
                 AlpakaAddons.LOGGER.warn("Couldn't read the profile history; starting a new one", e);
                 AtomicJsonFile.quarantine(file);
             }
+            playersVersion++;
         }
         return entries;
     }
@@ -156,6 +162,7 @@ public final class ProfileHistory {
         long when = data.lastUpdated > 0 ? data.lastUpdated * 1000L : System.currentTimeMillis();
         add(entry.points, new Snapshot(when, data.metrics()), MERGE_MS);
         thin(entry.points, System.currentTimeMillis());
+        playersVersion++;
         dirty = true;
         saveAsync();
     }
@@ -267,6 +274,11 @@ public final class ProfileHistory {
         return players(entries);
     }
 
+    /** The current version of {@link #players()}: the list changed since the version a caller has. */
+    public static int playersVersion() {
+        return playersVersion;
+    }
+
     static java.util.List<String> players(Map<String, Entry> entries) {
         Map<String, Long> newest = new HashMap<>();
         Map<String, Long> searched = new HashMap<>();
@@ -305,6 +317,7 @@ public final class ProfileHistory {
             }
         }
         if (any) {
+            playersVersion++;
             dirty = true;
             saveAsync();
         }
@@ -409,6 +422,7 @@ public final class ProfileHistory {
         out.player = entry.player;
         out.profile = entry.profile;
         out.selectedAt = entry.selectedAt;
+        out.searchedAt = entry.searchedAt;
         out.points = new ArrayList<>(entry.points);
         out.lastViewed = entry.lastViewed;
         out.lastViewedMetrics = entry.lastViewedMetrics;

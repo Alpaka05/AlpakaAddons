@@ -360,6 +360,9 @@ public class AlpakaClient implements ClientModInitializer {
             // Presets, reachable without opening the menu. n counts in the order the menu lists them.
             dispatcher.register(ClientCommands.literal("alpakapreset")
                 .then(ClientCommands.argument("number", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                    // Loading a preset rewrites settings, so like saving one it only runs when the
+                    // player typed it, not from a server's click event.
+                    .requires(FabricClientCommandSource::attended)
                     .executes(context -> {
                         int num = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "number");
                         Minecraft.getInstance().execute(() -> {
@@ -500,14 +503,27 @@ public class AlpakaClient implements ClientModInitializer {
                 : "§8  Shared default. /alpakastats folder <path> points it at a synced folder.");
         if (net.alpaka.addons.config.AlpakaStats.isAwaitingStore()) {
             SlayerDropTracker.sendModMessage("§e  Folder not available. Is the drive mounted? Kills wait in memory until it appears.");
-        } else {
-            SlayerDropTracker.sendModMessage(file.exists()
-                    ? "§8  File present (" + file.length() + " bytes)."
-                    : "§8  No file yet. It is written on the next kill.");
+            net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.reportLocation(file.getParentFile());
+            return;
         }
-
-        net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.reportLocation(file.getParentFile());
+        // Asked off the render thread: on a network or cloud drive that stopped answering, even
+        // asking whether a file exists hangs the thread that asks. The answer follows in chat.
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> file.exists() ? file.length() : -1L,
+                        net.minecraft.util.Util.ioPool())
+                .whenCompleteAsync((length, error) -> {
+                    if (error != null) {
+                        SlayerDropTracker.sendModMessage("§e  The file could not be checked.");
+                    } else {
+                        SlayerDropTracker.sendModMessage(length >= 0L
+                                ? "§8  File present (" + length + " bytes)."
+                                : "§8  No file yet. It is written on the next kill.");
+                    }
+                    net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.reportLocation(file.getParentFile());
+                }, Minecraft.getInstance());
     }
+
+    /** What looking at a folder given to /alpakastats folder found. */
+    private enum StatsFolderCheck { READY, IS_FILE, NOT_CREATED }
 
     /**
      * Points the record at another folder and moves the current one into it.
@@ -525,37 +541,50 @@ public class AlpakaClient implements ClientModInitializer {
             cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
         }
 
-        if (!cleaned.isEmpty()) {
-            java.io.File candidate = new java.io.File(cleaned);
-            // The setting names the folder the record lives in, not the record. Pointed at the file
-            // itself, the mod looked for alpaka-stats.json inside alpaka-stats.json, found nothing,
-            // started from zero and failed every save - for a whole night.
-            if (candidate.isFile() || candidate.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
-                java.io.File parent = candidate.getAbsoluteFile().getParentFile();
-                SlayerDropTracker.sendModMessage("§cThat is a file, not a folder: §f" + candidate.getAbsolutePath());
-                if (parent != null) {
-                    SlayerDropTracker.sendModMessage("§7Give the folder it is in: §f/alpakastats folder " + parent.getAbsolutePath());
-                }
-                SlayerDropTracker.sendModMessage("§7The setting was not changed.");
-                return;
-            }
+        // The default folder is created on demand by the first write, so only a chosen one is
+        // looked at first.
+        if (cleaned.isEmpty()) {
+            applyStatsDirectory(cleaned);
+            return;
         }
 
-        String previous = AlpakaConfig.instance.statsDirectory;
+        java.io.File candidate = new java.io.File(cleaned);
+        String chosen = cleaned;
+        // Looked at and created off the render thread: on a network or cloud drive that stopped
+        // answering, even asking whether a folder exists hangs the thread that asks.
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    // The setting names the folder the record lives in, not the record. Pointed at the file
+                    // itself, the mod looked for alpaka-stats.json inside alpaka-stats.json, found nothing,
+                    // started from zero and failed every save - for a whole night.
+                    if (candidate.isFile() || candidate.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+                        return StatsFolderCheck.IS_FILE;
+                    }
+                    return candidate.isDirectory() || candidate.mkdirs() ? StatsFolderCheck.READY : StatsFolderCheck.NOT_CREATED;
+                }, net.minecraft.util.Util.ioPool())
+                .whenCompleteAsync((check, error) -> {
+                    if (check == StatsFolderCheck.IS_FILE) {
+                        java.io.File parent = candidate.getAbsoluteFile().getParentFile();
+                        SlayerDropTracker.sendModMessage("§cThat is a file, not a folder: §f" + candidate.getAbsolutePath());
+                        if (parent != null) {
+                            SlayerDropTracker.sendModMessage("§7Give the folder it is in: §f/alpakastats folder " + parent.getAbsolutePath());
+                        }
+                        SlayerDropTracker.sendModMessage("§7The setting was not changed.");
+                    } else if (check != StatsFolderCheck.READY) {
+                        SlayerDropTracker.sendModMessage("§cCouldn't create §f" + candidate.getAbsolutePath());
+                        SlayerDropTracker.sendModMessage("§7The setting was not changed; check the path and try again.");
+                    } else {
+                        applyStatsDirectory(chosen);
+                    }
+                }, Minecraft.getInstance());
+    }
+
+    /** Switches the record to a folder that is there (or the default one); on the render thread. */
+    private static void applyStatsDirectory(String cleaned) {
         java.io.File previousDir = net.alpaka.addons.config.AlpakaStats.directory();
-        boolean previousHadFile = AlpakaConfig.instance.statsDirectoryHadFile;
         AlpakaConfig.instance.statsDirectory = cleaned;
         // A new folder has never held the record, so an empty one is not a folder still syncing.
         AlpakaConfig.instance.statsDirectoryHadFile = false;
-
         java.io.File dir = net.alpaka.addons.config.AlpakaStats.directory();
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            AlpakaConfig.instance.statsDirectory = previous;
-            AlpakaConfig.instance.statsDirectoryHadFile = previousHadFile;
-            SlayerDropTracker.sendModMessage("§cCouldn't create §f" + dir.getAbsolutePath());
-            SlayerDropTracker.sendModMessage("§7The setting was not changed; check the path and try again.");
-            return;
-        }
         AlpakaConfig.save();
 
         // Merges with whatever is already there rather than replacing it, so pointing a second PC

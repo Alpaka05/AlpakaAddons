@@ -7,9 +7,11 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.ModVersion;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -110,7 +112,7 @@ public final class ProfileApi {
     static CompletableFuture<JsonElement> soopyHistory(String uuid, String profileId, int page) {
         // The first page "realtime", as Soopy's own site asks for it: Soopy reads the profile now
         // and adds that as its newest snapshot, which is what lines its networth up with the dashboard's.
-        String url = SOOPY + "/skyblock/stathistory/" + uuid + "/" + profileId + "/" + page + (page == 0 ? "/realtime" : "");
+        String url = SOOPY + "/skyblock/stathistory/" + encode(uuid) + "/" + encode(profileId) + "/" + page + (page == 0 ? "/realtime" : "");
         return get(url, 10 * FRESH_MS);
     }
 
@@ -121,7 +123,7 @@ public final class ProfileApi {
      */
     static CompletableFuture<JsonElement> skykingsUser(String uuid, String key) {
         if (!allowed()) return CompletableFuture.failedFuture(new NetworkOff());
-        String url = SKYKINGS + "/leaderboard/user?uuid=" + uuid;
+        String url = SKYKINGS + "/leaderboard/user?uuid=" + encode(uuid);
         long now = System.currentTimeMillis();
         Cached cached = CACHE.get(url);
         if (cached != null && now - cached.at() < 30 * FRESH_MS && !cached.future().isCompletedExceptionally()) {
@@ -129,12 +131,20 @@ public final class ProfileApi {
         }
         CompletableFuture<JsonElement> future = new CompletableFuture<>();
         keep(url, new Cached(now, 30 * FRESH_MS, future));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(40))
-                .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
-                .header("Authorization", key)
-                .GET()
-                .build();
+        HttpRequest request;
+        try {
+            request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(40))
+                    .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
+                    .header("Authorization", key)
+                    .GET()
+                    .build();
+        } catch (RuntimeException bad) {
+            // A key with a line break, say, is refused as a header: a failed request, not a stuck one.
+            CACHE.remove(url);
+            future.completeExceptionally(bad);
+            return future;
+        }
         keyedClient().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             if (error != null || response == null) {
                 CACHE.remove(url);
@@ -190,11 +200,18 @@ public final class ProfileApi {
         // page of pets asks for dozens at once.
         CompletableFuture<String> future = new CompletableFuture<>();
         CompletableFuture.runAsync(() -> {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(20))
-                    .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
-                    .GET()
-                    .build();
+            HttpRequest request;
+            try {
+                request = HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
+                        .GET()
+                        .build();
+            } catch (RuntimeException bad) {
+                // Thrown here, the future would never complete and the item never be asked for again.
+                future.completeExceptionally(bad);
+                return;
+            }
             client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
                 if (error != null || response == null) {
                     future.completeExceptionally(error != null ? error : new IllegalStateException("no response"));
@@ -234,6 +251,11 @@ public final class ProfileApi {
         return future;
     }
 
+    /** A part of a URL that came from an answer, so it can't change the path or the query. */
+    static String encode(String part) {
+        return URLEncoder.encode(String.valueOf(part), StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     private static synchronized long reserveSlot(long now, long spacingMs) {
         long slot = Math.max(now, nextSlot);
         nextSlot = slot + spacingMs;
@@ -247,12 +269,20 @@ public final class ProfileApi {
             future.completeExceptionally(new NetworkOff());
             return;
         }
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(30))
-                .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
-                .header("Accept", "application/json")
-                .GET()
-                .build();
+        HttpRequest request;
+        try {
+            request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+        } catch (RuntimeException bad) {
+            // Run on the delayed executor: thrown, it would leave the future and its cache entry hanging.
+            CACHE.remove(url);
+            future.completeExceptionally(bad);
+            return;
+        }
         client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             if (error != null || response == null) {
                 AlpakaAddons.LOGGER.debug("Profile request to {} failed: {}", url, error);

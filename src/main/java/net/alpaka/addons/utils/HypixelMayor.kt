@@ -58,8 +58,13 @@ object HypixelMayor {
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     }
 
-    /** Null while the answer is unknown, which is not the same as knowing the perk is inactive. */
+    /**
+     * Null while the answer is unknown, which is not the same as knowing the perk is inactive.
+     * Volatile like the fields below: written on the HTTP thread, read on the client thread.
+     */
+    @Volatile
     private var slayerXpPerkActive: Boolean? = null
+    @Volatile
     private var validUntilMs = 0L
 
     /** Set while a request is in flight, so a busy tick cannot start a second one. */
@@ -67,6 +72,7 @@ object HypixelMayor {
     private var fetching = false
 
     /** Whose term it is, for the diagnostics command. Not what the multiplier is decided on. */
+    @Volatile
     private var mayorName: String? = null
 
     /**

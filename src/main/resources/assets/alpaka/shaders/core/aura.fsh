@@ -12,10 +12,16 @@ layout(std140) uniform Globals {
     int UseRgss;
 };
 
+// With "Improved Transparency" on, the aura is drawn in vanilla's three OIT stages (see AuraFeature);
+// each stage's define picks what main() writes. The two alpha-only stages declare their own outputs.
+#include <minecraft:oit.glsl>
+
 layout(location = 0) in vec2 texCoord;
 layout(location = 1) in vec4 vertexColor;
 
+#ifndef OIT_ALPHA_ONLY
 layout(location = 0) out vec4 fragColor;
+#endif
 
 // Every piece of the aura is a quad of soft light; the shape of that light is worked out here, so no
 // texture is needed and the glow stays smooth however close the camera comes.
@@ -58,7 +64,7 @@ float fbm2(vec2 p) {
 // A puff of storm cloud. Its outline is a circle pushed in and out by drifting noise, so the edge
 // billows instead of being a clean disc, and its inside is shaded as if it were a ball lit from
 // above: bright, lumpy tops, a dark belly, and thin edges glowing a little where light gets through.
-void cloud() {
+vec4 cloud() {
     float seed = floor(texCoord.x);
     vec2 q = vec2(fract(texCoord.x), texCoord.y) * 2.0 - 1.0;
     float r2 = dot(q, q);
@@ -81,7 +87,7 @@ void cloud() {
     float shade = 0.5 + 0.6 * light + 0.35 * (detail - 0.5);
     vec3 color = vertexColor.rgb * shade + vec3(0.1) * (1.0 - density) * light;
     float alpha = density * vertexColor.a;
-    fragColor = vec4(color * alpha, alpha);
+    return vec4(color * alpha, alpha);
 }
 
 // The strokes a glyph is made of, as line segments (x0, y0, x1, y1) in a box from -1 to 1: the
@@ -112,7 +118,7 @@ float strokeDistance(vec2 p, vec4 s) {
 // A glyph of digital rain: sharp strokes in a soft glow that fades out before the quad's edge.
 // The glyph's number is read through floor(u / 2), which stays the same over the whole quad
 // (u runs from -2 - 2n to -1 - 2n), so no column of pixels at its edge picks up a neighbour's strokes.
-void glyph() {
+vec4 glyph() {
     float cell = floor(texCoord.x * 0.5);
     float seed = -1.0 - cell;
     vec2 local = vec2(texCoord.x - 2.0 * cell, texCoord.y);
@@ -134,17 +140,15 @@ void glyph() {
     }
     float strength = vertexColor.a;
     vec3 color = vertexColor.rgb * glow * 1.4 + vec3(line * 0.08);
-    fragColor = vec4(color * strength, min(glow * strength * 0.55, 1.0));
+    return vec4(color * strength, min(glow * strength * 0.55, 1.0));
 }
 
-void main() {
+vec4 auraColor() {
     if (texCoord.x > 3.5) {
-        cloud();
-        return;
+        return cloud();
     }
     if (texCoord.x < -0.5) {
-        glyph();
-        return;
+        return glyph();
     }
     bool sparkle = texCoord.x > 1.5;
     vec2 p = vec2(sparkle ? texCoord.x - 2.0 : texCoord.x, texCoord.y) * 2.0 - 1.0;
@@ -164,5 +168,22 @@ void main() {
     // The very center runs a little towards white, the way a bright light overexposes; kept slight,
     // or thin lights all read as white and lose their color.
     vec3 color = vertexColor.rgb * glow * 1.25 + vec3(core * 0.25);
-    fragColor = vec4(color * strength, min(glow * strength * 0.4, 1.0));
+    return vec4(color * strength, min(glow * strength * 0.4, 1.0));
+}
+
+void main() {
+    vec4 color = auraColor();
+    #ifdef OIT_ALPHA_ONLY
+    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+    #elif defined(OIT_ACCUMULATE)
+    // vanilla's sampleColorForAccumulation() takes a straight color and multiplies it by its alpha;
+    // the aura's is premultiplied (light with little alpha), so the same is done here without that
+    // multiplication.
+    #ifdef RENDERPEARL_EXPLICIT_DEPTH_INVARIANCE
+    gl_FragDepth = gl_FragCoord.z;
+    #endif
+    fragColor = color * sampleTransmittance(ivec2(gl_FragCoord.xy), normalizeDepth(gl_FragCoord.z), 1.0 - color.a);
+    #else
+    fragColor = color;
+    #endif
 }

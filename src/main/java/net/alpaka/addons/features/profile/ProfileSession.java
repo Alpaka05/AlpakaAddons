@@ -97,7 +97,19 @@ public final class ProfileSession {
      */
     private final Object seriesLock = new Object();
     private final Map<String, List<ProfileHistory.Point>> seriesCache = new HashMap<>();
+    /**
+     * Each metric's last {@link #ratePerDay}, with the series it came from: the dashboard asks for
+     * every skill's and slayer's pace each frame, and the answer only changes with the series.
+     */
+    private final Map<String, Rate> rateCache = new HashMap<>();
     private int seriesVersion = -1;
+
+    private record Rate(List<ProfileHistory.Point> points, int days, double perDay) {}
+
+    /** Goes up whenever something a graph draws from changes, so the dashboard can keep what it worked out from them. */
+    public int version() {
+        return version;
+    }
 
     public ProfileSession(String query, boolean own) {
         this.query = query;
@@ -831,6 +843,7 @@ public final class ProfileSession {
         int current = version;
         if (seriesVersion != current) {
             seriesCache.clear();
+            rateCache.clear();
             seriesVersion = current;
         }
         return seriesCache.computeIfAbsent(metric, m -> {
@@ -1117,7 +1130,18 @@ public final class ProfileSession {
      * points at least half a day apart in that time.
      */
     public double ratePerDay(String metric, int days) {
-        List<ProfileHistory.Point> points = series(metric);
+        synchronized (seriesLock) {
+            List<ProfileHistory.Point> points = seriesOf(metric);
+            Rate kept = rateCache.get(metric);
+            // The series are kept per version, so the same list means the same answer.
+            if (kept != null && kept.points() == points && kept.days() == days) return kept.perDay();
+            double perDay = rateOf(points, days);
+            rateCache.put(metric, new Rate(points, days, perDay));
+            return perDay;
+        }
+    }
+
+    private static double rateOf(List<ProfileHistory.Point> points, int days) {
         if (points.size() < 2) return Double.NaN;
         ProfileHistory.Point last = points.get(points.size() - 1);
         long since = last.timeMs() - days * ProfileHistory.DAY;

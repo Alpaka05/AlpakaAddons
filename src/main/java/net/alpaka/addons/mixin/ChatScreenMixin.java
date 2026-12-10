@@ -206,7 +206,9 @@ public class ChatScreenMixin {
         // Every event in the mod's namespace stays on the client, handled or not: a server can put
         // one into chat, and vanilla would send it back to the server on a click.
         if (clicked.getClickEvent() instanceof ClickEvent.Custom custom
-                && (UpdateInstaller.handleClick(custom) || "alpaka".equals(custom.id().getNamespace()))) {
+                && (UpdateInstaller.handleClick(custom)
+                        || net.alpaka.addons.features.waypoints.WaypointsFeature.handleClick(custom)
+                        || "alpaka".equals(custom.id().getNamespace()))) {
             cir.setReturnValue(true);
         }
         // Over a menu, vanilla's handling would put a window of its own in the menu's place.

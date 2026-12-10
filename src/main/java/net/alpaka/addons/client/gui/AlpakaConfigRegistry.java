@@ -1895,6 +1895,117 @@ public class AlpakaConfigRegistry {
 
         registerDungeonOptions();
 
+        OPTIONS.add(new ConfigOption("waypoints", "Waypoints",
+                "Your own waypoints on any island: marked blocks, and routes you walk stop by stop, such as a mining route. Shown through walls. Set them with the Add key or /awp.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsEnabled,
+                v -> { AlpakaConfig.instance.waypointsEnabled = v; AlpakaConfig.save(); },
+                "waypoints waypoint marker mark location coordinates coords route ordered mining crystal hollows gemstone coleweight skytils soopy import export beacon beam path navigation awp"));
+
+        OPTIONS.add(ConfigOption.keybind("waypoints_key", "Key",
+                "Opens the Waypoints menu. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.waypoints.WaypointsFeature.OPEN_KEY,
+                "waypoints menu open"));
+
+        OPTIONS.add(new ConfigOption("waypoints_edit", "Waypoints Menu",
+                "Every group and route by island: rename, recolor, switch off, edit coordinates, and import or export through the clipboard (Coleweight, Skytils, SoopyV2). Also opens with /awp.",
+                ConfigCategory.SKYBLOCK,
+                "Edit Waypoints",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.WaypointsScreen(parent)),
+                "waypoints menu edit list groups routes import export clipboard manage"));
+
+        OPTIONS.add(ConfigOption.keybind("waypoints_add_key", "Add Key",
+                "Sets a waypoint on the block you stand on. It goes into the group chosen in the Waypoints menu, or into the island's own group. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.waypoints.WaypointsFeature.ADD_KEY,
+                "waypoints add set new here place stop route"));
+
+        OPTIONS.add(new ConfigOption("waypoints_beam", "Beam",
+                "A beam of light above every waypoint and above a route's next stop.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsBeam,
+                v -> { AlpakaConfig.instance.waypointsBeam = v; AlpakaConfig.save(); },
+                "waypoints beam beacon light column"));
+
+        OPTIONS.add(new ConfigOption("waypoints_distance", "Show Distance",
+                "Shows how many blocks away a waypoint is, behind its name.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsShowDistance,
+                v -> { AlpakaConfig.instance.waypointsShowDistance = v; AlpakaConfig.save(); },
+                "waypoints distance blocks meters away label"));
+
+        OPTIONS.add(new ConfigOption("waypoints_label_scale", "Label Size",
+                "How large the names of waypoints are.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsLabelScale,
+                v -> { AlpakaConfig.instance.waypointsLabelScale = v; AlpakaConfig.save(); },
+                0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
+                "waypoints label name text size scale"));
+
+        OPTIONS.add(ConfigOption.keybind("waypoints_next_key", "Next Stop Key",
+                "Moves a route on to its next stop without walking there. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.waypoints.WaypointsFeature.NEXT_KEY,
+                "waypoints route skip next stop forward"));
+
+        OPTIONS.add(ConfigOption.keybind("waypoints_previous_key", "Previous Stop Key",
+                "Moves a route back by one stop. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.waypoints.WaypointsFeature.PREVIOUS_KEY,
+                "waypoints route back previous stop unskip"));
+
+        OPTIONS.add(new ConfigOption("waypoints_route_range", "Route Reach",
+                "How close you have to come to a route's next stop for the route to move on.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsRouteRange,
+                v -> { AlpakaConfig.instance.waypointsRouteRange = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
+                1.0f, 10.0f, val -> String.format(Locale.ROOT, "%.1f blocks", val),
+                "waypoints route range reach distance radius advance next stop"));
+
+        OPTIONS.add(new ConfigOption("waypoints_route_next_count", "Stops Ahead",
+                "How many stops after the next one a route shows.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsRouteNextCount,
+                v -> { AlpakaConfig.instance.waypointsRouteNextCount = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 5.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
+                "waypoints route next count ahead look ahead stops shown"));
+
+        OPTIONS.add(new ConfigOption("waypoints_route_line", "Line to Next Stop",
+                "Draws a line from the crosshair to a route's next stop.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsLineToTarget,
+                v -> { AlpakaConfig.instance.waypointsLineToTarget = v; AlpakaConfig.save(); },
+                "waypoints route line tracer crosshair next stop"));
+
+        OPTIONS.add(new ConfigOption("waypoints_route_show_all", "Show Whole Route",
+                "Shows every stop of a route at once, joined by lines, instead of only the next ones. For building a route.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.waypointsRouteShowAll,
+                v -> { AlpakaConfig.instance.waypointsRouteShowAll = v; AlpakaConfig.save(); },
+                "waypoints route show all whole setup mode build edit every stop"));
+
+        OPTIONS.add(ConfigOption.color("waypoints_route_current_color", "Next Stop Color",
+                "Color of the stop a route sends you to.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.waypointsRouteCurrentColor,
+                v -> { AlpakaConfig.instance.waypointsRouteCurrentColor = v; AlpakaConfig.save(); },
+                "waypoints route color current next stop"));
+
+        OPTIONS.add(ConfigOption.color("waypoints_route_next_color", "Stops Ahead Color",
+                "Color of the stops after the next one, and of the lines between them.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.waypointsRouteNextColor,
+                v -> { AlpakaConfig.instance.waypointsRouteNextColor = v; AlpakaConfig.save(); },
+                "waypoints route color ahead following"));
+
+        OPTIONS.add(ConfigOption.color("waypoints_route_previous_color", "Previous Stop Color",
+                "Color of the stop you just came from.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.waypointsRoutePreviousColor,
+                v -> { AlpakaConfig.instance.waypointsRoutePreviousColor = v; AlpakaConfig.save(); },
+                "waypoints route color previous last"));
+
         OPTIONS.add(new ConfigOption("Etherwarp Overlay", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("etherwarp_overlay", "Etherwarp Overlay",

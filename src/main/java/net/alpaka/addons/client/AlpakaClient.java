@@ -103,6 +103,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.cosmetics.AuraFeature.register();
         net.alpaka.addons.features.cosmetics.RareDropAnimation.register();
         net.alpaka.addons.features.slayer.SlayerBossHighlight.register();
+        net.alpaka.addons.features.slayer.AlphaChiefSolver.register();
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.register();
         net.alpaka.addons.utils.DungeonState.register();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.register();

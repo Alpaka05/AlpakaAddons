@@ -2103,6 +2103,29 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
                 "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
 
+        OPTIONS.add(new ConfigOption("Sven Alpha Chief Solver", ConfigCategory.SKYBLOCK));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
+                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
+                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Line to Target",
+                "Draws a line from your crosshair to the wolf to hit.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
+                "sven alpha chief solver line tracer crosshair"));
+
+        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Highlight Color",
+                "Color of the highlight and the line.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.svenAlphaChiefSolverColor,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
+                "sven alpha chief solver color colour"));
+
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 
 

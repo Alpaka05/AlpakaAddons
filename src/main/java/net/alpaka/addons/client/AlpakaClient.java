@@ -56,6 +56,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.utils.UpdateChecker.register();
         net.alpaka.addons.features.slayer.SmolderingPolarization.register();
         net.alpaka.addons.features.slayer.HamRadio.register();
+        net.alpaka.addons.features.slayer.MinibossAlert.register();
         DevScreenshotTour.register();
         DevClutterBenchmark.register();
         // After the fonts, so cut labels measured with the old glyphs are dropped once the new ones are in.

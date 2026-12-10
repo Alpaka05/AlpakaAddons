@@ -2049,6 +2049,20 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.bossCocoonAlertEnabled = v; AlpakaConfig.save(); },
                 "boss cocoon cocooned alert notification slayer popup toast warning hatch"));
 
+        OPTIONS.add(new ConfigOption("miniboss_alert", "Miniboss Alert",
+                "Shows the name of a slayer miniboss under your crosshair when you spawn one.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertEnabled,
+                v -> { AlpakaConfig.instance.minibossAlertEnabled = v; AlpakaConfig.save(); },
+                "miniboss mini boss mini-boss alert title crosshair slayer spawn spawned name warning notice sven alpha follower soul primal atoned revenant primordial voidling demon"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert_others", "Other Players' Minibosses",
+                "Also shows minibosses other players spawn close to you.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertOthers,
+                v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
+                "miniboss mini boss alert other others players nearby someone else spawn"));
+
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
                 ConfigCategory.SKYBLOCK,

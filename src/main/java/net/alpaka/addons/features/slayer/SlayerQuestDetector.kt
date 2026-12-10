@@ -574,13 +574,17 @@ object SlayerQuestDetector {
         return spawned
     }
 
-    /** Reads the trailing roman numeral of a category line like "Inferno Demonlord IV". */
-    private fun parseTier(line: String): Int = when (line.substringAfterLast(' ', "").uppercase()) {
+    /**
+     * Reads the trailing roman numeral of a category line like "Inferno Demonlord IV". A Tier V-only
+     * boss name ("Packmaster Soul") without a numeral is Tier V; the numeral wins when there is one.
+     */
+    @JvmStatic
+    fun parseTier(line: String): Int = when (line.substringAfterLast(' ', "").uppercase()) {
         "I" -> 1
         "II" -> 2
         "III" -> 3
         "IV" -> 4
         "V" -> 5
-        else -> 0
+        else -> if (SlayerType.namesTierFiveBoss(line)) 5 else 0
     }
 }

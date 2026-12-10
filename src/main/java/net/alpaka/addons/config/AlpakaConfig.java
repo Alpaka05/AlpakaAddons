@@ -534,7 +534,7 @@ public class AlpakaConfig {
     public int slayerBossHighlightColor = 0xFFFF5555;
     /** On the Blaze slayer, color the boss and its demons by their current attunement. */
     public boolean slayerBossHighlightAttunement = true;
-    /** Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
     public boolean svenAlphaChiefSolver = true;
     /** Draw a line from the crosshair to that wolf. */
     public boolean svenAlphaChiefSolverLine = true;
@@ -2041,7 +2041,6 @@ public class AlpakaConfig {
         this.cleanBlazeEnabled = false;
         this.blazeFirePitsEnabled = false;
         this.slayerBossHighlightEnabled = false;
-        this.svenAlphaChiefSolver = false;
         this.stopBlazeSpinning = false;
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;

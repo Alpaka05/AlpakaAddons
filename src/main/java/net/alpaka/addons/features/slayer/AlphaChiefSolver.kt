@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3
 
 /**
  * Sven Packmaster V (the Packmaster Soul): marks the wolf to hit, with a glow and a line from the
- * crosshair.
+ * crosshair. A setting of Boss Highlight, so it only runs while that is on.
  *
  * The boss fights with four Alpha Chiefs (Warrior, Ranger, Howling and Explosive Wolf) and keeps
  * possessing one of them, turning invisible meanwhile. Only killing the possessed chief stuns it and
@@ -96,7 +96,8 @@ object AlphaChiefSolver {
 
     /** Whether a Packmaster Soul of ours is being fought right now. */
     private fun active(): Boolean =
-        AlpakaConfig.instance.svenAlphaChiefSolver
+        AlpakaConfig.instance.slayerBossHighlightEnabled
+            && AlpakaConfig.instance.svenAlphaChiefSolver
             && SlayerQuestDetector.inBossFight
             && SlayerQuestDetector.activeType == SlayerType.WOLF
             && SlayerQuestDetector.tier == 5
@@ -144,7 +145,8 @@ object AlphaChiefSolver {
 
     /** The entity to highlight, for [SlayerBossHighlight], or -1. */
     @JvmStatic
-    fun targetId(): Int = if (AlpakaConfig.instance.svenAlphaChiefSolver) targetId else -1
+    fun targetId(): Int =
+        if (AlpakaConfig.instance.slayerBossHighlightEnabled && AlpakaConfig.instance.svenAlphaChiefSolver) targetId else -1
 
     /** Whether [id] is one of this fight's chiefs, so the boss highlight leaves them to this solver. */
     @JvmStatic

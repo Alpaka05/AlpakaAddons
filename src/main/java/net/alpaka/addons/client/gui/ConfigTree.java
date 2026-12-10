@@ -99,7 +99,7 @@ public final class ConfigTree {
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_accent_color",
             "custom_escape_menu", "custom_main_menu", "disable_all_features", "reset_all_settings",
             // SkyBlock, kept apart from the list below so it does not collide with other changes there
-            "slayer_boss_highlight", "sven_alpha_chief_solver",
+            "slayer_boss_highlight",
             // Dungeon, kept apart the same way
             "starred_mobs_highlight", "teammate_class_glow",
             // Visuals
@@ -211,7 +211,7 @@ public final class ConfigTree {
             {{"SkyBlock"},
                     {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "boss_cocoon_alert", "slayer_drop_tracker",
-                            "slayer_rng_drop_guild_chat", "slayer_boss_highlight", "sven_alpha_chief_solver",
+                            "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "only_crit_damage",
                             "world_age_join_message_enabled", "ragnarock", "deployable_timer", "ignore_filler_panes", "cache_resource_pack",

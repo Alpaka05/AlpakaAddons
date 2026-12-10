@@ -203,6 +203,12 @@ object SlayerBossEntityTracker {
         return (level.getEntity(trackedMobId) as? LivingEntity)?.takeIf { !it.isRemoved }
     }
 
+    /** The boss's name tag while the boss is being followed and alive, for [AlphaChiefSolver]. */
+    fun bossNameTag(level: ClientLevel): ArmorStand? {
+        if (trackedId == -1 || diedAtMs != null) return null
+        return (level.getEntity(trackedId) as? ArmorStand)?.takeIf { !it.isRemoved }
+    }
+
     /**
      * The boss's death, or null when none was seen, and forgets the boss for the next one.
      *

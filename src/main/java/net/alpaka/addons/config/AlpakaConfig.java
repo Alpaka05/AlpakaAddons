@@ -534,6 +534,11 @@ public class AlpakaConfig {
     public int slayerBossHighlightColor = 0xFFFF5555;
     /** On the Blaze slayer, color the boss and its demons by their current attunement. */
     public boolean slayerBossHighlightAttunement = true;
+    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    public boolean svenAlphaChiefSolver = true;
+    /** Draw a line from the crosshair to that wolf. */
+    public boolean svenAlphaChiefSolverLine = true;
+    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")

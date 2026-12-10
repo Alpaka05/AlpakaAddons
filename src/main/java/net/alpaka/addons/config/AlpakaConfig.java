@@ -1017,21 +1017,9 @@ public class AlpakaConfig {
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
 
-    /**
-     * The Auction House and the Bazaar in the mod's own screen. It only redraws Hypixel's menus:
-     * every click on it is one click on the slot it stands for, see MarketScreen.
-     */
-    public boolean customAuctionHouseEnabled = false;
-    public boolean customBazaarEnabled = false;
-    /**
-     * Number keys, arrows and the like press the market screen's buttons, one click per press; see
-     * MarketScreen.keyPressed. One switch for each market.
-     */
-    public boolean auctionHouseHotkeysEnabled = true;
-    public boolean bazaarHotkeysEnabled = true;
     /** Hypixel's sign prompts - a search, a price, an amount - as an input bar; see MarketInputScreen. */
     public boolean customSignInputEnabled = false;
-    /** SkyCofl's price history on a product's or an auction's page; see PriceGraph. Needs allowApiCalls. */
+    /** SkyCofl's price history in the Item Value popup; see PriceGraph. Needs allowApiCalls. */
     public boolean marketPriceHistoryEnabled = false;
     /** How far back it goes, an index into PriceHistory.Range: day, week, month, all time. */
     public int marketPriceHistoryRange = 1;
@@ -1819,20 +1807,12 @@ public class AlpakaConfig {
 
     /** The keys that had a default before every key of the mod started unbound, with that default. */
     private static final Map<String, String> FORMER_DEFAULT_KEYS = Map.of(
-            "key.alpaka.zoom", "key.keyboard.c",
-            "key.alpaka.ah_previous_page", "key.keyboard.left",
-            "key.alpaka.ah_next_page", "key.keyboard.right",
-            "key.alpaka.ah_back", "key.keyboard.backspace",
-            "key.alpaka.ah_create_auction", "key.keyboard.c",
-            "key.alpaka.ah_reset_settings", "key.keyboard.r",
-            "key.alpaka.bz_previous_page", "key.keyboard.left",
-            "key.alpaka.bz_next_page", "key.keyboard.right",
-            "key.alpaka.bz_back", "key.keyboard.backspace"
+            "key.alpaka.zoom", "key.keyboard.c"
     );
 
     /**
      * Layout 4 to 5: every key of the mod starts unbound. A key on its default is saved as no entry,
-     * so an existing file would lose Zoom on C and the market keys; it gets the old default written
+     * so an existing file would lose Zoom on C; it gets the old default written
      * down instead. A fresh install has nothing to keep, and a file whose keys were never taken over
      * from options.txt gets them from there.
      */
@@ -2067,8 +2047,6 @@ public class AlpakaConfig {
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
         this.deployableTimerEnabled = false;
-        this.customAuctionHouseEnabled = false;
-        this.customBazaarEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;

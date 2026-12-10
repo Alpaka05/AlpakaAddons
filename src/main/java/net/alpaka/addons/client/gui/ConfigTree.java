@@ -123,7 +123,7 @@ public final class ConfigTree {
             "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "deployable_timer", "cache_resource_pack",
             "ignore_filler_panes",
-            "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
+            "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
             "profile_dashboard",
             // SkyBlock: dungeon
             "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers",
@@ -216,8 +216,7 @@ public final class ConfigTree {
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "only_crit_damage",
                             "world_age_join_message_enabled", "ragnarock", "deployable_timer", "ignore_filler_panes", "cache_resource_pack",
                             "profile_dashboard"},
-                    {"Markets", "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value",
-                            "chest_value", "price_tooltip"},
+                    {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };
@@ -268,8 +267,8 @@ public final class ConfigTree {
 
         // A feature's key (the keybind titled "Key") always comes first, right under its
         // description, wherever it was registered; the rest keep their registry order (the sort is
-        // stable). Keys with titles of their own, such as the market screens' page keys, stay where
-        // they were registered, below the switch that turns them on.
+        // stable). Keys with titles of their own stay where they were registered, below the switch
+        // that turns them on.
         for (Feature feature : byKey.values()) {
             feature.settings.sort(java.util.Comparator.comparing(
                     (ConfigOption option) -> option.getType() != ConfigOption.Type.KEYBIND

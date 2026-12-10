@@ -18,8 +18,8 @@ import net.alpaka.addons.features.market.Coins;
 import net.alpaka.addons.features.market.ItemIcons;
 import net.alpaka.addons.features.market.ItemTags;
 import net.alpaka.addons.features.market.MarketIcons;
+import net.alpaka.addons.features.market.MarketInk;
 import net.alpaka.addons.features.market.MarketKind;
-import net.alpaka.addons.features.market.MarketScreen;
 import net.alpaka.addons.features.market.Markets;
 import net.alpaka.addons.features.market.PriceGraph;
 import net.alpaka.addons.features.wheel.WheelMesh;
@@ -494,7 +494,7 @@ public final class ItemValuePopup {
 
     /** The item, its name and its total, and the close button. Returns a tooltip for what is under the mouse. */
     private static String drawHeader(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int mx, int my) {
-        int rarity = MarketScreen.vivid(MarketScreen.nameColor(stack.getHoverName()));
+        int rarity = MarketInk.vivid(MarketInk.nameColor(stack.getHoverName()));
         int well = 22;
         int wx = x + PAD;
         int wy = y + (HEADER_H - well) / 2;

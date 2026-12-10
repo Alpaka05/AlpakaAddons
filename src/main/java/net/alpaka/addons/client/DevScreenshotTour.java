@@ -109,6 +109,22 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(GLFW.GLFW_KEY_ENTER, GLFW.GLFW_PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "viewmodel-mouse".equals(System.getenv(ENV)) ? List.of(
+            // The viewmodel's setup mode with a sword in hand and every value at its default, then
+            // left open for two minutes, so the mouse controls can be tried with real input from
+            // outside (XTEST on the virtual display) and judged by the sliders and the item.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+                AlpakaConfig cfg = AlpakaConfig.instance;
+                cfg.resetItemViewmodel();
+                cfg.itemSizeFeatureEnabled = true;
+                cfg.itemSwayDisabled = true;
+                cfg.itemNoEquipEnabled = true;
+            }, () -> true, 20),
+            screen("viewmodel-mouse-0-start", () -> AlpakaConfigScreen.openOn("Viewmodel", "Viewmodel Modifiers").inSetupMode()),
+            new Stop("viewmodel-mouse-1-end", () -> {}, () -> true, 2400)
     ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
             // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
             // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),

@@ -244,6 +244,10 @@ public class AlpakaConfig {
      * the boss is actually up.
      */
     public boolean bossCocoonAlertEnabled = false;
+    /** Whether a slayer miniboss's name shows under the crosshair when it spawns. */
+    public boolean minibossAlertEnabled = false;
+    /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
+    public boolean minibossAlertOthers = false;
     /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
@@ -2123,6 +2127,7 @@ public class AlpakaConfig {
         this.itemInspectEnabled = false;
         this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
+        this.minibossAlertEnabled = false;
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;

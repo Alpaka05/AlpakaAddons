@@ -57,7 +57,7 @@ object MinibossAlert {
     private val HEALTH = Regex("([\\d.,]+[kKmMbB]?)/([\\d.,]+[kKmMbB]?)❤")
 
     /** How long the name stays; it goes at once, without fading. */
-    private const val SHOWN_MS = 2500L
+    private const val SHOWN_MS = 2000L
 
     /** Gap below the screen's middle, the same as the Ragnarock count's. */
     private const val BELOW_CROSSHAIR = 10

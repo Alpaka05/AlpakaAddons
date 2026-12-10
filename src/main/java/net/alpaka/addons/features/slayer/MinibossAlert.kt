@@ -67,8 +67,8 @@ object MinibossAlert {
     /** How far the name moves down while the Ragnarock count sits in its place. */
     private const val BELOW_RAGNAROCK = 22
 
-    /** Twice the normal text size, like the Ragnarock count: small next to a vanilla title. */
-    private const val SCALE = 2.0f
+    /** One and a half times the normal text size: noticeable, but well below the Ragnarock count's. */
+    private const val SCALE = 1.5f
 
     /** Used when neither the chat line nor the name tag colours the name. */
     private const val FALLBACK_COLOR = 0xFFFF5555.toInt()

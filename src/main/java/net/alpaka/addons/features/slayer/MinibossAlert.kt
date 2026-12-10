@@ -14,7 +14,6 @@ import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
-import net.minecraft.util.ARGB
 import net.minecraft.world.entity.decoration.ArmorStand
 import java.util.Optional
 
@@ -57,9 +56,8 @@ object MinibossAlert {
     /** A name tag's health, "45k/500k❤": two numbers that differ mean the mob has been hit. */
     private val HEALTH = Regex("([\\d.,]+[kKmMbB]?)/([\\d.,]+[kKmMbB]?)❤")
 
-    /** How long the name stays, and how much of that it takes to fade out. */
+    /** How long the name stays; it goes at once, without fading. */
     private const val SHOWN_MS = 2500L
-    private const val FADE_MS = 500L
 
     /** Gap below the screen's middle, the same as the Ragnarock count's. */
     private const val BELOW_CROSSHAIR = 10
@@ -219,15 +217,11 @@ object MinibossAlert {
             shown = null
             return
         }
-        val alpha = if (age < SHOWN_MS - FADE_MS) 1f else (SHOWN_MS - age) / FADE_MS.toFloat()
-        val color = ARGB.multiplyAlpha(current.color, alpha)
-        // Text too faint to read is skipped; the font would draw it fully opaque.
-        if (ARGB.alpha(color) < 8) return
         val below = BELOW_CROSSHAIR + if (RagnarockFeature.isShowing()) BELOW_RAGNAROCK else 0
         graphics.pose().pushMatrix()
         graphics.pose().translate(graphics.guiWidth() / 2.0f, graphics.guiHeight() / 2.0f + below)
         graphics.pose().scale(SCALE, SCALE)
-        graphics.centeredText(mc.font, current.name, 0, 0, color)
+        graphics.centeredText(mc.font, current.name, 0, 0, current.color)
         graphics.pose().popMatrix()
     }
 

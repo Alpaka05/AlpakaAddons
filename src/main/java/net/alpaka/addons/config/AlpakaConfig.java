@@ -237,7 +237,8 @@ public class AlpakaConfig {
      */
     public boolean bossSpawnAlertEnabled = false;
     /**
-     * Whether a notice slides in when the slayer boss spawns inside a cocoon.
+     * Whether Boss Spawn Alert also slides in a notice when the slayer boss spawns inside a cocoon.
+     * A setting of that feature, so it only acts while the spawn alert is on.
      *
      * The cocoon takes a few seconds to hatch, so this comes first and the spawn alert follows once
      * the boss is actually up.
@@ -2122,7 +2123,6 @@ public class AlpakaConfig {
         this.itemInspectEnabled = false;
         this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
-        this.bossCocoonAlertEnabled = false;
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;

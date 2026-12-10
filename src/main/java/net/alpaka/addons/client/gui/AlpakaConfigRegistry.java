@@ -2040,8 +2040,10 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.bossSpawnAlertEnabled = v; AlpakaConfig.save(); },
                 "boss spawn alert notification slayer popup toast warning notice"));
 
-        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Boss Cocoon Alert",
-                "Slides in a notice when your slayer boss spawns in a cocoon.",
+        // A setting of Boss Spawn Alert, not a feature of its own: it is the same nudge, a few
+        // seconds earlier, while the cocooned boss hatches.
+        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Cocoon Alert",
+                "Also slides in a notice when your slayer boss spawns in a cocoon.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.bossCocoonAlertEnabled,
                 v -> { AlpakaConfig.instance.bossCocoonAlertEnabled = v; AlpakaConfig.save(); },

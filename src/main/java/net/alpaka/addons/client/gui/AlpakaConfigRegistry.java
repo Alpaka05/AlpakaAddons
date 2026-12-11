@@ -1704,18 +1704,17 @@ public class AlpakaConfigRegistry {
                 "How thick the outline is, in the item's own pixels, so it grows with the item. Off leaves only the glow.",
                 ConfigCategory.VIEWMODEL,
                 () -> AlpakaConfig.instance.itemGlowOutlinePixels,
-                v -> { AlpakaConfig.instance.itemGlowOutlinePixels = Math.round(v * 4.0f) / 4.0f; AlpakaConfig.save(); },
+                v -> { AlpakaConfig.instance.itemGlowOutlinePixels = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
                 0.0f, 1.5f, val -> {
-                    float w = Math.round(val * 4.0f) / 4.0f;
+                    float w = Math.round(val * 10.0f) / 10.0f;
                     if (w == 0.0f) return "Off";
-                    String n = w == Math.rint(w) ? String.format(Locale.ROOT, "%.0f", w)
-                            : String.format(Locale.ROOT, "%.2f", w).replaceAll("0$", "");
-                    return n + (w == 1.0f ? " Item Pixel" : " Item Pixels");
+                    return String.format(Locale.ROOT, w == Math.rint(w) ? "%.0f" : "%.1f", w)
+                            + (w == 1.0f ? " Item Pixel" : " Item Pixels");
                 },
                 "enchant glow outline width thickness size border"));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_outline_style", "Outline Style",
-                "Pixel grows the outline in square steps with a hard edge, like the item's own pixels. Smooth rounds its corners and softens its edge.",
+                "Pixel follows the item's own pixels in square steps with square corners. Smooth rounds its corners.",
                 ConfigCategory.VIEWMODEL,
                 () -> (float) AlpakaConfig.instance.itemGlowOutlineStyle,
                 v -> { AlpakaConfig.instance.itemGlowOutlineStyle = Math.round(v); AlpakaConfig.save(); },

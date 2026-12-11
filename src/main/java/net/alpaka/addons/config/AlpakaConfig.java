@@ -1304,9 +1304,9 @@ public class AlpakaConfig {
     public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
     /** Outline width in the item's own pixels (a sixteenth of the item); 0 draws none. */
     public float itemGlowOutlinePixels = 0.5f;
-    /** 0: square steps with a hard edge, like the item's own pixels. 1: rounded and soft. */
+    /** 0: square steps and corners on the item's own pixels. 1: rounded corners. */
     public int itemGlowOutlineStyle = 0;
-    public int itemGlowColor = 0xFFA970FF;
+    public int itemGlowColor = 0xFFDCC4FF;
     public Chroma itemGlowChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
     /** How far the glow reaches, in pixels of a 1080 pixel high frame; 0 draws none. */
     public float itemGlowSize = 24.0f;

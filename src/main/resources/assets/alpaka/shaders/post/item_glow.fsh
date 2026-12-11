@@ -5,8 +5,7 @@
 // the frame with premultiplied alpha. The outline covers what is behind it; the glow mostly adds
 // light, the runes only do. See HandItemGlowRenderer for the passes before this one.
 
-uniform sampler2D MaskSampler;   // 1 on the item
-uniform sampler2D DistSampler;   // Pixel: the item grown along its x axis; Smooth: per row, pixels to the nearest item pixel, / 255
+uniform sampler2D MaskSampler;   // 1 on the item, ½ on its outline (HandItemGlowFeature.outlineCopies)
 uniform sampler2D GlowSampler;   // the mask blurred by the glow's size, half the frame's size
 uniform sampler2D FarSampler;    // the mask blurred wide, a sixteenth of the frame's size
 uniform sampler2D RuneSampler;   // the enchanting table's alphabet (ascii_sga.png)
@@ -18,15 +17,8 @@ layout(std140) uniform ItemGlowConfig {
     vec4 OutlineChroma;  // x: on, y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
     vec4 GlowChroma;
     vec4 RuneChroma;
-    vec4 Shape;          // x: outline width (texture pixels; from the screen, Pixel: item pixels, Smooth: px), y: search radius (px), z: inner glow, w: time (s)
-    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed, w: outline mode (see main)
-    vec4 Axes;           // xy: one item pixel along the item's x axis, in frame pixels; zw: along its y axis
-    vec4 PlaneX;         // the item's texture pixels (x, y, 1) to frame pixels (homogeneous): rows; PlaneX.w: texture pixels across
-    vec4 PlaneY;
-    vec4 PlaneW;
-    vec4 TextureX;       // and back: frame pixels (x, y, 1) to texture pixels, rows
-    vec4 TextureY;
-    vec4 TextureW;
+    vec4 Shape;          // x: outline on, y: widest slit in the outline that is closed (px), z: inner glow, w: time (s)
+    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -46,50 +38,26 @@ vec3 hsv2rgb(float h, float s, float v) {
     return v * mix(vec3(1.0), k, s);
 }
 
-// The Pixel outline's half step: 1 where an item pixel lies on the segment from p - reach to
-// p + reach, sampled at most a pixel apart. Two of these, along the item's two pixel axes, grow
-// the item by a parallelogram of its own pixels.
-float grow(sampler2D s, vec2 p, vec2 reach) {
-    ivec2 size = textureSize(s, 0);
-    int n = max(1, min(64, int(ceil(length(reach)))));
-    for (int k = -n; k <= n; k++) {
-        ivec2 t = clamp(ivec2(floor(p + reach * (float(k) / float(n)))), ivec2(0), size - 1);
-        if (texelFetch(s, t, 0).r >= 0.5) return 1.0;
-    }
-    return 0.0;
+bool outlined(ivec2 p, ivec2 size) {
+    return texelFetch(MaskSampler, clamp(p, ivec2(0), size - 1), 0).r >= 0.25;
 }
 
-vec2 toTexture(vec2 p) {
-    vec3 h = vec3(dot(TextureX.xyz, vec3(p, 1.0)), dot(TextureY.xyz, vec3(p, 1.0)), dot(TextureW.xyz, vec3(p, 1.0)));
-    return h.xy / h.z;
-}
-
-vec2 toFrame(vec2 t) {
-    vec3 h = vec3(dot(PlaneX.xyz, vec3(t, 1.0)), dot(PlaneY.xyz, vec3(t, 1.0)), dot(PlaneW.xyz, vec3(t, 1.0)));
-    return h.xy / h.z;
-}
-
-// A flat item's outline, on its texture: how far t (in texture pixels) is from the nearest opaque
-// texture pixel, measured as a square around each pixel (Pixel) or a circle (Smooth). A texture
-// pixel is opaque where the mask is set at its center on the screen.
-float textureDistance(vec2 t, float width, bool rounded) {
-    float grid = PlaneX.w;
-    ivec2 size = textureSize(MaskSampler, 0);
-    ivec2 base = ivec2(floor(t));
-    int reach = int(ceil(width)) + 1;
-    float best = 1.0e9;
-    for (int dy = -reach; dy <= reach; dy++) {
-        for (int dx = -reach; dx <= reach; dx++) {
-            vec2 cell = vec2(base + ivec2(dx, dy));
-            if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid || cell.y >= grid) continue;
-            vec2 q = max(abs(t - cell - 0.5) - 0.5, 0.0);
-            float d = rounded ? length(q) : max(q.x, q.y);
-            if (d >= best || d > width + 1.0) continue;
-            ivec2 s = clamp(ivec2(floor(toFrame(cell + 0.5))), ivec2(0), size - 1);
-            if (texelFetch(MaskSampler, s, 0).r >= 0.5) best = d;
+// Whether p lies in a narrow slit of the outline: the outline or the item within reach on both
+// sides of it in at least two of four directions. A slit, however it runs, is crossed that way in
+// two directions at least; the inside of a corner only along its diagonal, so corners stay square.
+bool gapBetween(ivec2 p, ivec2 size, int reach) {
+    const ivec2 dirs[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
+    int across = 0;
+    for (int d = 0; d < 4; d++) {
+        bool ahead = false;
+        bool behind = false;
+        for (int k = 1; k <= reach; k++) {
+            ahead = ahead || outlined(p + dirs[d] * k, size);
+            behind = behind || outlined(p - dirs[d] * k, size);
         }
+        if (ahead && behind) across++;
     }
-    return best;
+    return across >= 2;
 }
 
 // A color option's color here: its own, or its rainbow running across the screen.
@@ -138,10 +106,10 @@ void main() {
     vec2 p = texCoord * size;
     float far = texture(FarSampler, texCoord).r;
     float m = texture(MaskSampler, texCoord).r;
-    if (far <= 0.0 && m < 0.5) discard;
+    if (far <= 0.0 && m < 0.25) discard;
 
     float g = texture(GlowSampler, texCoord).r;
-    if (m >= 0.5) {
+    if (m >= 0.75) {
         // On the item: the inner glow, light along its edges.
         float edge = 1.0 - clamp((g - 0.5) * 2.0, 0.0, 1.0);
         fragColor = vec4(tint(GlowColor.rgb, GlowChroma, p) * edge * Shape.z * GlowColor.a, 0.0);
@@ -154,32 +122,22 @@ void main() {
     vec3 rgb = tint(GlowColor.rgb, GlowChroma, p) * glow;
     float alpha = clamp(glow * 0.45, 0.0, 0.6);
     if (Shape.x > 0.0) {
-        // 0, 1: from the screen, Pixel or Smooth; 2, 3: on a flat item's texture, Pixel or Smooth.
-        int mode = int(Runes.w + 0.5);
-        float cover;
-        if (mode >= 2) {
-            vec2 t = toTexture(p);
-            // Texture pixels per frame pixel here, to smooth the edge over one frame pixel.
-            float step = 0.5 * (length(toTexture(p + vec2(1.0, 0.0)) - t) + length(toTexture(p + vec2(0.0, 1.0)) - t));
-            float d = textureDistance(t, Shape.x, mode == 3);
-            cover = clamp((Shape.x - d) / max(step, 1.0e-4) + 0.5, 0.0, 1.0);
-        } else if (mode == 1) {
-            // Smooth: the real distance to the item, from the rows' distances along the column.
-            int search = int(Shape.y);
-            ivec2 isize = textureSize(DistSampler, 0);
-            ivec2 ip = ivec2(p);
-            float best = 1.0e9;
-            for (int dy = -search; dy <= search; dy++) {
-                int y = clamp(ip.y + dy, 0, isize.y - 1);
-                float h = texelFetch(DistSampler, ivec2(ip.x, y), 0).r * 255.0;
-                best = min(best, h * h + float(dy * dy));
+        // The outline is drawn into the mask already; this only smooths its edge over the
+        // neighboring pixels, as a tent of 3x3, so it doesn't stair-step against the world.
+        ivec2 isize = textureSize(MaskSampler, 0);
+        ivec2 ip = ivec2(p);
+        float cover = 0.0;
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                ivec2 s = clamp(ip + ivec2(dx, dy), ivec2(0), isize - 1);
+                float w = (dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0);
+                cover += texelFetch(MaskSampler, s, 0).r >= 0.25 ? w : 0.0;
             }
-            cover = clamp(Shape.x + 1.0 - sqrt(best), 0.0, 1.0);
-        } else {
-            // Pixel: the item grown along its x axis, now along its y axis. The outline's steps
-            // and corners are the item's own pixels, square however the item is turned.
-            cover = grow(DistSampler, p, Axes.zw * Shape.x);
         }
+        cover = cover / 16.0;
+        // Where the item has a gap one of its pixels wide, the outline's two sides meet there, but
+        // may leave a hairline between them; close slits that narrow, so the outline stays one band.
+        if (cover < 1.0 && gapBetween(ip, isize, int(Shape.y))) cover = 1.0;
         float outline = cover * OutlineColor.a;
         rgb = tint(OutlineColor.rgb, OutlineChroma, p) * outline + rgb * (1.0 - outline);
         alpha = outline + alpha * (1.0 - outline);

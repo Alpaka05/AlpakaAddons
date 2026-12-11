@@ -6,10 +6,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
-import org.joml.Matrix4f;
-import org.joml.Vector3fc;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -43,6 +43,8 @@ public final class HandItemGlowFeature {
 
     /** The outline styles, by {@link AlpakaConfig#itemGlowOutlineStyle}. */
     public static final String[] OUTLINE_STYLE_NAMES = {"Pixel", "Smooth"};
+    /** The color the outline's copies of the hand item are drawn into the mask in: half its white. */
+    static final int RING_COLOR = 0xFF808080;
     static final int OUTLINE_SMOOTH = 1;
 
     /** Set while the hand renderer submits the local player's first-person item. */
@@ -51,21 +53,9 @@ public final class HandItemGlowFeature {
     private static boolean maskedThisFrame = false;
     /** Set while a hand item is being submitted with the marker. */
     private static boolean submittingMask = false;
-    /** The first marked hand item this frame, or null: tells the outline where the item's pixels are. */
-    private static MaskItem maskItem = null;
-
-    /** The last quads looked at by {@link #shape}, and what they turned out to be. */
-    private static List<BakedQuad> shapeQuads = null;
-    private static float[] shapeResult = null;
-
-    /**
-     * The first marked hand item of a frame: its pose (model space to the hand's pose space) and,
-     * for a flat item such as a sword (a sprite with a sixteenth of depth), the depth of its middle
-     * and how many texture pixels span the model. {@code grid} is 0 for anything else (a block, a
-     * head, a 3D model), which gets its outline from the screen instead.
-     */
-    record MaskItem(Matrix4f pose, float planeZ, int grid) {
-    }
+    /** The last quads looked at by {@link #isFlat}, and whether they were. */
+    private static List<BakedQuad> flatQuads = null;
+    private static boolean flatResult = false;
 
     /** Item submits created while {@link #capturing} was set, matched by identity. */
     private static final Set<Object> HAND_SUBMITS = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -102,57 +92,82 @@ public final class HandItemGlowFeature {
         submittingMask = false;
     }
 
-    /** Called for the outline phase's copy of an item, which draws its silhouette. */
-    public static void onOutlineSubmitted(ItemFeatureRenderer.Submit submit) {
-        if (submittingMask && maskItem == null && submit.outlineColor() == MASK_COLOR) {
-            float[] shape = shape(submit.quads());
-            maskItem = new MaskItem(new Matrix4f(submit.pose().pose()), shape[0], (int) shape[1]);
+    /**
+     * The copies of a hand item's silhouette that make its outline in the mask, for the outline
+     * phase's copy of the item that is about to be submitted; none for any other submit. Each is the
+     * item shifted by up to the outline's width, in the item's own pixels (a sixteenth of the
+     * model), and drawn in {@link #RING_COLOR}; the item itself is drawn over them in white. So the
+     * outline is the item's real silhouette, sides and all, grown by a square of its own pixels
+     * (Pixel: stair steps and square corners on the item's grid however it is turned) or by a disk
+     * (Smooth: rounded corners), and its edges are drawn as sharply as the item's own.
+     */
+    public static List<ItemFeatureRenderer.Submit> outlineCopies(ItemFeatureRenderer.Submit item) {
+        if (!submittingMask || item.outlineColor() != MASK_COLOR) return List.of();
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        float width = Math.clamp(cfg.itemGlowOutlinePixels, 0.0f, 1.5f);
+        if (width <= 0.0f) return List.of();
+        List<float[]> offsets = offsets(width, cfg.itemGlowOutlineStyle == OUTLINE_SMOOTH, isFlat(item.quads()));
+        List<ItemFeatureRenderer.Submit> copies = new ArrayList<>(offsets.size());
+        for (float[] offset : offsets) {
+            PoseStack.Pose pose = item.pose().copy();
+            pose.translate(offset[0] / 16.0f, offset[1] / 16.0f, offset[2] / 16.0f);
+            copies.add(new ItemFeatureRenderer.Submit(pose, item.displayContext(), item.lightCoords(),
+                    item.overlayCoords(), RING_COLOR, item.tintLayers(), item.quads(), item.foilType()));
         }
+        return copies;
     }
 
     /**
-     * Whether quads make a flat item, and its grid: {middle depth, texture pixels across the model}
-     * with 0 pixels for anything that isn't flat. A flat item's edges are faces one texture pixel
-     * long, so the shortest of them gives the texture's resolution (16 for vanilla, 32 for many packs).
+     * Shifts, in item pixels, that together grow a silhouette by {@code width}: a grid (Pixel) or
+     * rings (Smooth) no more than half an item pixel apart, so not even a one pixel wide part of the
+     * item leaves a gap. A flat item only needs them in its own plane; anything else (a block, a
+     * head) also front and back, on a coarser grid to keep the count down.
      */
-    private static float[] shape(List<BakedQuad> quads) {
-        if (quads == shapeQuads && shapeResult != null) return shapeResult;
-        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
-        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
-        float edge = Float.MAX_VALUE;
-        for (BakedQuad quad : quads) {
-            float qMinX = Float.MAX_VALUE, qMaxX = -Float.MAX_VALUE, qMinY = Float.MAX_VALUE, qMaxY = -Float.MAX_VALUE;
-            for (int i = 0; i < 4; i++) {
-                Vector3fc p = quad.position(i);
-                minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
-                minY = Math.min(minY, p.y()); maxY = Math.max(maxY, p.y());
-                minZ = Math.min(minZ, p.z()); maxZ = Math.max(maxZ, p.z());
-                qMinX = Math.min(qMinX, p.x()); qMaxX = Math.max(qMaxX, p.x());
-                qMinY = Math.min(qMinY, p.y()); qMaxY = Math.max(qMaxY, p.y());
+    static List<float[]> offsets(float width, boolean smooth, boolean flat) {
+        int n = flat ? Math.max(1, (int) Math.ceil(width / 0.5f)) : 1;
+        List<float[]> plane = new ArrayList<>();
+        if (smooth) {
+            for (int k = 1; k <= n; k++) {
+                float r = width * k / n;
+                int count = Math.max(8, 4 * (int) Math.ceil(Math.PI * r / 2.0f / 0.5f));
+                for (int i = 0; i < count; i++) {
+                    double a = Math.PI * 2.0 * i / count;
+                    plane.add(new float[] {(float) (Math.cos(a) * r), (float) (Math.sin(a) * r), 0.0f});
+                }
             }
-            float length = switch (quad.direction()) {
-                case UP, DOWN -> qMaxX - qMinX;
-                case EAST, WEST -> qMaxY - qMinY;
-                default -> Float.MAX_VALUE;
-            };
-            if (length > 1.0e-4f) edge = Math.min(edge, length);
+        } else {
+            for (int y = -n; y <= n; y++) {
+                for (int x = -n; x <= n; x++) {
+                    if (x != 0 || y != 0) plane.add(new float[] {width * x / n, width * y / n, 0.0f});
+                }
+            }
         }
-        boolean flat = !quads.isEmpty() && maxZ - minZ <= 0.1f
-                && minX >= -0.01f && maxX <= 1.01f && minY >= -0.01f && maxY <= 1.01f;
-        int grid = 0;
-        if (flat) {
-            grid = edge == Float.MAX_VALUE ? 16 : Math.clamp(Math.round(1.0f / edge), 8, 256);
+        if (flat) return plane;
+        List<float[]> all = new ArrayList<>(plane);
+        for (float z : new float[] {-width, width}) {
+            all.add(new float[] {0.0f, 0.0f, z});
+            for (float[] p : plane) all.add(new float[] {p[0], p[1], z});
         }
-        shapeQuads = quads;
-        shapeResult = new float[] {flat ? (minZ + maxZ) * 0.5f : 0.5f, grid};
-        return shapeResult;
+        return all;
     }
 
-    /** The item noted by {@link #onOutlineSubmitted} this frame, or null; cleared by asking. */
-    static MaskItem consumeMaskItem() {
-        MaskItem item = maskItem;
-        maskItem = null;
-        return item;
+    /**
+     * Whether quads make a flat item, such as a sword: a sprite a sixteenth deep, with sides only
+     * where its pixels end. Anything deeper (a block, a head, a 3D model) is grown in depth too.
+     */
+    private static boolean isFlat(List<BakedQuad> quads) {
+        if (quads == flatQuads) return flatResult;
+        float minZ = Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        for (BakedQuad quad : quads) {
+            for (int i = 0; i < 4; i++) {
+                float z = quad.position(i).z();
+                minZ = Math.min(minZ, z);
+                maxZ = Math.max(maxZ, z);
+            }
+        }
+        flatQuads = quads;
+        flatResult = !quads.isEmpty() && maxZ - minZ <= 0.1f;
+        return flatResult;
     }
 
     /** Called for every item submit the collector creates. */
@@ -181,6 +196,5 @@ public final class HandItemGlowFeature {
     public static void endFrame() {
         HAND_SUBMITS.clear();
         maskedThisFrame = false;
-        maskItem = null;
     }
 }

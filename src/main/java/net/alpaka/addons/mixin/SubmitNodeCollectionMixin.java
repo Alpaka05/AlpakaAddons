@@ -1,12 +1,15 @@
 package net.alpaka.addons.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.viewmodel.HandItemLightingFeature;
 import net.alpaka.addons.features.viewmodel.HandItemGlowFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,14 +42,29 @@ public class SubmitNodeCollectionMixin {
     )
     private SubmitNode alpaka$rememberSolidHandItem(SubmitNode submit) {
         // The outline phase's copy of the item (Enchant Glow's mask) draws a silhouette, not the item.
-        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() != 0) {
-            HandItemGlowFeature.onOutlineSubmitted(item);
-            return submit;
-        }
+        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() != 0) return submit;
         HandItemLightingFeature.onItemSubmitted(submit);
         HandItemGlowFeature.onItemSubmitted(submit);
         SwingTrailFeature.onItemSubmitted(submit);
         return submit;
+    }
+
+    /*
+     * Enchant Glow's outline: the shifted copies of the hand item's silhouette go into the outline
+     * phase right before the silhouette itself, which is drawn over them (see
+     * HandItemGlowFeature.outlineCopies). Every other submit passes as it is.
+     */
+    @WrapOperation(
+            method = "submitItem",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/phase/SimpleFeatureRenderPhase;submit(Lnet/minecraft/client/renderer/feature/submit/SubmitNode;)V")
+    )
+    private void alpaka$enchantGlowOutline(SimpleFeatureRenderPhase phase, SubmitNode submit, Operation<Void> original) {
+        if (submit instanceof ItemFeatureRenderer.Submit item) {
+            for (ItemFeatureRenderer.Submit copy : HandItemGlowFeature.outlineCopies(item)) {
+                original.call(phase, copy);
+            }
+        }
+        original.call(phase, submit);
     }
 
     /*

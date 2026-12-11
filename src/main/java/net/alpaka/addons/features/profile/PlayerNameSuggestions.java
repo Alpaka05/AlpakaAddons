@@ -75,8 +75,6 @@ public final class PlayerNameSuggestions {
         }
     }
 
-    private static final Pattern LIST_SPLIT = Pattern.compile("[●•,]");
-
     /** The players a chat line names, as {@link #CHAT} reads it. */
     static List<String> fromChat(String line) {
         List<String> out = new ArrayList<>();
@@ -85,14 +83,8 @@ public final class PlayerNameSuggestions {
             if (!m.find()) continue;
             String found = m.group(1);
             // The party list: "Alpakaa ● [MVP+] Someone ●", names between ranks and dots.
-            for (String part : LIST_SPLIT.split(found)) {
-                String name = part.trim();
-                if (name.startsWith("[")) {
-                    int close = name.indexOf(']');
-                    if (close > 1 && close + 1 < name.length() && name.charAt(close + 1) == ' ') {
-                        name = name.substring(close + 2);
-                    }
-                }
+            for (String part : found.split("[●•,]")) {
+                String name = part.trim().replaceFirst("^\\[[^\\]]+\\] ", "");
                 if (NAME.matcher(name).matches()) out.add(name);
             }
         }

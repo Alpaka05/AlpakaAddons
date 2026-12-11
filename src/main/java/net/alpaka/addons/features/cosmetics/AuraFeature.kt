@@ -194,21 +194,10 @@ object AuraFeature {
         val upZ = up.z
 
         val effect = cfg.auraEffect.coerceIn(0, EFFECT_NAMES.size - 1)
-        val frameTime = (time % 100_000.0).toFloat()
-        val frameSize = cfg.auraSize.coerceIn(0.3f, 3f)
-        val colorMode = cfg.auraColorMode
-        val palette = PALETTES[effect]
-        val primary = cfg.auraPrimaryColor and 0xFFFFFF
-        val secondary = cfg.auraSecondaryColor and 0xFFFFFF
-        val colorSampler = AuraColor { k ->
-            when (colorMode) {
-                // The hue runs along the effect and drifts with time, so every part cycles the rainbow.
-                COLORS_RAINBOW -> Mth.hsvToRgb(fract(k * 0.75f + frameTime * 0.08f), 0.75f, 1f)
-                COLORS_CUSTOM -> AuraEffects.mix(primary, secondary, k.coerceIn(0f, 1f))
-                else -> colorAt(palette, k)
-            }
-        }
-        val frame = AuraFrame(frameTime, shownHeight, frameSize, colorSampler)
+        val frame = AuraFrame(
+            (time % 100_000.0).toFloat(), shownHeight, cfg.auraSize.coerceIn(0.3f, 3f),
+            colorFunction(effect, cfg, (time % 100_000.0).toFloat()),
+        )
         val strength = (cfg.auraBrightness / 100f).coerceIn(0.05f, 1f)
 
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), renderType()) { pose, buffer ->
@@ -222,6 +211,19 @@ object AuraFeature {
                 EFFECT_FIREFLIES -> AuraEffects.fireflies(canvas, frame)
                 else -> AuraEffects.storm(canvas, frame)
             }
+        }
+    }
+
+    /** The gradient an effect is colored by this frame, from the Colors setting. */
+    private fun colorFunction(effect: Int, cfg: AlpakaConfig, time: Float): (Float) -> Int {
+        val palette = PALETTES[effect]
+        val primary = cfg.auraPrimaryColor and 0xFFFFFF
+        val secondary = cfg.auraSecondaryColor and 0xFFFFFF
+        return when (cfg.auraColorMode) {
+            // The hue runs along the effect and drifts with time, so every part cycles the rainbow.
+            COLORS_RAINBOW -> { k -> Mth.hsvToRgb(fract(k * 0.75f + time * 0.08f), 0.75f, 1f) }
+            COLORS_CUSTOM -> { k -> AuraEffects.mix(primary, secondary, k.coerceIn(0f, 1f)) }
+            else -> { k -> colorAt(palette, k) }
         }
     }
 

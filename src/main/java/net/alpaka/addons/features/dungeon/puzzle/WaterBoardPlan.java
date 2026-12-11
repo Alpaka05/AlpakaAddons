@@ -197,7 +197,6 @@ public final class WaterBoardPlan {
      * be found - the click is trusted as it is.
      */
     public void ownFlip(WaterBoardLever lever, long now, boolean confirmable) {
-        revision++;
         Applied applied = lever.isWater() ? applyWater(now, now, false) : applyLever(lever, now);
         if (confirmable) awaiting.add(applied);
     }
@@ -219,7 +218,6 @@ public final class WaterBoardPlan {
             awaiting.remove(own);
             return;
         }
-        revision++;
         if (lever.isWater()) applyWater(now, now - Math.max(0, rttTicks), true);
         else applyLever(lever, now);
     }
@@ -243,7 +241,6 @@ public final class WaterBoardPlan {
             return;
         }
         if (oldestAwaiting(WaterBoardLever.WATER) != null || now - lastWaterChange < ENTRANCE_GRACE_TICKS) return;
-        revision++;
         applyWater(now, now - Math.max(0, rttTicks) - ENTRANCE_TRAVEL_TICKS, true);
         absorbWaterUntil = now + CONFIRM_TICKS;
     }
@@ -254,7 +251,6 @@ public final class WaterBoardPlan {
             Applied applied = awaiting.get(i);
             if (now - applied.at() < CONFIRM_TICKS) continue;
             awaiting.remove(i);
-            revision++;
             undo(applied);
         }
     }
@@ -400,18 +396,6 @@ public final class WaterBoardPlan {
         return !awaiting.isEmpty();
     }
 
-    private static final WaterBoardLever[] LEVERS = WaterBoardLever.values();
-    private static final Comparator<Step> STEP_ORDER = Comparator.comparingInt(Step::ticks)
-            .thenComparingInt(step -> step.kind() == Kind.FLIP_BACK ? 0 : 1)
-            .thenComparingInt(step -> step.lever().isWater() ? 1 : 0)
-            .thenComparingInt(step -> step.lever().ordinal());
-
-    /** Bumped on every plan state mutation so {@link #marks(long)} can reuse its result across frames within one tick. */
-    private int revision = 0;
-    private int cachedMarksRev = -1;
-    private long cachedMarksNow = Long.MIN_VALUE;
-    private List<Mark> cachedMarks = null;
-
     /**
      * Every step left, in the order to do them: by due time; at the same time, flipping back first
      * and the water after the board levers, then in lever order. Before the water that puts the
@@ -419,8 +403,11 @@ public final class WaterBoardPlan {
      */
     public List<Step> order() {
         List<Step> steps = new ArrayList<>();
-        for (WaterBoardLever lever : LEVERS) steps.addAll(queues.get(lever));
-        steps.sort(STEP_ORDER);
+        for (WaterBoardLever lever : WaterBoardLever.values()) steps.addAll(queues.get(lever));
+        steps.sort(Comparator.comparingInt(Step::ticks)
+                .thenComparingInt(step -> step.kind() == Kind.FLIP_BACK ? 0 : 1)
+                .thenComparingInt(step -> step.lever().isWater() ? 1 : 0)
+                .thenComparingInt(step -> step.lever().ordinal()));
         return steps;
     }
 
@@ -433,11 +420,8 @@ public final class WaterBoardPlan {
      * order, never on the time, so nothing changes color at the moment a flip is due.
      */
     public List<Mark> marks(long now) {
-        if (cachedMarks != null && cachedMarksRev == revision && (phase == Phase.READY || cachedMarksNow == now)) {
-            return cachedMarks;
-        }
         List<Step> order = order();
-        Map<Step, Integer> numbers = new IdentityHashMap<>(order.size() * 2);
+        Map<Step, Integer> numbers = new IdentityHashMap<>();
         for (int i = 0; i < order.size(); i++) numbers.put(order.get(i), i + 1);
         boolean flipsBeforeWater = false;
         for (Step step : order) {
@@ -456,11 +440,7 @@ public final class WaterBoardPlan {
             }
             marks.add(new Mark(lever, lines.getFirst().tone(), List.copyOf(lines)));
         }
-        List<Mark> result = List.copyOf(marks);
-        cachedMarks = result;
-        cachedMarksRev = revision;
-        cachedMarksNow = now;
-        return result;
+        return marks;
     }
 
     private Tone tone(Step step, int number, boolean flipsBeforeWater) {

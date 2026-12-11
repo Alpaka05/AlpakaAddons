@@ -5,7 +5,6 @@ import net.minecraft.network.chat.FormattedText;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.AlpakaGradient;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.PlainTextContents;
 
 
 /**
@@ -23,61 +22,15 @@ public final class ScoreboardFooterFeature {
     /** The line to show in place of {@code line}: the gradient footer if it is Hypixel's address. */
     public static Component replace(Component line) {
         if (!AlpakaConfig.instance.scoreboardAlpakaFooter) return line;
-        // Fast path for flat literal components: inspect text directly without visit() or ThreadLocal.
-        if (line.getSiblings().isEmpty() && line.getContents() instanceof PlainTextContents plain) {
-            return isHypixelFooter(plain.text()) ? FOOTER : line;
-        }
-        // Stream directly over multi-part components without calling getString().
-        return isHypixelFooter(line) ? FOOTER : line;
+        // The line is a new component every frame, so nothing can be kept; a line with no dot in
+        // it is not the address, and finding that out needs no string built.
+        if (line.visit(HAS_DOT).isEmpty()) return line;
+        return isHypixelFooter(line.getString()) ? FOOTER : line;
     }
 
-    private static final Optional<Boolean> REJECT = Optional.of(Boolean.FALSE);
-
-    private static final class FooterScanner implements FormattedText.ContentConsumer<Boolean> {
-        int totalLen;
-        boolean pendingSection;
-        int www;
-        int alpha;
-
-        boolean matches(Component line) {
-            totalLen = 0;
-            pendingSection = false;
-            www = 0;
-            alpha = 0;
-            if (line.visit(this).isPresent()) return false;
-            return www == WWW.length() || alpha == ALPHA.length();
-        }
-
-        @Override
-        public Optional<Boolean> accept(String part) {
-            int len = part.length();
-            totalLen += len;
-            if (totalLen > MAX_FOOTER_LENGTH) return REJECT;
-            for (int i = 0; i < len; i++) {
-                char c = part.charAt(i);
-                if (pendingSection) {
-                    pendingSection = false;
-                    continue;
-                }
-                if (c == '§') {
-                    pendingSection = true;
-                    continue;
-                }
-                if (!isAddressChar(c)) continue;
-                if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
-                www = www >= 0 && www < WWW.length() && WWW.charAt(www) == c ? www + 1 : -1;
-                alpha = alpha >= 0 && alpha < ALPHA.length() && ALPHA.charAt(alpha) == c ? alpha + 1 : -1;
-                if (www < 0 && alpha < 0) return REJECT;
-            }
-            return Optional.empty();
-        }
-    }
-
-    private static final ThreadLocal<FooterScanner> SCANNER = ThreadLocal.withInitial(FooterScanner::new);
-
-    private static boolean isHypixelFooter(Component line) {
-        return SCANNER.get().matches(line);
-    }
+    private static final Optional<Boolean> FOUND = Optional.of(Boolean.TRUE);
+    private static final FormattedText.ContentConsumer<Boolean> HAS_DOT =
+            part -> part.indexOf('.') >= 0 ? FOUND : Optional.empty();
 
     /**
      * Whether vanilla is about to draw the footer, as {@link #replace} handed it back or wrapped in

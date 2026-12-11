@@ -1,7 +1,7 @@
 package net.alpaka.addons.features.notification
 
 import net.alpaka.addons.config.AlpakaConfig
-import net.alpaka.addons.utils.SkyblockUtils
+import net.alpaka.addons.features.slayer.SlayerDropTracker
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
@@ -57,15 +57,12 @@ object MentionNotifier {
         val name = Minecraft.getInstance().player?.gameProfile?.name ?: return
         if (name.isEmpty()) return
 
-        val raw = SkyblockUtils.stripColor(message.string)
-        val split = mentionSplit(raw, name)
-        if (split < 0) return
-        val sender = raw.substring(0, split)
-        val speaker = speakerOf(sender)
-        if (speaker.equals(name, ignoreCase = true)) return
+        val raw = SlayerDropTracker.cleanColor(message.string)
+        if (!mentions(raw, name)) return
+        val sender = raw.substringBefore(": ")
+        val body = raw.substringAfter(": ").trim()
         if (AlpakaConfig.instance.mentionIgnoreServer && !signedChat && !fromPlayer(sender)) return
 
-        val body = raw.substring(split + 2).trim()
         val now = System.currentTimeMillis()
         // Both chat events can carry the same line, and a mod that cancels one and re-sends it
         // makes that two arrivals a frame apart. One notice is enough.
@@ -73,7 +70,7 @@ object MentionNotifier {
         lastBody = body
         lastAtMs = now
 
-        AlpakaNotifications.send("Chat Mention", "$speaker mentioned you")
+        AlpakaNotifications.send("Chat Mention", speakerOf(sender) + " mentioned you")
     }
 
     /**
@@ -82,24 +79,16 @@ object MentionNotifier {
      */
     @JvmStatic
     fun mentions(raw: String, name: String): Boolean {
-        val split = mentionSplit(raw, name)
+        val split = raw.indexOf(": ")
         if (split < 0) return false
+        val sender = raw.substring(0, split)
+        val body = raw.substring(split + 2).trim()
+        if (body.isEmpty()) return false
 
         // Our own line: the name sits in the sender block of everything we say, so without this
         // every message the player sends would notify them about themselves.
-        val sender = raw.substring(0, split)
-        return !speakerOf(sender).equals(name, ignoreCase = true)
-    }
-
-    /** Index of the `": "` delimiter when the message body mentions [name] as a whole word, else -1. */
-    private fun mentionSplit(raw: String, name: String): Int {
-        val split = raw.indexOf(": ")
-        if (split < 0) return -1
-        // Reject almost every line before slicing or parsing the sender block.
-        if (raw.indexOf(name, split + 2, ignoreCase = true) < 0) return -1
-        val body = raw.substring(split + 2).trim()
-        if (body.isEmpty() || !namePattern(name).containsMatchIn(body)) return -1
-        return split
+        if (speakerOf(sender).equals(name, ignoreCase = true)) return false
+        return namePattern(name).containsMatchIn(body)
     }
 
     private var namePatternFor = ""

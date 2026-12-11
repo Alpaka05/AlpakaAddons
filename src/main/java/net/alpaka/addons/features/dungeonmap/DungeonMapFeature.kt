@@ -44,10 +44,7 @@ object DungeonMapFeature {
         private set
     var coverRevision = 0
         private set
-    private var labelSnapRev = -1
-    private var labelRoomRev = -1
-    private var labelCalRev = -1
-    private var labelFlags = -1
+    private var labelKey = -1L
     private val tracks = HashMap<String, MarkerTrack>()
     private var party: List<PartyMember> = emptyList()
     /** Every teammate's class, by lowercase name, kept for the run: the tab list shows the dead as DEAD. */
@@ -122,21 +119,14 @@ object DungeonMapFeature {
         val inks = snapshot.inks
         if (!cfg.dungeonMapRoomNames && !cfg.dungeonMapRoomSecrets || inks == null || !calibration.ready) {
             labels = emptyList()
-            labelCalRev = -1
             setCover(null)
             return
         }
-        // Again when the map, a room or an option changes, and every second when calibration changed.
-        val snapRev = snapshot.revision
-        val roomRev = DungeonRooms.revision
-        val calRev = calibration.revision
-        val flags = (if (cfg.dungeonMapRoomNames) 2 else 0) + (if (cfg.dungeonMapRoomSecrets) 1 else 0)
-        val structuralChanged = snapRev != labelSnapRev || roomRev != labelRoomRev || flags != labelFlags
-        if (!structuralChanged && (ticks % 20 != 0 || calRev == labelCalRev)) return
-        labelSnapRev = snapRev
-        labelRoomRev = roomRev
-        labelCalRev = calRev
-        labelFlags = flags
+        // Again when the map, a room or an option changes, and every second for the calibration.
+        val key = (snapshot.revision.toLong() shl 32) + DungeonRooms.revision * 4L +
+            (if (cfg.dungeonMapRoomNames) 2 else 0) + (if (cfg.dungeonMapRoomSecrets) 1 else 0)
+        if (key == labelKey && ticks % 20 != 0) return
+        labelKey = key
         val result = RoomLabels.build(inks, DungeonRooms::room, calibration::cellX, calibration::cellY,
             calibration.drawnRoomSize(), DungeonRooms::found, cfg.dungeonMapRoomNames, cfg.dungeonMapRoomSecrets)
         labels = result.labels
@@ -246,10 +236,7 @@ object DungeonMapFeature {
         players = emptyList()
         labels = emptyList()
         setCover(null)
-        labelSnapRev = -1
-        labelRoomRev = -1
-        labelCalRev = -1
-        labelFlags = -1
+        labelKey = -1L
         DungeonRooms.reset()
         DoorHighlight.reset()
         party = emptyList()

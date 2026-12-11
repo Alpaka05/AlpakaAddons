@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Style;
 
 /**
  * The mod's one design language, the config menu's, for every window it draws - the config menu
@@ -793,10 +792,10 @@ public final class AlpakaStyle {
      */
     private static final Map<Fit, String> FITS = new HashMap<>();
     private static Font fitsFont;
-    private static Style fitsStyle;
+    private static net.minecraft.network.chat.Style fitsStyle;
 
     private static String cachedFit(Font font, Fit key) {
-        Style style = GuiFont.style();
+        net.minecraft.network.chat.Style style = GuiFont.style();
         if (font != fitsFont || style != fitsStyle) {
             FITS.clear();
             fitsFont = font;

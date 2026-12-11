@@ -23,8 +23,6 @@ object BossRoomMap {
     /** Drawn and refilled on the client thread, so one buffer serves every sampling. */
     private val buffer = IntArray(BossMapProjection.TEXTURE * BossMapProjection.TEXTURE)
     private val heights = IntArray(BossMapProjection.TEXTURE)
-    /** Map colors of the last sampled row, reused when an adjacent row projects onto the same world Z. */
-    private val rowColors = arrayOfNulls<MapColor>(BossMapProjection.TEXTURE)
     /** The floor last stood on, so a jump or a fall into a pit doesn't redraw the arena from the air. */
     private var groundY = Int.MIN_VALUE
 
@@ -57,62 +55,27 @@ object BossRoomMap {
         var lastChunkX = Int.MIN_VALUE
         var lastChunkZ = Int.MIN_VALUE
         var lastChunk: LevelChunk? = null
-        var prevZ = Int.MIN_VALUE
-        val colStart = -sampled
-        val colEnd = steps + sampled
-        // Adjacent map pixels often fall in the same world (x, z) column, so reuse the last column's color.
-        for (row in colStart until colEnd) {
+        // At most 192x192 columns every half second, each read straight from its chunk section and
+        // skipping empty sections, bound the work even in the large F7 arena.
+        for (row in -sampled until steps + sampled) for (column in -sampled until steps + sampled) {
+            val x = view.worldX(column)
             val z = view.worldZ(row)
-            val rowOffset = (row + margin) * side
-            if (z == prevZ) {
-                for (column in colStart until colEnd) {
-                    val cell = column + margin
-                    val y = heights[cell]
-                    if (y == NOTHING) continue
-                    val color = rowColors[cell] ?: continue
-                    val x = view.worldX(column)
-                    result[rowOffset + cell] = shade(color, y, y, feet, x + z)
-                }
-                continue
-            }
-            prevZ = z
+            val cell = column + margin
+            val north = heights[cell]
+            // The client level claims to have every chunk; its chunk cache knows which arrived
+            // (null for one that hasn't).
+            val cx = x shr 4
             val cz = z shr 4
-            var prevX = Int.MIN_VALUE
-            var prevY = NOTHING
-            var prevColor = MapColor.NONE
-            for (column in colStart until colEnd) {
-                val x = view.worldX(column)
-                val cell = column + margin
-                val north = heights[cell]
-                val y: Int
-                val color: MapColor
-                if (x == prevX) {
-                    y = prevY
-                    color = prevColor
-                } else {
-                    prevX = x
-                    val cx = x shr 4
-                    if (cx != lastChunkX || cz != lastChunkZ) {
-                        lastChunkX = cx
-                        lastChunkZ = cz
-                        lastChunk = level.chunkSource.getChunk(cx, cz, ChunkStatus.FULL, false)
-                    }
-                    val chunk = lastChunk
-                    if (chunk == null) {
-                        y = NOTHING
-                        color = MapColor.NONE
-                    } else {
-                        y = surface(chunk, x, z, feet, pos)
-                        color = if (y == NOTHING) MapColor.NONE else found
-                    }
-                    prevY = y
-                    prevColor = color
-                }
-                heights[cell] = y
-                rowColors[cell] = color
-                if (y == NOTHING) continue
-                result[rowOffset + cell] = shade(color, y, north, feet, x + z)
+            if (cx != lastChunkX || cz != lastChunkZ) {
+                lastChunkX = cx
+                lastChunkZ = cz
+                lastChunk = level.chunkSource.getChunk(cx, cz, ChunkStatus.FULL, false)
             }
+            val chunk = lastChunk
+            val y = if (chunk == null) NOTHING else surface(chunk, x, z, feet, pos)
+            heights[cell] = y
+            if (y == NOTHING) continue
+            result[(row + margin) * side + cell] = shade(found, y, north, feet, x + z)
         }
         pixels = result
         projection = view
@@ -137,31 +100,25 @@ object BossRoomMap {
     private fun surface(chunk: LevelChunk, x: Int, z: Int, feet: Int, pos: BlockPos.MutableBlockPos): Int {
         val bottom = maxOf(feet - DEPTH, chunk.minY)
         var y = minOf(feet + HEADROOM, chunk.maxY)
-        val lx = x and 15
-        val lz = z and 15
         var open = false
         while (y >= bottom) {
             val index = chunk.getSectionIndex(y)
             val section = chunk.getSection(index)
-            val sectionBase = chunk.getSectionYFromSectionIndex(index) shl 4
             if (section.hasOnlyAir()) {
                 open = true
                 // Straight on to the top of the next section down.
-                y = sectionBase - 1
+                y = (chunk.getSectionYFromSectionIndex(index) shl 4) - 1
                 continue
             }
-            val sectionStop = maxOf(bottom, sectionBase)
-            while (y >= sectionStop) {
-                val state = section.getBlockState(lx, y and 15, lz)
-                // Barriers and light blocks have no map color and stay as see-through as in the world.
-                val color = if (state.isAir) MapColor.NONE else state.getMapColor(chunk, pos.set(x, y, z))
-                if (color != MapColor.NONE) {
-                    found = color
-                    // Solid where the player's legs would be: a wall, even when it reaches into the ceiling.
-                    if (open || y <= feet) return y
-                } else open = true
-                y--
-            }
+            val state = section.getBlockState(x and 15, y and 15, z and 15)
+            // Barriers and light blocks have no map color and stay as see-through as in the world.
+            val color = if (state.isAir) MapColor.NONE else state.getMapColor(chunk, pos.set(x, y, z))
+            if (color != MapColor.NONE) {
+                found = color
+                // Solid where the player's legs would be: a wall, even when it reaches into the ceiling.
+                if (open || y <= feet) return y
+            } else open = true
+            y--
         }
         return NOTHING
     }

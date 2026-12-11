@@ -46,12 +46,6 @@ public final class PriceGraph {
      */
     private static final int MAX_POINTS = 160;
     private static final int MAX_AUCTION_POINTS = 48;
-    private static final PriceHistory.Range[] RANGES = PriceHistory.Range.values();
-    private static final DateTimeFormatter EDGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
-    private static final DateTimeFormatter EDGE_MONTH_DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
-    private static final DateTimeFormatter EDGE_MONTH_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
-    private static final DateTimeFormatter HOVER_SHORT = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.US);
-    private static final DateTimeFormatter HOVER_LONG = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
 
     /**
      * Whether the panel is shown: switched on in the config. Without Network Features it stays, and
@@ -75,11 +69,12 @@ public final class PriceGraph {
         // Header: the title, the source, and the range to choose.
         PriceHistory.Range range = PriceHistory.Range.of(AlpakaConfig.instance.marketPriceHistoryRange);
         int chipsW = 0;
-        for (PriceHistory.Range r : RANGES) chipsW += GuiFont.width(font, r.chip) + 12;
+        for (PriceHistory.Range r : PriceHistory.Range.values()) chipsW += GuiFont.width(font, r.chip) + 12;
         graphics.text(font, GuiFont.text(AlpakaStyle.ellipsize(font, title, w - 16 - chipsW)), x + 8, y + 7, AlpakaStyle.TEXT, false);
         int chipsRight = x + w - 6;
-        for (int i = RANGES.length - 1; i >= 0; i--) {
-            PriceHistory.Range r = RANGES[i];
+        PriceHistory.Range[] ranges = PriceHistory.Range.values();
+        for (int i = ranges.length - 1; i >= 0; i--) {
+            PriceHistory.Range r = ranges[i];
             int cw = GuiFont.width(font, r.chip) + 10;
             int cx = chipsRight - cw;
             boolean selected = r == range;
@@ -359,7 +354,7 @@ public final class PriceGraph {
         if (len == 0) return;
         float nx = -dy / len * width / 2;
         float ny = dx / len * width / 2;
-        mesh.convexQuad(xa + nx, ya + ny, xb + nx, yb + ny, xb - nx, yb - ny, xa - nx, ya - ny, color);
+        mesh.convexPolygon(new float[] {xa + nx, ya + ny, xb + nx, yb + ny, xb - nx, yb - ny, xa - nx, ya - ny}, color);
     }
 
     private static void hoverBox(GuiGraphicsExtractor graphics, Font font, PriceHistory.Range range, PriceHistory.Point p,
@@ -385,18 +380,25 @@ public final class PriceGraph {
         graphics.text(font, GuiFont.text(b), bx + 13, by + 24, AlpakaStyle.TEXT, false);
     }
 
+    // Built once: the graph asks for them every frame, and a formatter is costly to build and safe to share.
+    private static final DateTimeFormatter EDGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
+    private static final DateTimeFormatter EDGE_DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
+    private static final DateTimeFormatter EDGE_MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
+    private static final DateTimeFormatter HOVER_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.US);
+    private static final DateTimeFormatter HOVER_DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+
     private static DateTimeFormatter edgeFormat(PriceHistory.Range range) {
         return switch (range) {
             case DAY -> EDGE_TIME;
-            case WEEK, MONTH -> EDGE_MONTH_DAY;
-            case ALL -> EDGE_MONTH_YEAR;
+            case WEEK, MONTH -> EDGE_DAY;
+            case ALL -> EDGE_MONTH;
         };
     }
 
     private static DateTimeFormatter hoverFormat(PriceHistory.Range range) {
         return switch (range) {
-            case DAY, WEEK -> HOVER_SHORT;
-            case MONTH, ALL -> HOVER_LONG;
+            case DAY, WEEK -> HOVER_TIME;
+            case MONTH, ALL -> HOVER_DATE;
         };
     }
 
@@ -408,21 +410,16 @@ public final class PriceGraph {
         return Double.NaN;
     }
 
-    static int nearest(List<PriceHistory.Point> points, long time) {
-        int n = points.size();
-        if (n <= 1) return 0;
-        int lo = 0, hi = n - 1;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (points.get(mid).timeMs() < time) lo = mid + 1;
-            else hi = mid;
+    private static int nearest(List<PriceHistory.Point> points, long time) {
+        int best = 0;
+        long bestDistance = Long.MAX_VALUE;
+        for (int i = 0; i < points.size(); i++) {
+            long d = Math.abs(points.get(i).timeMs() - time);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
         }
-        int best = lo;
-        if (lo > 0 && Math.abs(points.get(lo - 1).timeMs() - time) <= Math.abs(points.get(lo).timeMs() - time)) {
-            best = lo - 1;
-        }
-        long bestTime = points.get(best).timeMs();
-        while (best > 0 && points.get(best - 1).timeMs() == bestTime) best--;
         return best;
     }
 

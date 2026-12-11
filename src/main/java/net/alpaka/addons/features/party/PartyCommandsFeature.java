@@ -104,32 +104,22 @@ public final class PartyCommandsFeature {
         // The commands a key or Auto Answer sends are Hypixel's; nothing is read off other servers.
         if (!ServerPackCache.isHypixel(Minecraft.getInstance().getCurrentServer())) return;
         String raw = message.getString();
-        // Every request holds '!', '>' and "Party", so non-party lines exit before stripping or splitting.
-        if (raw.indexOf('!') < 0 || raw.indexOf('>') < 0 || !SkyblockUtils.containsAfterStripColor(raw, "Party")) return;
-        String clean = SkyblockUtils.cleanColor(raw);
-        int len = clean.length();
-        int pos = 0;
-        while (pos <= len) {
-            int nl = clean.indexOf('\n', pos);
-            int end = nl < 0 ? len : nl;
-            String line = (pos == 0 && nl < 0) ? clean : clean.substring(pos, end);
+        // Every request holds a '!', and stripping color codes only removes characters, so a message
+        // without one is turned away before the strip and the split, as nearly every message is.
+        if (raw.indexOf('!') < 0) return;
+        for (String line : SkyblockUtils.cleanColor(raw).split("\n")) {
             PartyChatCommand request = PartyChatCommand.parse(line);
-            if (request != null) {
-                PartyCommand command = PartyCommand.byAlias(request.name());
-                if (command != null && isCommandEnabled(command)) {
-                    // Your own "!tps" is answered too when it needs no confirmation; a prompt for it would not be.
-                    if (answersDirectly(command)) {
-                        answerLater(command, request);
-                        return;
-                    }
-                    if (!isSelf(request.sender())) {
-                        offer(command, request);
-                        return;
-                    }
-                }
+            if (request == null) continue;
+            PartyCommand command = PartyCommand.byAlias(request.name());
+            if (command == null || !isCommandEnabled(command)) continue;
+            // Your own "!tps" is answered too when it needs no confirmation; a prompt for it would not be.
+            if (answersDirectly(command)) {
+                answerLater(command, request);
+                return;
             }
-            if (nl < 0) break;
-            pos = nl + 1;
+            if (isSelf(request.sender())) continue;
+            offer(command, request);
+            return;
         }
     }
 

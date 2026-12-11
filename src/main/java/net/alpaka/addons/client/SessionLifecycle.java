@@ -3,9 +3,7 @@ package net.alpaka.addons.client;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.AlpakaStats;
 import net.alpaka.addons.features.blaze.FirePitFeature;
-import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.inventoryhud.InventoryHudFeature;
-import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.party.PartyInviteFeature;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
 import net.alpaka.addons.features.slayer.SlayerQuestDetector;
@@ -60,8 +58,6 @@ public final class SessionLifecycle {
         InventoryHudFeature.reset();
         FirePitFeature.reset();
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
-        CustomNameTagFeature.reset();
-        ChatTabsFeature.forgetLastClassified();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();
@@ -80,8 +76,6 @@ public final class SessionLifecycle {
         SlayerQuestDetector.INSTANCE.resetForLevelChange();
         FirePitFeature.reset();
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
-        CustomNameTagFeature.reset();
-        ChatTabsFeature.forgetLastClassified();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();

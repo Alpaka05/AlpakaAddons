@@ -1,6 +1,5 @@
 package net.alpaka.addons.features.etherwarp;
 
-import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.alpaka.addons.utils.ItemData;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
@@ -70,7 +69,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 /**
  * Shows where an Etherwarp teleport will land while the player is aiming one.
@@ -135,14 +135,8 @@ public final class EtherwarpOverlayFeature {
     private static final int PASSABLE = 1;
     private static final int BLOCKS_FEET = 2;
 
-    /** Passability per block, filled on first sight; primitive map avoids Integer unboxing per ray step. */
-    private static final Reference2IntOpenHashMap<Block> FLAGS = new Reference2IntOpenHashMap<>();
-    static {
-        FLAGS.defaultReturnValue(-1);
-    }
-    private static VoxelShape cachedOutlineShape;
-    private static List<AABB> cachedOutlineBoxes;
-    private static final BlockPos.MutableBlockPos SCRATCH_POS = new BlockPos.MutableBlockPos();
+    /** Passability per block, filled on first sight; the block set is fixed for the session. */
+    private static final Map<Block, Integer> FLAGS = new IdentityHashMap<>();
 
     /**
      * The custom data {@link #tunedTransmission} last read, and the level it held. CustomData never
@@ -189,16 +183,8 @@ public final class EtherwarpOverlayFeature {
                 : GizmoStyle.stroke(color, cfg.etherwarpOverlayThickness);
 
         // The outline shape rather than a plain cube, so a slab or a stair is marked as itself.
-        if (target.shape != cachedOutlineShape) {
-            cachedOutlineShape = target.shape;
-            cachedOutlineBoxes = target.shape.toAabbs();
-        }
-        int tx = target.pos.getX(), ty = target.pos.getY(), tz = target.pos.getZ();
-        for (int i = 0, n = cachedOutlineBoxes.size(); i < n; i++) {
-            AABB box = cachedOutlineBoxes.get(i);
-            onTop(Gizmos.cuboid(new AABB(
-                    box.minX + tx - BOX_INFLATE, box.minY + ty - BOX_INFLATE, box.minZ + tz - BOX_INFLATE,
-                    box.maxX + tx + BOX_INFLATE, box.maxY + ty + BOX_INFLATE, box.maxZ + tz + BOX_INFLATE), style), onTop);
+        for (AABB box : target.shape.toAabbs()) {
+            onTop(Gizmos.cuboid(box.move(target.pos).inflate(BOX_INFLATE), style), onTop);
         }
 
         if (cfg.etherwarpLineEnabled) {
@@ -278,7 +264,7 @@ public final class EtherwarpOverlayFeature {
         double tMaxY = Math.abs((y + Math.max(stepY, 0) - start.y) * invY);
         double tMaxZ = Math.abs((z + Math.max(stepZ, 0) - start.z) * invZ);
 
-        BlockPos.MutableBlockPos pos = SCRATCH_POS;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // The ray crosses a chunk border only now and then, so the chunk is looked up again only
         // there. Read the way level.getBlockState reads: void air outside the world's bounds, and
         // the level's (possibly empty) chunk inside them.
@@ -328,12 +314,8 @@ public final class EtherwarpOverlayFeature {
         double collisionTop = collision.isEmpty() ? 1.0 : collision.max(Direction.Axis.Y);
         int baseY = pos.getY() + Math.max(1, (int) Math.ceil(collisionTop));
 
-        SCRATCH_POS.set(pos.getX(), baseY, pos.getZ());
-        boolean valid = standable(level, SCRATCH_POS);
-        if (valid) {
-            SCRATCH_POS.set(pos.getX(), baseY + 1, pos.getZ());
-            valid = standable(level, SCRATCH_POS);
-        }
+        boolean valid = standable(level, new BlockPos(pos.getX(), baseY, pos.getZ()))
+                && standable(level, new BlockPos(pos.getX(), baseY + 1, pos.getZ()));
         return new Target(pos, outline, valid);
     }
 
@@ -344,8 +326,8 @@ public final class EtherwarpOverlayFeature {
     }
 
     private static int flagsOf(Block block) {
-        int cached = FLAGS.getInt(block);
-        if (cached >= 0) return cached;
+        Integer cached = FLAGS.get(block);
+        if (cached != null) return cached;
         int flags = 0;
         if (passable(block)) flags |= PASSABLE;
         if (blocksFeet(block)) flags |= BLOCKS_FEET;

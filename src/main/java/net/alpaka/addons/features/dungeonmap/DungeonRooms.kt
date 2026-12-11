@@ -86,24 +86,11 @@ object DungeonRooms {
             // Looked up once for the column rather than once per block of it; inside the build height
             // the chunk answers exactly what the level would.
             val chunk = level.chunkSource.getChunk(x shr 4, z shr 4, ChunkStatus.FULL, false) ?: continue
-            computeCore(
-                airSectionBottom = { y ->
-                    val sectionIdx = chunk.getSectionIndex(y)
-                    if (sectionIdx in 0 until chunk.sectionsCount && chunk.getSection(sectionIdx).hasOnlyAir()) {
-                        maxOf(12, y and -16)
-                    } else {
-                        -1
-                    }
-                },
-                blockAt = { y ->
-                    val block = chunk.getBlockState(pos.set(x, y, z)).block
-                    blockIds.getOrPut(block) { BuiltInRegistries.BLOCK.getKey(block).toString() }
-                },
-                onDone = { hash, roof ->
-                    val room = table[hash]
-                    if (room != null) recognize(cell, room, roof)
-                },
-            )
+            val (core, roof) = core { y ->
+                val block = chunk.getBlockState(pos.set(x, y, z)).block
+                blockIds.getOrPut(block) { BuiltInRegistries.BLOCK.getKey(block).toString() }
+            }
+            recognize(cell, table[core] ?: continue, roof)
         }
     }
 
@@ -120,79 +107,32 @@ object DungeonRooms {
      * padded. Returns the hash and the roof height.
      */
     fun core(block: (Int) -> String): Pair<Int, Int> {
-        var resultHash = 0
-        var resultRoof = 0
-        computeCore(
-            airSectionBottom = { -1 },
-            blockAt = block,
-            onDone = { hash, roof ->
-                resultHash = hash
-                resultRoof = roof
-            },
-        )
-        return resultHash to resultRoof
-    }
-
-    private inline fun computeCore(
-        airSectionBottom: (Int) -> Int,
-        blockAt: (Int) -> String,
-        onDone: (Int, Int) -> Unit,
-    ) {
-        var hash = 0
+        val column = StringBuilder(1024)
         var roof = 0
         var bedrock = 0
-        var y = 140
-        while (y >= 12) {
-            if (roof == 0) {
-                val bottom = airSectionBottom(y)
-                if (bottom >= 0) {
-                    repeat(y - bottom + 1) { hash = 31 * hash + '0'.code }
-                    y = bottom - 1
-                    continue
-                }
-            }
-            val id = blockAt(y)
+        for (y in 140 downTo 12) {
+            val id = block(y)
             val air = id == "minecraft:air" || id == "minecraft:cave_air" || id == "minecraft:void_air"
             if (roof == 0) {
                 if (air || id == "minecraft:gold_block") {
-                    hash = 31 * hash + '0'.code
-                    y--
+                    column.append('0')
                     continue
                 }
                 roof = y
             }
             if (air && bedrock >= 2 && y < 69) {
-                repeat(y - 11) { hash = 31 * hash + '0'.code }
+                repeat(y - 11) { column.append('0') }
                 break
             }
             if (id == "minecraft:bedrock") bedrock++
             else {
                 bedrock = 0
-                if (id == "minecraft:oak_planks" || id == "minecraft:trapped_chest" || id == "minecraft:chest") {
-                    y--
-                    continue
-                }
+                if (id == "minecraft:oak_planks" || id == "minecraft:trapped_chest" || id == "minecraft:chest") continue
             }
             // Block.toString() in 26.2, which is what the cores were hashed from.
-            hash = hashBlockToken(hash, id)
-            y--
+            column.append("Block{").append(id).append('}')
         }
-        onDone(hash, roof)
-    }
-
-    /** Folds `"Block{" + id + "}"` into a Java String.hashCode() accumulator with zero allocation. */
-    private fun hashBlockToken(start: Int, id: String): Int {
-        var h = start
-        h = 31 * h + 'B'.code
-        h = 31 * h + 'l'.code
-        h = 31 * h + 'o'.code
-        h = 31 * h + 'c'.code
-        h = 31 * h + 'k'.code
-        h = 31 * h + '{'.code
-        for (i in 0 until id.length) {
-            h = 31 * h + id[i].code
-        }
-        return 31 * h + '}'.code
+        return column.toString().hashCode() to roof
     }
 
     /** World cell index 0..5 to the block at that cell's center; cell 0 spans -200 to -170. */

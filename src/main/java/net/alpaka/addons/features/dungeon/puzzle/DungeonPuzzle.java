@@ -49,12 +49,10 @@ public enum DungeonPuzzle {
         return enabled(AlpakaConfig.instance);
     }
 
-    private static final DungeonPuzzle[] VALUES = values();
-
     /** The puzzle the tab list calls {@code name}, or null. */
     public static DungeonPuzzle byTabName(String name) {
         if (name == null) return null;
-        for (DungeonPuzzle puzzle : VALUES) {
+        for (DungeonPuzzle puzzle : values()) {
             if (puzzle.tabName.equals(name)) return puzzle;
         }
         return null;

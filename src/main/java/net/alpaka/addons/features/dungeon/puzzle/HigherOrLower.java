@@ -8,7 +8,6 @@ import net.alpaka.addons.features.dungeon.puzzle.HigherOrLowerOrder.Plan;
 import net.alpaka.addons.features.dungeon.render.SolverColors;
 import net.alpaka.addons.features.dungeon.render.SolverDraw;
 import net.alpaka.addons.features.dungeon.room.DungeonRooms;
-import net.alpaka.addons.utils.EntityCache;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -76,26 +75,6 @@ public final class HigherOrLower extends PuzzleSolver {
     private Order order = null;
     private int alive = 0;
     private boolean undecidedLogged = false;
-    private final EntityCache<CachedTag> tagCache = new EntityCache<>();
-    private static final int TAG_CACHE_LIMIT = 512;
-
-    private static final class CachedTag {
-        final String raw;
-        final HigherOrLowerTag tag;
-        CachedTag(String raw, HigherOrLowerTag tag) { this.raw = raw; this.tag = tag; }
-    }
-
-    private HigherOrLowerTag tagOf(int id, Component name) {
-        String raw = name.getString();
-        CachedTag cached = tagCache.get(id);
-        if (cached != null && cached.raw.equals(raw)) return cached.tag;
-        HigherOrLowerTag tag = (raw.indexOf('❤') >= 0 && SkyblockUtils.containsAfterStripColor(raw, "Blaze"))
-                ? HigherOrLowerTag.parse(SkyblockUtils.cleanColor(raw))
-                : null;
-        if (tagCache.size() >= TAG_CACHE_LIMIT) tagCache.clear();
-        tagCache.put(id, new CachedTag(raw, tag));
-        return tag;
-    }
 
     @Override
     public DungeonPuzzle puzzle() {
@@ -116,8 +95,7 @@ public final class HigherOrLower extends PuzzleSolver {
         List<Double> heights = new ArrayList<>();
         for (ArmorStand stand : level.getEntitiesOfClass(ArmorStand.class, cell, HigherOrLower::showsName)) {
             Component name = stand.getCustomName();
-            if (name == null) continue;
-            HigherOrLowerTag tag = tagOf(stand.getId(), name);
+            HigherOrLowerTag tag = name == null ? null : HigherOrLowerTag.parse(SkyblockUtils.cleanColor(name.getString()));
             if (tag == null) continue;
             heights.add(stand.getY());
             Blaze blaze = blazeOf(level, stand);
@@ -177,7 +155,6 @@ public final class HigherOrLower extends PuzzleSolver {
         marks.clear();
         deadTags.clear();
         orders.clear();
-        tagCache.clear();
         order = null;
         alive = 0;
         undecidedLogged = false;

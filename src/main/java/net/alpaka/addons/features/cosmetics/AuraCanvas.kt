@@ -3,8 +3,6 @@ package net.alpaka.addons.features.cosmetics
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.util.ARGB
-import org.joml.Math.fma
-import org.joml.Matrix4fc
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -35,24 +33,6 @@ internal class AuraCanvas(
     private val upZ: Float,
     private val strength: Float,
 ) {
-    // Unpack pose matrix once per frame to avoid vanilla's per-vertex Vector3f allocation and Matrix4fc dispatch.
-    private val identityPose: Boolean
-    private val translationPose: Boolean
-    private val m00: Float; private val m01: Float; private val m02: Float
-    private val m10: Float; private val m11: Float; private val m12: Float
-    private val m20: Float; private val m21: Float; private val m22: Float
-    private val m30: Float; private val m31: Float; private val m32: Float
-
-    init {
-        val m = pose.pose()
-        val props = m.properties()
-        identityPose = (props and Matrix4fc.PROPERTY_IDENTITY.toInt()) != 0
-        translationPose = !identityPose && (props and Matrix4fc.PROPERTY_TRANSLATION.toInt()) != 0
-        m00 = m.m00(); m01 = m.m01(); m02 = m.m02()
-        m10 = m.m10(); m11 = m.m11(); m12 = m.m12()
-        m20 = m.m20(); m21 = m.m21(); m22 = m.m22()
-        m30 = m.m30(); m31 = m.m31(); m32 = m.m32()
-    }
 
     /**
      * A camera-facing glow at (x, y, z), [size] blocks across.
@@ -63,22 +43,15 @@ internal class AuraCanvas(
         val a = alphaByte(alpha)
         if (a == 0 || size <= 0f) return
         val half = size * 0.5f
-        val ax: Float; val ay: Float; val az: Float
-        val bx: Float; val by: Float; val bz: Float
-        if (spin == 0f) {
-            ax = rightX * half; ay = rightY * half; az = rightZ * half
-            bx = upX * half; by = upY * half; bz = upZ * half
-        } else {
-            val c = cos(spin) * half
-            val s = sin(spin) * half
-            // The quad's two half-diagonals in the camera's plane, turned by the spin.
-            ax = rightX * c + upX * s
-            ay = rightY * c + upY * s
-            az = rightZ * c + upZ * s
-            bx = upX * c - rightX * s
-            by = upY * c - rightY * s
-            bz = upZ * c - rightZ * s
-        }
+        val c = cos(spin) * half
+        val s = sin(spin) * half
+        // The quad's two half-diagonals in the camera's plane, turned by the spin.
+        val ax = rightX * c + upX * s
+        val ay = rightY * c + upY * s
+        val az = rightZ * c + upZ * s
+        val bx = upX * c - rightX * s
+        val by = upY * c - rightY * s
+        val bz = upZ * c - rightZ * s
         val px = ox + x
         val py = oy + y
         val pz = oz + z
@@ -191,72 +164,53 @@ internal class AuraCanvas(
      */
     fun endRibbon(closed: Boolean = false) {
         val n = count
-        if (n < 2) {
-            count = 0
-            return
-        }
-        val xsLocal = scratchXs
-        val ysLocal = scratchYs
-        val zsLocal = scratchZs
-        val widthsLocal = scratchWidths
-        val colorsLocal = scratchColors
-        var prevTLx = 0f; var prevTLy = 0f; var prevTLz = 0f
-        var prevTRx = 0f; var prevTRy = 0f; var prevTRz = 0f
+        if (n < 2) return
+        var prevLx = 0f; var prevLy = 0f; var prevLz = 0f
+        var prevRx = 0f; var prevRy = 0f; var prevRz = 0f
         var prevColor = 0
-        var firstTLx = 0f; var firstTLy = 0f; var firstTLz = 0f
-        var firstTRx = 0f; var firstTRy = 0f; var firstTRz = 0f
-        var firstColor = 0
-        val idPose = identityPose
         val last = if (closed) n else n - 1
         for (k in 0..last) {
-            val curTLx: Float; val curTLy: Float; val curTLz: Float
-            val curTRx: Float; val curTRy: Float; val curTRz: Float
-            val color: Int
-            if (k == n) {
-                curTLx = firstTLx; curTLy = firstTLy; curTLz = firstTLz
-                curTRx = firstTRx; curTRy = firstTRy; curTRz = firstTRz
-                color = firstColor
+            val i = if (k == n) 0 else k
+            // Direction along the ribbon at this point: from the point before to the point after.
+            val before = when {
+                i > 0 -> i - 1
+                closed -> n - 1
+                else -> 0
+            }
+            val after = when {
+                i < n - 1 -> i + 1
+                closed -> 0
+                else -> n - 1
+            }
+            val tx = xs[after] - xs[before]
+            val ty = ys[after] - ys[before]
+            val tz = zs[after] - zs[before]
+            // The camera sits at the origin, so the point's own position is the line from it.
+            val vx = xs[i]; val vy = ys[i]; val vz = zs[i]
+            var sx = ty * vz - tz * vy
+            var sy = tz * vx - tx * vz
+            var sz = tx * vy - ty * vx
+            val len = sqrt(sx * sx + sy * sy + sz * sz)
+            if (len < 1e-7f) {
+                // Seen exactly end-on: any sideways direction will do.
+                sx = rightX; sy = rightY; sz = rightZ
             } else {
-                val before = if (k > 0) k - 1 else if (closed) n - 1 else 0
-                val after = if (k < n - 1) k + 1 else if (closed) 0 else n - 1
-                val tx = xsLocal[after] - xsLocal[before]
-                val ty = ysLocal[after] - ysLocal[before]
-                val tz = zsLocal[after] - zsLocal[before]
-                val vx = xsLocal[k]; val vy = ysLocal[k]; val vz = zsLocal[k]
-                var sx = ty * vz - tz * vy
-                var sy = tz * vx - tx * vz
-                var sz = tx * vy - ty * vx
-                val len = sqrt(sx * sx + sy * sy + sz * sz)
-                if (len < 1e-7f) {
-                    sx = rightX; sy = rightY; sz = rightZ
-                } else {
-                    val f = 1f / len
-                    sx *= f; sy *= f; sz *= f
-                }
-                val half = widthsLocal[k] * 0.5f
-                sx *= half; sy *= half; sz *= half
-                val lx = vx - sx; val ly = vy - sy; val lz = vz - sz
-                val rx = vx + sx; val ry = vy + sy; val rz = vz + sz
-                if (idPose) {
-                    curTLx = lx; curTLy = ly; curTLz = lz
-                    curTRx = rx; curTRy = ry; curTRz = rz
-                } else {
-                    curTLx = tx(lx, ly, lz); curTLy = ty(lx, ly, lz); curTLz = tz(lx, ly, lz)
-                    curTRx = tx(rx, ry, rz); curTRy = ty(rx, ry, rz); curTRz = tz(rx, ry, rz)
-                }
-                color = colorsLocal[k]
-                if (k == 0 && closed) {
-                    firstTLx = curTLx; firstTLy = curTLy; firstTLz = curTLz
-                    firstTRx = curTRx; firstTRy = curTRy; firstTRz = curTRz
-                    firstColor = color
-                }
+                val f = 1f / len
+                sx *= f; sy *= f; sz *= f
             }
+            val half = widths[i] * 0.5f
+            sx *= half; sy *= half; sz *= half
+            val lx = vx - sx; val ly = vy - sy; val lz = vz - sz
+            val rx = vx + sx; val ry = vy + sy; val rz = vz + sz
+            val color = colors[i]
             if (k > 0) {
-                emitQuad(prevTLx, prevTLy, prevTLz, prevTRx, prevTRy, prevTRz,
-                    curTRx, curTRy, curTRz, curTLx, curTLy, curTLz, prevColor, color)
+                vertex(prevLx, prevLy, prevLz, 0.5f, 0f, prevColor)
+                vertex(prevRx, prevRy, prevRz, 0.5f, 1f, prevColor)
+                vertex(rx, ry, rz, 0.5f, 1f, color)
+                vertex(lx, ly, lz, 0.5f, 0f, color)
             }
-            prevTLx = curTLx; prevTLy = curTLy; prevTLz = curTLz
-            prevTRx = curTRx; prevTRy = curTRy; prevTRz = curTRz
+            prevLx = lx; prevLy = ly; prevLz = lz
+            prevRx = rx; prevRy = ry; prevRz = rz
             prevColor = color
         }
         count = 0
@@ -264,49 +218,12 @@ internal class AuraCanvas(
 
     /** A camera-facing circle of light at height [y]: [segments] points of a closed ribbon. */
     fun ring(y: Float, radius: Float, width: Float, rgb: Int, alpha: Float, segments: Int = 48) {
-        if (segments < 2) return
-        ensureRibbonCapacity(segments)
-        val xsLocal = scratchXs
-        val ysLocal = scratchYs
-        val zsLocal = scratchZs
-        val widthsLocal = scratchWidths
-        val colorsLocal = scratchColors
-        val wy = oy + y
-        val color = ARGB.color(alphaByte(alpha), rgb)
-        if (segments <= MAX_CACHED_SEGMENTS) {
-            val circle = unitCircle(segments)
-            val cosT = circle.cos
-            val sinT = circle.sin
-            for (i in 0 until segments) {
-                xsLocal[i] = ox + cosT[i] * radius
-                ysLocal[i] = wy
-                zsLocal[i] = oz + sinT[i] * radius
-                widthsLocal[i] = width
-                colorsLocal[i] = color
-            }
-        } else {
-            for (i in 0 until segments) {
-                val a = i.toFloat() / segments * TAU
-                xsLocal[i] = ox + cos(a) * radius
-                ysLocal[i] = wy
-                zsLocal[i] = oz + sin(a) * radius
-                widthsLocal[i] = width
-                colorsLocal[i] = color
-            }
+        beginRibbon()
+        for (i in 0 until segments) {
+            val a = i.toFloat() / segments * TAU
+            point(cos(a) * radius, y, sin(a) * radius, width, rgb, alpha)
         }
-        count = segments
         endRibbon(closed = true)
-    }
-
-    private fun ensureRibbonCapacity(needed: Int) {
-        if (needed <= scratchXs.size) return
-        var cap = scratchXs.size
-        while (cap < needed) cap *= 2
-        scratchXs = scratchXs.copyOf(cap)
-        scratchYs = scratchYs.copyOf(cap)
-        scratchZs = scratchZs.copyOf(cap)
-        scratchWidths = scratchWidths.copyOf(cap)
-        scratchColors = scratchColors.copyOf(cap)
     }
 
     /**
@@ -319,66 +236,20 @@ internal class AuraCanvas(
     ) {
         val inner = radius - width * 0.5f
         val outer = radius + width * 0.5f
-        val wy = oy + y
-        val constColor = if (fade) 0 else ARGB.color(alphaByte(alpha), rgb)
-        val idPose = identityPose
-        if (start == 0f && sweep == TAU && segments <= MAX_CACHED_SEGMENTS) {
-            val circle = unitCircle(segments)
-            val cosT = circle.cos
-            val sinT = circle.sin
-            val ix0 = ox + cosT[0] * inner; val iz0 = oz + sinT[0] * inner
-            val ex0 = ox + cosT[0] * outer; val ez0 = oz + sinT[0] * outer
-            var prevInX = if (idPose) ix0 else tx(ix0, wy, iz0)
-            var prevInY = if (idPose) wy else ty(ix0, wy, iz0)
-            var prevInZ = if (idPose) iz0 else tz(ix0, wy, iz0)
-            var prevOutX = if (idPose) ex0 else tx(ex0, wy, ez0)
-            var prevOutY = if (idPose) wy else ty(ex0, wy, ez0)
-            var prevOutZ = if (idPose) ez0 else tz(ex0, wy, ez0)
-            var prevColor = if (fade) ARGB.color(alphaByte(alpha), rgb) else constColor
-            for (i in 1..segments) {
-                val c = cosT[i]
-                val s = sinT[i]
-                val ix = ox + c * inner; val iz = oz + s * inner
-                val ex = ox + c * outer; val ez = oz + s * outer
-                val curInX = if (idPose) ix else tx(ix, wy, iz)
-                val curInY = if (idPose) wy else ty(ix, wy, iz)
-                val curInZ = if (idPose) iz else tz(ix, wy, iz)
-                val curOutX = if (idPose) ex else tx(ex, wy, ez)
-                val curOutY = if (idPose) wy else ty(ex, wy, ez)
-                val curOutZ = if (idPose) ez else tz(ex, wy, ez)
-                val color = if (fade) ARGB.color(alphaByte(alpha * (1f - i.toFloat() / segments)), rgb) else constColor
-                emitQuad(prevInX, prevInY, prevInZ, prevOutX, prevOutY, prevOutZ,
-                    curOutX, curOutY, curOutZ, curInX, curInY, curInZ, prevColor, color)
-                prevInX = curInX; prevInY = curInY; prevInZ = curInZ
-                prevOutX = curOutX; prevOutY = curOutY; prevOutZ = curOutZ
-                prevColor = color
-            }
-            return
-        }
-        var prevInX = 0f; var prevInY = 0f; var prevInZ = 0f
-        var prevOutX = 0f; var prevOutY = 0f; var prevOutZ = 0f
-        var prevColor = 0
+        var prevC = 0f; var prevS = 0f; var prevColor = 0
         for (i in 0..segments) {
             val f = i.toFloat() / segments
             val a = start + sweep * f
             val c = cos(a)
             val s = sin(a)
-            val ix = ox + c * inner; val iz = oz + s * inner
-            val ex = ox + c * outer; val ez = oz + s * outer
-            val curInX = if (idPose) ix else tx(ix, wy, iz)
-            val curInY = if (idPose) wy else ty(ix, wy, iz)
-            val curInZ = if (idPose) iz else tz(ix, wy, iz)
-            val curOutX = if (idPose) ex else tx(ex, wy, ez)
-            val curOutY = if (idPose) wy else ty(ex, wy, ez)
-            val curOutZ = if (idPose) ez else tz(ex, wy, ez)
-            val color = if (fade) ARGB.color(alphaByte(alpha * (1f - f)), rgb) else constColor
+            val color = ARGB.color(alphaByte(if (fade) alpha * (1f - f) else alpha), rgb)
             if (i > 0) {
-                emitQuad(prevInX, prevInY, prevInZ, prevOutX, prevOutY, prevOutZ,
-                    curOutX, curOutY, curOutZ, curInX, curInY, curInZ, prevColor, color)
+                vertex(ox + prevC * inner, oy + y, oz + prevS * inner, 0.5f, 0f, prevColor)
+                vertex(ox + prevC * outer, oy + y, oz + prevS * outer, 0.5f, 1f, prevColor)
+                vertex(ox + c * outer, oy + y, oz + s * outer, 0.5f, 1f, color)
+                vertex(ox + c * inner, oy + y, oz + s * inner, 0.5f, 0f, color)
             }
-            prevInX = curInX; prevInY = curInY; prevInZ = curInZ
-            prevOutX = curOutX; prevOutY = curOutY; prevOutZ = curOutZ
-            prevColor = color
+            prevC = c; prevS = s; prevColor = color
         }
     }
 
@@ -399,61 +270,12 @@ internal class AuraCanvas(
 
     private fun alphaByte(alpha: Float): Int = (alpha * strength * 255f).toInt().coerceIn(0, 255)
 
-    // Mirrors JOML Matrix4f.transformPosition bit-for-bit across translation-only and generic poses.
-    private fun tx(x: Float, y: Float, z: Float): Float =
-        if (translationPose) x + m30 else fma(m00, x, fma(m10, y, fma(m20, z, m30)))
-
-    private fun ty(x: Float, y: Float, z: Float): Float =
-        if (translationPose) y + m31 else fma(m01, x, fma(m11, y, fma(m21, z, m31)))
-
-    private fun tz(x: Float, y: Float, z: Float): Float =
-        if (translationPose) z + m32 else fma(m02, x, fma(m12, y, fma(m22, z, m32)))
-
-    private fun emitQuad(
-        x0: Float, y0: Float, z0: Float,
-        x1: Float, y1: Float, z1: Float,
-        x2: Float, y2: Float, z2: Float,
-        x3: Float, y3: Float, z3: Float,
-        c0: Int, c1: Int,
-    ) {
-        buffer.addVertex(x0, y0, z0).setUv(0.5f, 0f).setColor(c0)
-        buffer.addVertex(x1, y1, z1).setUv(0.5f, 1f).setColor(c0)
-        buffer.addVertex(x2, y2, z2).setUv(0.5f, 1f).setColor(c1)
-        buffer.addVertex(x3, y3, z3).setUv(0.5f, 0f).setColor(c1)
-    }
-
     private fun vertex(x: Float, y: Float, z: Float, u: Float, v: Float, color: Int) {
-        if (identityPose) {
-            buffer.addVertex(x, y, z).setUv(u, v).setColor(color)
-        } else {
-            buffer.addVertex(tx(x, y, z), ty(x, y, z), tz(x, y, z)).setUv(u, v).setColor(color)
-        }
+        buffer.addVertex(pose, x, y, z).setUv(u, v).setColor(color)
     }
 
     companion object {
         const val TAU = (Math.PI * 2).toFloat()
-        private const val MAX_CACHED_SEGMENTS = 128
-
-        private class UnitCircle(val cos: FloatArray, val sin: FloatArray)
-
-        // Unsynchronized on purpose: an entry only ever holds the same values, so two threads
-        // building it at once just do the work twice, and the final fields of UnitCircle make
-        // a published entry safe to read.
-        private val circleCache = arrayOfNulls<UnitCircle>(MAX_CACHED_SEGMENTS + 1)
-
-        private fun unitCircle(segments: Int): UnitCircle {
-            circleCache[segments]?.let { return it }
-            val c = FloatArray(segments + 1)
-            val s = FloatArray(segments + 1)
-            for (i in 0..segments) {
-                val a = i.toFloat() / segments * TAU
-                c[i] = cos(a)
-                s[i] = sin(a)
-            }
-            val built = UnitCircle(c, s)
-            circleCache[segments] = built
-            return built
-        }
 
         // Render thread only; see the ribbon accessors above.
         private var scratchXs = FloatArray(64)

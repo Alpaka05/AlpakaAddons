@@ -104,15 +104,12 @@ public final class ScrollableTooltipsFeature {
         }
         scroll = Mth.clamp(scroll, minScroll, maxScroll);
         if (cfg.scrollableTooltipsSmooth && sinceLast <= GONE_MS) {
-            if (shown != scroll) {
-                shown += (scroll - shown) * (1.0f - (float) Math.exp(-sinceLast / SMOOTH_TAU_MS));
-                if (Math.abs(scroll - shown) < 0.5f) shown = scroll;
-            }
+            shown += (scroll - shown) * (1.0f - (float) Math.exp(-sinceLast / SMOOTH_TAU_MS));
+            if (Math.abs(scroll - shown) < 0.5f) shown = scroll;
         } else {
             shown = scroll;
         }
-        int finalY = startY - Math.round(shown);
-        return finalY == vanilla.y() ? vanilla : new Vector2i(vanilla.x(), finalY);
+        return new Vector2i(vanilla.x(), startY - Math.round(shown));
     }
 
     /**

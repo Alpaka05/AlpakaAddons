@@ -42,35 +42,10 @@ object SmolderingPolarization {
             shownTime = null
             return
         }
-        // Tab list lines are already color-stripped by SkyblockUtils.getTabListLines().
-        for (line in SkyblockUtils.getTabListLines()) {
-            if (line.contains("Smoldering")) {
-                val found = TAB_LINE.find(line)?.groups?.get("time")?.value?.trim()
-                if (found != null) {
-                    shownTime = found
-                    return
-                }
-            }
+        val footer = (mc.gui.hud.tabList as PlayerTabOverlayAccessor).`alpaka$getFooter`()
+        val lines = SkyblockUtils.getTabListLines() + (footer?.string?.split('\n') ?: emptyList())
+        shownTime = lines.firstNotNullOfOrNull { line ->
+            TAB_LINE.find(SkyblockUtils.cleanColor(line))?.groups?.get("time")?.value?.trim()
         }
-        val footer = (mc.gui.hud.tabList as PlayerTabOverlayAccessor).`alpaka$getFooter`()?.string
-        if (footer != null && SkyblockUtils.containsAfterStripColor(footer, "Smoldering")) {
-            val cleanFooter = SkyblockUtils.cleanColor(footer)
-            var start = 0
-            val len = cleanFooter.length
-            while (start <= len) {
-                var end = cleanFooter.indexOf('\n', start)
-                if (end < 0) end = len
-                val line = cleanFooter.substring(start, end)
-                if (line.contains("Smoldering")) {
-                    val found = TAB_LINE.find(line)?.groups?.get("time")?.value?.trim()
-                    if (found != null) {
-                        shownTime = found
-                        return
-                    }
-                }
-                start = end + 1
-            }
-        }
-        shownTime = null
     }
 }

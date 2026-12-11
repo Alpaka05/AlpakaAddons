@@ -5,7 +5,6 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.AlpakaStats;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
 import net.alpaka.addons.utils.AlpakaPrefix;
-import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
@@ -27,6 +26,24 @@ import java.util.Locale;
 public class SlayerDropTracker {
 
     /**
+     * A slayer boss was killed. Neither message names the slayer, which is why the type comes from
+     * {@link SlayerQuestDetector} instead.
+     *
+     * Hypixel sends both {@code "  SLAYER QUEST COMPLETE!"} and {@code "  NICE! SLAYER BOSS SLAIN!"};
+     * either is accepted since the kill is debounced anyway. Both were confirmed against SkyHanni's
+     * captured-message tests rather than guessed.
+     */
+    private static final Pattern QUEST_COMPLETE_PATTERN =
+            Pattern.compile("^\\s*(?:SLAYER QUEST COMPLETE!|NICE! SLAYER BOSS SLAIN!)\\s*$");
+
+    /**
+     * The slayer boss spawned inside a cocoon, {@code "  YOU COCOONED YOUR SLAYER BOSS"} once color
+     * codes are stripped. Taken from SkyHanni's SlayerApi pattern.
+     */
+    private static final Pattern BOSS_COCOONED_PATTERN =
+            Pattern.compile("^\\s*YOU COCOONED YOUR SLAYER BOSS\\s*$");
+
+    /**
      * A rare drop. Hypixel's slayer drops put the item in parentheses and use <em>two</em> spaces
      * after "DROP!" - e.g. {@code "VERY RARE DROP!  (High Class Archfiend Dice) +305% ✯ Magic Find"}
      * once color codes are stripped. The previous pattern required exactly one space and no leading
@@ -37,6 +54,39 @@ public class SlayerDropTracker {
 
     /** Leading noise on a drop's item name, e.g. "3x " or the rune "◆ " marker. */
     private static final Pattern DROP_ITEM_PREFIX = Pattern.compile("^(?:\\d+x\\s+)?(?:◆\\s*)?");
+
+    /**
+     * The RNG meter reading Hypixel prints after every slayer boss kill, e.g.
+     * {@code "RNG Meter - 69,300 Stored XP"} once color codes are stripped.
+     *
+     * This is the only message that states a slayer XP figure, and the step between two consecutive
+     * readings is the XP that kill awarded - two captured back to back read 69,300 then 69,850. It
+     * only arrives when the player has an RNG meter set for the slayer, which is why
+     * {@link SlayerSessionTracker} keeps a per-tier fallback.
+     */
+    private static final Pattern RNG_METER_PATTERN =
+            Pattern.compile("^\\s*RNG Meter\\s*-\\s*(?<xp>[\\d,]+)\\s+Stored XP\\s*$");
+
+    /**
+     * Hypixel's line when a quest ends because the player died.
+     *
+     * Arrives <em>after</em> the sidebar has already dropped the quest, so this used to be too late
+     * to stop the vanishing quest being counted as a kill - watching the client's own player die was
+     * meant to catch it first, and did not. Since {@link SlayerQuestDetector} holds an inferred kill
+     * back for a moment, this line is early enough to be the reliable signal rather than a spare one.
+     */
+    private static final Pattern QUEST_FAILED_PATTERN =
+            Pattern.compile("^\\s*SLAYER QUEST FAILED!\\s*$");
+
+    /**
+     * Hypixel's own wording when a slayer quest is dropped, from a captured log.
+     *
+     * Anchored on the whole line rather than searched for: "cancelled" alone also appears in
+     * unrelated messages such as "Ragnarock was cancelled due to taking damage!", which has nothing
+     * to do with the slayer quest.
+     */
+    private static final Pattern QUEST_CANCELLED_PATTERN =
+            Pattern.compile("^\\s*Your Slayer Quest has been cancelled!\\s*$");
 
     /**
      * Hypixel's death announcement, e.g. {@code " ☠ You were killed by Inferno Demonlord."} once
@@ -57,6 +107,12 @@ public class SlayerDropTracker {
             Pattern.compile("^\\s*☠\\s+(?<name>\\w+)\\s+.+$");
 
     private static final Pattern SERVER_DROP_PATTERN = Pattern.compile("^\\s*(?:UNCOMMON|RARE|VERY RARE|CRAZY RARE|INSANE|PRAY TO RNGESUS|PET) DROP!.*");
+
+    /**
+     * Every legacy formatting code, not just the standard set - Hypixel uses codes outside it as
+     * padding. See {@link net.alpaka.addons.utils.SkyblockUtils#cleanColor}.
+     */
+    private static final Pattern COLOR_PATTERN = Pattern.compile("§.");
 
     /** Ignore a second completion message this soon after one was counted. */
     private static final long KILL_DEBOUNCE_MS = 2000L;
@@ -212,12 +268,10 @@ public class SlayerDropTracker {
         return false;
     }
 
-    /**
-     * Strips legacy {@code §.} formatting codes while preserving outer whitespace.
-     * Delegates to {@link SkyblockUtils#stripColor(String)}.
-     */
     public static String cleanColor(String text) {
-        return SkyblockUtils.stripColor(text);
+        if (text == null) return "";
+        // Runs on every chat line; one without a code needs no matcher.
+        return text.indexOf('§') < 0 ? text : COLOR_PATTERN.matcher(text).replaceAll("");
     }
 
     private static Component getDropComponent(Component component, String text) {
@@ -256,41 +310,28 @@ public class SlayerDropTracker {
      */
     public static void onChat(Component message, boolean hiddenByOtherMod) {
         String string = cleanColor(message.getString());
-        String trimmed = trimRegexSpaces(string);
 
         // Ahead of the drop tracker's own switch, because these say a quest ended *without* a kill
         // and the boss timer is a separate feature that would otherwise count a phantom one. The
         // tracker being off used to disable these nets along with everything else in this method.
-        if (handleQuestVoided(string, trimmed)) return;
+        if (handleQuestVoided(string)) return;
 
         // Also ahead of the tracker's switch: the cocoon alert is its own feature.
-        // The slayer boss spawned inside a cocoon ("  YOU COCOONED YOUR SLAYER BOSS" once color
-        // codes are stripped). Wording taken from SkyHanni's SlayerApi pattern.
-        if (trimmed.equals("YOU COCOONED YOUR SLAYER BOSS")) {
+        if (BOSS_COCOONED_PATTERN.matcher(string).matches()) {
             SlayerTimer.INSTANCE.onBossCocooned(SlayerQuestDetector.INSTANCE.currentOrRecent());
             return;
         }
 
         // Also ahead of the tracker's switch: the boss timer and the session read kills from the
         // detector too, and this line is what lets a kill count as stated rather than inferred.
-        // Neither message names the slayer, which is why the type comes from SlayerQuestDetector.
-        // Hypixel sends both "  SLAYER QUEST COMPLETE!" and "  NICE! SLAYER BOSS SLAIN!"; either
-        // is accepted since the kill is debounced anyway. Both were confirmed against SkyHanni's
-        // captured-message tests rather than guessed.
-        if (trimmed.equals("SLAYER QUEST COMPLETE!") || trimmed.equals("NICE! SLAYER BOSS SLAIN!")) {
+        if (QUEST_COMPLETE_PATTERN.matcher(string).matches()) {
             SlayerQuestDetector.INSTANCE.onChatKill(SlayerQuestDetector.INSTANCE.currentOrRecent());
             return;
         }
 
-        boolean hasDropBang = trimmed.contains("DROP!");
-
         // Also ahead of the tracker's switch: the slayer log has no switch of its own.
-        Matcher loggedDrop = null;
-        boolean isDrop = false;
-        if (hasDropBang) {
-            loggedDrop = DROP_PATTERN.matcher(string);
-            isDrop = loggedDrop.matches();
-        }
+        Matcher loggedDrop = DROP_PATTERN.matcher(string);
+        boolean isDrop = loggedDrop.matches();
         // Only with a quest up: a drop claimed for a boss has to come from a slayer being run, and
         // the Rift's ordinary mobs drop rare items too. In the Rift a quest can only be the Vampire.
         SlayerType dropBoss = null;
@@ -302,7 +343,7 @@ public class SlayerDropTracker {
 
         if (!AlpakaConfig.instance.slayerDropTrackerEnabled) return;
 
-        if (hasDropBang && AlpakaConfig.instance.customSoundsEnabled && SERVER_DROP_PATTERN.matcher(string).matches()) {
+        if (AlpakaConfig.instance.customSoundsEnabled && SERVER_DROP_PATTERN.matcher(string).matches()) {
             String lower = string.toLowerCase(Locale.ROOT);
             if (lower.contains("insane drop!") || lower.contains("crazy rare drop!") || lower.contains("judgement core") || lower.contains("warden heart") || lower.contains("archfiend dice")) {
                 CustomSoundFeature.playInsaneDropSound();
@@ -310,6 +351,12 @@ public class SlayerDropTracker {
                 CustomSoundFeature.playRareDropSound();
             }
         }
+
+        // The RNG meter line is still swallowed here so it does not fall through to the drop and
+        // party handling below, but nothing reads its figure any more. Session XP used to be the
+        // step between two readings; that step is the meter's gain, which an unlockable 10% boost
+        // inflates, so it only ever matched players who had the boost. See xpForTier.
+        if (RNG_METER_PATTERN.matcher(string).matches()) return;
 
         // Check drop message, with the match already made for the slayer log above.
         Matcher dropMatcher = loggedDrop;
@@ -336,15 +383,6 @@ public class SlayerDropTracker {
         }
     }
 
-    /** Strips only Java regex {@code \s} characters so exact checks match {@code ^\s*...\s*$}. */
-    private static String trimRegexSpaces(String s) {
-        int start = 0;
-        int end = s.length();
-        while (start < end && SkyblockUtils.isRegexSpace(s.charAt(start))) start++;
-        while (end > start && SkyblockUtils.isRegexSpace(s.charAt(end - 1))) end--;
-        return (start == 0 && end == s.length()) ? s : s.substring(start, end);
-    }
-
     /**
      * Tells the detector a quest ended without the boss dying. True when this line was one of those.
      *
@@ -356,26 +394,18 @@ public class SlayerDropTracker {
      * why {@link SlayerQuestDetector} holds an inferred kill back for a moment instead of acting on
      * it at once. Without that hold, none of these could ever arrive in time to veto anything.
      */
-    private static boolean handleQuestVoided(String message, String trimmed) {
-        // Exact whole-line match rather than substring search:
-        // - "Your Slayer Quest has been cancelled!" is Hypixel's wording from a captured log;
-        //   "cancelled" alone also appears in unrelated messages such as
-        //   "Ragnarock was cancelled due to taking damage!", which has nothing to do with slayer.
-        // - "SLAYER QUEST FAILED!" arrives after the sidebar drops the quest, so SlayerQuestDetector
-        //   holds an inferred kill back briefly for this line to veto it reliably.
-        if (trimmed.equals("Your Slayer Quest has been cancelled!")
-                || trimmed.equals("SLAYER QUEST FAILED!")) {
+    private static boolean handleQuestVoided(String message) {
+        if (QUEST_CANCELLED_PATTERN.matcher(message).matches()
+                || QUEST_FAILED_PATTERN.matcher(message).matches()) {
             SlayerQuestDetector.INSTANCE.onQuestVoided();
             return true;
         }
 
-        if (trimmed.startsWith("☠")) {
-            Matcher death = PLAYER_DEATH_PATTERN.matcher(message);
-            if (death.matches() && namesLocalPlayer(death.group("name"))
-                    && SlayerQuestDetector.INSTANCE.getDeathCanVoidQuest()) {
-                SlayerQuestDetector.INSTANCE.onQuestVoided();
-                return true;
-            }
+        Matcher death = PLAYER_DEATH_PATTERN.matcher(message);
+        if (death.matches() && namesLocalPlayer(death.group("name"))
+                && SlayerQuestDetector.INSTANCE.getDeathCanVoidQuest()) {
+            SlayerQuestDetector.INSTANCE.onQuestVoided();
+            return true;
         }
         return false;
     }

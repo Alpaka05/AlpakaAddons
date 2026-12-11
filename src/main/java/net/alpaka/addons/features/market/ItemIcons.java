@@ -31,13 +31,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
@@ -95,66 +93,8 @@ public final class ItemIcons {
      * it into a dungeon item first where that is needed, and of opening each gemstone slot; and the
      * enchantments it comes with.
      */
-    public static final class Upgrades {
-        private final List<List<Cost>> stars;
-        private final List<Cost> conversion;
-        private final List<GemSlot> gemSlots;
-        private final Map<String, Integer> enchantments;
-        private volatile Map<String, List<Cost>> gemSlotsByKey;
-
-        public Upgrades(List<List<Cost>> stars, List<Cost> conversion, List<GemSlot> gemSlots,
-                        Map<String, Integer> enchantments) {
-            this.stars = stars;
-            this.conversion = conversion;
-            this.gemSlots = gemSlots == null ? List.of() : List.copyOf(gemSlots);
-            this.enchantments = enchantments;
-        }
-
-        public List<List<Cost>> stars() { return stars; }
-        public List<Cost> conversion() { return conversion; }
-        public List<GemSlot> gemSlots() { return gemSlots; }
-        public Map<String, Integer> enchantments() { return enchantments; }
-
-        /** Lazily indexed unlock costs by slot key (e.g. "JADE_1"), shared across all ItemValue calls. */
-        public Map<String, List<Cost>> gemSlotsByKey() {
-            Map<String, List<Cost>> map = gemSlotsByKey;
-            if (map != null) return map;
-            if (gemSlots.isEmpty()) {
-                gemSlotsByKey = Map.of();
-                return Map.of();
-            }
-            Map<String, List<Cost>> built = new HashMap<>(gemSlots.size() * 2);
-            Map<String, Integer> seen = new HashMap<>();
-            for (GemSlot slot : gemSlots) {
-                int index = seen.merge(slot.type(), 1, Integer::sum) - 1;
-                built.put(slot.type() + "_" + index, slot.unlock());
-            }
-            Map<String, List<Cost>> frozen = Collections.unmodifiableMap(built);
-            gemSlotsByKey = frozen;
-            return frozen;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof Upgrades other)) return false;
-            return Objects.equals(stars, other.stars)
-                    && Objects.equals(conversion, other.conversion)
-                    && Objects.equals(gemSlots, other.gemSlots)
-                    && Objects.equals(enchantments, other.enchantments);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(stars, conversion, gemSlots, enchantments);
-        }
-
-        @Override
-        public String toString() {
-            return "Upgrades[stars=" + stars + ", conversion=" + conversion
-                    + ", gemSlots=" + gemSlots + ", enchantments=" + enchantments + "]";
-        }
-    }
+    public record Upgrades(List<List<Cost>> stars, List<Cost> conversion, List<GemSlot> gemSlots,
+                           Map<String, Integer> enchantments) {}
 
     /**
      * Hypixel's list as far as it is used: how items look by name, every item id, the ids of plain

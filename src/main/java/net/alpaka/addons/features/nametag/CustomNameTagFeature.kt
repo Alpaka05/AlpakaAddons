@@ -99,8 +99,8 @@ object CustomNameTagFeature {
     private const val FRAME_SEGMENTS = 16
 
     /**
-     * True while `EntityRenderDispatcher.extractEntity` is running for an `Avatar`, i.e. while the
-     * state being filled belongs to an avatar the world is about to draw rather than to a GUI preview.
+     * True while `EntityRenderDispatcher.extractEntity` is running, i.e. while the state being
+     * filled belongs to an entity the world is about to draw rather than to a GUI preview.
      *
      * The player scale feature reads this too, for the same reason: it must not stretch the
      * inventory preview.
@@ -146,18 +146,6 @@ object CustomNameTagFeature {
     private class Glyph(val codepoint: Int, val style: Style, val width: Int) {
         val sequence: FormattedCharSequence = FormattedCharSequence.codepoint(codepoint, style)
         var ownName: Boolean = false
-    }
-
-    private val frameSegmentRgb = IntArray(FRAME_SEGMENTS + 2)
-
-    @JvmStatic
-    fun reset() {
-        cachedText = null
-        cachedPlayerName = null
-        cachedFont = null
-        cachedGeneration = -1
-        cachedGlyphs = emptyList()
-        cachedWidth = 0
     }
 
     /**
@@ -218,17 +206,15 @@ object CustomNameTagFeature {
         val textOut = collector.order(1)
         val faintMode = if (fullyVisible) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
         val count = glyphs.size
-        val motionMode = cfg.nameTagMotionMode
         var x = x0
-        for (index in 0 until count) {
-            val glyph = glyphs[index]
+        for ((index, glyph) in glyphs.withIndex()) {
             val effectRgb = effectColor(cfg, glyph, index, count, time)
             val sequence = if (effectRgb == null) glyph.sequence
                 else FormattedCharSequence.codepoint(glyph.codepoint, glyph.style.withColor(effectRgb))
 
             var dx = 0f
             var dy = 0f
-            when (motionMode) {
+            when (cfg.nameTagMotionMode) {
                 MOTION_WAVE -> dy = waveOffset(time, index)
                 MOTION_SHAKE -> {
                     dx = shakeOffset(time, index, 37.0, 13.0)
@@ -236,10 +222,8 @@ object CustomNameTagFeature {
                 }
             }
 
-            if (dx != 0f || dy != 0f) {
-                poseStack.pushPose()
-                poseStack.translate(dx, dy, 0f)
-            }
+            poseStack.pushPose()
+            if (dx != 0f || dy != 0f) poseStack.translate(dx, dy, 0f)
 
             textOut.submitText(poseStack, x, 0f, sequence, false, faintMode, light, SEE_THROUGH_COLOR, 0, 0)
             if (fullyVisible) {
@@ -248,10 +232,7 @@ object CustomNameTagFeature {
                 val shadow = cfg.nameTagShadowEnabled && outline == 0
                 textOut.submitText(poseStack, x, 0f, sequence, shadow, Font.DisplayMode.NORMAL, fullLight, FULL_COLOR, 0, outline)
             }
-
-            if (dx != 0f || dy != 0f) {
-                poseStack.popPose()
-            }
+            poseStack.popPose()
 
             x += glyph.width
         }
@@ -400,17 +381,11 @@ object CustomNameTagFeature {
             collector.submitTextBackground(poseStack, left, top, right, bottom, ARGB.color(backdropAlpha, 0),
                 Font.DisplayMode.NORMAL, light)
         }
+        if (frame && seeThrough) {
+            submitFrame(poseStack, collector, left, right, top, bottom, time, light, FRAME_SEE_THROUGH_ALPHA, Font.DisplayMode.SEE_THROUGH)
+        }
         if (frame) {
-            // Compute segment hues once and share across SEE_THROUGH and NORMAL passes.
-            for (i in 0 until FRAME_SEGMENTS) {
-                frameSegmentRgb[i] = frameColor(time, (i + 0.5f) / FRAME_SEGMENTS)
-            }
-            frameSegmentRgb[FRAME_SEGMENTS] = frameColor(time, 0f)
-            frameSegmentRgb[FRAME_SEGMENTS + 1] = frameColor(time, 1f)
-            if (seeThrough) {
-                submitFrame(poseStack, collector, left, right, top, bottom, light, FRAME_SEE_THROUGH_ALPHA, Font.DisplayMode.SEE_THROUGH)
-            }
-            submitFrame(poseStack, collector, left, right, top, bottom, light, 255, Font.DisplayMode.NORMAL)
+            submitFrame(poseStack, collector, left, right, top, bottom, time, light, 255, Font.DisplayMode.NORMAL)
         }
     }
 
@@ -420,7 +395,7 @@ object CustomNameTagFeature {
      */
     private fun submitFrame(
         poseStack: PoseStack, collector: SubmitNodeCollector,
-        left: Float, right: Float, top: Float, bottom: Float, light: Int, alpha: Int,
+        left: Float, right: Float, top: Float, bottom: Float, time: Double, light: Int, alpha: Int,
         mode: Font.DisplayMode,
     ) {
         val t = FRAME_THICKNESS
@@ -430,13 +405,13 @@ object CustomNameTagFeature {
         for (i in 0 until FRAME_SEGMENTS) {
             val a = x0 + (x1 - x0) * i / FRAME_SEGMENTS
             val b = x0 + (x1 - x0) * (i + 1) / FRAME_SEGMENTS
-            val color = ARGB.color(alpha, frameSegmentRgb[i])
+            val color = ARGB.color(alpha, frameColor(time, (i + 0.5f) / FRAME_SEGMENTS))
             collector.submitTextBackground(poseStack, a, top - t, b, top, color, mode, light)
             collector.submitTextBackground(poseStack, a, bottom, b, bottom + t, color, mode, light)
         }
         // Left and right bars, each a single color.
-        collector.submitTextBackground(poseStack, x0, top, left, bottom, ARGB.color(alpha, frameSegmentRgb[FRAME_SEGMENTS]), mode, light)
-        collector.submitTextBackground(poseStack, right, top, x1, bottom, ARGB.color(alpha, frameSegmentRgb[FRAME_SEGMENTS + 1]), mode, light)
+        collector.submitTextBackground(poseStack, x0, top, left, bottom, ARGB.color(alpha, frameColor(time, 0f)), mode, light)
+        collector.submitTextBackground(poseStack, right, top, x1, bottom, ARGB.color(alpha, frameColor(time, 1f)), mode, light)
     }
 
     /** The frame's color at a position along its width, 0 being the left end and 1 the right. */

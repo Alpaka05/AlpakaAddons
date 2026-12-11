@@ -155,34 +155,25 @@ object PlayerModelRenderer {
      * world's dark band (see `GuiEntityRendererMixin`). Weak keys: a state lives for one frame.
      */
     private val avatarStates: MutableSet<EntityRenderState> = Collections.newSetFromMap(WeakHashMap())
-    private var hasAvatarStates = false
 
     /** Whether the GUI's entity renderer is drawing the avatar right now (render thread only). */
     @JvmStatic
     var drawingAvatar = false
         private set
 
-    /** Whether [state] belongs to the Player Model HUD avatar rather than an entity in the world. */
+    /** Runs [draw], the GUI drawing [state], marked as the avatar when it is one of ours. */
     @JvmStatic
-    fun isAvatarState(state: EntityRenderState): Boolean {
-        if (!hasAvatarStates) return false
-        if (avatarStates.isEmpty()) {
-            hasAvatarStates = false
-            return false
+    fun drawGuiEntity(state: EntityRenderState, draw: Runnable) {
+        if (state !in avatarStates) {
+            draw.run()
+            return
         }
-        return state in avatarStates
-    }
-
-    /** Marks the start of drawing the HUD avatar in `GuiEntityRenderer` so mixins can isolate its lighting. */
-    @JvmStatic
-    fun beginDrawingAvatar() {
         drawingAvatar = true
-    }
-
-    /** Marks the end of drawing the HUD avatar in `GuiEntityRenderer`. */
-    @JvmStatic
-    fun endDrawingAvatar() {
-        drawingAvatar = false
+        try {
+            draw.run()
+        } finally {
+            drawingAvatar = false
+        }
     }
 
     // Slow-swing tracking. Only ever drives the HUD avatar's render state; the real player's
@@ -230,10 +221,9 @@ object PlayerModelRenderer {
         if (mc.gui.hud.isHidden()) return
         val player = mc.player ?: return
 
+        val cfg = AlpakaConfig.instance
         // Ticked before the visibility check so an in-flight slow swing can keep the avatar up.
         updateSlowSwing(player)
-
-        val cfg = AlpakaConfig.instance
 
         // No fade or slide either way: the avatar is either there or not. The transitions read as
         // it swiping in and out every time the player started or stopped moving, which drew the
@@ -417,7 +407,6 @@ object PlayerModelRenderer {
             .getRenderer(entity)
             .createRenderState(entity, 1.0f)
         avatarStates.add(state)
-        hasAvatarStates = true
 
         state.shadowPieces.clear()
         state.outlineColor = EntityRenderState.NO_OUTLINE

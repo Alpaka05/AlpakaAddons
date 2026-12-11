@@ -51,32 +51,26 @@ object RareDrops {
 
     /** The drop in a chat line, or null when the line is not one; [player] is this player's name. */
     fun parse(line: String, player: String): Found? {
-        if (line.contains("DROP!")) {
-            DROP.matchEntire(line)?.let { m ->
-                val tier = m.groupValues[1]
-                val restStart = m.groups[2]!!.range.first
-                var rest = m.groupValues[2].replace(MAGIC_FIND, "").trim()
-                // A slayer's drop has its item in brackets.
-                if (rest.startsWith("(") && rest.endsWith(")")) rest = rest.substring(1, rest.length - 1).trim()
-                val name = rest.replaceFirst(AMOUNT, "").trim()
-                if (name.isEmpty()) return null
-                val kind = if (tier == "PET") Kind.PET else Kind.DROP
-                return Found(kind, "$tier DROP!", name, line.indexOf(name, restStart).coerceAtLeast(restStart))
-            }
+        DROP.matchEntire(line)?.let { m ->
+            val tier = m.groupValues[1]
+            val restStart = m.groups[2]!!.range.first
+            var rest = m.groupValues[2].replace(MAGIC_FIND, "").trim()
+            // A slayer's drop has its item in brackets.
+            if (rest.startsWith("(") && rest.endsWith(")")) rest = rest.substring(1, rest.length - 1).trim()
+            val name = rest.replaceFirst(AMOUNT, "").trim()
+            if (name.isEmpty()) return null
+            val kind = if (tier == "PET") Kind.PET else Kind.DROP
+            return Found(kind, "$tier DROP!", name, line.indexOf(name, restStart).coerceAtLeast(restStart))
         }
-        if (line.contains("WOW! ") && line.contains(" Dye")) {
-            DYE.matchEntire(line)?.let { m ->
-                if (!m.groupValues[1].equals(player, ignoreCase = true)) return null
-                return Found(Kind.DYE, "RARE DYE!", m.groupValues[2], m.groups[2]!!.range.first)
-            }
+        DYE.matchEntire(line)?.let { m ->
+            if (!m.groupValues[1].equals(player, ignoreCase = true)) return null
+            return Found(Kind.DYE, "RARE DYE!", m.groupValues[2], m.groups[2]!!.range.first)
         }
-        if (line.length >= 2 && line[0].isWhitespace() && line[1].isWhitespace()) {
-            CHEST.matchEntire(line)?.let { m ->
-                val name = m.groupValues[2]
-                val tagged = m.groupValues[1].isNotEmpty()
-                if (!tagged && name !in DUNGEON_ITEMS) return null
-                return Found(Kind.DUNGEON, "RARE REWARD!", name, m.groups[2]!!.range.first)
-            }
+        CHEST.matchEntire(line)?.let { m ->
+            val name = m.groupValues[2]
+            val tagged = m.groupValues[1].isNotEmpty()
+            if (!tagged && name !in DUNGEON_ITEMS) return null
+            return Found(Kind.DUNGEON, "RARE REWARD!", name, m.groups[2]!!.range.first)
         }
         return null
     }
@@ -197,9 +191,7 @@ object RareDrops {
         return "RUNE_" + idKey(m.groupValues[1]) + "_" + level
     }
 
-    private val NON_ALNUM = Regex("[^A-Z0-9]+")
-
-    private fun idKey(name: String) = name.uppercase(Locale.ROOT).replace(NON_ALNUM, "_").trim('_')
+    private fun idKey(name: String) = name.uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9]+"), "_").trim('_')
 
     /**
      * A dye's market id, as SkyCofl and the NEU repository list it: DYE_PURE_BLACK for "Pure Black
@@ -207,7 +199,7 @@ object RareDrops {
      */
     fun dyeId(name: String): String? {
         if (!name.endsWith(" Dye") || name.length <= 4) return null
-        return "DYE_" + name.dropLast(4).uppercase(Locale.ROOT).replace(NON_ALNUM, "_").trim('_')
+        return "DYE_" + name.dropLast(4).uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9]+"), "_").trim('_')
     }
 
     /** A pet's market id, as SkyCofl lists it: ENDER_DRAGON;4 for a legendary Ender Dragon. */

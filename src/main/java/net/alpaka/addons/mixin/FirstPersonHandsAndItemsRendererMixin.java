@@ -243,16 +243,13 @@ public class FirstPersonHandsAndItemsRendererMixin {
                 return;
             }
             float scale = AlpakaConfig.instance.itemScale;
-            float rx = AlpakaConfig.instance.itemRotationX;
-            float ry = AlpakaConfig.instance.itemRotationY;
-            float rz = AlpakaConfig.instance.itemRotationZ;
-            if (rx != 0.0f) matrices.rotate(Axis.XP.rotationDegrees(rx));
-            if (ry != 0.0f || rz != 0.0f) {
-                boolean isLeftHand = alpaka$sideOf(player, hand) == HumanoidArm.LEFT;
-                if (ry != 0.0f) matrices.rotate(Axis.YP.rotationDegrees(isLeftHand ? -ry : ry));
-                if (rz != 0.0f) matrices.rotate(Axis.ZP.rotationDegrees(isLeftHand ? -rz : rz));
-            }
-            if (scale != 1.0f) matrices.scale(scale, scale, scale);
+            matrices.rotate(Axis.XP.rotationDegrees(AlpakaConfig.instance.itemRotationX));
+            
+            boolean isLeftHand = alpaka$sideOf(player, hand) == HumanoidArm.LEFT;
+            matrices.rotate(Axis.YP.rotationDegrees(isLeftHand ? -AlpakaConfig.instance.itemRotationY : AlpakaConfig.instance.itemRotationY));
+            matrices.rotate(Axis.ZP.rotationDegrees(isLeftHand ? -AlpakaConfig.instance.itemRotationZ : AlpakaConfig.instance.itemRotationZ));
+            
+            matrices.scale(scale, scale, scale);
         }
     }
 

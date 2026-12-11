@@ -160,7 +160,7 @@ public final class ProfileChart {
         long t1 = now;
         if (points.get(0).timeMs() < t0) t0 = points.get(0).timeMs();
         if (t1 <= t0) t1 = t0 + 1;
-        DateTimeFormatter edge = t1 - t0 > 200 * ProfileHistory.DAY ? MONTH_YEAR_FORMAT : MONTH_DAY_FORMAT;
+        DateTimeFormatter edge = DateTimeFormatter.ofPattern(t1 - t0 > 200 * ProfileHistory.DAY ? "MMM yyyy" : "MMM d", Locale.US);
         String from = edge.format(Instant.ofEpochMilli(t0).atZone(ZoneId.systemDefault()));
         String to = "Now";
         graphics.text(font, GuiFont.text(from), px, py + ph + 3, AlpakaStyle.TEXT_MUTED, false);
@@ -232,9 +232,6 @@ public final class ProfileChart {
     }
 
     private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
-    private static final DateTimeFormatter MONTH_YEAR_FORMAT = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
-    private static final DateTimeFormatter MONTH_DAY_FORMAT = DateTimeFormatter.ofPattern("MMM d", Locale.US);
-    private static final DateTimeFormatter HOVER_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm", Locale.US);
 
     /**
      * How long two points may lie apart before the time between them counts as a gap: a week, or
@@ -310,7 +307,7 @@ public final class ProfileChart {
 
     private static void hoverBox(GuiGraphicsExtractor graphics, Font font, String metric, int maxLevel, ProfileHistory.Point p,
                                  ProfileHistory.Point first, int color, float hx, int px, int py, int pw) {
-        String when = HOVER_FORMAT
+        String when = DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm", Locale.US)
                 .format(Instant.ofEpochMilli(p.timeMs()).atZone(ZoneId.systemDefault()));
         List<String> lines = new ArrayList<>();
         lines.add(Metrics.kind(metric) == Metrics.Kind.DECIMAL
@@ -377,24 +374,19 @@ public final class ProfileChart {
         if (len == 0) return;
         float nx = -dy / len * width / 2;
         float ny = dx / len * width / 2;
-        mesh.convexQuad(xa + nx, ya + ny, xb + nx, yb + ny, xb - nx, yb - ny, xa - nx, ya - ny, color);
+        mesh.convexPolygon(new float[] {xa + nx, ya + ny, xb + nx, yb + ny, xb - nx, yb - ny, xa - nx, ya - ny}, color);
     }
 
-    static int nearest(List<ProfileHistory.Point> points, long time) {
-        int n = points.size();
-        if (n <= 1) return 0;
-        int lo = 0, hi = n - 1;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (points.get(mid).timeMs() < time) lo = mid + 1;
-            else hi = mid;
+    private static int nearest(List<ProfileHistory.Point> points, long time) {
+        int best = 0;
+        long bestDistance = Long.MAX_VALUE;
+        for (int i = 0; i < points.size(); i++) {
+            long d = Math.abs(points.get(i).timeMs() - time);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
         }
-        int best = lo;
-        if (lo > 0 && Math.abs(points.get(lo - 1).timeMs() - time) <= Math.abs(points.get(lo).timeMs() - time)) {
-            best = lo - 1;
-        }
-        long bestTime = points.get(best).timeMs();
-        while (best > 0 && points.get(best - 1).timeMs() == bestTime) best--;
         return best;
     }
 

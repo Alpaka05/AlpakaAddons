@@ -271,25 +271,22 @@ public final class RagnarockFeature {
     }
 
     public static void render(GuiGraphicsExtractor graphics) {
-        if (seconds <= 0 && result == Result.NONE) return;
         if (!AlpakaConfig.instance.ragnarockEnabled) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.hud.isHidden() || mc.level == null || mc.player == null) return;
         if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen)) return;
 
+        long now = System.currentTimeMillis();
         String text;
         int color;
         if (seconds > 0) {
             text = seconds + "s";
             color = COUNTDOWN_COLOR;
+        } else if (result != Result.NONE && now - resultAt <= RESULT_SHOWN_MS) {
+            text = result == Result.CAST ? "Ragnarock" : "Cancelled";
+            color = result == Result.CAST ? CAST_COLOR : CANCELLED_COLOR;
         } else {
-            long now = System.currentTimeMillis();
-            if (now - resultAt <= RESULT_SHOWN_MS) {
-                text = result == Result.CAST ? "Ragnarock" : "Cancelled";
-                color = result == Result.CAST ? CAST_COLOR : CANCELLED_COLOR;
-            } else {
-                return;
-            }
+            return;
         }
         graphics.pose().pushMatrix();
         graphics.pose().translate(graphics.guiWidth() / 2.0f, graphics.guiHeight() / 2.0f + BELOW_CROSSHAIR);

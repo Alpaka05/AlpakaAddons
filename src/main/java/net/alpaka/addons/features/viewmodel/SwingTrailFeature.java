@@ -1,7 +1,6 @@
 package net.alpaka.addons.features.viewmodel;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -19,8 +18,8 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,9 +72,6 @@ public final class SwingTrailFeature {
      */
     private static final Matrix4f armPose = new Matrix4f();
     private static final Matrix4f fromView = new Matrix4f();
-    // Free-list pool of vertex buffers returned once the deferred geometry callback consumes them.
-    private static final ArrayDeque<float[]> bufferPool = new ArrayDeque<>(4);
-    private static final int MAX_POOLED_BUFFERS = 4;
 
     /** ItemSubmits of this frame's hand item, one per model layer. */
     private static final List<ItemFeatureRenderer.Submit> currentSubmits = new ArrayList<>();
@@ -169,52 +165,24 @@ public final class SwingTrailFeature {
             if (floats == 0) {
                 return;
             }
-            // Borrow a buffer from the pool and return it after the deferred callback consumes it,
-            // preventing aliasing even if multiple submissions are queued before rendering.
-            float[] vertices = bufferPool.pollFirst();
-            if (vertices == null || vertices.length < floats) {
-                vertices = new float[Math.max(floats, 512)];
-            }
-            System.arraycopy(quads, 0, vertices, 0, floats);
+            // The quads are drawn after this method returns, when the other hand or the next frame
+            // may have written its own already; they get a copy of their own, taken to where the
+            // arm is in the view this frame.
+            float[] vertices = Arrays.copyOf(quads, floats);
             for (int i = 0; i < floats; i += SwingTrailRibbon.VERTEX_FLOATS) {
                 move(armPose, vertices, i);
             }
             // Solid, whatever the color's alpha: the sweep is a particle, not a glow.
             int color = ARGB.opaque(config.itemSwingTrailColor);
             int edge = ARGB.scaleRGB(color, SwingTrailRibbon.EDGE_SHADE);
-            collector.submitCustomGeometry(NO_POSE, RenderTypes.debugQuads(),
-                    new TrailGeometry(vertices, floats, edge, color));
+            collector.submitCustomGeometry(NO_POSE, RenderTypes.debugQuads(), (pose, buffer) -> {
+                for (int i = 0; i < vertices.length; i += SwingTrailRibbon.VERTEX_FLOATS) {
+                    buffer.addVertex(pose, vertices[i], vertices[i + 1], vertices[i + 2])
+                            .setColor(vertices[i + 3] < 1.0f ? edge : color);
+                }
+            });
         } finally {
             currentSubmits.clear();
-        }
-    }
-
-    private static final class TrailGeometry implements SubmitNodeCollector.CustomGeometryRenderer {
-        private final float[] buf;
-        private final int count;
-        private final int edge;
-        private final int color;
-        private boolean released;
-
-        TrailGeometry(float[] buf, int count, int edge, int color) {
-            this.buf = buf;
-            this.count = count;
-            this.edge = edge;
-            this.color = color;
-        }
-
-        @Override
-        public void render(PoseStack.Pose pose, VertexConsumer buffer) {
-            for (int i = 0; i < count; i += SwingTrailRibbon.VERTEX_FLOATS) {
-                buffer.addVertex(pose, buf[i], buf[i + 1], buf[i + 2])
-                        .setColor(buf[i + 3] < 1.0f ? edge : color);
-            }
-            if (!released) {
-                released = true;
-                if (bufferPool.size() < MAX_POOLED_BUFFERS) {
-                    bufferPool.addFirst(buf);
-                }
-            }
         }
     }
 

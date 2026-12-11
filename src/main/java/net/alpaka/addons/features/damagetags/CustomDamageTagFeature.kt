@@ -3,6 +3,7 @@ package net.alpaka.addons.features.damagetags
 import net.alpaka.addons.client.gui.AlpakaStyle
 import com.mojang.blaze3d.vertex.PoseStack
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.config.Chroma
 import net.alpaka.addons.features.slayer.SlayerBossNameTag
 import net.alpaka.addons.features.slayer.SlayerType
 import net.alpaka.addons.utils.AlpakaPerf
@@ -191,13 +192,8 @@ object CustomDamageTagFeature {
         val cfg = AlpakaConfig.instance
         val now = System.currentTimeMillis()
         val lifetime = cfg.customDamageTagDurationMs.toLong()
-        // Explicit iterator loop avoids allocating a capturing predicate lambda every tick.
-        if (tags.isNotEmpty()) {
-            val it = tags.iterator()
-            while (it.hasNext()) {
-                if (now - it.next().bornMs > lifetime) it.remove()
-            }
-        }
+        // Guarded so a tick with nothing to sweep, nearly all of them, builds no predicate or iterator.
+        if (tags.isNotEmpty()) tags.removeAll { now - it.bornMs > lifetime }
         if (!seen.isEmpty()) seen.expire(now, SEEN_MEMORY_MS)
 
         val level = mc.level
@@ -276,41 +272,6 @@ object CustomDamageTagFeature {
         val now = System.currentTimeMillis()
         val lifetime = cfg.customDamageTagDurationMs.toFloat()
         val time = (now % 3_600_000L) / 1000.0
-        val generation = AlpakaStyle.fontGeneration
-
-        val critChroma = cfg.customDamageTagCritChroma
-        val normalChroma = cfg.customDamageTagNormalChroma
-        val critRainbowOn = critChroma != null && critChroma.enabled
-        val normalRainbowOn = normalChroma != null && normalChroma.enabled
-        val critStart = cfg.customDamageTagCritStart
-        val critEnd = if (cfg.customDamageTagCritGradient) cfg.customDamageTagCritEnd else critStart
-        val normalStart = cfg.customDamageTagNormalStart
-        val normalEnd = if (cfg.customDamageTagNormalGradient) cfg.customDamageTagNormalEnd else normalStart
-        val flowing = cfg.customDamageTagFlowingGradient
-
-        // Build per-frame shared Style tables once for all tags (instead of per-tag per-char allocations).
-        var critMaxLen = 0
-        var normalMaxLen = 0
-        for (tag in tags) {
-            val len = tag.text.length
-            if (tag.crit) {
-                if (len > critMaxLen) critMaxLen = len
-            } else {
-                if (len > normalMaxLen) normalMaxLen = len
-            }
-        }
-        val critRainbowStyles = if (critRainbowOn && critMaxLen > 0) {
-            val shift = critChroma.shift(now)
-            Array(critMaxLen) { i -> Style.EMPTY.withColor(critChroma.rgb(shift, i.toDouble())) }
-        } else null
-        val normalRainbowStyles = if (normalRainbowOn && normalMaxLen > 0) {
-            val shift = normalChroma.shift(now)
-            Array(normalMaxLen) { i -> Style.EMPTY.withColor(normalChroma.rgb(shift, i.toDouble())) }
-        } else null
-
-        // Flowing gradient depends only on (crit, text.length, index) this frame; share per distinct length.
-        val critFlowByLen = if (!critRainbowOn && flowing && critMaxLen > 0) arrayOfNulls<Array<Style>>(critMaxLen + 1) else null
-        val normalFlowByLen = if (!normalRainbowOn && flowing && normalMaxLen > 0) arrayOfNulls<Array<Style>>(normalMaxLen + 1) else null
 
         for (tag in tags) {
             val ageMs = (now - tag.bornMs).toFloat()
@@ -327,28 +288,24 @@ object CustomDamageTagFeature {
             if (scale <= 0f) continue
 
             val text = tag.text
-            val start = if (tag.crit) critStart else normalStart
-            val end = if (tag.crit) critEnd else normalEnd
-            val sequence = if (text.isEmpty()) {
-                FormattedCharSequence.EMPTY
-            } else if (tag.crit && critRainbowStyles != null) {
-                styledSequence(text, critRainbowStyles)
-            } else if (!tag.crit && normalRainbowStyles != null) {
-                styledSequence(text, normalRainbowStyles)
-            } else if (flowing) {
-                val table = if (tag.crit) critFlowByLen else normalFlowByLen
-                val count = text.length
-                val styles = if (table != null) {
-                    table[count] ?: flowingStyles(count, start, end, time).also { table[count] = it }
-                } else {
-                    flowingStyles(count, start, end, time)
-                }
-                styledSequence(text, styles)
+            val start = if (tag.crit) cfg.customDamageTagCritStart else cfg.customDamageTagNormalStart
+            // Solid in the picker is a gradient from the start color to itself.
+            val gradientOn = if (tag.crit) cfg.customDamageTagCritGradient else cfg.customDamageTagNormalGradient
+            val end = if (!gradientOn) start else if (tag.crit) cfg.customDamageTagCritEnd else cfg.customDamageTagNormalEnd
+            // A still gradient is the same every frame, so it is built once per tag and again only when
+            // a color changes.
+            val chroma = if (tag.crit) cfg.customDamageTagCritChroma else cfg.customDamageTagNormalChroma
+            val sequence = if (chroma != null && chroma.enabled) {
+                // A rainbow along the number instead of the gradient; it moves, so it is built every frame.
+                rainbow(text, chroma, chroma.shift(now))
+            } else if (cfg.customDamageTagFlowingGradient) {
+                gradient(text, start, end, time)
             } else {
                 val built = tag.gradient
                 if (built != null && tag.gradientStart == start && tag.gradientEnd == end) built
-                else gradient(text, start, end).also { tag.gradient = it; tag.gradientStart = start; tag.gradientEnd = end }
+                else gradient(text, start, end, null).also { tag.gradient = it; tag.gradientStart = start; tag.gradientEnd = end }
             }
+            val generation = AlpakaStyle.fontGeneration
             if (tag.widthGeneration != generation) {
                 tag.width = font.width(sequence)
                 tag.widthGeneration = generation
@@ -372,25 +329,9 @@ object CustomDamageTagFeature {
         }
     }
 
-    private fun flowingStyles(count: Int, start: Int, end: Int, time: Double): Array<Style> =
-        Array(count) { index ->
-            var position = if (count > 1) index.toFloat() / (count - 1) else 0f
-            position = (position + 0.35f * sin(time * 3.0 + index * 0.6).toFloat()).coerceIn(0f, 1f)
-            Style.EMPTY.withColor(lerpRgb(start, end, position))
-        }
-
-    private fun styledSequence(text: String, styles: Array<Style>): FormattedCharSequence {
-        val count = text.length
-        return FormattedCharSequence { sink ->
-            for (i in 0 until count) {
-                if (!sink.accept(i, styles[i], text[i].code)) return@FormattedCharSequence false
-            }
-            true
-        }
-    }
-
     /**
-     * The number with each character in its own color, running from [start] to [end].
+     * The number with each character in its own color, running from [start] to [end]. With a
+     * [time], the gradient sways back and forth along the number.
      *
      * Built straight as the sequence the font draws rather than as a Component read through
      * visualOrderText. A tag only ever holds ASCII digits, ',', '.' and a k/M/B suffix (the damage
@@ -400,13 +341,31 @@ object CustomDamageTagFeature {
      * tag ever hold other characters, it has to go back through visualOrderText. The styles are worked out up
      * front, so the width pass and the later draw see the same ones.
      */
-    private fun gradient(text: String, start: Int, end: Int): FormattedCharSequence {
+    private fun gradient(text: String, start: Int, end: Int, time: Double?): FormattedCharSequence {
         val count = text.length
         val styles = Array(count) { index ->
-            val position = if (count > 1) index.toFloat() / (count - 1) else 0f
+            var position = if (count > 1) index.toFloat() / (count - 1) else 0f
+            if (time != null) position = (position + 0.35f * sin(time * 3.0 + index * 0.6).toFloat()).coerceIn(0f, 1f)
             Style.EMPTY.withColor(lerpRgb(start, end, position))
         }
-        return styledSequence(text, styles)
+        return FormattedCharSequence { sink ->
+            for (i in 0 until count) {
+                if (!sink.accept(i, styles[i], text[i].code)) return@FormattedCharSequence false
+            }
+            true
+        }
+    }
+
+    /** The number with each character in [chroma]'s rainbow, which moves along it over time. */
+    private fun rainbow(text: String, chroma: Chroma, shift: Double): FormattedCharSequence {
+        val count = text.length
+        val styles = Array(count) { index -> Style.EMPTY.withColor(chroma.rgb(shift, index.toDouble())) }
+        return FormattedCharSequence { sink ->
+            for (i in 0 until count) {
+                if (!sink.accept(i, styles[i], text[i].code)) return@FormattedCharSequence false
+            }
+            true
+        }
     }
 
     /**

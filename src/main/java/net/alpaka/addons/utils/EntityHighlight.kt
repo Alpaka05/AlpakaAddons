@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.rendertype.RenderTypes
-import net.minecraft.util.Mth
+import net.minecraft.world.phys.AABB
 
 /**
  * The three ways a mob can be highlighted, shared by the slayer Boss Highlight and the dungeon
@@ -70,50 +70,37 @@ object EntityHighlight {
     fun submitHitboxes(context: LevelRenderContext, targets: EntityColors) {
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return
-        val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false).toDouble()
+        val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
         val camera = context.levelState().cameraRenderState.pos
-        val camX = camera.x
-        val camY = camera.y
-        val camZ = camera.z
 
-        // Worked out now, relative to the camera in double precision; packed into primitive arrays
-        // to avoid per-entity Vec3, AABB.move, and Hitbox allocations every frame.
-        val cap = targets.size()
-        if (cap == 0) return
-        val bounds = FloatArray(cap * 6)
-        val colors = IntArray(cap)
-        var count = 0
+        // Worked out now, relative to the camera in double precision; the geometry is built later
+        // in the frame, and far from the origin a float cannot hold an absolute position finely.
+        val boxes = ArrayList<Hitbox>(targets.size())
         targets.forEach { id, color ->
             val entity = level.getEntity(id) ?: return@forEach
-            val dx = Mth.lerp(partialTick, entity.xo, entity.x) - entity.x - camX
-            val dy = Mth.lerp(partialTick, entity.yo, entity.y) - entity.y - camY
-            val dz = Mth.lerp(partialTick, entity.zo, entity.z) - entity.z - camZ
-            val bb = entity.boundingBox
-            val base = count * 6
-            bounds[base] = (bb.minX + dx).toFloat()
-            bounds[base + 1] = (bb.minY + dy).toFloat()
-            bounds[base + 2] = (bb.minZ + dz).toFloat()
-            bounds[base + 3] = (bb.maxX + dx).toFloat()
-            bounds[base + 4] = (bb.maxY + dy).toFloat()
-            bounds[base + 5] = (bb.maxZ + dz).toFloat()
-            colors[count] = color
-            count++
+            val pos = entity.getPosition(partialTick)
+            val box = entity.boundingBox
+                .move(pos.x - entity.x - camera.x, pos.y - entity.y - camera.y, pos.z - entity.z - camera.z)
+            boxes.add(Hitbox(box, color))
         }
-        if (count == 0) return
+        if (boxes.isEmpty()) return
 
-        val finalCount = count
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads()) { pose, buffer ->
-            for (i in 0 until finalCount) {
-                val base = i * 6
-                drawBox(buffer, pose, bounds[base], bounds[base + 1], bounds[base + 2],
-                    bounds[base + 3], bounds[base + 4], bounds[base + 5], colors[i])
-            }
+            for (hitbox in boxes) drawBox(buffer, pose, hitbox.box, hitbox.color)
         }
     }
 
-    /** The twelve edges of the box, each as a thin bar. */
-    private fun drawBox(buffer: VertexConsumer, pose: PoseStack.Pose,
-                        x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, color: Int) {
+    /** One box to draw and its color, unboxed (a Pair would box the color on every entity and frame). */
+    private class Hitbox(val box: AABB, val color: Int)
+
+    /** The twelve edges of [box], each as a thin bar. */
+    private fun drawBox(buffer: VertexConsumer, pose: PoseStack.Pose, box: AABB, color: Int) {
+        val x0 = box.minX.toFloat()
+        val y0 = box.minY.toFloat()
+        val z0 = box.minZ.toFloat()
+        val x1 = box.maxX.toFloat()
+        val y1 = box.maxY.toFloat()
+        val z1 = box.maxZ.toFloat()
         // Spelled out rather than looped over floatArrayOf(...): that allocated five arrays per box
         // per frame. Same edges in the same order.
         xBar(buffer, pose, color, x0, x1, y0, z0)

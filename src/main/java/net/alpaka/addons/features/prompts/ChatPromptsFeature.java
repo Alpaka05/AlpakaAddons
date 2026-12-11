@@ -7,18 +7,15 @@ import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.party.PartyInviteFeature;
 import net.alpaka.addons.features.prompts.ChatPrompt.Choice;
 import net.alpaka.addons.features.resourcepack.ServerPackCache;
-import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,6 +48,7 @@ public final class ChatPromptsFeature {
     private static final Pattern NPC_LINE = Pattern.compile("^\\[NPC] (?<name>[^:]{1,40}): (?<text>.+)$");
     /** The Abiphone naming who calls: {@code ✆ Fann ✆}. */
     private static final Pattern CALLER_LINE = Pattern.compile("✆ (?<name>[^✆\\n]{1,40}?) ✆");
+    private static final Pattern FORMATTING = Pattern.compile("§.");
 
     /** How long an NPC's line or a caller's name is taken to belong to the prompt that follows. */
     private static final long CONTEXT_MS = 10_000L;
@@ -114,9 +112,7 @@ public final class ChatPromptsFeature {
         if (!ServerPackCache.isHypixel(Minecraft.getInstance().getCurrentServer())) return;
 
         long now = System.currentTimeMillis();
-        if (message.visit(HAS_CONTEXT_MARKER).isPresent()) {
-            noteContext(message.getString(), now);
-        }
+        noteContext(message.getString(), now);
 
         ChatPrompt prompt = ChatPromptParser.parse(message,
                 now - npcAtMs <= CONTEXT_MS ? npcName : null,
@@ -125,41 +121,24 @@ public final class ChatPromptsFeature {
         if (prompt != null && isKindEnabled(prompt.kind())) show(prompt);
     }
 
-    private static final Optional<Boolean> CONTEXT_FOUND = Optional.of(Boolean.TRUE);
-    /** Stops as soon as any piece could be part of an "[NPC]" or "✆" context line. */
-    private static final FormattedText.ContentConsumer<Boolean> HAS_CONTEXT_MARKER =
-            text -> (text.indexOf('[') >= 0 || text.indexOf('✆') >= 0) ? CONTEXT_FOUND : Optional.empty();
-
     /** Remembers who spoke or called, for the prompt that follows, and lets go of a dialog that went on. */
     private static void noteContext(String text, long now) {
-        String plain = SkyblockUtils.stripColor(text);
-        int len = plain.length();
-        int pos = 0;
-        while (pos <= len) {
-            int nl = plain.indexOf('\n', pos);
-            int end = nl < 0 ? len : nl;
-            String line = (pos == 0 && nl < 0 ? plain : plain.substring(pos, end)).trim();
-            if (line.startsWith("[NPC] ")) {
-                Matcher npc = NPC_LINE.matcher(line);
-                if (npc.matches()) {
-                    npcName = npc.group("name").trim();
-                    npcLine = npc.group("text").trim();
-                    npcAtMs = now;
-                    if (current != null && current.kind() == ChatPrompt.Kind.DIALOG) dismiss();
-                    if (nl < 0) break;
-                    pos = nl + 1;
-                    continue;
-                }
+        String plain = text.indexOf('§') < 0 ? text : FORMATTING.matcher(text).replaceAll("");
+        for (String raw : plain.split("\n")) {
+            String line = raw.trim();
+            Matcher npc = NPC_LINE.matcher(line);
+            if (npc.matches()) {
+                npcName = npc.group("name").trim();
+                npcLine = npc.group("text").trim();
+                npcAtMs = now;
+                if (current != null && current.kind() == ChatPrompt.Kind.DIALOG) dismiss();
+                continue;
             }
-            if (line.indexOf('✆') >= 0) {
-                Matcher call = CALLER_LINE.matcher(line);
-                if (call.find() && !call.group("name").contains("RING")) {
-                    caller = call.group("name").trim();
-                    callerAtMs = now;
-                }
+            Matcher call = CALLER_LINE.matcher(line);
+            if (call.find() && !call.group("name").contains("RING")) {
+                caller = call.group("name").trim();
+                callerAtMs = now;
             }
-            if (nl < 0) break;
-            pos = nl + 1;
         }
     }
 

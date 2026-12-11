@@ -216,7 +216,6 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     @Inject(method = "clearMessages", at = @At("TAIL"))
     private void alpaka$forgetCompactedMessage(boolean history, CallbackInfo ci) {
         CompactChatFeature.forget();
-        ChatTabsFeature.forgetLastClassified();
         SmoothChatFeature.clear();
         this.alpaka$smoothScroll = 0.0;
         this.alpaka$targetScroll = 0.0;
@@ -701,11 +700,9 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
             this.alpaka$smoothScroll = this.alpaka$targetScroll = this.chatScrollbarPos;
             return;
         }
-        if (this.alpaka$smoothScroll != this.alpaka$targetScroll) {
-            this.alpaka$smoothScroll += (this.alpaka$targetScroll - this.alpaka$smoothScroll) * (1.0 - Math.exp(-dt * ChatScrollAnimator.RATE));
-            if (Math.abs(this.alpaka$targetScroll - this.alpaka$smoothScroll) * this.getLineHeight() < 0.1) {
-                this.alpaka$smoothScroll = this.alpaka$targetScroll;
-            }
+        this.alpaka$smoothScroll += (this.alpaka$targetScroll - this.alpaka$smoothScroll) * (1.0 - Math.exp(-dt * ChatScrollAnimator.RATE));
+        if (Math.abs(this.alpaka$targetScroll - this.alpaka$smoothScroll) * this.getLineHeight() < 0.1) {
+            this.alpaka$smoothScroll = this.alpaka$targetScroll;
         }
         this.chatScrollbarPos = (int) Math.floor(this.alpaka$smoothScroll);
     }

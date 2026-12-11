@@ -75,18 +75,6 @@ public final class CustomMessageFilter {
         String wanted = wanted();
         if (wanted.isEmpty()) return false;
         String haystack = ignoreCase ? message.toLowerCase(Locale.ROOT) : message;
-        return matchPlain(haystack, wanted);
-    }
-
-    /** Same as {@link #matches(String)} for a case-insensitive non-regex filter with a pre-lowercased message. */
-    boolean matchesLowered(String loweredMessage) {
-        if (!enabled || text == null || text.isBlank() || mode == null || mode == Mode.REGEX) return false;
-        String wanted = wanted();
-        if (wanted.isEmpty()) return false;
-        return matchPlain(loweredMessage, wanted);
-    }
-
-    private boolean matchPlain(String haystack, String wanted) {
         return switch (mode) {
             case EQUALS -> haystack.equals(wanted);
             case STARTS_WITH -> haystack.startsWith(wanted);

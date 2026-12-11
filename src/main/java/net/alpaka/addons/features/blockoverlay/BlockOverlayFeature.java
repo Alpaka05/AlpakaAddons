@@ -58,7 +58,7 @@ public class BlockOverlayFeature {
         VoxelShape shape = renderState.shape();
         if (shape == null || shape.isEmpty()) return;
 
-        cacheOuterBox(shape);
+        AABB box = outerBoxOf(shape);
 
         long now = System.currentTimeMillis();
         if (now - lastRenderTime > 120L || lastTargetPos == null || !lastTargetPos.equals(pos)) {
@@ -104,19 +104,17 @@ public class BlockOverlayFeature {
 
         // Same camera-relative translation vanilla applies to its own outline, so the shape's boxes
         // can be used in block-local coordinates.
-        AABB fillBox = drawFill ? cachedFillBox : null;
-        AABB outlineBox = drawOutline ? cachedOutlineBox : null;
         Vec3 cam = camera.pos;
         poseStack.pushPose();
         poseStack.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
         collector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
             // 1. Fill
             if (drawFill) {
-                drawFill(buffer, pose, fillBox, fillR, fillG, fillB, fillA);
+                drawFill(buffer, pose, box.inflate(0.001d), fillR, fillG, fillB, fillA);
             }
             // 2. Outline as 3D cuboids along each edge
             if (drawOutline) {
-                drawOutlineAsQuads(buffer, pose, outlineBox, edgeThickness, outlineR, outlineG, outlineB, outlineA);
+                drawOutlineAsQuads(buffer, pose, box.inflate(0.002d), edgeThickness, outlineR, outlineG, outlineB, outlineA);
             }
         });
         poseStack.popPose();
@@ -129,12 +127,10 @@ public class BlockOverlayFeature {
     }
 
     private static VoxelShape cachedShape = null;
-    private static AABB cachedFillBox = null;
-    private static AABB cachedOutlineBox = null;
+    private static AABB cachedBox = null;
 
     /**
-     * Caches the inflated fill and outline boxes for the shape, reusing the last result while the
-     * shape is unchanged.
+     * The one box that encloses the whole shape, reusing the last result while the shape is unchanged.
      *
      * The overlay used to draw every box of {@code toAabbs()} separately. Shapes such as stairs,
      * cauldrons or fences are unions of several boxes, and outlining each of them put lines along
@@ -146,13 +142,12 @@ public class BlockOverlayFeature {
      * same for many frames in a row - and block states share their shape instances, so even looking
      * at a different block of the same kind hits this.
      */
-    private static void cacheOuterBox(VoxelShape shape) {
+    private static AABB outerBoxOf(VoxelShape shape) {
         if (shape != cachedShape) {
             cachedShape = shape;
-            AABB box = shape.bounds();
-            cachedFillBox = box.inflate(0.001d);
-            cachedOutlineBox = box.inflate(0.002d);
+            cachedBox = shape.bounds();
         }
+        return cachedBox;
     }
 
     private static void drawOutlineAsQuads(VertexConsumer buffer, PoseStack.Pose pose, AABB box, float t, float r, float g, float b, float a) {

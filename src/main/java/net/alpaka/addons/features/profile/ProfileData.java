@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -253,16 +252,12 @@ public final class ProfileData {
         return out;
     }
 
-    private volatile Map<String, Double> cachedMetrics;
-
     /**
      * What goes into the history, keyed by {@link Metrics} ids. Only numbers this profile actually
      * has: with the skills API off there are no skill entries, rather than zeros that would draw a
      * cliff into the graph.
      */
     public Map<String, Double> metrics() {
-        Map<String, Double> cached = cachedMetrics;
-        if (cached != null) return cached;
         Map<String, Double> m = new LinkedHashMap<>();
         if (networth > 0) m.put(Metrics.NETWORTH, networth);
         if (liquidNetworth > 0) m.put(Metrics.LIQUID, liquidNetworth);
@@ -295,9 +290,7 @@ public final class ProfileData {
         if (!Double.isNaN(garden)) m.put(Metrics.GARDEN, garden);
         double minions = Json.num(raw, "minionSummary.uniqueTiersCrafted", Double.NaN);
         if (!Double.isNaN(minions)) m.put(Metrics.MINIONS, minions);
-        cached = Collections.unmodifiableMap(m);
-        cachedMetrics = cached;
-        return cached;
+        return m;
     }
 
     // ---- Names ----------------------------------------------------------------------------------
@@ -334,41 +327,11 @@ public final class ProfileData {
     /** "GOLDEN_DRAGON" and "berserk" as "Golden Dragon" and "Berserk". */
     public static String title(String id) {
         if (id == null || id.isEmpty()) return "";
-        int len = id.length();
-        StringBuilder out = new StringBuilder(len);
-        boolean wordStart = true;
-        for (int i = 0; i < len; i++) {
-            char c = id.charAt(i);
-            if (c >= 128) return titleUnicode(id);
-            if (c == '_' || c == ' ') {
-                wordStart = true;
-            } else if (wordStart) {
-                if (!out.isEmpty()) out.append(' ');
-                out.append(c >= 'a' && c <= 'z' ? (char) (c - 32) : c);
-                wordStart = false;
-            } else {
-                out.append(c >= 'A' && c <= 'Z' ? (char) (c + 32) : c);
-            }
-        }
-        return out.toString();
-    }
-
-    private static String titleUnicode(String id) {
-        String lower = id.toLowerCase(Locale.ROOT);
-        int len = lower.length();
-        StringBuilder out = new StringBuilder(len);
-        boolean wordStart = true;
-        for (int i = 0; i < len; i++) {
-            char c = lower.charAt(i);
-            if (c == '_' || c == ' ') {
-                wordStart = true;
-            } else if (wordStart) {
-                if (!out.isEmpty()) out.append(' ');
-                out.append(Character.toUpperCase(c));
-                wordStart = false;
-            } else {
-                out.append(c);
-            }
+        StringBuilder out = new StringBuilder();
+        for (String word : id.toLowerCase(Locale.ROOT).split("[_ ]+")) {
+            if (word.isEmpty()) continue;
+            if (!out.isEmpty()) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
         return out.toString();
     }

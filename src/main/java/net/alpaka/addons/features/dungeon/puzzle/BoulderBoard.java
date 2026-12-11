@@ -43,8 +43,8 @@ public final class BoulderBoard {
     static final long CORRIDOR = WALK & ~BOARD;
     /** Row 0: reaching any cell of it opens the way to the chest. */
     static final long BACK_ROW = (1L << COLS) - 1;
-    static final long FIRST_COL;
-    static final long LAST_COL;
+    private static final long FIRST_COL;
+    private static final long LAST_COL;
 
     static {
         long first = 0L;

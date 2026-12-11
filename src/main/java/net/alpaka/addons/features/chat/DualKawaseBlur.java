@@ -91,21 +91,6 @@ final class DualKawaseBlur {
                         .build());
     }
 
-    private static final Plan[] PLAN_LUT = new Plan[64];
-
-    static {
-        for (int r = 1; r <= PLAN_LUT.length; r++) {
-            PLAN_LUT[r - 1] = computePlan(r);
-        }
-    }
-
-    private static Plan computePlan(int radius) {
-        int levels = Math.clamp(31 - Integer.numberOfLeadingZeros(radius), 1, MAX_LEVELS);
-        float offset = Math.clamp(radius / (float) (1 << levels), 0.5f, 2.5f);
-        // In sixteenths, so the few offsets in use share their uniform buffers.
-        return new Plan(levels, Math.round(offset * 16.0f) / 16.0f);
-    }
-
     /**
      * The plan for a blur radius in screen pixels: as many halvings as fit in the radius, and the
      * spacing that makes up the rest. Each halving doubles the width, the spacing scales it within
@@ -113,8 +98,10 @@ final class DualKawaseBlur {
      */
     static Plan plan(int radius) {
         if (radius <= 0) return Plan.NONE;
-        if (radius <= PLAN_LUT.length) return PLAN_LUT[radius - 1];
-        return computePlan(radius);
+        int levels = Math.clamp(31 - Integer.numberOfLeadingZeros(radius), 1, MAX_LEVELS);
+        float offset = Math.clamp(radius / (float) (1 << levels), 0.5f, 2.5f);
+        // In sixteenths, so the few offsets in use share their uniform buffers.
+        return new Plan(levels, Math.round(offset * 16.0f) / 16.0f);
     }
 
     /**

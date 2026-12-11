@@ -6,10 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.features.market.ItemIcons;
 import net.alpaka.addons.features.market.MarketKind;
-import net.alpaka.addons.utils.SkyblockUtils;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,8 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.regex.Pattern;
 
 /**
  * What an item is worth, part by part: the item itself at its lowest BIN or Bazaar price, and every
@@ -222,6 +219,7 @@ public final class ItemValue {
 
     private static final Set<String> GEM_TYPES = Set.of("RUBY", "AMBER", "TOPAZ", "JADE", "SAPPHIRE", "AMETHYST",
             "JASPER", "OPAL", "ONYX", "AQUAMARINE", "CITRINE", "PERIDOT");
+    private static final Pattern GEM_SLOT = Pattern.compile("[A-Z]+_\\d+");
 
     private static final String[] RARITIES = {"COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"};
 
@@ -247,16 +245,8 @@ public final class ItemValue {
             {"sack_pss", "POCKET_SACK_IN_A_SACK"},
     };
 
-    /** Maps each COUNTED JSON key to its bitmask in COUNTED so adding a row stays automatically in sync. */
-    private static final Map<String, Integer> COUNTED_KEY_MASK;
-
-    static {
-        Map<String, Integer> map = new HashMap<>(COUNTED.length * 2);
-        for (int i = 0; i < COUNTED.length; i++) {
-            map.merge(COUNTED[i][0], 1 << i, (a, b) -> a | b);
-        }
-        COUNTED_KEY_MASK = Map.copyOf(map);
-    }
+    /** Upgrades named by an id on the item. */
+    private static final String[] NAMED = {"power_ability_scroll"};
 
     /**
      * Where a drill keeps its engine, fuel tank and upgrade module: as {"id": ...} under the first
@@ -276,82 +266,32 @@ public final class ItemValue {
 
     /** The item with this SkyBlock data, part by part. */
     public static Breakdown of(JsonObject data, Prices prices, Catalog catalog) {
-        // Single pass over data's entries avoids ~45 separate Gson LinkedTreeMap BST lookups per item.
-        String id = "";
-        JsonElement petInfoEl = null;
-        int upgradeLevel = 0;
-        int dungeonItemLevel = 0;
-        JsonObject enchantments = null;
-        JsonObject gems = null;
-        int hotPotatoCount = 0;
-        int countedMask = 0;
-        boolean hasStatsBook = false;
-        JsonArray abilityScroll = null;
-        JsonArray boosters = null;
-        String powerAbilityScroll = "";
-        String talismanEnrichment = "";
-        boolean hasDrillPart = false;
-        boolean hasRodPart = false;
-        String modifier = "";
-        String dyeItem = "";
-        String skin = "";
-        JsonObject runes = null;
-
-        for (Map.Entry<String, JsonElement> e : data.entrySet()) {
-            String key = e.getKey();
-            JsonElement v = e.getValue();
-            switch (key) {
-                case "id" -> { if (v.isJsonPrimitive()) id = v.getAsString(); }
-                case "petInfo" -> petInfoEl = v;
-                case "upgrade_level" -> upgradeLevel = integer(v);
-                case "dungeon_item_level" -> dungeonItemLevel = integer(v);
-                case "enchantments" -> { if (v.isJsonObject()) enchantments = v.getAsJsonObject(); }
-                case "gems" -> { if (v.isJsonObject()) gems = v.getAsJsonObject(); }
-                case "hot_potato_count" -> hotPotatoCount = integer(v);
-                case "stats_book" -> hasStatsBook = true;
-                case "ability_scroll" -> { if (v.isJsonArray()) abilityScroll = v.getAsJsonArray(); }
-                case "boosters" -> { if (v.isJsonArray()) boosters = v.getAsJsonArray(); }
-                case "power_ability_scroll" -> { if (v.isJsonPrimitive()) powerAbilityScroll = v.getAsString(); }
-                case "talisman_enrichment" -> { if (v.isJsonPrimitive()) talismanEnrichment = v.getAsString(); }
-                case "engine", "drill_part_engine", "fuel_tank", "drill_part_fuel_tank",
-                        "upgrade_module", "drill_part_upgrade_module" -> hasDrillPart = true;
-                case "hook", "line", "sinker" -> hasRodPart = true;
-                case "modifier" -> { if (v.isJsonPrimitive()) modifier = v.getAsString(); }
-                case "dye_item" -> { if (v.isJsonPrimitive()) dyeItem = v.getAsString(); }
-                case "skin" -> { if (v.isJsonPrimitive()) skin = v.getAsString(); }
-                case "runes" -> { if (v.isJsonObject()) runes = v.getAsJsonObject(); }
-                default -> {
-                    Integer bit = COUNTED_KEY_MASK.get(key);
-                    if (bit != null) countedMask |= bit;
-                }
-            }
-        }
-
         Builder b = new Builder(prices, catalog);
+        String id = string(data, "id");
         ItemIcons.Upgrades upgrades = id.isEmpty() ? null : catalog.upgrades(id);
-        JsonObject pet = petInfoEl == null ? null : parsePetInfo(petInfoEl);
+        JsonObject pet = petInfo(data);
         if (pet != null) {
             pet(b, pet);
         } else {
-            base(b, data, id, runes);
+            base(b, data, id);
         }
-        int starLevel = Math.max(upgradeLevel, dungeonItemLevel);
-        if (starLevel > 0) stars(b, starLevel, upgrades);
-        if (enchantments != null) enchantments(b, enchantments, id, upgrades);
-        if (gems != null) gemstones(b, gems, upgrades);
-        upgrades(b, data, hotPotatoCount, countedMask, hasStatsBook, abilityScroll, boosters, powerAbilityScroll, talismanEnrichment);
-        if (hasDrillPart) drillParts(b, data);
-        if (hasRodPart) rodParts(b, data);
-        if (!modifier.isEmpty()) reforge(b, modifier);
-        cosmetics(b, id, dyeItem, skin, runes);
-        return new Breakdown(Collections.unmodifiableList(b.parts));
+        stars(b, data, upgrades);
+        enchantments(b, data, id, upgrades);
+        gemstones(b, data, upgrades);
+        upgrades(b, data);
+        drillParts(b, data);
+        rodParts(b, data);
+        reforge(b, data);
+        cosmetics(b, data, id);
+        return new Breakdown(List.copyOf(b.parts));
     }
 
-    private static void base(Builder b, JsonObject data, String id, JsonObject runes) {
+    private static void base(Builder b, JsonObject data, String id) {
         if (id.isEmpty()) return;
         // A book is worth what is written in it, which the enchantments below count.
         if (id.equals("ENCHANTED_BOOK")) return;
         if (id.equals("RUNE") || id.equals("UNIQUE_RUNE")) {
+            JsonObject runes = object(data, "runes");
             if (runes != null) {
                 for (Map.Entry<String, JsonElement> e : runes.entrySet()) {
                     b.item(Group.BASE, runeId(e.getKey(), integer(e.getValue())), 1, "Base Item", null);
@@ -404,7 +344,7 @@ public final class ItemValue {
     private static void pet(Builder b, JsonObject pet) {
         String type = string(pet, "type");
         String tier = string(pet, "tier");
-        int rarity = rarityIndex(tier);
+        int rarity = java.util.Arrays.asList(RARITIES).indexOf(tier);
         if (!type.isEmpty() && rarity >= 0) {
             String key = type + ";" + rarity;
             String note = "The cheapest " + titleCase(tier) + " " + titleCase(type) + " on the Auction House, at any level.";
@@ -416,84 +356,37 @@ public final class ItemValue {
         if (!skin.isEmpty()) b.item(Group.COSMETICS, "PET_SKIN_" + skin, 1, null, null);
     }
 
-    private static int rarityIndex(String tier) {
-        for (int i = 0; i < RARITIES.length; i++) {
-            if (RARITIES[i].equals(tier)) return i;
-        }
-        return -1;
-    }
-
     /**
      * Stars: the essence and items each star took, as the item list prices them, after what made it
      * a dungeon item where it had to become one first; then master stars past the fifth.
      */
-    private static void stars(Builder b, int level, ItemIcons.Upgrades upgrades) {
+    private static void stars(Builder b, JsonObject data, ItemIcons.Upgrades upgrades) {
+        int level = Math.max(integer(data, "upgrade_level"), integer(data, "dungeon_item_level"));
+        if (level <= 0) return;
         List<List<ItemIcons.Cost>> costs = upgrades == null ? List.of() : upgrades.stars();
-        if (!costs.isEmpty()) {
-            // Fast path: most items only spend a single essence type across conversion and stars.
-            String singleItem = null;
-            long singleAmount = 0;
-            Map<String, Long> items = null;
-            long coins = 0;
-            long conversion = 0;
-            List<ItemIcons.Cost> conv = upgrades.conversion();
-            for (int i = 0; i < conv.size(); i++) {
-                ItemIcons.Cost cost = conv.get(i);
-                if (cost.coins()) {
-                    coins += cost.amount();
-                } else {
-                    String item = cost.item();
-                    long amt = cost.amount();
-                    conversion += amt;
-                    if (items != null) {
-                        items.merge(item, amt, Long::sum);
-                    } else if (singleItem == null || singleItem.equals(item)) {
-                        singleItem = item;
-                        singleAmount += amt;
-                    } else {
-                        items = new LinkedHashMap<>();
-                        items.put(singleItem, singleAmount);
-                        items.put(item, amt);
-                    }
-                }
+        Map<String, Long> items = new LinkedHashMap<>();
+        long coins = 0;
+        long conversion = 0;
+        if (upgrades != null && !costs.isEmpty()) {
+            for (ItemIcons.Cost cost : upgrades.conversion()) {
+                if (cost.coins()) coins += cost.amount();
+                else items.merge(cost.item(), cost.amount(), Long::sum);
+                conversion += cost.coins() ? 0 : cost.amount();
             }
-            int limit = Math.min(level, costs.size());
-            for (int star = 0; star < limit; star++) {
-                List<ItemIcons.Cost> starCosts = costs.get(star);
-                for (int i = 0; i < starCosts.size(); i++) {
-                    ItemIcons.Cost cost = starCosts.get(i);
-                    if (cost.coins()) {
-                        coins += cost.amount();
-                    } else {
-                        String item = cost.item();
-                        long amt = cost.amount();
-                        if (items != null) {
-                            items.merge(item, amt, Long::sum);
-                        } else if (singleItem == null || singleItem.equals(item)) {
-                            singleItem = item;
-                            singleAmount += amt;
-                        } else {
-                            items = new LinkedHashMap<>();
-                            items.put(singleItem, singleAmount);
-                            items.put(item, amt);
-                        }
-                    }
-                }
-            }
-            String conversionId = conv.isEmpty() ? null : conv.get(0).item();
-            if (items != null) {
-                for (Map.Entry<String, Long> e : items.entrySet()) {
-                    String note = e.getKey().equals(conversionId) && conversion > 0
-                            ? "Includes " + conversion + " for turning it into a dungeon item first." : null;
-                    b.item(Group.STARS, e.getKey(), e.getValue(), null, note);
-                }
-            } else if (singleItem != null) {
-                String note = singleItem.equals(conversionId) && conversion > 0
-                        ? "Includes " + conversion + " for turning it into a dungeon item first." : null;
-                b.item(Group.STARS, singleItem, singleAmount, null, note);
-            }
-            if (coins > 0) b.coins(Group.STARS, "Coins", coins);
         }
+        for (int star = 0; star < Math.min(level, costs.size()); star++) {
+            for (ItemIcons.Cost cost : costs.get(star)) {
+                if (cost.coins()) coins += cost.amount();
+                else items.merge(cost.item(), cost.amount(), Long::sum);
+            }
+        }
+        String conversionId = upgrades == null || upgrades.conversion().isEmpty() ? null : upgrades.conversion().get(0).item();
+        for (Map.Entry<String, Long> e : items.entrySet()) {
+            String note = e.getKey().equals(conversionId) && conversion > 0
+                    ? "Includes " + conversion + " for turning it into a dungeon item first." : null;
+            b.item(Group.STARS, e.getKey(), e.getValue(), null, note);
+        }
+        if (coins > 0) b.coins(Group.STARS, "Coins", coins);
         // Dungeon items take five stars of essence and up to five master stars after them. Without
         // the item list there is no telling, so master stars count from the sixth star on.
         if (costs.isEmpty() || costs.size() == 5) {
@@ -503,14 +396,14 @@ public final class ItemValue {
         }
     }
 
-    private static void enchantments(Builder b, JsonObject enchantments, String id, ItemIcons.Upgrades upgrades) {
-        Map<String, Integer> ownMap = upgrades == null ? null : upgrades.enchantments();
-        boolean hasOwn = ownMap != null && !ownMap.isEmpty();
+    private static void enchantments(Builder b, JsonObject data, String id, ItemIcons.Upgrades upgrades) {
+        JsonObject enchantments = object(data, "enchantments");
+        if (enchantments == null) return;
         for (Map.Entry<String, JsonElement> e : enchantments.entrySet()) {
-            String name = asciiLowerFast(e.getKey());
+            String name = e.getKey().toLowerCase(Locale.ROOT);
             int level = integer(e.getValue());
             if (level <= 0) continue;
-            Integer own = hasOwn ? ownMap.get(name) : null;
+            Integer own = upgrades == null ? null : upgrades.enchantments().get(name);
             // What the item comes with cost nothing.
             if (own != null && own >= level) continue;
             enchantment(b, id, name, level, own == null ? 0 : own);
@@ -524,9 +417,8 @@ public final class ItemValue {
      * anvil gets there.
      */
     private static void enchantment(Builder b, String itemId, String name, int level, int own) {
-        EnchantStrings es = enchantStrings(name);
-        String label = es.displayName(level);
-        String book = es.bookId(level);
+        String label = enchantmentName(name, level);
+        String book = bookId(name, level);
         ItemPrices.Quote exact = b.prices.quote(book);
         if (exact != null) {
             b.parts.add(new Part(Group.ENCHANTMENTS, label, book, 1, exact.price(), exact.market(), false, null));
@@ -538,28 +430,26 @@ public final class ItemValue {
             int steps = level - start;
             ItemPrices.Quote item = b.prices.quote(raise.item());
             // The level it was raised from: a book, or one from the enchanting table, which is free.
-            double[] below = start > own ? bookPrice(b, es, start) : new double[] {0, 0};
+            double[] below = start > own ? bookPrice(b, name, start) : new double[] {0, 0};
             boolean estimated = item == null || below[1] > 0;
             double total = below[0] + (item == null ? 0 : item.price() * steps);
-            String note = (below[0] > 0 ? es.displayName(start) + " and " : "") + steps + " × " + b.name(raise.item()) + ".";
+            String note = (below[0] > 0 ? enchantmentName(name, start) + " and " : "") + steps + " × " + b.name(raise.item()) + ".";
             b.parts.add(new Part(Group.ENCHANTMENTS, label, raise.item(), 1, item == null && below[0] == 0 ? Double.NaN : total,
                     item == null ? null : item.market(), estimated, note));
             return;
         }
         if (STACKING.contains(name) && level > 1) {
-            String firstBook = es.bookId(1);
-            ItemPrices.Quote first = b.prices.quote(firstBook);
-            b.parts.add(new Part(Group.ENCHANTMENTS, label, firstBook, 1, first == null ? Double.NaN : first.price(),
+            ItemPrices.Quote first = b.prices.quote(bookId(name, 1));
+            b.parts.add(new Part(Group.ENCHANTMENTS, label, bookId(name, 1), 1, first == null ? Double.NaN : first.price(),
                     first == null ? null : first.market(), false, "Gains its levels by use; counted as the first level's book."));
             return;
         }
         for (int lower = level - 1; lower >= 1; lower--) {
-            String lowerBook = es.bookId(lower);
-            ItemPrices.Quote q = b.prices.quote(lowerBook);
+            ItemPrices.Quote q = b.prices.quote(bookId(name, lower));
             if (q == null) continue;
             int books = 1 << Math.min(20, level - lower);
-            b.parts.add(new Part(Group.ENCHANTMENTS, label, lowerBook, 1, q.price() * books, q.market(), true,
-                    "No " + label + " on the Bazaar: counted as " + books + " × " + es.displayName(lower) + "."));
+            b.parts.add(new Part(Group.ENCHANTMENTS, label, bookId(name, lower), 1, q.price() * books, q.market(), true,
+                    "No " + label + " on the Bazaar: counted as " + books + " × " + enchantmentName(name, lower) + "."));
             return;
         }
         b.parts.add(new Part(Group.ENCHANTMENTS, label, null, 1, Double.NaN, null, false,
@@ -570,69 +460,42 @@ public final class ItemValue {
      * The price of the book at this level, or what the anvil makes of lower ones, and whether it had
      * to be made: {price, 1} then. A level no book is sold at comes from the enchanting table: 0.
      */
-    private static double[] bookPrice(Builder b, EnchantStrings es, int level) {
+    private static double[] bookPrice(Builder b, String name, int level) {
         for (int lower = level; lower >= 1; lower--) {
-            ItemPrices.Quote q = b.prices.quote(es.bookId(lower));
+            ItemPrices.Quote q = b.prices.quote(bookId(name, lower));
             if (q != null) return new double[] {q.price() * (1 << Math.min(20, level - lower)), lower < level ? 1 : 0};
         }
         return new double[] {0, 0};
     }
 
-    /** Returns the index of '_' if {@code slot} matches [A-Z]+_\d+, otherwise -1. */
-    private static int gemSlotSplit(String slot) {
-        int len = slot.length();
-        int under = slot.lastIndexOf('_');
-        if (under <= 0 || under >= len - 1) return -1;
-        for (int i = 0; i < under; i++) {
-            char c = slot.charAt(i);
-            if (c < 'A' || c > 'Z') return -1;
-        }
-        for (int i = under + 1; i < len; i++) {
-            char c = slot.charAt(i);
-            if (c < '0' || c > '9') return -1;
-        }
-        return under;
-    }
-
     /** The gemstones in the item's slots, and what opening the slots that had to be opened cost. */
-    private static void gemstones(Builder b, JsonObject gems, ItemIcons.Upgrades upgrades) {
-        String singleGem = null;
-        int singleCount = 0;
-        Map<String, Integer> found = null;
+    private static void gemstones(Builder b, JsonObject data, ItemIcons.Upgrades upgrades) {
+        JsonObject gems = object(data, "gems");
+        if (gems == null) return;
+        Map<String, Integer> found = new TreeMap<>();
         for (Map.Entry<String, JsonElement> e : gems.entrySet()) {
             String slot = e.getKey();
-            int under = gemSlotSplit(slot);
-            if (under < 0) continue;
+            if (!GEM_SLOT.matcher(slot).matches()) continue;
             String quality = gemQuality(e.getValue());
             if (quality == null) continue;
-            String prefix = slot.substring(0, under);
+            String prefix = slot.substring(0, slot.lastIndexOf('_'));
             // A slot of one kind holds that kind; a combat or mining slot says what it holds beside it.
             String type = GEM_TYPES.contains(prefix) ? prefix : string(gems, slot + "_gem");
             if (type.isEmpty()) continue;
-            String gemId = quality + "_" + type + "_GEM";
-            if (found != null) {
-                found.merge(gemId, 1, Integer::sum);
-            } else if (singleGem == null || singleGem.equals(gemId)) {
-                singleGem = gemId;
-                singleCount++;
-            } else {
-                found = new TreeMap<>();
-                found.put(singleGem, singleCount);
-                found.put(gemId, 1);
-            }
+            found.merge(quality + "_" + type + "_GEM", 1, Integer::sum);
         }
-        if (found != null) {
-            for (Map.Entry<String, Integer> e : found.entrySet()) b.item(Group.GEMSTONES, e.getKey(), e.getValue(), null, null);
-        } else if (singleGem != null) {
-            b.item(Group.GEMSTONES, singleGem, singleCount, null, null);
-        }
+        for (Map.Entry<String, Integer> e : found.entrySet()) b.item(Group.GEMSTONES, e.getKey(), e.getValue(), null, null);
 
-        JsonElement unlockedEl = gems.get("unlocked_slots");
-        JsonArray unlocked = unlockedEl != null && unlockedEl.isJsonArray() ? unlockedEl.getAsJsonArray() : null;
-        if (unlocked == null || unlocked.isEmpty() || upgrades == null) return;
+        JsonArray unlocked = gems.has("unlocked_slots") && gems.get("unlocked_slots").isJsonArray()
+                ? gems.getAsJsonArray("unlocked_slots") : null;
+        if (unlocked == null || upgrades == null) return;
         // The item list names slots by kind in order: the second Jade slot is JADE_1.
-        Map<String, List<ItemIcons.Cost>> bySlot = upgrades.gemSlotsByKey();
-        if (bySlot.isEmpty()) return;
+        Map<String, List<ItemIcons.Cost>> bySlot = new HashMap<>();
+        Map<String, Integer> seen = new HashMap<>();
+        for (ItemIcons.GemSlot slot : upgrades.gemSlots()) {
+            int index = seen.merge(slot.type(), 1, Integer::sum) - 1;
+            bySlot.put(slot.type() + "_" + index, slot.unlock());
+        }
         List<ItemIcons.Cost> costs = new ArrayList<>();
         int slots = 0;
         for (JsonElement element : unlocked) {
@@ -655,37 +518,36 @@ public final class ItemValue {
     }
 
     /** Books, scrolls and the other things applied to the item. */
-    private static void upgrades(
-            Builder b, JsonObject data, int potatoes, int countedMask, boolean hasStatsBook,
-            JsonArray abilityScroll, JsonArray boosters, String powerAbilityScroll, String enrichment) {
+    private static void upgrades(Builder b, JsonObject data) {
+        int potatoes = integer(data, "hot_potato_count");
         if (potatoes > 0) {
             b.item(Group.UPGRADES, "HOT_POTATO_BOOK", Math.min(potatoes, 10), null, null);
             if (potatoes > 10) b.item(Group.UPGRADES, "FUMING_POTATO_BOOK", potatoes - 10, null, null);
         }
-        for (int mask = countedMask; mask != 0; mask &= mask - 1) {
-            int idx = Integer.numberOfTrailingZeros(mask);
-            String[] counted = COUNTED[idx];
+        for (String[] counted : COUNTED) {
             int count = integer(data, counted[0]);
             if (count > 0) b.item(Group.UPGRADES, counted[1], count, null, null);
         }
         // The book counts kills from the moment it is applied.
-        if (hasStatsBook) b.item(Group.UPGRADES, "BOOK_OF_STATS", 1, null, null);
-        if (abilityScroll != null) {
-            for (JsonElement scroll : abilityScroll) {
+        if (data.has("stats_book")) b.item(Group.UPGRADES, "BOOK_OF_STATS", 1, null, null);
+        if (data.has("ability_scroll") && data.get("ability_scroll").isJsonArray()) {
+            for (JsonElement scroll : data.getAsJsonArray("ability_scroll")) {
                 if (scroll.isJsonPrimitive()) b.item(Group.UPGRADES, scroll.getAsString(), 1, null, null);
             }
         }
         // Foraging boosters, written as "sweep" for the item SWEEP_BOOSTER.
-        if (boosters != null) {
-            for (JsonElement booster : boosters) {
+        if (data.has("boosters") && data.get("boosters").isJsonArray()) {
+            for (JsonElement booster : data.getAsJsonArray("boosters")) {
                 if (booster.isJsonPrimitive() && !booster.getAsString().isBlank()) {
                     b.item(Group.UPGRADES, booster.getAsString().toUpperCase(Locale.ROOT) + "_BOOSTER", 1, null, null);
                 }
             }
         }
-        if (!powerAbilityScroll.isEmpty()) {
-            b.item(Group.UPGRADES, powerAbilityScroll.toUpperCase(Locale.ROOT), 1, null, null);
+        for (String key : NAMED) {
+            String id = string(data, key);
+            if (!id.isEmpty()) b.item(Group.UPGRADES, id.toUpperCase(Locale.ROOT), 1, null, null);
         }
+        String enrichment = string(data, "talisman_enrichment");
         if (!enrichment.isEmpty()) {
             b.item(Group.UPGRADES, "TALISMAN_ENRICHMENT_" + enrichment.toUpperCase(Locale.ROOT), 1, null, null);
         }
@@ -716,53 +578,27 @@ public final class ItemValue {
     }
 
     /** The reforge stone, for a reforge that takes one; a reforge from the Blacksmith leaves nothing to sell. */
-    private static void reforge(Builder b, String modifier) {
-        String stone = REFORGE_STONES.get(asciiLettersLower(modifier));
+    private static void reforge(Builder b, JsonObject data) {
+        String modifier = string(data, "modifier");
+        if (modifier.isEmpty()) return;
+        String stone = REFORGE_STONES.get(modifier.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""));
         if (stone == null) return;
-        b.item(Group.REFORGE, stone, 1, titleCase(modifier) + " Reforge", "Applied with " + b.name(stone) + ".");
+        b.item(Group.REFORGE, stone, 1, titleCase(modifier.replace('_', ' ')) + " Reforge", "Applied with " + b.name(stone) + ".");
     }
 
-    /** Strips everything outside a-z after Locale.ROOT lowercasing without compiling a regex on ASCII. */
-    private static String asciiLettersLower(String s) {
-        int len = s.length();
-        boolean alreadyClean = true;
-        for (int i = 0; i < len; i++) {
-            char c = s.charAt(i);
-            if (c >= 128) return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
-            if (c < 'a' || c > 'z') {
-                alreadyClean = false;
-            }
-        }
-        if (alreadyClean) return s;
-        StringBuilder sb = new StringBuilder(len);
-        for (int i = 0; i < len; i++) {
-            char c = s.charAt(i);
-            if (c >= 'a' && c <= 'z') sb.append(c);
-            else if (c >= 'A' && c <= 'Z') sb.append((char) (c + 32));
-        }
-        return sb.toString();
-    }
-
-    private static void cosmetics(Builder b, String id, String dye, String skin, JsonObject runes) {
+    private static void cosmetics(Builder b, JsonObject data, String id) {
+        String dye = string(data, "dye_item");
         if (!dye.isEmpty()) b.item(Group.COSMETICS, dye, 1, null, null);
+        String skin = string(data, "skin");
         if (!skin.isEmpty()) {
             // Written as the skin item's id, or without the _SKIN it ends in.
-            ItemPrices.Quote q = b.prices.quote(skin);
-            String skinId = skin;
-            if (q == null) {
-                String withSuffix = skin + "_SKIN";
-                ItemPrices.Quote suffixed = b.prices.quote(withSuffix);
-                if (suffixed != null) {
-                    skinId = withSuffix;
-                    q = suffixed;
-                }
-            }
-            b.itemWithQuote(Group.COSMETICS, skinId, q, 1, null, null);
+            String skinId = b.prices.quote(skin) == null && b.prices.quote(skin + "_SKIN") != null ? skin + "_SKIN" : skin;
+            b.item(Group.COSMETICS, skinId, 1, null, null);
         }
+        JsonObject runes = object(data, "runes");
         if (runes != null && !id.equals("RUNE") && !id.equals("UNIQUE_RUNE")) {
             for (Map.Entry<String, JsonElement> e : runes.entrySet()) {
-                int lvl = integer(e.getValue());
-                b.item(Group.COSMETICS, runeId(e.getKey(), lvl), 1, runeName(e.getKey(), lvl), null);
+                b.item(Group.COSMETICS, runeId(e.getKey(), integer(e.getValue())), 1, runeName(e.getKey(), integer(e.getValue())), null);
             }
         }
     }
@@ -774,127 +610,29 @@ public final class ItemValue {
      * Hypixel's list, or one made from the id.
      */
     public static String nameOf(String id, Catalog catalog) {
-        if (id.startsWith("ENCHANTMENT_")) {
-            int lastUnder = id.lastIndexOf('_');
-            int len = id.length();
-            if (lastUnder > 12 && lastUnder < len - 1
-                    && !hasLineTerminator(id, 12, lastUnder)
-                    && isAllAsciiDigits(id, lastUnder + 1, len)) {
-                int level = Integer.parseInt(id, lastUnder + 1, len, 10);
-                return enchantmentName(asciiLowerFast(id.substring(12, lastUnder)), level);
-            }
-        }
-        return catalogName(id, catalog);
+        java.util.regex.Matcher book = BOOK.matcher(id);
+        if (book.matches()) return enchantmentName(book.group(1).toLowerCase(Locale.ROOT), Integer.parseInt(book.group(2)));
+        return new Builder(null, catalog).name(id);
     }
 
-    private static boolean hasLineTerminator(String s, int from, int to) {
-        for (int i = from; i < to; i++) {
-            if (SkyblockUtils.isLineTerminator(s.charAt(i))) return true;
-        }
-        return false;
-    }
-
-    private static boolean isAllAsciiDigits(String s, int from, int to) {
-        for (int i = from; i < to; i++) {
-            char c = s.charAt(i);
-            if (c < '0' || c > '9') return false;
-        }
-        return from < to;
-    }
-
-    private static String asciiLowerFast(String s) {
-        int len = s.length();
-        for (int i = 0; i < len; i++) {
-            char c = s.charAt(i);
-            if (c >= 128) return s.toLowerCase(Locale.ROOT);
-            if (c >= 'A' && c <= 'Z') {
-                char[] out = s.toCharArray();
-                for (int k = i; k < len; k++) {
-                    char ch = out[k];
-                    if (ch >= 128) return s.toLowerCase(Locale.ROOT);
-                    if (ch >= 'A' && ch <= 'Z') out[k] = (char) (ch + 32);
-                }
-                return new String(out);
-            }
-        }
-        return s;
-    }
-
-    private static final String[] ROMAN_TENS = {"", "X", "XX", "XXX"};
-    private static final String[] ROMAN_ONES = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
-    private static final int ENCHANT_CACHE_LIMIT = 256;
-    private static final int ENCHANT_MAX_CACHED_LEVEL = 12;
-
-    private static final class EnchantStrings {
-        final String upperPrefix;
-        final String title;
-        final AtomicReferenceArray<String> bookIds =
-                new AtomicReferenceArray<>(ENCHANT_MAX_CACHED_LEVEL + 1);
-        final AtomicReferenceArray<String> names =
-                new AtomicReferenceArray<>(ENCHANT_MAX_CACHED_LEVEL + 1);
-
-        EnchantStrings(String name) {
-            this.upperPrefix = "ENCHANTMENT_" + name.toUpperCase(Locale.ROOT) + "_";
-            String n = asciiLowerFast(name);
-            // Ultimate enchantments are written without the word, but for the two named after it.
-            if (n.startsWith("ultimate_") && !n.equals("ultimate_wise") && !n.equals("ultimate_jerry")) n = n.substring(9);
-            this.title = switch (n) {
-                case "pristine" -> "Prismatic";
-                case "triple_strike" -> "Triple-Strike";
-                default -> n.startsWith("turbo_") ? "Turbo-" + titleCase(n.substring(6)) : titleCase(n);
-            };
-        }
-
-        String bookId(int level) {
-            if (level >= 0 && level <= ENCHANT_MAX_CACHED_LEVEL) {
-                String cached = bookIds.get(level);
-                if (cached == null) {
-                    cached = upperPrefix + level;
-                    if (!bookIds.compareAndSet(level, null, cached)) {
-                        cached = bookIds.get(level);
-                    }
-                }
-                return cached;
-            }
-            return upperPrefix + level;
-        }
-
-        String displayName(int level) {
-            if (level >= 0 && level <= ENCHANT_MAX_CACHED_LEVEL) {
-                String cached = names.get(level);
-                if (cached == null) {
-                    cached = title + " " + roman(level);
-                    if (!names.compareAndSet(level, null, cached)) {
-                        cached = names.get(level);
-                    }
-                }
-                return cached;
-            }
-            return title + " " + roman(level);
-        }
-    }
-
-    private static final ConcurrentHashMap<String, EnchantStrings> ENCHANT_CACHE = new ConcurrentHashMap<>();
-
-    private static EnchantStrings enchantStrings(String name) {
-        EnchantStrings cached = ENCHANT_CACHE.get(name);
-        if (cached != null) return cached;
-        EnchantStrings built = new EnchantStrings(name);
-        if (ENCHANT_CACHE.size() < ENCHANT_CACHE_LIMIT) {
-            EnchantStrings existing = ENCHANT_CACHE.putIfAbsent(name, built);
-            if (existing != null) return existing;
-        }
-        return built;
-    }
+    private static final Pattern BOOK = Pattern.compile("ENCHANTMENT_(.+)_(\\d+)");
 
     /** "ENCHANTMENT_ULTIMATE_WISE_5", the Bazaar's name for a book. */
     static String bookId(String name, int level) {
-        return enchantStrings(name).bookId(level);
+        return "ENCHANTMENT_" + name.toUpperCase(Locale.ROOT) + "_" + level;
     }
 
     /** "Ultimate Wise V", "Soul Eater V", "Prismatic V": how the game writes an enchantment. */
     static String enchantmentName(String name, int level) {
-        return enchantStrings(name).displayName(level);
+        String n = name.toLowerCase(Locale.ROOT);
+        // Ultimate enchantments are written without the word, but for the two named after it.
+        if (n.startsWith("ultimate_") && !n.equals("ultimate_wise") && !n.equals("ultimate_jerry")) n = n.substring(9);
+        String title = switch (n) {
+            case "pristine" -> "Prismatic";
+            case "triple_strike" -> "Triple-Strike";
+            default -> n.startsWith("turbo_") ? "Turbo-" + titleCase(n.substring(6)) : titleCase(n.replace('_', ' '));
+        };
+        return title + " " + roman(level);
     }
 
     private static String runeId(String type, int level) {
@@ -903,122 +641,47 @@ public final class ItemValue {
 
     /** "Blood Rune III" for the rune BLOOD_2 at level 3; the number in its type only tells versions apart. */
     private static String runeName(String type, int level) {
-        int end = type.length();
-        if (end > 0 && SkyblockUtils.isLineTerminator(type.charAt(end - 1))) {
-            return titleCase(type.replaceAll("_\\d+$", "").replace('_', ' ')) + " Rune " + roman(level);
-        }
-        int idx = end - 1;
-        while (idx >= 0 && type.charAt(idx) >= '0' && type.charAt(idx) <= '9') idx--;
-        if (idx >= 0 && idx < end - 1 && type.charAt(idx) == '_') {
-            end = idx;
-        }
-        return titleCase(end == type.length() ? type : type.substring(0, end)) + " Rune " + roman(level);
+        return titleCase(type.replaceAll("_\\d+$", "").replace('_', ' ')) + " Rune " + roman(level);
     }
 
     static String roman(int n) {
         if (n <= 0 || n >= 40) return Integer.toString(n);
-        return ROMAN_TENS[n / 10] + ROMAN_ONES[n % 10];
+        String[] tens = {"", "X", "XX", "XXX"};
+        String[] ones = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
+        return tens[n / 10] + ones[n % 10];
     }
-
-    private static final int TITLE_CASE_CACHE_LIMIT = 512;
-    private static final ConcurrentHashMap<String, String> TITLE_CASE_CACHE = new ConcurrentHashMap<>();
 
     /** "THE_ART_OF_WAR" or "art of war" as "The Art of War". */
     static String titleCase(String text) {
-        String cached = TITLE_CASE_CACHE.get(text);
-        if (cached != null) return cached;
-        int len = text.length();
-        // Fall back to exact Locale.ROOT splitting when non-ASCII or control characters (<= 0x1F)
-        // are present, since String.trim() strips leading/trailing control characters too.
-        for (int i = 0; i < len; i++) {
-            char ch = text.charAt(i);
-            if (ch < 0x20 || ch >= 0x7F) return titleCaseUnicode(text);
-        }
-        StringBuilder out = new StringBuilder(len);
-        int wordIndex = 0;
-        int i = 0;
-        while (i < len) {
-            char c = text.charAt(i);
-            if (c == '_' || SkyblockUtils.isRegexSpace(c)) {
-                i++;
-                continue;
-            }
-            int start = i;
-            while (i < len) {
-                char ch = text.charAt(i);
-                if (ch == '_' || SkyblockUtils.isRegexSpace(ch)) break;
-                i++;
-            }
-            int wLen = i - start;
-            if (out.length() > 0) out.append(' ');
-            boolean small = wordIndex > 0 && isSmallTitleWord(text, start, wLen);
-            for (int k = start; k < i; k++) {
-                char ch = text.charAt(k);
-                char lower = (ch >= 'A' && ch <= 'Z') ? (char) (ch + 32) : ch;
-                if (k == start && !small) {
-                    out.append((lower >= 'a' && lower <= 'z') ? (char) (lower - 32) : lower);
-                } else {
-                    out.append(lower);
-                }
-            }
-            wordIndex++;
-        }
-        String result = out.toString();
-        if (len <= 64 && TITLE_CASE_CACHE.size() < TITLE_CASE_CACHE_LIMIT) {
-            TITLE_CASE_CACHE.putIfAbsent(text, result);
-        }
-        return result;
-    }
-
-    private static String titleCaseUnicode(String text) {
         String[] words = text.replace('_', ' ').trim().toLowerCase(Locale.ROOT).split("\\s+");
-        StringBuilder out = new StringBuilder(text.length());
+        StringBuilder out = new StringBuilder();
         for (int i = 0; i < words.length; i++) {
             String w = words[i];
             if (w.isEmpty()) continue;
             if (out.length() > 0) out.append(' ');
-            boolean small = i > 0 && (w.equals("of") || w.equals("the") || w.equals("a") || w.equals("and") || w.equals("in"));
-            if (small) out.append(w);
-            else out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+            boolean small = i > 0 && (w.equals("of") || w.equals("the") || w.equals("and") || w.equals("in") || w.equals("a"));
+            out.append(small ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1));
         }
         return out.toString();
-    }
-
-    private static boolean isSmallTitleWord(String s, int start, int len) {
-        return switch (len) {
-            case 1 -> lowerAscii(s.charAt(start)) == 'a';
-            case 2 -> (lowerAscii(s.charAt(start)) == 'o' && lowerAscii(s.charAt(start + 1)) == 'f')
-                    || (lowerAscii(s.charAt(start)) == 'i' && lowerAscii(s.charAt(start + 1)) == 'n');
-            case 3 -> (lowerAscii(s.charAt(start)) == 't' && lowerAscii(s.charAt(start + 1)) == 'h' && lowerAscii(s.charAt(start + 2)) == 'e')
-                    || (lowerAscii(s.charAt(start)) == 'a' && lowerAscii(s.charAt(start + 1)) == 'n' && lowerAscii(s.charAt(start + 2)) == 'd');
-            default -> false;
-        };
-    }
-
-    private static char lowerAscii(char c) {
-        return (c >= 'A' && c <= 'Z') ? (char) (c + 32) : c;
-    }
-
-    private static String catalogName(String id, Catalog catalog) {
-        String name = catalog.name(id);
-        if (name != null && !name.isBlank()) return name;
-        if (id.startsWith("ESSENCE_")) return titleCase(id.substring(8)) + " Essence";
-        if (id.startsWith("PET_SKIN_")) return titleCase(id.substring(9)) + " Skin";
-        int semi = id.indexOf(';');
-        if (semi >= 0) return titleCase(id.substring(0, semi));
-        return titleCase(id);
     }
 
     // ---- Reading the data -----------------------------------------------------------------------
 
     /** The pet's own data, which Hypixel keeps as a JSON text inside the item's. */
-    private static JsonObject parsePetInfo(JsonElement info) {
+    private static JsonObject petInfo(JsonObject data) {
+        if (!data.has("petInfo")) return null;
+        JsonElement info = data.get("petInfo");
         try {
             if (info.isJsonPrimitive()) info = JsonParser.parseString(info.getAsString());
         } catch (RuntimeException e) {
             return null;
         }
         return info.isJsonObject() ? info.getAsJsonObject() : null;
+    }
+
+    private static JsonObject object(JsonObject o, String key) {
+        JsonElement e = o.get(key);
+        return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
     }
 
     private static String string(JsonObject o, String key) {
@@ -1044,7 +707,7 @@ public final class ItemValue {
     private static final class Builder {
         final Prices prices;
         final Catalog catalog;
-        final List<Part> parts = new ArrayList<>(16);
+        final List<Part> parts = new ArrayList<>();
 
         Builder(Prices prices, Catalog catalog) {
             this.prices = prices;
@@ -1053,10 +716,7 @@ public final class ItemValue {
 
         /** {@code count} of one item at its price now, under its own name unless given another. */
         void item(Group group, String id, double count, String label, String note) {
-            itemWithQuote(group, id, prices.quote(id), count, label, note);
-        }
-
-        void itemWithQuote(Group group, String id, ItemPrices.Quote q, double count, String label, String note) {
+            ItemPrices.Quote q = prices.quote(id);
             parts.add(new Part(group, label != null ? label : name(id), id, count,
                     q == null ? Double.NaN : q.price(), q == null ? null : q.market(), false, note));
         }
@@ -1096,7 +756,12 @@ public final class ItemValue {
 
         /** The item's name in Hypixel's list, or one made from its id. */
         String name(String id) {
-            return catalogName(id, catalog);
+            String name = catalog.name(id);
+            if (name != null && !name.isBlank()) return name;
+            if (id.startsWith("ESSENCE_")) return titleCase(id.substring(8)) + " Essence";
+            if (id.startsWith("PET_SKIN_")) return titleCase(id.substring(9)) + " Skin";
+            if (id.contains(";")) return titleCase(id.substring(0, id.indexOf(';')));
+            return titleCase(id);
         }
     }
 }

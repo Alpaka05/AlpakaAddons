@@ -89,8 +89,6 @@ public final class DungeonSolvers {
     private static final List<DungeonSolver> RUNNING = new ArrayList<>();
     /** The solvers events go to: the running ones, and puzzle solvers outside the grid in a run. */
     private static final List<DungeonSolver> LISTENING = new ArrayList<>();
-    /** Subset of LISTENING that actually inspect server block changes. */
-    private static final List<DungeonSolver> BLOCK_LISTENERS = new ArrayList<>();
     private static final SolverDraw DRAW = new SolverDraw();
     /** Solvers whose failure was logged already; one line each is enough. */
     private static final Set<DungeonSolver> REPORTED = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -122,7 +120,6 @@ public final class DungeonSolvers {
         }
         RUNNING.clear();
         LISTENING.clear();
-        BLOCK_LISTENERS.clear();
         DRAW.clear();
         DungeonRooms.reset();
         PuzzleTab.reset();
@@ -153,7 +150,6 @@ public final class DungeonSolvers {
         DungeonDebug.tick(mc);
         RUNNING.clear();
         LISTENING.clear();
-        BLOCK_LISTENERS.clear();
 
         // Switched off since the last tick: forget everything, so switching back on starts clean.
         for (int i = 0; i < ALL.size(); i++) {
@@ -181,7 +177,6 @@ public final class DungeonSolvers {
                     DungeonSolver device = DEVICES.get(i);
                     if (!WAS_ENABLED[PUZZLES.size() + i]) continue;
                     LISTENING.add(device);
-                    if (device.listensToBlockChanges()) BLOCK_LISTENERS.add(device);
                     if (tickOne(device, ctx)) RUNNING.add(device);
                 }
             }
@@ -204,7 +199,6 @@ public final class DungeonSolvers {
             PuzzleTab.Status status = tab.statusOf(puzzle.puzzle());
             if (status != null && status.done()) continue;
             LISTENING.add(puzzle);
-            if (puzzle.listensToBlockChanges()) BLOCK_LISTENERS.add(puzzle);
             if (inRoomGrid && tickOne(puzzle, ctx)) RUNNING.add(puzzle);
         }
     }
@@ -241,19 +235,13 @@ public final class DungeonSolvers {
      * comes through here, so it returns at once while no solver listens.
      */
     public static void onServerBlockChange(ClientLevel level, BlockPos pos, BlockState newState) {
-        int n = BLOCK_LISTENERS.size();
-        if (n == 0) return;
-        BlockState oldState = null;
-        BlockPos at = null;
-        for (int i = 0; i < n; i++) {
-            DungeonSolver solver = BLOCK_LISTENERS.get(i);
+        if (LISTENING.isEmpty()) return;
+        BlockState oldState = level.getBlockState(pos);
+        // A section update reuses one mutable position for all its blocks.
+        BlockPos at = pos.immutable();
+        for (int i = 0; i < LISTENING.size(); i++) {
+            DungeonSolver solver = LISTENING.get(i);
             try {
-                if (!solver.wantsBlockChange(pos)) continue;
-                if (oldState == null) {
-                    oldState = level.getBlockState(pos);
-                    // A section update reuses one mutable position for all its blocks.
-                    at = pos.immutable();
-                }
                 solver.onBlockChange(at, oldState, newState);
             } catch (RuntimeException e) {
                 report(solver, "onBlockChange", e);

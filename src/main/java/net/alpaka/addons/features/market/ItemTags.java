@@ -7,9 +7,7 @@ import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.ModVersion;
-import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -62,7 +60,7 @@ public final class ItemTags {
     public static Tag of(ItemStack stack, String plainName, MarketKind kind) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data != null) {
-            CompoundTag nbt = ItemData.view(data);
+            net.minecraft.nbt.CompoundTag nbt = ItemData.view(data);
             String id = nbt.getStringOr("id", "");
             if (!id.isEmpty()) {
                 String tag = expand(id, nbt.getStringOr("petInfo", ""));
@@ -240,7 +238,7 @@ public final class ItemTags {
                 JsonObject o = element.getAsJsonObject();
                 String coded = string(o, "name");
                 // A few names carry formatting codes, which neither a search nor a lookup wants.
-                String raw = SkyblockUtils.cleanColor(coded);
+                String raw = coded.replaceAll("§.", "").trim();
                 String tag = string(o, "tag");
                 if (raw.isEmpty() || tag.isEmpty() || raw.equals("null")) continue;
                 String name = searchName(coded, raw, tag);
@@ -312,18 +310,16 @@ public final class ItemTags {
             else out.append(Character.toUpperCase(w.charAt(0))).append(w, 1, w.length());
         }
         // Hypixel joins the farming ones with a hyphen: Turbo-Wheat.
-        String base = out.toString();
-        if (base.startsWith("Turbo ")) base = "Turbo-" + base.substring(6);
+        String base = out.toString().replaceFirst("^Turbo ", "Turbo-");
         base = ENCHANT_SPELLING.getOrDefault(base, base);
         return base + " " + roman(level);
     }
 
-    private static final String[] ROMAN_TENS = {"", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"};
-    private static final String[] ROMAN_ONES = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
-
     /** 1 to 99 in Roman numerals, as enchantment levels are written. */
     static String roman(int n) {
-        return ROMAN_TENS[n / 10 % 10] + ROMAN_ONES[n % 10];
+        String[] tens = {"", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"};
+        String[] ones = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
+        return tens[n / 10 % 10] + ones[n % 10];
     }
 
     /** The Auction House's names with their tags after {@link #index}, for the tests. */

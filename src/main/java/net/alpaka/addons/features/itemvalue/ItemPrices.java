@@ -92,7 +92,7 @@ public final class ItemPrices {
         long now = System.currentTimeMillis();
         maybeFetch(BAZAAR, now, ItemPrices::parseBazaar);
         maybeFetch(LOWEST_BINS, now, ItemPrices::parseLowestBins);
-        VariantPrices.refresh(ItemPrices::client, VERSION::incrementAndGet);
+        VariantPrices.refresh(client(), VERSION::incrementAndGet);
     }
 
     /** Asks again right away for a list that failed, on the player's click. */
@@ -161,15 +161,10 @@ public final class ItemPrices {
         T parse(Reader reader) throws IOException;
     }
 
-    private static boolean isDue(Source<?> source, long now) {
-        return !source.fetching
-                && (source.data == null ? now >= source.retryAt : now - source.fetchedAt > FRESH_MS && now >= source.retryAt);
-    }
-
     private static <T> void maybeFetch(Source<T> source, long now, Parser<T> parser) {
-        if (!isDue(source, now)) return;
         synchronized (source) {
-            if (!isDue(source, now)) return;
+            boolean due = source.data == null ? now >= source.retryAt : now - source.fetchedAt > FRESH_MS && now >= source.retryAt;
+            if (!due || source.fetching) return;
             source.fetching = true;
         }
         fetch(source, source.url, parser);

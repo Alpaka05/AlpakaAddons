@@ -39,7 +39,6 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.locale.Language;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -212,15 +211,11 @@ public final class ChestValuePanel {
             return cached;
         }
         Valuation v = NONE;
-        CompoundTag tag = ItemData.view(custom);
-        Optional<String> rawId = tag.getString("id");
-        if (rawId.isPresent() && !IGNORED.contains(rawId.get())) {
-            JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, tag);
-            // Other servers can store anything under "id"; only a SkyBlock id (a plain string) is priced.
-            if (json.isJsonObject() && json.getAsJsonObject().get("id") instanceof JsonPrimitive idValue && idValue.isString()) {
-                String id = idValue.getAsString();
-                if (!IGNORED.contains(id)) v = valuation(id, json.getAsJsonObject());
-            }
+        JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, ItemData.view(custom));
+        // Other servers can store anything under "id"; only a SkyBlock id (a plain string) is priced.
+        if (json.isJsonObject() && json.getAsJsonObject().get("id") instanceof JsonPrimitive idValue && idValue.isString()) {
+            String id = idValue.getAsString();
+            if (!IGNORED.contains(id)) v = valuation(id, json.getAsJsonObject());
         }
         // A menu full of changing buttons must not grow this without end.
         if (VALUES.size() > 4096) {

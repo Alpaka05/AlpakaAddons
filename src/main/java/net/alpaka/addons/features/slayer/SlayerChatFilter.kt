@@ -42,12 +42,11 @@ object SlayerChatFilter {
         val enabled: (AlpakaConfig) -> Boolean,
         val messages: Set<String> = emptySet(),
         val patterns: List<Regex> = emptyList(),
-        val patternGuard: ((String) -> Boolean)? = null,
         /** Only hidden in the Blaze slayer's zones; elsewhere the same words can mean something else. */
         val blazeZoneOnly: Boolean = false
     ) {
         fun matches(cleanText: String): Boolean =
-            cleanText in messages || (patterns.isNotEmpty() && (patternGuard == null || patternGuard(cleanText)) && patterns.any { it.matches(cleanText) })
+            cleanText in messages || patterns.any { it.matches(cleanText) }
     }
 
     private val GROUPS = listOf(
@@ -60,8 +59,7 @@ object SlayerChatFilter {
                 "NICE! SLAYER BOSS SLAIN!"
             ),
             // "» Slay 33,600 Combat XP worth of Blazes."
-            patterns = listOf(Regex("""^»\s*Slay\s+[\d,.]+k?\s+Combat XP\s+worth of\s+.+\.?$""", RegexOption.IGNORE_CASE)),
-            patternGuard = { it.startsWith("»") }
+            patterns = listOf(Regex("""^»\s*Slay\s+[\d,.]+k?\s+Combat XP\s+worth of\s+.+\.?$""", RegexOption.IGNORE_CASE))
         ),
         Group(
             "radio",
@@ -81,28 +79,24 @@ object SlayerChatFilter {
             patterns = listOf(Regex(
                 """^[A-Za-z]+(?: [A-Za-z]+)? Slayer LVL \d+ - (?:LVL MAXED OUT!|Next LVL in [\d,.]+[kKmM]? XP!)$""",
                 RegexOption.IGNORE_CASE,
-            )),
-            patternGuard = { it.contains("Slayer LVL ", ignoreCase = true) }
+            ))
         ),
         Group(
             "healing",
             { it.messageFilterSlayerHealing },
             // "Your Slayer Kill gave you 160 HP healing for 10 seconds!"
-            patterns = listOf(Regex("""^Your Slayer Kill gave you\s+[\d,]+\s+HP healing.*$""", RegexOption.IGNORE_CASE)),
-            patternGuard = { it.startsWith("Your Slayer Kill gave you", ignoreCase = true) }
+            patterns = listOf(Regex("""^Your Slayer Kill gave you\s+[\d,]+\s+HP healing.*$""", RegexOption.IGNORE_CASE))
         ),
         Group(
             "sunshade",
             { it.messageFilterSlayerSunshade },
-            patterns = listOf(Regex("""^RARE DROP! Netherrack-Looking Sunshade.*$""", RegexOption.IGNORE_CASE)),
-            patternGuard = { it.startsWith("RARE DROP! Netherrack-Looking Sunshade", ignoreCase = true) }
+            patterns = listOf(Regex("""^RARE DROP! Netherrack-Looking Sunshade.*$""", RegexOption.IGNORE_CASE))
         ),
         Group(
             "wrong dagger",
             { it.messageFilterBlazeWrongDagger },
             // "Strike using the CRYSTAL attunement on your dagger!", sent on every hit with the wrong one.
             patterns = listOf(Regex("""^Strike using the \w+ attunement on your dagger!$""")),
-            patternGuard = { it.startsWith("Strike using the ") },
             blazeZoneOnly = true
         ),
         Group(
@@ -110,11 +104,10 @@ object SlayerChatFilter {
             { it.messageFilterBlazeDamage },
             // "Your hit was reduced by Hellion Shield!" and the boss's damage reports, such as
             // "You took 1,500 true damage from Quazii's beam!".
-            messages = setOf("Your hit was reduced by Hellion Shield!"),
             patterns = listOf(
+                Regex("""^Your hit was reduced by Hellion Shield!$"""),
                 Regex("""^You took [\d,.]+ (?:true )?damage from .+!$"""),
             ),
-            patternGuard = { it.startsWith("You took ") },
             blazeZoneOnly = true
         )
     )
@@ -125,23 +118,6 @@ object SlayerChatFilter {
      * hidden, whatever it says: "need slayer lvl 9?" in party chat is a question, not a level-up.
      */
     private val SENDER = Regex("""^(?:(?:Guild|Party|Co-op|Officer) > |(?:From|To) |\[NPC] |[^:]{0,48}?\w{1,16}: )""")
-
-    private fun isSenderLine(cleanText: String): Boolean {
-        val c0 = cleanText[0]
-        if ((c0 == 'G' && cleanText.startsWith("Guild > "))
-            || (c0 == 'P' && cleanText.startsWith("Party > "))
-            || (c0 == 'C' && cleanText.startsWith("Co-op > "))
-            || (c0 == 'O' && cleanText.startsWith("Officer > "))
-            || (c0 == 'F' && cleanText.startsWith("From "))
-            || (c0 == 'T' && cleanText.startsWith("To "))
-            || (c0 == '[' && cleanText.startsWith("[NPC] "))
-        ) {
-            return true
-        }
-        val colon = cleanText.indexOf(": ")
-        // Up to 48 supplementary code points (96 UTF-16 chars) plus 16 word chars before ": ".
-        return colon in 1..112 && SENDER.containsMatchIn(cleanText)
-    }
 
     /**
      * Whether a chat message should be kept out of the visible chat log.
@@ -154,24 +130,14 @@ object SlayerChatFilter {
         val config = AlpakaConfig.instance
         if (!config.messageFilterEnabled) return false
         // Asked for every chat line: with every slayer group switched off, nothing is worth stripping.
-        var anyEnabled = false
-        for (g in GROUPS) {
-            if (g.enabled(config)) {
-                anyEnabled = true
-                break
-            }
-        }
-        if (!anyEnabled) return false
+        if (GROUPS.none { it.enabled(config) }) return false
 
         val cleanText = SlayerDropTracker.cleanColor(rawMessage).trim()
-        if (cleanText.isEmpty() || isSenderLine(cleanText)) return false
+        if (cleanText.isEmpty() || SENDER.containsMatchIn(cleanText)) return false
 
-        for (g in GROUPS) {
-            if (g.enabled(config) && g.matches(cleanText) && (!g.blazeZoneOnly || inBlazeZone())) {
-                return true
-            }
+        return GROUPS.any {
+            it.enabled(config) && it.matches(cleanText) && (!it.blazeZoneOnly || inBlazeZone())
         }
-        return false
     }
 
     /** On SkyBlock and in a Blaze slayer zone. Asked only for a line that matched a Blaze group. */

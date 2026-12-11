@@ -341,6 +341,12 @@ public final class TerminalSession {
         lastRefusal = new Refusal(slot, verdict, nowMs);
     }
 
+    /** Whether {@code slot} was clicked and the server has not answered for it yet. */
+    public boolean pending(int slot, long nowMs) {
+        refresh(nowMs);
+        return state.isPending(slot);
+    }
+
     /** Every pending slot. */
     public Set<Integer> pendingSlots(long nowMs) {
         refresh(nowMs);

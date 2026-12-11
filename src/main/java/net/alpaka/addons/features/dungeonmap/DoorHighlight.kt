@@ -77,19 +77,11 @@ object DoorHighlight {
 
     internal fun onChat(text: String) {
         val line = text.trim()
-        if (line == BLOOD_OPENED) {
-            bloodKey = false
-            return
-        }
-        if (line.contains("Key")) {
-            val key = KEY.matchEntire(line)
-            if (key != null) {
-                if (key.groupValues[1] == "Wither") witherKeys++ else bloodKey = true
-                return
-            }
-        }
-        if (line.endsWith("opened a WITHER door!") && WITHER_OPENED.matches(line)) {
-            witherKeys = (witherKeys - 1).coerceAtLeast(0)
+        val key = KEY.matchEntire(line)
+        when {
+            key != null -> if (key.groupValues[1] == "Wither") witherKeys++ else bloodKey = true
+            WITHER_OPENED.matches(line) -> witherKeys = (witherKeys - 1).coerceAtLeast(0)
+            line == BLOOD_OPENED -> bloodKey = false
         }
     }
 
@@ -199,24 +191,25 @@ object DoorHighlight {
 
     private fun edges(buffer: VertexConsumer, pose: PoseStack.Pose, argb: Int,
                       x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float) {
-        axisLine(buffer, pose, argb, x0, y0, z0, x1, y0, z0, 1f, 0f, 0f)
-        axisLine(buffer, pose, argb, x0, y0, z1, x1, y0, z1, 1f, 0f, 0f)
-        axisLine(buffer, pose, argb, x0, y0, z0, x0, y0, z1, 0f, 0f, 1f)
-        axisLine(buffer, pose, argb, x1, y0, z0, x1, y0, z1, 0f, 0f, 1f)
-        axisLine(buffer, pose, argb, x0, y1, z0, x1, y1, z0, 1f, 0f, 0f)
-        axisLine(buffer, pose, argb, x0, y1, z1, x1, y1, z1, 1f, 0f, 0f)
-        axisLine(buffer, pose, argb, x0, y1, z0, x0, y1, z1, 0f, 0f, 1f)
-        axisLine(buffer, pose, argb, x1, y1, z0, x1, y1, z1, 0f, 0f, 1f)
-        axisLine(buffer, pose, argb, x0, y0, z0, x0, y1, z0, 0f, 1f, 0f)
-        axisLine(buffer, pose, argb, x0, y0, z1, x0, y1, z1, 0f, 1f, 0f)
-        axisLine(buffer, pose, argb, x1, y0, z0, x1, y1, z0, 0f, 1f, 0f)
-        axisLine(buffer, pose, argb, x1, y0, z1, x1, y1, z1, 0f, 1f, 0f)
+        for (y in floatArrayOf(y0, y1)) {
+            line(buffer, pose, argb, x0, y, z0, x1, y, z0)
+            line(buffer, pose, argb, x0, y, z1, x1, y, z1)
+            line(buffer, pose, argb, x0, y, z0, x0, y, z1)
+            line(buffer, pose, argb, x1, y, z0, x1, y, z1)
+        }
+        for (x in floatArrayOf(x0, x1)) for (z in floatArrayOf(z0, z1)) line(buffer, pose, argb, x, y0, z, x, y1, z)
     }
 
-    /** One axis-aligned line with pre-normalized direction normal and fixed width. */
-    private fun axisLine(buffer: VertexConsumer, pose: PoseStack.Pose, argb: Int,
-                         x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float,
-                         nx: Float, ny: Float, nz: Float) {
+    /** One line; the line shader needs its direction as the normal and a width on every vertex. */
+    private fun line(buffer: VertexConsumer, pose: PoseStack.Pose, argb: Int,
+                     x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float) {
+        var nx = x1 - x0
+        var ny = y1 - y0
+        var nz = z1 - z0
+        val length = Math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
+        nx /= length
+        ny /= length
+        nz /= length
         buffer.addVertex(pose, x0, y0, z0).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(LINE_WIDTH)
         buffer.addVertex(pose, x1, y1, z1).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(LINE_WIDTH)
     }

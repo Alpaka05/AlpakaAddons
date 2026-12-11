@@ -893,130 +893,80 @@ public final class ProfileSession {
         for (List<ProfileHistory.Point> source : byPriority) {
             if (source.isEmpty()) continue;
             List<ProfileHistory.Point> sorted = new ArrayList<>(source);
-            if (!isSortedByTime(sorted)) sorted.sort(Comparator.comparingLong(ProfileHistory.Point::timeMs));
+            sorted.sort(Comparator.comparingLong(ProfileHistory.Point::timeMs));
             if (line.isEmpty()) {
                 line = sorted;
                 continue;
             }
-            int lineSize = line.size();
-            int sortedSize = sorted.size();
-            List<ProfileHistory.Point> next = new ArrayList<>(lineSize + sortedSize);
-            int lineIdx = 0;
-            int copiedIdx = 0;
-            // What a worse source is multiplied by at t to meet the line: its ratio to the line at
-            // the line's points either side, blended by how close t is to each (or between two ends
-            // of which only one has a reading of the source nearby, that one alone). Caching the
-            // gap's scaling parameters lets consecutive points in the same gap reuse the same
-            // (before, after) lookup and Math.log calls.
-            int cachedGapIdx = -1;
-            boolean gapHasLeft = false, gapHasRight = false;
-            double gapLeft = Double.NaN, gapRight = Double.NaN;
-            double gapLogLeft = 0.0, gapLogRight = 0.0;
-            long gapBeforeTime = 0L;
-            double gapSpan = 0.0;
-
-            for (int si = 0; si < sortedSize; si++) {
-                ProfileHistory.Point p = sorted.get(si);
-                long pt = p.timeMs();
-                while (lineIdx < lineSize && line.get(lineIdx).timeMs() <= pt) {
-                    lineIdx++;
+            List<ProfileHistory.Point> next = new ArrayList<>(line);
+            for (ProfileHistory.Point p : sorted) {
+                ProfileHistory.Point before = null, after = null;
+                for (ProfileHistory.Point q : line) {
+                    if (q.timeMs() <= p.timeMs()) before = q;
+                    else {
+                        after = q;
+                        break;
+                    }
                 }
-                ProfileHistory.Point before = lineIdx > 0 ? line.get(lineIdx - 1) : null;
-                ProfileHistory.Point after = lineIdx < lineSize ? line.get(lineIdx) : null;
-                if (before != null && before.timeMs() == pt) continue;
+                if (before != null && before.timeMs() == p.timeMs()) continue;
                 if (before != null && after != null && after.timeMs() - before.timeMs() <= maxGapMs) continue;
-
-                if (lineIdx != cachedGapIdx) {
-                    cachedGapIdx = lineIdx;
-                    double left = before == null ? Double.NaN : before.value() / valueAt(sorted, before.timeMs());
-                    double right = after == null ? Double.NaN : after.value() / valueAt(sorted, after.timeMs());
-                    boolean hasLeft = left > 0 && Double.isFinite(left);
-                    boolean hasRight = right > 0 && Double.isFinite(right);
-                    if (hasLeft && hasRight) {
-                        boolean nearLeft = distance(sorted, before.timeMs()) <= maxGapMs;
-                        boolean nearRight = distance(sorted, after.timeMs()) <= maxGapMs;
-                        if (nearLeft != nearRight) {
-                            hasLeft = nearLeft;
-                            hasRight = nearRight;
-                        }
-                    }
-                    gapHasLeft = hasLeft;
-                    gapHasRight = hasRight;
-                    gapLeft = left;
-                    gapRight = right;
-                    if (hasLeft && hasRight) {
-                        gapLogLeft = Math.log(left);
-                        gapLogRight = Math.log(right);
-                        gapBeforeTime = before.timeMs();
-                        gapSpan = (double) (after.timeMs() - gapBeforeTime);
-                    }
-                }
-
-                double factor;
-                if (gapHasLeft && gapHasRight) {
-                    double f = (pt - gapBeforeTime) / gapSpan;
-                    factor = Math.exp(gapLogLeft * (1 - f) + gapLogRight * f);
-                } else {
-                    factor = gapHasLeft ? gapLeft : gapHasRight ? gapRight : Double.NaN;
-                }
+                double factor = stitchFactor(sorted, before, after, p.timeMs(), maxGapMs);
                 if (Double.isNaN(factor)) continue;
-
-                while (copiedIdx < lineIdx) {
-                    next.add(line.get(copiedIdx++));
-                }
-                next.add(new ProfileHistory.Point(pt, p.value() * factor));
+                next.add(new ProfileHistory.Point(p.timeMs(), p.value() * factor));
             }
-            while (copiedIdx < lineSize) {
-                next.add(line.get(copiedIdx++));
-            }
+            next.sort(Comparator.comparingLong(ProfileHistory.Point::timeMs));
             line = next;
         }
         return line;
     }
 
-    private static boolean isSortedByTime(List<ProfileHistory.Point> points) {
-        for (int i = 1, n = points.size(); i < n; i++) {
-            if (points.get(i).timeMs() < points.get(i - 1).timeMs()) return false;
+    /**
+     * What a worse source is multiplied by at {@code t} to meet the line: its ratio to the line at
+     * the line's points either side, blended by how close {@code t} is to each. Between two ends
+     * of which only one has a reading of the source nearby, that one alone.
+     */
+    private static double stitchFactor(List<ProfileHistory.Point> source, ProfileHistory.Point before,
+                                       ProfileHistory.Point after, long t, long maxGapMs) {
+        double left = before == null ? Double.NaN : before.value() / valueAt(source, before.timeMs());
+        double right = after == null ? Double.NaN : after.value() / valueAt(source, after.timeMs());
+        boolean hasLeft = left > 0 && Double.isFinite(left);
+        boolean hasRight = right > 0 && Double.isFinite(right);
+        if (hasLeft && hasRight) {
+            boolean nearLeft = distance(source, before.timeMs()) <= maxGapMs;
+            boolean nearRight = distance(source, after.timeMs()) <= maxGapMs;
+            if (nearLeft != nearRight) {
+                hasLeft = nearLeft;
+                hasRight = nearRight;
+            }
         }
-        return true;
+        if (hasLeft && hasRight) {
+            double f = (t - before.timeMs()) / (double) (after.timeMs() - before.timeMs());
+            return Math.exp(Math.log(left) * (1 - f) + Math.log(right) * f);
+        }
+        return hasLeft ? left : hasRight ? right : Double.NaN;
     }
 
-    /** How far {@code t} is from the nearest point of a sorted series (O(log N)). */
+    /** How far {@code t} is from the nearest point of a series. */
     private static long distance(List<ProfileHistory.Point> points, long t) {
-        int n = points.size();
-        if (n == 0) return Long.MAX_VALUE;
-        int lo = 0, hi = n;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (points.get(mid).timeMs() < t) lo = mid + 1;
-            else hi = mid;
-        }
         long best = Long.MAX_VALUE;
-        if (lo < n) best = points.get(lo).timeMs() - t;
-        if (lo > 0) {
-            long d = t - points.get(lo - 1).timeMs();
-            if (d < best) best = d;
-        }
+        for (ProfileHistory.Point p : points) best = Math.min(best, Math.abs(p.timeMs() - t));
         return best;
     }
 
-    /** A series' value at {@code t}, read along its line; its first or last value outside it (O(log N)). */
+    /** A series' value at {@code t}, read along its line; its first or last value outside it. */
     static double valueAt(List<ProfileHistory.Point> points, long t) {
-        int n = points.size();
-        ProfileHistory.Point first = points.get(0), last = points.get(n - 1);
+        ProfileHistory.Point first = points.get(0), last = points.get(points.size() - 1);
         if (t <= first.timeMs()) return first.value();
         if (t >= last.timeMs()) return last.value();
-        int lo = 1, hi = n - 1;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (points.get(mid).timeMs() < t) lo = mid + 1;
-            else hi = mid;
+        for (int i = 1; i < points.size(); i++) {
+            ProfileHistory.Point b = points.get(i);
+            if (b.timeMs() < t) continue;
+            ProfileHistory.Point a = points.get(i - 1);
+            if (b.timeMs() == a.timeMs()) return b.value();
+            double f = (t - a.timeMs()) / (double) (b.timeMs() - a.timeMs());
+            return a.value() + (b.value() - a.value()) * f;
         }
-        ProfileHistory.Point b = points.get(lo);
-        ProfileHistory.Point a = points.get(lo - 1);
-        if (b.timeMs() == a.timeMs()) return b.value();
-        double f = (t - a.timeMs()) / (double) (b.timeMs() - a.timeMs());
-        return a.value() + (b.value() - a.value()) * f;
+        return last.value();
     }
 
     /** The networth of the profile on show, 0 until it is worked out. */

@@ -2,6 +2,7 @@ package net.alpaka.addons.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.hurtoverlay.HurtOverlayFeature;
 import net.alpaka.addons.features.slayer.BossHighlightRenderState;
 import net.alpaka.addons.features.slayer.SlayerBossHighlight;
@@ -55,5 +56,28 @@ public class LivingEntityRendererMixin {
     )
     private float alpaka$whitenBossHighlight(float progress, LivingEntityRenderState state) {
         return Math.max(progress, ((BossHighlightRenderState) state).alpaka$getHighlightWhite());
+    }
+
+    /**
+     * Draws a player Hide Players makes see-through the way vanilla draws an invisible teammate:
+     * a body that is "not visible" but not hidden from this player takes the translucent type.
+     * A player who is really invisible to this one stays invisible, as vanilla decides from
+     * isInvisibleToPlayer right after.
+     */
+    @ModifyExpressionValue(
+            method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;isBodyVisible(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;)Z")
+    )
+    private boolean alpaka$ghostBody(boolean visible, LivingEntityRenderState state) {
+        return visible && !HidePlayersFeature.isGhost(state);
+    }
+
+    /** The see-through body at the chosen opacity instead of vanilla's fixed 15% white. */
+    @ModifyExpressionValue(
+            method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            at = @At(value = "CONSTANT", args = "intValue=654311423")
+    )
+    private int alpaka$ghostOpacity(int color, LivingEntityRenderState state) {
+        return HidePlayersFeature.ghostColor(state, color);
     }
 }

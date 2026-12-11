@@ -12,6 +12,7 @@ import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.alpaka.addons.utils.UpdateChecker;
@@ -403,6 +404,35 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterLightning,
                 v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
                 "hide lightning bolt bolts strike thunder flash sky storm blitz"));
+
+        OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
+                "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersEnabled,
+                v -> { AlpakaConfig.instance.hidePlayersEnabled = v; AlpakaConfig.save(); },
+                "hide players other near nearby close around me crowd invisible vanish odin"));
+        OPTIONS.add(new ConfigOption("hide_players_distance", "Distance",
+                "How close another player has to be to be hidden, in blocks.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersDistance,
+                v -> { AlpakaConfig.instance.hidePlayersDistance = HidePlayersFeature.snapDistance(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_DISTANCE, HidePlayersFeature.MAX_DISTANCE,
+                val -> String.format(Locale.ROOT, "%.1f blocks", val),
+                "hide players distance range radius blocks near close"));
+        OPTIONS.add(new ConfigOption("hide_players_transparent", "See-Through Instead",
+                "Draws those players as a faint ghost instead of hiding them. Their armor and held items are left out.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersTransparent,
+                v -> { AlpakaConfig.instance.hidePlayersTransparent = v; AlpakaConfig.save(); },
+                "hide players transparent translucent see through ghost faint opacity alpha"));
+        OPTIONS.add(new ConfigOption("hide_players_opacity", "Opacity",
+                "How strongly a see-through player still shows.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersOpacity * 100.0f,
+                v -> { AlpakaConfig.instance.hidePlayersOpacity = HidePlayersFeature.snapOpacity(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
+                val -> String.format(Locale.ROOT, "%.0f%%", val),
+                "hide players opacity transparency alpha strength ghost"));
 
         OPTIONS.add(new ConfigOption("Hide Fire Overlay", ConfigCategory.VISUALS));
 

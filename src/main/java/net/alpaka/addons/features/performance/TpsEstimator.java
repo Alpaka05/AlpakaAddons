@@ -17,8 +17,9 @@ package net.alpaka.addons.features.performance;
 public final class TpsEstimator {
     /** The span the rate is averaged over: about 100 ticks at full speed. */
     static final long WINDOW_MS = 5_000L;
-    /** Packets kept; enough for one a tick over the whole window. */
+    /** Packets kept; enough for one a tick over the whole window (power of 2 for bitmask indexing). */
     static final int CAPACITY = 128;
+    private static final int MASK = CAPACITY - 1;
     /** Silence shorter than this is a normal gap, never a stall. */
     static final long MIN_STALL_MS = 1_000L;
     /** For slow sources, a stall is this many of their usual gaps. */
@@ -39,6 +40,14 @@ public final class TpsEstimator {
     private int head = 0;
     private long tickTotal = 0L;
 
+    // Cached window summary so per-frame tps(nowMs) avoids walking up to 128 ring entries.
+    private boolean windowCached = false;
+    private long cachedNewestTime = 0L;
+    private long cachedSpan = 0L;
+    private long cachedTickSpan = 0L;
+    private long cachedStall = 0L;
+    private float cachedBaseRate = Float.NaN;
+
     /** A packet standing for {@code tickCount} ticks since the one before arrived at {@code nowMs}. */
     public synchronized void onTicks(long tickCount, long nowMs) {
         if (count > 0 && nowMs - times[newest()] > RESET_GAP_MS) reset();
@@ -46,31 +55,43 @@ public final class TpsEstimator {
         if (count > 0) tickTotal += tickCount;
         times[head] = nowMs;
         ticks[head] = tickTotal;
-        head = (head + 1) % CAPACITY;
+        head = (head + 1) & MASK;
         if (count < CAPACITY) count++;
+        windowCached = false;
     }
 
     /** The tick rate at {@code nowMs}, or NaN until two packets have arrived. */
     public synchronized float tps(long nowMs) {
         if (count < 2) return Float.NaN;
-        int newest = newest();
-        // The oldest packet still inside the window, but at least the one before the newest.
-        int oldest = (newest - 1 + CAPACITY) % CAPACITY;
-        int intervals = 1;
-        for (int i = 2; i < count; i++) {
-            int candidate = (newest - i + CAPACITY) % CAPACITY;
-            if (times[newest] - times[candidate] > WINDOW_MS) break;
-            oldest = candidate;
-            intervals = i;
+        if (!windowCached) {
+            int newest = newest();
+            long newestTime = times[newest];
+            // The oldest packet still inside the window, but at least the one before the newest.
+            int oldest = (newest - 1) & MASK;
+            int intervals = 1;
+            for (int i = 2; i < count; i++) {
+                int candidate = (newest - i) & MASK;
+                if (newestTime - times[candidate] > WINDOW_MS) break;
+                oldest = candidate;
+                intervals = i;
+            }
+            long span = newestTime - times[oldest];
+            long tickSpan = ticks[newest] - ticks[oldest];
+            cachedNewestTime = newestTime;
+            cachedSpan = span;
+            cachedTickSpan = tickSpan;
+            if (span <= 0) {
+                cachedStall = Long.MAX_VALUE;
+                cachedBaseRate = MAX_TPS;
+            } else {
+                cachedStall = Math.max(MIN_STALL_MS, STALL_GAPS * span / intervals);
+                cachedBaseRate = Math.max(0.0f, Math.min(MAX_TPS, tickSpan * 1000.0f / span));
+            }
+            windowCached = true;
         }
-        long span = times[newest] - times[oldest];
-        long tickSpan = ticks[newest] - ticks[oldest];
-        if (span <= 0) return MAX_TPS;
-
-        long silence = nowMs - times[newest];
-        long stall = Math.max(MIN_STALL_MS, STALL_GAPS * span / intervals);
-        if (silence > stall) span += silence;
-        float rate = tickSpan * 1000.0f / span;
+        long silence = nowMs - cachedNewestTime;
+        if (silence <= cachedStall) return cachedBaseRate;
+        float rate = cachedTickSpan * 1000.0f / (cachedSpan + silence);
         return Math.max(0.0f, Math.min(MAX_TPS, rate));
     }
 
@@ -95,9 +116,10 @@ public final class TpsEstimator {
         count = 0;
         head = 0;
         tickTotal = 0L;
+        windowCached = false;
     }
 
     private int newest() {
-        return (head - 1 + CAPACITY) % CAPACITY;
+        return (head - 1) & MASK;
     }
 }

@@ -9,6 +9,7 @@ import net.alpaka.addons.features.chat.AlpakaChatGraphicsClip;
 import net.alpaka.addons.features.bridge.BridgeBotFormatter;
 import net.alpaka.addons.features.chat.AlpakaChatScroll;
 import net.alpaka.addons.features.chat.ChatBlurFeature;
+import net.alpaka.addons.features.chat.ChatBubbles;
 import net.alpaka.addons.features.chat.ChatCopyFeature;
 import net.alpaka.addons.features.chat.ChatHudElement;
 import net.alpaka.addons.features.chat.ChatScrollbar;
@@ -25,6 +26,7 @@ import net.alpaka.addons.features.guild.GuildPrefixFormatter;
 import net.alpaka.addons.features.slayer.SlayerChatFilter;
 import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.alpaka.addons.utils.AlpakaPerf;
+import net.alpaka.addons.client.gui.TextWidths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -37,7 +39,10 @@ import net.minecraft.network.chat.MessageSignature;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 import org.spongepowered.asm.mixin.Final;
@@ -252,12 +257,18 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         this.alpaka$liveLines = 0;
         // A compacted repeat took its earlier copy out first. Taken out of the newest line, the new
         // copy simply replaces it: only the difference in height slides, usually nothing.
+        // With Chat Bubbles a new message also brings the room above it, unless it is the only one
+        // or takes the newest message's place.
+        int gaps = this.trimmedMessages.size() > added ? 1 : 0;
         int[] removed = CompactChatFeature.takeRemovedLines();
         if (removed != null) {
             SmoothChatFeature.onLinesRemoved(removed[0], removed[1]);
-            if (removed[0] == 0) added = Math.max(0, added - removed[1]);
+            if (removed[0] == 0) {
+                added = Math.max(0, added - removed[1]);
+                gaps = 0;
+            }
         }
-        SmoothChatFeature.onLinesAdded(added);
+        SmoothChatFeature.onLinesAdded(added, gaps);
     }
 
     /**
@@ -349,10 +360,18 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     /** Which of the two line passes of a layout is running: 0 backgrounds, 1 text. */
     @Unique private int alpaka$pass;
 
-    /** The fraction of a line the drawn lines are shifted down by, in chat pixels. */
+    /**
+     * The fraction of a line the drawn lines are shifted down by, in chat pixels. With Chat Bubbles
+     * a line's step includes the room above it when the next line up starts another message, so
+     * the lines arrive exactly in place when the scroll reaches the next whole line.
+     */
     @Unique
     private float alpaka$drawOffset() {
-        return (float) ((this.alpaka$smoothScroll - Math.floor(this.alpaka$smoothScroll)) * this.getLineHeight());
+        double fraction = this.alpaka$smoothScroll - Math.floor(this.alpaka$smoothScroll);
+        int step = this.alpaka$bubbles
+                ? ChatBubbles.step(this.chatScrollbarPos, this.trimmedMessages.size(), this.getLineHeight(), this.alpaka$endOfEntry)
+                : this.getLineHeight();
+        return (float) (fraction * step);
     }
 
     /**
@@ -447,6 +466,8 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
      */
     @ModifyVariable(method = "forEachLine", at = @At("STORE"), name = "perPage")
     private int alpaka$oneMoreLineWhileMoving(int perPage) {
+        // Chat Bubbles lay out the rows that reach into the box, their gaps and motion included.
+        if (this.alpaka$bubbles) return this.alpaka$bubbleRows;
         float shift = this.alpaka$drawOffset() + this.alpaka$slide;
         return shift > 0.01f ? perPage + Mth.ceil(shift / this.getLineHeight()) : perPage;
     }
@@ -468,8 +489,17 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         int chatBottom = Mth.floor((guiHeight - 40) / scale);
         int width = Mth.ceil(this.getWidth() / scale);
         int shownLines = Math.max(0, Math.min(this.trimmedMessages.size() - this.chatScrollbarPos, this.getLinesPerPage()));
+        float shownHeight = shownLines * lineHeight;
+        if (this.alpaka$bubbles) {
+            if (pass == 0) this.alpaka$layoutBubbles(offset, lineHeight);
+            // The gaps make the lines taller than vanilla's count says: a short chat's box is the
+            // height its bubbles take, a full one keeps the chat's height.
+            shownHeight = ChatBubbles.contentHeight(this.alpaka$bubbleRows, this.chatScrollbarPos, this.trimmedMessages.size(),
+                    lineHeight, this.alpaka$bubbleGaps, this.getLinesPerPage() * (float) lineHeight);
+            shownLines = Mth.ceil(shownHeight / lineHeight);
+        }
         this.alpaka$reveal = this.alpaka$opening ? ChatOpenAnimation.revealedLines(shownLines, this.alpaka$openProgress) : -1.0f;
-        float boxLines = this.alpaka$reveal >= 0.0f ? this.alpaka$reveal : shownLines;
+        float boxLines = this.alpaka$reveal >= 0.0f ? Math.min(this.alpaka$reveal, shownHeight / lineHeight) : shownHeight / lineHeight;
 
         // The panel goes in before the box's scissor is set: the panel is the box anyway, and its
         // drop shadow reaches past it.
@@ -485,7 +515,9 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
             int pad = ChatBlurFeature.PADDING + 1 + (moving ? 0 : 2);
             int x0 = -4 - pad;
             int x1 = width + 8 + pad;
-            int y0 = Mth.floor(chatBottom - boxLines * lineHeight) - pad;
+            // Bubbles have no panel around them: the top one is cut off right at the box's edge,
+            // where the next line would start.
+            int y0 = Mth.floor(chatBottom - boxLines * lineHeight) - (this.alpaka$bubbles ? 0 : pad);
             int y1 = chatBottom + pad;
             clip.alpaka$setTextClip(x0, x1, y0, y1);
             clip.alpaka$graphics().enableScissor(x0, y0, x1, y1);
@@ -499,14 +531,26 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
                         && !this.trimmedMessages.get(index).endOfEntry();
             });
         }
+        GuiMessage underMouse = null;
         if (pass == 1 && clip != null) {
-            ChatCopyFeature.setHovered(this.alpaka$messageUnderMouse(clip.alpaka$graphics(), offset, chatBottom, width, lineHeight, boxLines));
+            underMouse = this.alpaka$messageUnderMouse(clip.alpaka$graphics(), offset, chatBottom, width, lineHeight, boxLines);
+            ChatCopyFeature.setHovered(ChatCopyFeature.isEnabled() ? underMouse : null);
         }
         if (offset > 0.01f) {
             access.updatePose(pose -> pose.translate(0.0f, offset));
         }
+        if (pass == 1 && this.alpaka$bubbles) {
+            // Under the lines' pose and inside the box, before the text, so the text lands on top.
+            this.alpaka$submitBubbles(scale, chatBottom, lineHeight, underMouse);
+        }
 
-        int result = original.call(chat, alphaCalculator, lineConsumer);
+        this.alpaka$access = access;
+        int result;
+        try {
+            result = original.call(chat, alphaCalculator, lineConsumer);
+        } finally {
+            this.alpaka$access = null;
+        }
 
         if (offset > 0.01f) {
             access.updatePose(pose -> pose.translate(0.0f, -offset));
@@ -532,7 +576,8 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     @Unique
     private GuiMessage alpaka$messageUnderMouse(GuiGraphicsExtractor graphics, float offset, int chatBottom, int width,
                                                 int lineHeight, float boxLines) {
-        if (!this.alpaka$foreground || !ChatCopyFeature.isEnabled() || ChatPeekFeature.isPeeking()) return null;
+        if (!this.alpaka$foreground || ChatPeekFeature.isPeeking()) return null;
+        if (!ChatCopyFeature.isEnabled() && !this.alpaka$bubbles) return null;
         if (!MenuChatFeature.isChatUp() || lineHeight <= 0) return null;
         // The box stays put while the lines scroll inside it; the row is read in the lines' own place.
         // Kept scratch objects rather than new ones every frame; render thread only.
@@ -543,9 +588,103 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         }
         Vector2f inLines = this.alpaka$scratchMatrix.set(graphics.pose()).translate(0.0f, offset).invert()
                 .transformPosition(this.alpaka$scratchVector.set(this.alpaka$mouseX, this.alpaka$mouseY));
-        int index = this.chatScrollbarPos + Mth.floor((chatBottom - inLines.y) / lineHeight);
+        int row;
+        if (this.alpaka$bubbles) {
+            row = ChatBubbles.rowAt(chatBottom - inLines.y, this.alpaka$bubbleRows, lineHeight, this.alpaka$bubbleGaps);
+            if (row < 0) return null;
+        } else {
+            row = Mth.floor((chatBottom - inLines.y) / lineHeight);
+        }
+        int index = this.chatScrollbarPos + row;
         if (index < 0 || index >= this.trimmedMessages.size()) return null;
         return this.trimmedMessages.get(index).parent();
+    }
+
+    // ------------------------------------------------------------------ chat bubbles
+
+    /** Whether this layout draws Chat Bubbles; taken once per layout so every hook agrees. */
+    @Unique private boolean alpaka$bubbles;
+    /** Per row laid out: the message boundaries below it, and its alpha from the background pass. */
+    @Unique private int[] alpaka$bubbleGaps = new int[0];
+    @Unique private float[] alpaka$bubbleAlpha = new float[0];
+    @Unique private int alpaka$bubbleRows;
+    /** The access the current line pass draws into, while it runs. */
+    @Unique private ChatComponent.ChatGraphicsAccess alpaka$access;
+    /** How far the next pose update moves a line; kept in a field so the update allocates nothing. */
+    @Unique private float alpaka$lineShift;
+    @Unique private final Consumer<Matrix3x2f> alpaka$shiftLine = pose -> pose.translate(0.0f, this.alpaka$lineShift);
+    @Unique private final IntPredicate alpaka$endOfEntry = index -> this.trimmedMessages.get(index).endOfEntry();
+
+    /** Lays out the rows reaching into the box, its height plus the lines' current shift. */
+    @Unique
+    private void alpaka$layoutBubbles(float shift, int lineHeight) {
+        float height = this.getLinesPerPage() * lineHeight + Math.max(0.0f, shift);
+        int capacity = Mth.ceil(height / lineHeight) + 1;
+        if (this.alpaka$bubbleGaps.length < capacity) {
+            this.alpaka$bubbleGaps = new int[capacity];
+            this.alpaka$bubbleAlpha = new float[capacity];
+        }
+        this.alpaka$bubbleRows = ChatBubbles.layout(this.chatScrollbarPos, this.trimmedMessages.size(), lineHeight, height,
+                this.alpaka$endOfEntry, this.alpaka$bubbleGaps);
+        Arrays.fill(this.alpaka$bubbleAlpha, 0.0f);
+    }
+
+    /**
+     * One bubble per message among the rows laid out, as wide as the message's widest line and as
+     * tall as all of its lines, also those past the box, which the box then cuts off.
+     */
+    @Unique
+    private void alpaka$submitBubbles(float scale, int chatBottom, int lineHeight, GuiMessage hovered) {
+        int rows = this.alpaka$bubbleRows;
+        int scroll = this.chatScrollbarPos;
+        int total = this.trimmedMessages.size();
+        float opacity = this.minecraft.options.textBackgroundOpacity().get().floatValue();
+        Font font = this.minecraft.font;
+        int row = 0;
+        while (row < rows) {
+            int top = row;
+            while (top + 1 < rows && !this.trimmedMessages.get(scroll + top + 1).endOfEntry()) top++;
+            float alpha = 0.0f;
+            for (int r = row; r <= top; r++) alpha = Math.max(alpha, this.alpaka$bubbleAlpha[r]);
+            if (alpha > 0.0f) {
+                // The message's first and last line in the chat, wherever the rows shown end.
+                int low = scroll + row;
+                while (low > 0 && !this.trimmedMessages.get(low).endOfEntry()) low--;
+                int high = scroll + top;
+                while (high + 1 < total && !this.trimmedMessages.get(high + 1).endOfEntry()) high++;
+                int textWidth = 0;
+                for (int i = low; i <= high; i++) {
+                    textWidth = Math.max(textWidth, TextWidths.of(font, this.trimmedMessages.get(i).content()));
+                }
+                int y1 = chatBottom - ChatBubbles.bottom(row, this.alpaka$bubbleGaps[row], lineHeight)
+                        + (scroll + row - low) * lineHeight + ChatBubbles.PAD_BOTTOM;
+                int y0 = chatBottom - ChatBubbles.bottom(top, this.alpaka$bubbleGaps[top], lineHeight) - lineHeight
+                        - (high - scroll - top) * lineHeight;
+                boolean lifted = hovered != null && this.trimmedMessages.get(scroll + row).parent() == hovered;
+                ChatBubbles.submit(-ChatBubbles.PAD_LEFT, y0, textWidth + ChatBubbles.PAD_RIGHT, y1,
+                        alpha * opacity, scale, lifted);
+            }
+            row = top + 1;
+        }
+    }
+
+    /**
+     * The scroll range with Chat Bubbles: the gaps take room, so it reaches on until the oldest
+     * message fits at the top. Wheel, peek and drag all go through vanilla's clamp here.
+     */
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(
+        method = "scrollChat",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;getLinesPerPage()I")
+    )
+    private int alpaka$bubblePageForScroll(int perPage) {
+        if (!ChatBubbles.isEnabled()) return perPage;
+        return this.trimmedMessages.size() - this.alpaka$maxBubbleScroll(perPage);
+    }
+
+    @Unique
+    private int alpaka$maxBubbleScroll(int perPage) {
+        return ChatBubbles.maxScroll(this.trimmedMessages.size(), this.getLineHeight(), perPage * this.getLineHeight(),
+                this.alpaka$endOfEntry);
     }
 
     /**
@@ -573,7 +712,8 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         if (this.chatScrollbarPos != 0 || !SmoothChatFeature.isEnabled()) return alpha;
         // With the glass panel on, the background pass only measures the panel: an arriving line's
         // box counts in full there, or the panel's top edge would dip and rise with every message.
-        if (ChatBlurFeature.isEnabled() && this.alpaka$pass == 1) return alpha;
+        // A bubble, though, fades in with its message.
+        if (ChatBlurFeature.isEnabled() && !this.alpaka$bubbles && this.alpaka$pass == 1) return alpha;
         float factor = SmoothChatFeature.lineAlpha(index);
         return factor < 1.0f ? alpha * Math.max(factor, 0.001f) : alpha;
     }
@@ -662,8 +802,10 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         float scale = (float) this.getScale();
         int chatBottom = Mth.floor((guiHeight - 40) / scale);
         int boxRight = Mth.ceil(this.getWidth() / scale) + 8;
+        int perPage = this.getLinesPerPage();
+        int max = this.alpaka$bubbles ? this.alpaka$maxBubbleScroll(perPage) : Math.max(0, this.trimmedMessages.size() - perPage);
         ChatScrollbar.draw(clip.alpaka$graphics(), scale, boxRight, chatBottom, this.getLineHeight(),
-                this.trimmedMessages.size(), this.getLinesPerPage(), this.alpaka$scrollPosition(),
+                this.trimmedMessages.size(), perPage, max, this.alpaka$scrollPosition(),
                 this.newMessageSinceScroll, this.alpaka$mouseX, this.alpaka$mouseY);
     }
 
@@ -681,6 +823,8 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     @Inject(method = EXTRACT_PRIVATE, at = @At("HEAD"))
     private void alpaka$beginPass(ChatComponent.ChatGraphicsAccess access, int guiHeight, int ticks, ChatComponent.DisplayMode mode, CallbackInfo ci) {
         this.alpaka$pass = 0;
+        this.alpaka$bubbles = ChatBubbles.isEnabled();
+        this.alpaka$bubbleRows = 0;
         this.alpaka$foreground = mode.foreground;
         ChatBlurFeature.resetPanel(mode.foreground);
         // Taken once per layout, so both line passes and the scrollbar agree on the height.
@@ -691,7 +835,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
             ChatOpenAnimation.setStartLines(this.alpaka$hudVisibleLines(ticks));
         }
         this.alpaka$slide = this.chatScrollbarPos == 0 && SmoothChatFeature.isEnabled()
-                ? SmoothChatFeature.slideOffset(this.getLineHeight()) : 0.0f;
+                ? SmoothChatFeature.slideOffset(this.getLineHeight(), this.alpaka$bubbles ? ChatBubbles.GAP : 0) : 0.0f;
 
         long now = System.nanoTime();
         float dt = this.alpaka$scrollNanos == 0 ? 0.0f : Math.min(0.1f, (now - this.alpaka$scrollNanos) / 1_000_000_000.0f);
@@ -737,6 +881,32 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     @WrapOperation(method = "forEachLine", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/components/ChatComponent$LineConsumer;accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V"))
     private void alpaka$measureLineBox(@Coerce Object consumer, GuiMessage.Line line, int index, float alpha, Operation<Void> original) {
+        if (this.alpaka$bubbles) {
+            boolean laidOut = index >= 0 && index < this.alpaka$bubbleRows;
+            if (this.alpaka$pass == 1) {
+                // The bubble takes the line box's place; only its alpha is kept.
+                if (laidOut) this.alpaka$bubbleAlpha[index] = alpha;
+                return;
+            }
+            // Lifted by the room between the messages below it, while drawn and while its
+            // clickable text is captured, so clicks land on the text.
+            int gaps = laidOut ? this.alpaka$bubbleGaps[index] : 0;
+            ChatComponent.ChatGraphicsAccess access = this.alpaka$access;
+            if (gaps == 0 || access == null) {
+                original.call(consumer, line, index, alpha);
+                return;
+            }
+            float shift = gaps * (float) ChatBubbles.GAP;
+            this.alpaka$lineShift = -shift;
+            access.updatePose(this.alpaka$shiftLine);
+            try {
+                original.call(consumer, line, index, alpha);
+            } finally {
+                this.alpaka$lineShift = shift;
+                access.updatePose(this.alpaka$shiftLine);
+            }
+            return;
+        }
         // The background pass is the first of the two, while alpaka$pass reads 1.
         if (this.alpaka$pass == 1 && ChatBlurFeature.collectLine(
                 this.alpaka$boxBottom, this.alpaka$boxLineHeight, this.alpaka$boxWidth, this.alpaka$boxOpacity, alpha)) {

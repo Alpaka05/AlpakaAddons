@@ -795,6 +795,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatScrollbarEnabled = v; AlpakaConfig.save(); },
                 "chat scrollbar scroll bar drag thumb wide rounded mouse grab"));
 
+        OPTIONS.add(new ConfigOption("chat_bubbles", "Chat Bubbles",
+                "Puts every message in a rounded bubble of its own, like a messenger, so you can see which lines belong together.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubblesEnabled,
+                v -> { AlpakaConfig.instance.chatBubblesEnabled = v; AlpakaConfig.save(); },
+                "chat bubbles bubble messenger signal whatsapp separate messages split gap rounded background"));
+
         OPTIONS.add(new ConfigOption("chat_movable", "Movable Chat",
                 "Makes the chat a HUD element, so you can move and resize it in the HUD editor.",
                 ConfigCategory.VISUALS,

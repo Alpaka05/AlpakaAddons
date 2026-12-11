@@ -109,6 +109,40 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "chat-bubbles".equals(System.getenv(ENV)) ? List.of(
+            // Chat Bubbles: short, long and wrapped messages, in the HUD and in the open chat,
+            // with the glass background and with vanilla's flat one, scrolled, and with a message
+            // under the mouse.
+            screen("chat-bubbles-0-config", () -> AlpakaConfigScreen.openOnOption(null, "chat_bubbles")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("chat-bubbles-1-hud", () -> {
+                AlpakaConfig.instance.betterChatEnabled = true;
+                AlpakaConfig.instance.chatBubblesEnabled = true;
+                AlpakaConfig.instance.chatBlurEnabled = true;
+                bubbleSample();
+            }, () -> true, 40),
+            new Stop("chat-bubbles-2-open", () -> Minecraft.getInstance().gui.setScreen(new ChatScreen("", false)), () -> true, 20),
+            new Stop("chat-bubbles-3-hover", () -> placeMouse(0.12, 0.62), () -> true, 10),
+            new Stop("chat-bubbles-4-flat", () -> AlpakaConfig.instance.chatBlurEnabled = false, () -> true, 10),
+            new Stop("chat-bubbles-5-long", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                for (int i = 1; i <= 30; i++) {
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal(i % 4 == 0
+                            ? "§7Line " + i + " §8- a longer message that wraps onto a second line of the chat box here"
+                            : "§7Line " + i));
+                }
+            }, () -> true, 40),
+            new Stop("chat-bubbles-6-scrolled", () -> Minecraft.getInstance().gui.hud.getChat().scrollChat(1000), () -> true, 40),
+            new Stop("chat-bubbles-7-glass-scrolled", () -> AlpakaConfig.instance.chatBlurEnabled = true, () -> true, 10),
+            new Stop("chat-bubbles-8-off", () -> {
+                AlpakaConfig.instance.chatBubblesEnabled = false;
+                Minecraft.getInstance().gui.hud.getChat().resetChatScroll();
+            }, () -> true, 10),
+            new Stop("chat-bubbles-9-closed", () -> {
+                AlpakaConfig.instance.chatBubblesEnabled = true;
+                Minecraft.getInstance().gui.setScreen(null);
+            }, () -> true, 10)
     ) : "viewmodel-mouse".equals(System.getenv(ENV)) ? List.of(
             // The viewmodel's setup mode with a sword in hand and every value at its default, then
             // left open for two minutes, so the mouse controls can be tried with real input from
@@ -1643,6 +1677,19 @@ public final class DevScreenshotTour {
         for (int i = 1; i <= 6; i++) {
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§7Tour line " + i + " §8- a message arriving in a burst"));
         }
+    }
+
+    /** Chat as it comes on SkyBlock: one-line notices, wrapped messages and a few in a row. */
+    private static void bubbleSample() {
+        var chat = Minecraft.getInstance().gui.hud.getChat();
+        chat.addClientSystemMessage(Component.literal("§3Sea Creature Guide §ftracks all of the §3Sea Creatures §ffound throughout SkyBlock."));
+        chat.addClientSystemMessage(Component.literal("§b§lTASK COMPLETE §7(x3)\n §fFishing Outpost - Chapter II\n §7Talk to Gavin\n §a§lREWARD\n §6+100 Coins"));
+        chat.addClientSystemMessage(Component.literal("§c§lHUB FISHING CHALLENGE! §eYou caught your first Sea Archer! Talk to Angler Marvin to claim your Rewards!"));
+        chat.addClientSystemMessage(Component.literal("§e[NPC] Gavin§f: You can view it through the §bFishing Skill §fmenu, or by typing §b/scg§f!"));
+        chat.addClientSystemMessage(Component.literal("§6§lBESTIARY §e§lSea Archer §79 → §e10"));
+        chat.addClientSystemMessage(Component.literal("§3You caught a Sea Archer! §7(x4)"));
+        chat.addClientSystemMessage(Component.literal("§3You caught a Sea Walker! §7(x6)"));
+        chat.addClientSystemMessage(Component.literal("§6§lRARE DROP! §fWalker Scute §b(+87✯ Magic Find)"));
     }
 
     /** The menu font in the chat and on a sidebar laid out like SkyBlock's. */

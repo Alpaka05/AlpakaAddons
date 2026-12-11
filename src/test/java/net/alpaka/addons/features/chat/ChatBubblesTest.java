@@ -1,0 +1,94 @@
+package net.alpaka.addons.features.chat;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.function.IntPredicate;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class ChatBubblesTest {
+    private static final int LH = 9;
+    private static final int G = ChatBubbles.GAP;
+
+    /** A chat, newest line first, where {@code true} marks a message's bottom line. */
+    private static IntPredicate chat(boolean... endOfEntry) {
+        return index -> endOfEntry[index];
+    }
+
+    @Test
+    void oneLineMessagesAreLiftedByAGapEach() {
+        IntPredicate ends = chat(true, true, true, true);
+        int[] gaps = new int[10];
+        int rows = ChatBubbles.layout(0, 4, LH, 100, ends, gaps);
+        assertEquals(4, rows);
+        assertArrayEquals(new int[]{0, 1, 2, 3}, java.util.Arrays.copyOf(gaps, 4));
+        assertEquals(3 * LH + 3 * G, ChatBubbles.bottom(3, gaps[3], LH));
+    }
+
+    @Test
+    void aWrappedMessageHasNoGapInside() {
+        // Newest: a three-line message (bottom line at 0), then a one-line one.
+        IntPredicate ends = chat(true, false, false, true);
+        int[] gaps = new int[10];
+        int rows = ChatBubbles.layout(0, 4, LH, 100, ends, gaps);
+        assertEquals(4, rows);
+        assertArrayEquals(new int[]{0, 0, 0, 1}, java.util.Arrays.copyOf(gaps, 4));
+    }
+
+    @Test
+    void onlyRowsReachingIntoTheBoxAreLaidOut() {
+        IntPredicate ends = index -> true;
+        int[] gaps = new int[10];
+        // Rows start at 0, 12, 24, 36: a 30 pixel box reaches into the first three.
+        assertEquals(3, ChatBubbles.layout(0, 100, LH, 30, ends, gaps));
+        assertEquals(4, ChatBubbles.layout(0, 100, LH, 37, ends, gaps));
+    }
+
+    @Test
+    void theOldestLineFitsWholeAtTheTop() {
+        IntPredicate ends = index -> index % 5 == 0;
+        // Every fifth line starts a message: at the furthest scroll the oldest line fits whole,
+        // gaps included, and one more line would not. Without any gap it is vanilla's range.
+        int max = ChatBubbles.maxScroll(50, LH, 20 * LH, ends);
+        int used = LH;
+        for (int i = 49; i > max; i--) used += LH + (ends.test(i) ? G : 0);
+        assertEquals(true, used <= 20 * LH);
+        assertEquals(true, used + LH + (ends.test(max) ? G : 0) > 20 * LH);
+        assertEquals(30, ChatBubbles.maxScroll(50, LH, 20 * LH, index -> false));
+    }
+
+    @Test
+    void aShortChatDoesNotScroll() {
+        assertEquals(0, ChatBubbles.maxScroll(3, LH, 20 * LH, index -> true));
+        assertEquals(0, ChatBubbles.maxScroll(0, LH, 20 * LH, index -> true));
+    }
+
+    @Test
+    void theScrollStepIncludesTheGapAboveTheBottomMessage() {
+        assertEquals(LH + G, ChatBubbles.step(0, 5, LH, index -> true));
+        assertEquals(LH, ChatBubbles.step(0, 5, LH, chat(true, false, true, true, true)));
+        assertEquals(LH, ChatBubbles.step(4, 5, LH, index -> true));
+    }
+
+    @Test
+    void theMouseFindsRowsAndMissesTheGaps() {
+        int[] gaps = {0, 1, 2};
+        assertEquals(0, ChatBubbles.rowAt(0.0f, 3, LH, gaps));
+        assertEquals(0, ChatBubbles.rowAt(8.9f, 3, LH, gaps));
+        assertEquals(-1, ChatBubbles.rowAt(10.0f, 3, LH, gaps));
+        assertEquals(1, ChatBubbles.rowAt(LH + G, 3, LH, gaps));
+        assertEquals(2, ChatBubbles.rowAt(2 * LH + 2 * G + 1, 3, LH, gaps));
+        assertEquals(-1, ChatBubbles.rowAt(100.0f, 3, LH, gaps));
+        assertEquals(-1, ChatBubbles.rowAt(-1.0f, 3, LH, gaps));
+    }
+
+    @Test
+    void aShortChatsBoxIsAsTallAsItsBubbles() {
+        int[] gaps = {0, 1, 2};
+        assertEquals(3 * LH + 2 * G, ChatBubbles.contentHeight(3, 0, 3, LH, gaps, 180.0f));
+        // More lines above: the box keeps the chat's height.
+        assertEquals(180.0f, ChatBubbles.contentHeight(3, 0, 10, LH, gaps, 180.0f));
+        assertEquals(0.0f, ChatBubbles.contentHeight(0, 0, 0, LH, gaps, 180.0f));
+    }
+}

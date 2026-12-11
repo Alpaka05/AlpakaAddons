@@ -242,7 +242,23 @@ public final class ChatBlurFeature {
         Matrix3x2f pose = new Matrix3x2f(graphics.pose());
         int radius = Math.round(RADIUS * toScreen);
         int shadow = Math.round(SHADOW * toScreen * panelAlpha);
-        ScreenRectangle scissor = sink.alpaka$currentScissor();
+        submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, toScreen, shadow, sink.alpaka$currentScissor());
+    }
+
+    /** The graphics the chat is being extracted into, or null outside that (clickable-text capture). */
+    static GuiGraphicsExtractor graphics() {
+        return currentGraphics;
+    }
+
+    /**
+     * One glass shape of the chat under the given pose: the blurred panel itself, or over the world
+     * the glass under the HUD with the veil in the chat's place. The panel and every chat bubble
+     * go in through here.
+     *
+     * @param alpha the tint's alpha, 0..255
+     */
+    static void submitGlass(AlpakaGuiElementSink sink, Matrix3x2f pose, int x0, int y0, int x1, int y1,
+                            int radius, int alpha, float toScreen, int shadow, ScreenRectangle scissor) {
         if (!underHud()) {
             BlurRectRenderState panel = new BlurRectRenderState(
                     pose, x0, y0, x1, y1, radius, alpha << 24, toScreen, 1.0f, shadow, scissor);

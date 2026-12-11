@@ -363,11 +363,11 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons, stuck arrows and lightning.",
+                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows lightning"));
+                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,
@@ -398,12 +398,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterAttachedArrows,
                 v -> { AlpakaConfig.instance.clutterAttachedArrows = v; AlpakaConfig.save(); },
                 "hide attached stuck arrows arrow body player ground wall block bow pincushion"));
-        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
-                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.clutterLightning,
-                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
-                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
 
         OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
                 "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",

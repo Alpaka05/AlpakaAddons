@@ -2364,6 +2364,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
                 "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
 
+        OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
+                "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionEnabled,
+                v -> { AlpakaConfig.instance.itemProtectionEnabled = v; AlpakaConfig.save(); },
+                "item protection protect lock locked favorite favourite safe drop sell salvage trade auction accident misclick keep slot hotkey key unbound"));
+
+        OPTIONS.add(ConfigOption.keybind("item_protection_key", "Key",
+                "The key to press over an item in a menu to protect it or remove its protection. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
+                "item protection protect lock key"));
+
+        OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
+                "Draws a small padlock on the slot of a protected item.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionShowLock,
+                v -> { AlpakaConfig.instance.itemProtectionShowLock = v; AlpakaConfig.save(); },
+                "item protection lock padlock icon mark slot show"));
+
         OPTIONS.add(new ConfigOption("Resource Pack", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("cache_resource_pack", "Cache Resource Pack",

@@ -565,6 +565,13 @@ public class AlpakaConfig {
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
     /**
+     * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
+     * ItemProtectionFeature. The protected items themselves are kept in alpaka-protected-items.json.
+     */
+    public boolean itemProtectionEnabled = true;
+    /** A small padlock on a protected item's slot. */
+    public boolean itemProtectionShowLock = true;
+    /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
      */
@@ -2088,6 +2095,7 @@ public class AlpakaConfig {
         this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
+        this.itemProtectionEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;

@@ -816,6 +816,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatCopyEnabled = v; AlpakaConfig.save(); },
                 "chat copy clipboard message right click text paste shift color codes formatting"));
 
+        OPTIONS.add(new ConfigOption("chat_heads", "Chat Heads",
+                "Shows a player's head in front of their messages while they are in your lobby.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatHeadsEnabled,
+                v -> { AlpakaConfig.instance.chatHeadsEnabled = v; AlpakaConfig.save(); GuiFont.refreshChat(); },
+                "chat heads head face skin avatar player picture icon sender message lobby"));
+
         OPTIONS.add(new ConfigOption("expand_chat_history", "Expand Chat History",
                 "Keeps far more chat than vanilla's 100 lines, even after leaving a server.",
                 ConfigCategory.VISUALS,

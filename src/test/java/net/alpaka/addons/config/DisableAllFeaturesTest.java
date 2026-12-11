@@ -39,7 +39,7 @@ class DisableAllFeaturesTest {
             "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
-            "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter", "hideEntityFire", "firstPersonFireStatic",
+            "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled",
@@ -125,8 +125,7 @@ class DisableAllFeaturesTest {
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Values
-            "menuFont", "menuAccentColor", "firstPersonFireOpacity",
-            "firstPersonFireHeight", "containerBgOpacity"
+            "menuFont", "menuAccentColor", "containerBgOpacity"
     );
 
     /** Field name to the value disableAllFeatures assigns it, in source order. */

@@ -323,6 +323,14 @@ public class AlpakaConfig {
     public boolean clutterAttachedArrows = true;
     /** Lightning bolts and the sky flash they cause. */
     public boolean clutterLightning = true;
+    /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
+    public boolean hidePlayersEnabled = false;
+    /** How close, in blocks, another player has to be to be hidden. */
+    public float hidePlayersDistance = 3.0f;
+    /** Draw those players see-through instead of hiding them. */
+    public boolean hidePlayersTransparent = false;
+    /** Opacity of a see-through player, 0..1. */
+    public float hidePlayersOpacity = 0.25f;
     /** Hides the flames on burning mobs, players and yourself in third person. Cosmetic only. */
     public boolean hideEntityFire = false;
     /** Opacity of the fire covering the screen while you burn in first person, 0..1; 1 is vanilla, 0 hides it. */
@@ -549,13 +557,6 @@ public class AlpakaConfig {
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
 
-    // Deployable timer: the strongest deployable of each family in range, with its time left.
-    public boolean deployableTimerEnabled = false;
-    public int deployableTimerHudX = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_X;
-    public int deployableTimerHudY = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_Y;
-    public float deployableTimerHudScale = 1.0f;
-    public boolean deployableTimerHudBlur = true;
-    public boolean deployableTimerHudSmoothFont = true;
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
@@ -564,6 +565,13 @@ public class AlpakaConfig {
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
+    /**
+     * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
+     * ItemProtectionFeature. The protected items themselves are kept in alpaka-protected-items.json.
+     */
+    public boolean itemProtectionEnabled = true;
+    /** A small padlock on a protected item's slot. */
+    public boolean itemProtectionShowLock = true;
     /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
@@ -2076,7 +2084,6 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
-        this.deployableTimerEnabled = false;
         this.customAuctionHouseEnabled = false;
         this.customBazaarEnabled = false;
         this.customSignInputEnabled = false;
@@ -2088,6 +2095,7 @@ public class AlpakaConfig {
         this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
+        this.itemProtectionEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;

@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 
-import net.alpaka.addons.features.deployable.DeployableTracker;
 import net.alpaka.addons.features.worldage.WorldAgeFeature;
 
 public class AlpakaClient implements ClientModInitializer {
@@ -72,7 +71,6 @@ public class AlpakaClient implements ClientModInitializer {
                         net.alpaka.addons.features.inventorybackground.InventoryBackground::onResourcesReloaded);
         net.alpaka.addons.features.inventorybackground.InventoryBackground.register();
         SlayerDropTracker.registerEvents();
-        DeployableTracker.registerEvents();
         net.alpaka.addons.features.slayer.SkyblockProfileTracker.INSTANCE.register();
         net.alpaka.addons.features.playermodel.CurrentPet.INSTANCE.register();
         net.alpaka.addons.features.playermodel.CurrentEquipment.INSTANCE.register();
@@ -91,6 +89,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.chat.ChatOverHud.register();
         net.alpaka.addons.features.chat.ChatSearchFeature.register();
         net.alpaka.addons.features.itemvalue.ItemValueFeature.register();
+        net.alpaka.addons.features.itemprotection.ItemProtectionFeature.register();
         net.alpaka.addons.features.itemvalue.PriceTooltipFeature.register();
         net.alpaka.addons.features.chestvalue.ChestValueFeature.register();
         CommandWheelFeature.register();

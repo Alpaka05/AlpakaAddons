@@ -19,6 +19,8 @@
     "AbstractRecipeBookScreenAccessor",
     "AbstractContainerScreenMixin",
     "AbstractContainerScreenFillerPaneMixin",
+    "AbstractContainerScreenItemProtectionMixin",
+    "MultiPlayerGameModeItemProtectionMixin",
     "ScreenItemValueMixin",
     "KeyboardHandlerItemValueMixin",
     "GuiMixin",

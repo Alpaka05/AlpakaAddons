@@ -12,6 +12,7 @@ import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.alpaka.addons.utils.UpdateChecker;
@@ -403,6 +404,35 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterLightning,
                 v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
                 "hide lightning bolt bolts strike thunder flash sky storm blitz"));
+
+        OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
+                "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersEnabled,
+                v -> { AlpakaConfig.instance.hidePlayersEnabled = v; AlpakaConfig.save(); },
+                "hide players other near nearby close around me crowd invisible vanish odin"));
+        OPTIONS.add(new ConfigOption("hide_players_distance", "Distance",
+                "How close another player has to be to be hidden, in blocks.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersDistance,
+                v -> { AlpakaConfig.instance.hidePlayersDistance = HidePlayersFeature.snapDistance(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_DISTANCE, HidePlayersFeature.MAX_DISTANCE,
+                val -> String.format(Locale.ROOT, "%.1f blocks", val),
+                "hide players distance range radius blocks near close"));
+        OPTIONS.add(new ConfigOption("hide_players_transparent", "See-Through Instead",
+                "Draws those players as a faint ghost instead of hiding them. Their armor and held items are left out.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersTransparent,
+                v -> { AlpakaConfig.instance.hidePlayersTransparent = v; AlpakaConfig.save(); },
+                "hide players transparent translucent see through ghost faint opacity alpha"));
+        OPTIONS.add(new ConfigOption("hide_players_opacity", "Opacity",
+                "How strongly a see-through player still shows.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hidePlayersOpacity * 100.0f,
+                v -> { AlpakaConfig.instance.hidePlayersOpacity = HidePlayersFeature.snapOpacity(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
+                val -> String.format(Locale.ROOT, "%.0f%%", val),
+                "hide players opacity transparency alpha strength ghost"));
 
         OPTIONS.add(new ConfigOption("Hide Fire Overlay", ConfigCategory.VISUALS));
 
@@ -2364,6 +2394,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
                 "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
 
+        OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
+                "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionEnabled,
+                v -> { AlpakaConfig.instance.itemProtectionEnabled = v; AlpakaConfig.save(); },
+                "item protection protect lock locked favorite favourite safe drop sell salvage trade auction accident misclick keep slot hotkey key unbound"));
+
+        OPTIONS.add(ConfigOption.keybind("item_protection_key", "Key",
+                "The key to press over an item in a menu to protect it or remove its protection. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
+                "item protection protect lock key"));
+
+        OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
+                "Draws a small padlock on the slot of a protected item.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionShowLock,
+                v -> { AlpakaConfig.instance.itemProtectionShowLock = v; AlpakaConfig.save(); },
+                "item protection lock padlock icon mark slot show"));
+
         OPTIONS.add(new ConfigOption("Resource Pack", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("cache_resource_pack", "Cache Resource Pack",
@@ -2650,13 +2700,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.ragnarockEnabled,
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
-
-        OPTIONS.add(new ConfigOption("deployable_timer", "Deployable Timer",
-                "Shows the deployables in range with the time they have left: power orbs and flares, mining lanterns, the Umberella, your Totem of Corruption and your Black Hole. Move it in the HUD editor.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.deployableTimerEnabled,
-                v -> { AlpakaConfig.instance.deployableTimerEnabled = v; AlpakaConfig.save(); },
-                "deployable timer power orb flare radiant mana flux overflux plasmaflux warning alert sos lantern mithril titanium glacite dwarven will-o'-wisp wisp umberella umbrella totem corruption black hole fishing mining hud icon time left range buff"));
 
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
@@ -3805,10 +3848,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudBlur, v -> AlpakaConfig.instance.slayerTimerHudBlur = v);
         styleToggle("slayer_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
                 () -> AlpakaConfig.instance.slayerTimerHudSmoothFont, v -> AlpakaConfig.instance.slayerTimerHudSmoothFont = v);
-        styleToggle("deployable_timer_blur", "Blur", ConfigCategory.SKYBLOCK, true,
-                () -> AlpakaConfig.instance.deployableTimerHudBlur, v -> AlpakaConfig.instance.deployableTimerHudBlur = v);
-        styleToggle("deployable_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
-                () -> AlpakaConfig.instance.deployableTimerHudSmoothFont, v -> AlpakaConfig.instance.deployableTimerHudSmoothFont = v);
         styleToggle("performance_hud_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.performanceHudBlur, v -> AlpakaConfig.instance.performanceHudBlur = v);
         styleToggle("performance_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,

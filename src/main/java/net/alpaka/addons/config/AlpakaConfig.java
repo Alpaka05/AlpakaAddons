@@ -323,6 +323,14 @@ public class AlpakaConfig {
     public boolean clutterAttachedArrows = true;
     /** Lightning bolts and the sky flash they cause. */
     public boolean clutterLightning = true;
+    /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
+    public boolean hidePlayersEnabled = false;
+    /** How close, in blocks, another player has to be to be hidden. */
+    public float hidePlayersDistance = 3.0f;
+    /** Draw those players see-through instead of hiding them. */
+    public boolean hidePlayersTransparent = false;
+    /** Opacity of a see-through player, 0..1. */
+    public float hidePlayersOpacity = 0.25f;
     /** Hides the flames on burning mobs, players and yourself in third person. Cosmetic only. */
     public boolean hideEntityFire = false;
     /** Opacity of the fire covering the screen while you burn in first person, 0..1; 1 is vanilla, 0 hides it. */

@@ -104,7 +104,7 @@ public final class ConfigTree {
             "starred_mobs_highlight", "teammate_class_glow",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
-            "hide_visual_clutter",
+            "hide_visual_clutter", "hide_players",
             "hide_inventory_effects",
             "render_hand_third_person", "disable_front_perspective", "zoom",
             "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar",
@@ -198,7 +198,7 @@ public final class ConfigTree {
                             "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat"}},
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
-                            "#Hide Fire Overlay", "disable_front_perspective", "zoom"},
+                            "hide_players", "#Hide Fire Overlay", "disable_front_perspective", "zoom"},
                     {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "#Container Background",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar", "#Scoreboard"},
                     {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "chat_in_menus", "compact_chat",

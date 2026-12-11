@@ -1690,11 +1690,14 @@ public final class DevScreenshotTour {
         chat.addClientSystemMessage(Component.literal("§3You caught a Sea Archer! §7(x4)"));
         chat.addClientSystemMessage(Component.literal("§3You caught a Sea Walker! §7(x6)"));
         chat.addClientSystemMessage(Component.literal("§6§lRARE DROP! §fWalker Scute §b(+87✯ Magic Find)"));
-        chat.addClientSystemMessage(Component.literal("§9Party §8> §b[MVP§c+§b] Alpaka§f: ready for the boss?"));
+        String me = Minecraft.getInstance().getUser().getName();
+        chat.addClientSystemMessage(Component.literal("§9Party §8> §b[MVP§c+§b] " + me + "§f: ready for the boss?"));
         chat.addClientSystemMessage(Component.literal("§2Guild > §a[VIP] Someone §e[MEMBER]§f: gg, that drop was insane, how much magic find do you have?"));
         chat.addClientSystemMessage(Component.literal("§dFrom §b[MVP§c+§b] Friend§7: wanna do dungeons later?"));
         chat.addClientSystemMessage(Component.literal("§bCo-op > §a[VIP] Islandmate§f: I put the scutes in the chest"));
         chat.addClientSystemMessage(Component.literal("§7[§822§7] §b[MVP§c+§b] Stranger§f: anyone selling a hyperion"));
+        chat.addClientSystemMessage(Component.literal("§7[§8301§7] §b[MVP§c+§b] " + me + "§f: (selling) one for 780m, msg me"));
+        chat.addClientSystemMessage(Component.literal("§dTo §b[MVP§c+§b] Friend§7: sure, after the boss"));
     }
 
     /** The menu font in the chat and on a sidebar laid out like SkyBlock's. */

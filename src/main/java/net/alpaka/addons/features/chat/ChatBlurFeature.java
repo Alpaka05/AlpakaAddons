@@ -245,6 +245,16 @@ public final class ChatBlurFeature {
         submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, 0, toScreen, shadow, sink.alpaka$currentScissor());
     }
 
+    /** Whether the chat's glass goes under the HUD this frame, with a veil in its place; see {@link #underHud()}. */
+    static boolean glassUnderHud() {
+        return underHud();
+    }
+
+    /** A chat shape wants the blur behind it this frame; see {@link #request(ScreenRectangle)}. */
+    static boolean requestGlass(ScreenRectangle area) {
+        return requestForChat(area);
+    }
+
     /** The graphics the chat is being extracted into, or null outside that (clickable-text capture). */
     static GuiGraphicsExtractor graphics() {
         return currentGraphics;

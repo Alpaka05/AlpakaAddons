@@ -1,7 +1,7 @@
 package net.alpaka.addons.features.chat;
 
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink;
-import net.alpaka.addons.client.gui.RoundedRectRenderState;
+import net.alpaka.addons.client.gui.ChatBubbleRenderState;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,11 +14,17 @@ import net.minecraft.client.multiplayer.chat.GuiMessage;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.function.IntPredicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Chat Bubbles: every message sits in a rounded bubble of its own, as wide as its text, with a
  * little room between one message and the next, as in a messenger. A message that wraps over
  * several lines stays in one bubble, so it is plain which lines belong together.
+ *
+ * As in a messenger, what the player wrote sits on the right with the bubble's tail on the right,
+ * what someone else wrote (a player, an NPC) on the left with the tail on the left, and Hypixel's
+ * own notices on the left without a tail ({@link #side}).
  *
  * ### Layout
  *
@@ -35,17 +41,35 @@ import java.util.function.IntPredicate;
  */
 public final class ChatBubbles {
     /**
-     * The extra room between two messages, in chat pixels: one for the bubble's own pixel under its
-     * text and two of clear space between the bubbles.
+     * How far a bubble reaches past its text, in chat pixels. Above, the line's own empty top row
+     * comes on top of {@code PAD_TOP}. Enough that the smooth font's taller glyphs - brackets,
+     * accents, descenders - stay inside; the right side covers the text's shadow too.
      */
-    public static final int GAP = 3;
-    /** How far a bubble reaches past its text on either side, in chat pixels; the right one covers the shadow too. */
-    public static final int PAD_LEFT = 3;
-    public static final int PAD_RIGHT = 3;
-    /** The pixel a bubble reaches below its last line; the pixel above its first is the font's own empty row. */
-    public static final int PAD_BOTTOM = 1;
+    public static final int PAD_LEFT = 4;
+    public static final int PAD_RIGHT = 4;
+    public static final int PAD_TOP = 1;
+    public static final int PAD_BOTTOM = 2;
+    /** The extra room between two messages, in chat pixels: the bubbles' padding and two clear pixels. */
+    public static final int GAP = PAD_TOP + PAD_BOTTOM + 2;
     /** Corner radius in chat pixels: rounder than the HUD panels, as bubbles are small. */
-    public static final int RADIUS = 3;
+    public static final int RADIUS = 5;
+    /** How far the tail reaches out of the bubble's side, in chat pixels. */
+    public static final int TAIL = 5;
+    /** The chat box's left edge, relative to where vanilla starts its text. */
+    private static final int BOX_LEFT = -4;
+
+    /** Who a message is from, which decides its side and tail. */
+    public static final int NOTICE = 0;
+    public static final int OTHER = 1;
+    public static final int OWN = 2;
+
+    /**
+     * Who wrote a line: an optional channel, an optional SkyBlock level, an optional emblem, an
+     * optional rank, the name, an optional guild rank, then the colon.
+     */
+    private static final Pattern SENDER = Pattern.compile(
+            "^(?:(?:Party|Party Finder|Guild|Officer|Co-op) > )?(?:\\[\\d+\\] )?(?:\\S )?(?:\\[[^\\]]+\\] )?"
+                    + "([A-Za-z0-9_]{1,16})(?: \\[[^\\]]+\\])?: ");
     /** The lift of the message under the mouse, as the glass panel lifts it. */
     private static final int HOVER = 0x22FFFFFF;
 
@@ -54,9 +78,12 @@ public final class ChatBubbles {
      * text stays readable on it.
      */
     static final float CHANNEL_SHADE = 0.5f;
-    /** Each message's tint, worked out once: sorting it into a channel runs its text through patterns. */
-    private static final Map<GuiMessage, Integer> TINTS = new IdentityHashMap<>();
-    private static final int TINT_LIMIT = 1024;
+    /**
+     * Each message's side and tint, worked out once, as {@code side << 24 | tint}: sorting it runs
+     * its text through patterns.
+     */
+    private static final Map<GuiMessage, Integer> INFO = new IdentityHashMap<>();
+    private static final int INFO_LIMIT = 1024;
 
     private ChatBubbles() {}
 
@@ -75,12 +102,55 @@ public final class ChatBubbles {
      * chat tabs sort it, from the message as Hypixel sent it.
      */
     public static int tint(GuiMessage message) {
-        Integer known = TINTS.get(message);
+        return info(message) & 0xFFFFFF;
+    }
+
+    /** Who a message is from: {@link #OWN}, {@link #OTHER} or {@link #NOTICE}. */
+    public static int side(GuiMessage message) {
+        return info(message) >>> 24;
+    }
+
+    private static int info(GuiMessage message) {
+        Integer known = INFO.get(message);
         if (known != null) return known;
-        int tint = tint(ChatTab.classify(message.content()));
-        if (TINTS.size() >= TINT_LIMIT) TINTS.clear();
-        TINTS.put(message, tint);
-        return tint;
+        String text = ChatTab.strip(message.content().getString());
+        int info = side(text, Minecraft.getInstance().getUser().getName()) << 24 | tint(ChatTab.classify(text));
+        if (INFO.size() >= INFO_LIMIT) INFO.clear();
+        INFO.put(message, info);
+        return info;
+    }
+
+    /**
+     * Who wrote a color-stripped line: the player ({@code me}) - their own messages in any chat
+     * and the private messages they send - someone else, players and NPCs alike, or nobody, for
+     * Hypixel's notices.
+     */
+    static int side(String text, String me) {
+        if (text.startsWith("From stash: ")) return NOTICE;
+        if (text.startsWith("To ") && text.indexOf(": ") > 0) return OWN;
+        if (text.startsWith("From ") && text.indexOf(": ") > 0) return OTHER;
+        if (text.startsWith("[NPC] ")) return OTHER;
+        Matcher m = SENDER.matcher(text);
+        if (!m.find()) return NOTICE;
+        return m.group(1).equalsIgnoreCase(me) ? OWN : OTHER;
+    }
+
+    /**
+     * Where a message's text starts, relative to where vanilla starts it, so its bubble and tail
+     * sit on its side inside the chat box: on the left a tail's width in, on the right flush with
+     * the box's right edge, as far as the text fits.
+     *
+     * @param width the chat's text width, which no line is wider than
+     */
+    public static int textShift(int side, int textWidth, int width) {
+        int left = TAIL + PAD_LEFT + BOX_LEFT;
+        if (side != OWN) return left;
+        return Math.max(0, width - textWidth - left);
+    }
+
+    /** The tail's signed width for a side: to the left for others, to the right for the player, none for notices. */
+    public static int tail(int side) {
+        return side == OWN ? TAIL : side == OTHER ? -TAIL : 0;
     }
 
     /** The bubble color of a channel, as RGB; 0 for none. */
@@ -130,7 +200,8 @@ public final class ChatBubbles {
     /**
      * The furthest the chat may scroll: the newest line at the bottom with which the oldest line
      * still fits whole under {@code height}. Without the gaps that is vanilla's
-     * {@code total - linesPerPage}.
+     * {@code total - linesPerPage}; the oldest bubble's top padding may be cut off, rather than
+     * the range losing a line for it.
      */
     public static int maxScroll(int total, int lineHeight, int height, IntPredicate endOfEntry) {
         if (total <= 0) return 0;
@@ -174,39 +245,57 @@ public final class ChatBubbles {
     public static float contentHeight(int rows, int scroll, int total, int lineHeight, int[] gaps, float height) {
         if (rows == 0) return 0.0f;
         if (scroll + rows < total) return height;
-        int top = bottom(rows - 1, gaps[rows - 1], lineHeight) + lineHeight;
+        int top = bottom(rows - 1, gaps[rows - 1], lineHeight) + lineHeight + PAD_TOP;
         return Math.min(height, top);
     }
 
     /**
      * Submits one bubble under the graphics' current pose, which is the lines' own: glass when the
-     * chat's blurred background is on, the chat's flat background color otherwise.
+     * chat's blurred background is on, the chat's flat background color otherwise. Over the world
+     * the glass goes under the HUD with a veil in the bubble's place, as the chat's panel does.
      *
+     * @param tail      the tail's signed width, see {@link #tail(int)}
      * @param strength  the bubble's alpha, 0..1: the line's fade times the text background opacity
      * @param rgb       the bubble's color, 0 for the chat's black
      * @param chatScale the chat's scale setting, which the pose already applies
      */
-    public static void submit(int x0, int y0, int x1, int y1, float strength, int rgb, float chatScale, boolean hovered) {
+    public static void submit(int x0, int y0, int x1, int y1, int tail, float strength, int rgb, float chatScale,
+                              boolean hovered) {
         GuiGraphicsExtractor graphics = ChatBlurFeature.graphics();
         if (!(graphics instanceof AlpakaGuiElementSink sink)) return;
         int alpha = Math.round(Mth.clamp(strength, 0.0f, 1.0f) * 255.0f);
         if (alpha <= 0 && !hovered) return;
         float toScreen = (float) Minecraft.getInstance().getWindow().getGuiScale() * chatScale;
         int radius = Math.round(RADIUS * toScreen);
-        int edge = Math.max(1, Math.round(toScreen));
+        rgb &= 0xFFFFFF;
         Matrix3x2f pose = new Matrix3x2f(graphics.pose());
         ScreenRectangle scissor = sink.alpaka$currentScissor();
         if (alpha > 0) {
-            if (ChatBlurFeature.isEnabled()) {
-                // No drop shadow: it would darken the gaps that keep the bubbles apart.
-                ChatBlurFeature.submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, rgb, toScreen, 0, scissor);
+            if (!ChatBlurFeature.isEnabled()) {
+                sink.alpaka$submitElement(new ChatBubbleRenderState(
+                        pose, x0, y0, x1, y1, tail, radius, (alpha << 24) | rgb, toScreen, false, scissor));
+            } else if (!ChatBlurFeature.glassUnderHud()) {
+                ChatBubbleRenderState glass = new ChatBubbleRenderState(
+                        pose, x0, y0, x1, y1, tail, radius, (alpha << 24) | rgb, toScreen, true, scissor);
+                ChatBlurFeature.requestGlass(glass.bounds());
+                sink.alpaka$submitElement(glass);
             } else {
-                sink.alpaka$submitElement(new RoundedRectRenderState(
-                        pose, x0, y0, x1, y1, radius, 0, (alpha << 24) | (rgb & 0xFFFFFF), edge, scissor));
+                float tint = alpha / 255.0f;
+                float veil = tint * ChatBlurFeature.VEIL_SHARE;
+                int glassAlpha = Math.round(ChatBlurFeature.glassTint(tint, veil) * 255.0f);
+                int veilAlpha = Math.round(veil * 255.0f);
+                ChatBubbleRenderState glass = new ChatBubbleRenderState(
+                        pose, x0, y0, x1, y1, tail, radius, (glassAlpha << 24) | rgb, toScreen, true, scissor);
+                ChatBlurFeature.requestGlass(glass.bounds());
+                sink.alpaka$submitUnderlay(glass);
+                if (veilAlpha > 0) {
+                    sink.alpaka$submitElement(new ChatBubbleRenderState(
+                            pose, x0, y0, x1, y1, tail, radius, (veilAlpha << 24) | rgb, toScreen, false, scissor));
+                }
             }
         }
         if (hovered) {
-            sink.alpaka$submitElement(new RoundedRectRenderState(pose, x0, y0, x1, y1, radius, 0, HOVER, edge, scissor));
+            sink.alpaka$submitElement(new ChatBubbleRenderState(pose, x0, y0, x1, y1, tail, radius, HOVER, toScreen, false, scissor));
         }
     }
 }

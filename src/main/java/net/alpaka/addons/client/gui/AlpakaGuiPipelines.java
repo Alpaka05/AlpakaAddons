@@ -25,6 +25,8 @@ public final class AlpakaGuiPipelines {
     private static RenderPipeline roundedRect;
     private static RenderPipeline blurRect;
     private static RenderPipeline roundedImage;
+    private static RenderPipeline chatBubble;
+    private static RenderPipeline chatBubbleGlass;
 
     private AlpakaGuiPipelines() {}
 
@@ -35,6 +37,39 @@ public final class AlpakaGuiPipelines {
         blurRect();
         roundedImage();
         glow();
+        chatBubble();
+        chatBubbleGlass();
+    }
+
+    /**
+     * A chat bubble: the rounded rectangle with one sharp bottom corner carrying a tail, from the
+     * same vertices as {@link #roundedRect()}. See {@link ChatBubbleRenderState}.
+     */
+    public static RenderPipeline chatBubble() {
+        if (chatBubble == null) {
+            chatBubble = RenderPipelinesAccessor.alpaka$register(
+                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiSnippet())
+                            .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_chat_bubble"))
+                            .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
+                            .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/chat_bubble"))
+                            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+                            .build());
+        }
+        return chatBubble;
+    }
+
+    /** The chat bubble filled with the blurred frame behind it, as {@link #blurRect()} is. */
+    public static RenderPipeline chatBubbleGlass() {
+        if (chatBubbleGlass == null) {
+            chatBubbleGlass = RenderPipelinesAccessor.alpaka$register(
+                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiTexturedSnippet())
+                            .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_chat_bubble_glass"))
+                            .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
+                            .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/chat_bubble_glass"))
+                            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+                            .build());
+        }
+        return chatBubbleGlass;
     }
 
     /**

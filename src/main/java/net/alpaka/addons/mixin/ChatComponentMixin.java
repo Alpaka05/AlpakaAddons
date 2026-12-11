@@ -604,15 +604,22 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
 
     /** Whether this layout draws Chat Bubbles; taken once per layout so every hook agrees. */
     @Unique private boolean alpaka$bubbles;
-    /** Per row laid out: the message boundaries below it, and its alpha from the background pass. */
+    /**
+     * Per row laid out: the message boundaries below it, its alpha from the background pass, how
+     * far its text moves right to sit on its side, and its whole message's width and side.
+     */
     @Unique private int[] alpaka$bubbleGaps = new int[0];
     @Unique private float[] alpaka$bubbleAlpha = new float[0];
+    @Unique private int[] alpaka$bubbleShift = new int[0];
+    @Unique private int[] alpaka$bubbleWidth = new int[0];
+    @Unique private int[] alpaka$bubbleSide = new int[0];
     @Unique private int alpaka$bubbleRows;
     /** The access the current line pass draws into, while it runs. */
     @Unique private ChatComponent.ChatGraphicsAccess alpaka$access;
-    /** How far the next pose update moves a line; kept in a field so the update allocates nothing. */
+    /** How far the next pose update moves a line; kept in fields so the update allocates nothing. */
+    @Unique private float alpaka$lineShiftX;
     @Unique private float alpaka$lineShift;
-    @Unique private final Consumer<Matrix3x2f> alpaka$shiftLine = pose -> pose.translate(0.0f, this.alpaka$lineShift);
+    @Unique private final Consumer<Matrix3x2f> alpaka$shiftLine = pose -> pose.translate(this.alpaka$lineShiftX, this.alpaka$lineShift);
     @Unique private final IntPredicate alpaka$endOfEntry = index -> this.trimmedMessages.get(index).endOfEntry();
 
     /** Lays out the rows reaching into the box, its height plus the lines' current shift. */
@@ -623,15 +630,48 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         if (this.alpaka$bubbleGaps.length < capacity) {
             this.alpaka$bubbleGaps = new int[capacity];
             this.alpaka$bubbleAlpha = new float[capacity];
+            this.alpaka$bubbleShift = new int[capacity];
+            this.alpaka$bubbleWidth = new int[capacity];
+            this.alpaka$bubbleSide = new int[capacity];
         }
-        this.alpaka$bubbleRows = ChatBubbles.layout(this.chatScrollbarPos, this.trimmedMessages.size(), lineHeight, height,
+        int rows = ChatBubbles.layout(this.chatScrollbarPos, this.trimmedMessages.size(), lineHeight, height,
                 this.alpaka$endOfEntry, this.alpaka$bubbleGaps);
+        this.alpaka$bubbleRows = rows;
         Arrays.fill(this.alpaka$bubbleAlpha, 0.0f);
+
+        // Each message's width and side, for all of its rows: the bubble is as wide as its widest
+        // line, also one past the box, and its text moves to its side as one block.
+        int scroll = this.chatScrollbarPos;
+        int total = this.trimmedMessages.size();
+        int chatWidth = Mth.floor(this.getWidth() / this.getScale());
+        Font font = this.minecraft.font;
+        int row = 0;
+        while (row < rows) {
+            int top = row;
+            while (top + 1 < rows && !this.trimmedMessages.get(scroll + top + 1).endOfEntry()) top++;
+            int low = scroll + row;
+            while (low > 0 && !this.trimmedMessages.get(low).endOfEntry()) low--;
+            int high = scroll + top;
+            while (high + 1 < total && !this.trimmedMessages.get(high + 1).endOfEntry()) high++;
+            int textWidth = 0;
+            for (int i = low; i <= high; i++) {
+                textWidth = Math.max(textWidth, TextWidths.of(font, this.trimmedMessages.get(i).content()));
+            }
+            int side = ChatBubbles.side(this.trimmedMessages.get(scroll + row).parent());
+            int textShift = ChatBubbles.textShift(side, textWidth, chatWidth);
+            for (int r = row; r <= top; r++) {
+                this.alpaka$bubbleShift[r] = textShift;
+                this.alpaka$bubbleWidth[r] = textWidth;
+                this.alpaka$bubbleSide[r] = side;
+            }
+            row = top + 1;
+        }
     }
 
     /**
      * One bubble per message among the rows laid out, as wide as the message's widest line and as
-     * tall as all of its lines, also those past the box, which the box then cuts off.
+     * tall as all of its lines, also those past the box, which the box then cuts off; on its
+     * speaker's side, with the tail at its bottom.
      */
     @Unique
     private void alpaka$submitBubbles(float scale, int chatBottom, int lineHeight, GuiMessage hovered) {
@@ -639,7 +679,6 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         int scroll = this.chatScrollbarPos;
         int total = this.trimmedMessages.size();
         float opacity = this.minecraft.options.textBackgroundOpacity().get().floatValue();
-        Font font = this.minecraft.font;
         int row = 0;
         while (row < rows) {
             int top = row;
@@ -652,19 +691,18 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
                 while (low > 0 && !this.trimmedMessages.get(low).endOfEntry()) low--;
                 int high = scroll + top;
                 while (high + 1 < total && !this.trimmedMessages.get(high + 1).endOfEntry()) high++;
-                int textWidth = 0;
-                for (int i = low; i <= high; i++) {
-                    textWidth = Math.max(textWidth, TextWidths.of(font, this.trimmedMessages.get(i).content()));
-                }
                 int y1 = chatBottom - ChatBubbles.bottom(row, this.alpaka$bubbleGaps[row], lineHeight)
                         + (scroll + row - low) * lineHeight + ChatBubbles.PAD_BOTTOM;
                 int y0 = chatBottom - ChatBubbles.bottom(top, this.alpaka$bubbleGaps[top], lineHeight) - lineHeight
-                        - (high - scroll - top) * lineHeight;
+                        - (high - scroll - top) * lineHeight - ChatBubbles.PAD_TOP;
+                int x = this.alpaka$bubbleShift[row];
                 GuiMessage message = this.trimmedMessages.get(scroll + row).parent();
                 boolean lifted = hovered != null && message == hovered;
                 int rgb = ChatBubbles.channelColors() ? ChatBubbles.tint(message) : 0;
-                ChatBubbles.submit(-ChatBubbles.PAD_LEFT, y0, textWidth + ChatBubbles.PAD_RIGHT, y1,
-                        alpha * opacity, rgb, scale, lifted);
+                // A bubble whose bottom is past the box shows no tail: it would point at nothing.
+                int tail = low < scroll ? 0 : ChatBubbles.tail(this.alpaka$bubbleSide[row]);
+                ChatBubbles.submit(x - ChatBubbles.PAD_LEFT, y0, x + this.alpaka$bubbleWidth[row] + ChatBubbles.PAD_RIGHT, y1,
+                        tail, alpha * opacity, rgb, scale, lifted);
             }
             row = top + 1;
         }
@@ -890,20 +928,23 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
                 if (laidOut) this.alpaka$bubbleAlpha[index] = alpha;
                 return;
             }
-            // Lifted by the room between the messages below it, while drawn and while its
-            // clickable text is captured, so clicks land on the text.
+            // Lifted by the room between the messages below it and moved to its speaker's side,
+            // while drawn and while its clickable text is captured, so clicks land on the text.
             int gaps = laidOut ? this.alpaka$bubbleGaps[index] : 0;
+            int dx = laidOut ? this.alpaka$bubbleShift[index] : 0;
             ChatComponent.ChatGraphicsAccess access = this.alpaka$access;
-            if (gaps == 0 || access == null) {
+            if ((gaps == 0 && dx == 0) || access == null) {
                 original.call(consumer, line, index, alpha);
                 return;
             }
             float shift = gaps * (float) ChatBubbles.GAP;
+            this.alpaka$lineShiftX = dx;
             this.alpaka$lineShift = -shift;
             access.updatePose(this.alpaka$shiftLine);
             try {
                 original.call(consumer, line, index, alpha);
             } finally {
+                this.alpaka$lineShiftX = -dx;
                 this.alpaka$lineShift = shift;
                 access.updatePose(this.alpaka$shiftLine);
             }

@@ -40,9 +40,9 @@ class ChatBubblesTest {
     void onlyRowsReachingIntoTheBoxAreLaidOut() {
         IntPredicate ends = index -> true;
         int[] gaps = new int[10];
-        // Rows start at 0, 12, 24, 36: a 30 pixel box reaches into the first three.
-        assertEquals(3, ChatBubbles.layout(0, 100, LH, 30, ends, gaps));
-        assertEquals(4, ChatBubbles.layout(0, 100, LH, 37, ends, gaps));
+        // Rows start at 0, LH + G, 2 (LH + G), ...: a box reaches into those starting below its top.
+        assertEquals(3, ChatBubbles.layout(0, 100, LH, 2 * (LH + G) + 1, ends, gaps));
+        assertEquals(4, ChatBubbles.layout(0, 100, LH, 3 * (LH + G) + 1, ends, gaps));
     }
 
     @Test
@@ -86,7 +86,7 @@ class ChatBubblesTest {
     @Test
     void aShortChatsBoxIsAsTallAsItsBubbles() {
         int[] gaps = {0, 1, 2};
-        assertEquals(3 * LH + 2 * G, ChatBubbles.contentHeight(3, 0, 3, LH, gaps, 180.0f));
+        assertEquals(3 * LH + 2 * G + ChatBubbles.PAD_TOP, ChatBubbles.contentHeight(3, 0, 3, LH, gaps, 180.0f));
         // More lines above: the box keeps the chat's height.
         assertEquals(180.0f, ChatBubbles.contentHeight(3, 0, 10, LH, gaps, 180.0f));
         assertEquals(0.0f, ChatBubbles.contentHeight(0, 0, 0, LH, gaps, 180.0f));
@@ -100,5 +100,37 @@ class ChatBubblesTest {
         assertEquals(ChatBubbles.tint(ChatTab.GUILD), ChatBubbles.tint(ChatTab.classify("Guild > [VIP] Someone [MEMBER]: gg")));
         assertEquals(ChatBubbles.tint(ChatTab.PARTY), ChatBubbles.tint(ChatTab.classify("Party > [MVP+] Alpaka: ready?")));
         assertEquals(0, ChatBubbles.tint(ChatTab.classify("[MVP+] Alpaka: anyone selling a hyperion")));
+    }
+
+    @Test
+    void ownMessagesAreTheirsInEveryChannel() {
+        assertEquals(ChatBubbles.OWN, ChatBubbles.side("[MVP+] Alpaka: anyone selling a hyperion", "Alpaka"));
+        assertEquals(ChatBubbles.OWN, ChatBubbles.side("Party > [MVP+] alpaka: ready?", "Alpaka"));
+        assertEquals(ChatBubbles.OWN, ChatBubbles.side("Guild > [312] [VIP] Alpaka [MEMBER]: gg", "Alpaka"));
+        assertEquals(ChatBubbles.OWN, ChatBubbles.side("To [MVP+] Someone: hi", "Alpaka"));
+    }
+
+    @Test
+    void othersAndNoticesAreToldApart() {
+        assertEquals(ChatBubbles.OTHER, ChatBubbles.side("[MVP+] Someone: wts hyperion", "Alpaka"));
+        assertEquals(ChatBubbles.OTHER, ChatBubbles.side("From [VIP] Someone: hi", "Alpaka"));
+        assertEquals(ChatBubbles.OTHER, ChatBubbles.side("[NPC] Elle: Talk to me to begin!", "Alpaka"));
+        assertEquals(ChatBubbles.OTHER, ChatBubbles.side("Co-op > Someone: gm", "Alpaka"));
+        assertEquals(ChatBubbles.NOTICE, ChatBubbles.side("RARE DROP! Enchanted Diamond (+123 Magic Find)", "Alpaka"));
+        assertEquals(ChatBubbles.NOTICE, ChatBubbles.side("You are playing on profile: Apple", "Alpaka"));
+        assertEquals(ChatBubbles.NOTICE, ChatBubbles.side("From stash: You picked up 3 items", "Alpaka"));
+    }
+
+    @Test
+    void bubblesSitOnTheirSpeakersSide() {
+        int left = ChatBubbles.TAIL + ChatBubbles.PAD_LEFT - 4;
+        assertEquals(left, ChatBubbles.textShift(ChatBubbles.OTHER, 50, 320));
+        assertEquals(left, ChatBubbles.textShift(ChatBubbles.NOTICE, 50, 320));
+        // On the right the bubble's tail ends as far inside the box as it starts on the left.
+        assertEquals(320 - 50 - left, ChatBubbles.textShift(ChatBubbles.OWN, 50, 320));
+        assertEquals(0, ChatBubbles.textShift(ChatBubbles.OWN, 320, 320));
+        assertEquals(-ChatBubbles.TAIL, ChatBubbles.tail(ChatBubbles.OTHER));
+        assertEquals(ChatBubbles.TAIL, ChatBubbles.tail(ChatBubbles.OWN));
+        assertEquals(0, ChatBubbles.tail(ChatBubbles.NOTICE));
     }
 }

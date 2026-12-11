@@ -83,6 +83,9 @@ class ThreeWeirdosRiddleTest {
         // The fandom wiki's wording of the same lines.
         assertEquals(R, ThreeWeirdosRiddle.classify("My chest doesn't have the reward we are all telling the truth."));
         assertEquals(R, ThreeWeirdosRiddle.classify("At least one of them is lying, and the reward is not in Hugo's chest."));
+        // Skytils' and Odin's wording of the same line.
+        assertEquals(R, ThreeWeirdosRiddle.classify("At least one of them's lying, and the reward is not in Hugo's chest."));
+        assertStatement("[NPC] Rose: At least one of them’s lying, and the reward is not in Hugo's chest!", "Rose", R);
         assertEquals(R, ThreeWeirdosRiddle.classify("Both of them are telling the truth. Also, Elmo has the reward in their chest."));
         assertEquals(E, ThreeWeirdosRiddle.classify("They are both telling the truth, the reward is in Hugo's chest."));
         assertEquals(E, ThreeWeirdosRiddle.classify("My chest has the reward."));

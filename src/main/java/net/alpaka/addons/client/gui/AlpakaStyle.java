@@ -528,7 +528,7 @@ public final class AlpakaStyle {
      * so the diagonals stay clean at every GUI scale instead of stepping pixel by pixel.
      */
     public static void chevron(GuiGraphicsExtractor graphics, int cx, int cy, boolean open, int color) {
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / guiScale());
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         float s = 2.5f;
         float t = 1.1f;
         if (open) {
@@ -543,7 +543,7 @@ public final class AlpakaStyle {
 
     /** A chevron pointing left or right, a little larger than the dropdowns' one, for stepping. */
     public static void sideChevron(GuiGraphicsExtractor graphics, int cx, int cy, boolean left, int color) {
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / guiScale());
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         float s = 3.0f;
         float t = 1.2f;
         float d = left ? -1 : 1;
@@ -563,7 +563,7 @@ public final class AlpakaStyle {
      */
     public static void dashedCircle(GuiGraphicsExtractor graphics, float cx, float cy, float radius, int dashes, int color) {
         int scale = guiScale();
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / scale);
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(scale);
         float line = meshLine(scale);
         float step = (float) (2.0 * Math.PI / dashes);
         float span = step * 0.55f;
@@ -582,7 +582,7 @@ public final class AlpakaStyle {
         if (hover) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, ROW_SELECTED);
         int color = hover ? ModernGuiUtils.getAccentColor() : TEXT_MUTED;
         int scale = guiScale();
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / scale);
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(scale);
         float cx = x + size / 2.0f;
         float cy = y + size / 2.0f + 0.5f;
         float radius = size * 0.3f;
@@ -601,7 +601,7 @@ public final class AlpakaStyle {
     /** A plus centred on the point, its arms feathered like the dashed circle. */
     public static void plus(GuiGraphicsExtractor graphics, float cx, float cy, float half, int color) {
         int scale = guiScale();
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / scale);
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(scale);
         float t = meshLine(scale) / 2;
         mesh.convexPolygon(new float[] {cx - half, cy - t, cx + half, cy - t, cx + half, cy + t, cx - half, cy + t}, color);
         mesh.convexPolygon(new float[] {cx - t, cy - half, cx + t, cy - half, cx + t, cy - t, cx - t, cy - t}, color);
@@ -626,6 +626,24 @@ public final class AlpakaStyle {
         ModernGuiUtils.drawRoundedRect(graphics, x, y, diameter, diameter, round, KNOB_RING);
         ModernGuiUtils.drawRoundedRect(graphics, x + 2, y + 2, diameter - 4, diameter - 4, round, color | 0xFF000000);
         graphics.pose().popMatrix();
+    }
+
+    private static net.alpaka.addons.features.wheel.WheelMesh scratchMesh;
+    private static int scratchMeshScale;
+
+    /**
+     * One mesh for the small shapes here, emptied for each: they are drawn one after another on the
+     * render thread and submit() copies out what was collected, so a fresh mesh per chevron or
+     * reset button was only garbage, several per visible row every frame. Made again when the GUI
+     * scale changes, since its edge feather is one screen pixel.
+     */
+    private static net.alpaka.addons.features.wheel.WheelMesh scratchMesh(int scale) {
+        if (scratchMesh == null || scratchMeshScale != scale) {
+            scratchMesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / scale);
+            scratchMeshScale = scale;
+        }
+        scratchMesh.reset();
+        return scratchMesh;
     }
 
     private static int guiScale() {
@@ -714,7 +732,7 @@ public final class AlpakaStyle {
         // Inset by the hairline, so the square quad stays inside the swatch's rounded corners.
         int c0 = from | 0xFF000000;
         int c1 = to | 0xFF000000;
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / guiScale());
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         mesh.quad(x + 1, y + 1, c0, x + 1, y + h - 1, c0, x + w - 1, y + h - 1, c1, x + w - 1, y + 1, c1);
         mesh.submit(graphics);
     }
@@ -741,10 +759,10 @@ public final class AlpakaStyle {
     /** The text cut to fit the width, with an ellipsis where it was cut. */
     public static String ellipsize(Font font, String text, int maxW) {
         if (text == null || maxW <= 0) return "";
-        if (GuiFont.width(font, text) <= maxW) return text;
         Fit key = new Fit(text, maxW, false);
         String cached = cachedFit(font, key);
         if (cached != null) return cached;
+        if (GuiFont.width(font, text) <= maxW) return rememberFit(key, text);
         String dots = "…";
         int end = text.length();
         while (end > 0 && GuiFont.width(font, text.substring(0, end) + dots) > maxW) end--;
@@ -753,10 +771,10 @@ public final class AlpakaStyle {
 
     /** The end of a text that fits the width - the part being typed stays in view. */
     private static String clipLeft(Font font, String text, int maxW) {
-        if (GuiFont.width(font, text) <= maxW) return text;
         Fit key = new Fit(text, maxW, true);
         String cached = cachedFit(font, key);
         if (cached != null) return cached;
+        if (GuiFont.width(font, text) <= maxW) return rememberFit(key, text);
         int start = 0;
         while (start < text.length() && GuiFont.width(font, text.substring(start)) > maxW) start++;
         return rememberFit(key, text.substring(start));
@@ -768,7 +786,8 @@ public final class AlpakaStyle {
     /**
      * Cut texts, by text and width. Cutting one measures it once per character removed, and the
      * same labels are cut to the same widths every frame (market rows, chest value lines, inventory
-     * buttons, text fields). Only overflowing texts land here. A width depends on the font, the menu
+     * buttons, text fields). Texts that fit as they are land here too, so a label that fits is not
+     * measured again every frame either. A width depends on the font, the menu
      * font setting and the loaded glyphs, so the map is dropped when the font or {@link
      * GuiFont#style()} differs and after every resource reload or font option change. Render thread only.
      */
@@ -788,7 +807,7 @@ public final class AlpakaStyle {
 
     private static String rememberFit(Fit key, String result) {
         // A text field being typed into adds one entry per value.
-        if (FITS.size() >= 1024) FITS.clear();
+        if (FITS.size() >= 4096) FITS.clear();
         FITS.put(key, result);
         return result;
     }
@@ -835,7 +854,7 @@ public final class AlpakaStyle {
         int c1 = to | 0xFF000000;
         ModernGuiUtils.drawRoundedRect(graphics, x - r, top, h, h, r, c0);
         ModernGuiUtils.drawRoundedRect(graphics, x + w - r, top, h, h, r, c1);
-        net.alpaka.addons.features.wheel.WheelMesh mesh = new net.alpaka.addons.features.wheel.WheelMesh(1.0f / guiScale());
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         mesh.quad(x, top, c0, x, top + h, c0, x + w, top + h, c1, x + w, top, c1);
         mesh.submit(graphics);
         ModernGuiUtils.drawRoundedOutline(graphics, x - r - 1, top - 1, w + h + 2, h + 2, r + 1, LINE);

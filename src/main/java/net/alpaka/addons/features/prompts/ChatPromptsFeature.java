@@ -222,6 +222,8 @@ public final class ChatPromptsFeature {
      */
     public static boolean onKey(int key, int keycode, boolean repeat) {
         if (!isShowing()) return false;
+        // A notice hidden with F1 is not drawn, so its keys stay the game's (1 to 5 are the hotbar).
+        if (!AlpakaNotifications.drawnOnHud()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
 

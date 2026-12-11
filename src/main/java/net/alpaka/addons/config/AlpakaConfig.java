@@ -237,12 +237,17 @@ public class AlpakaConfig {
      */
     public boolean bossSpawnAlertEnabled = false;
     /**
-     * Whether a notice slides in when the slayer boss spawns inside a cocoon.
+     * Whether Boss Spawn Alert also slides in a notice when the slayer boss spawns inside a cocoon.
+     * A setting of that feature, so it only acts while the spawn alert is on.
      *
      * The cocoon takes a few seconds to hatch, so this comes first and the spawn alert follows once
      * the boss is actually up.
      */
     public boolean bossCocoonAlertEnabled = false;
+    /** Whether a slayer miniboss's name shows under the crosshair when it spawns. */
+    public boolean minibossAlertEnabled = false;
+    /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
+    public boolean minibossAlertOthers = false;
     /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
@@ -534,6 +539,11 @@ public class AlpakaConfig {
     public int slayerBossHighlightColor = 0xFFFF5555;
     /** On the Blaze slayer, color the boss and its demons by their current attunement. */
     public boolean slayerBossHighlightAttunement = true;
+    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    public boolean svenAlphaChiefSolver = true;
+    /** Draw a line from the crosshair to that wolf. */
+    public boolean svenAlphaChiefSolverLine = true;
+    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
@@ -2117,7 +2127,7 @@ public class AlpakaConfig {
         this.itemInspectEnabled = false;
         this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
-        this.bossCocoonAlertEnabled = false;
+        this.minibossAlertEnabled = false;
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
@@ -2158,7 +2168,8 @@ public class AlpakaConfig {
         }
     }
 
-    public static void save() {
+    /** Synchronized: a save from another thread must not interleave with the render thread's. */
+    public static synchronized void save() {
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

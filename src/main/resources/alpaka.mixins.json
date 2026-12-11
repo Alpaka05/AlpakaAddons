@@ -53,7 +53,8 @@
     "ClientPacketListenerPackCacheMixin",
     "ClientCommonPacketListenerPackCacheMixin",
     "ClientPacketListenerMixin",
-    "ClientPacketListenerTeleportMixin"
+    "ClientPacketListenerTeleportMixin",
+    "PreparedRenderTypeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

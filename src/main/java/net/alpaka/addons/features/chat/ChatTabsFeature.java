@@ -59,6 +59,8 @@ public final class ChatTabsFeature {
     /** Each tab's label as last built and the unread count it shows; reused until the count changes. */
     private static final Component[] LABELS = new Component[TABS.length];
     private static final int[] LABEL_COUNTS = new int[TABS.length];
+    /** The accent each cached label's count is drawn in; a label is built again when it changes. */
+    private static final int[] LABEL_ACCENTS = new int[TABS.length];
     /** The filter chip's text for each tab, built on first draw. */
     private static final Component[] CHIPS = new Component[TABS.length];
     /** Whether the cached labels and chips are in the menu font; both are dropped when this changes. */
@@ -371,16 +373,18 @@ public final class ChatTabsFeature {
         int i = tab.ordinal();
         // With Show Count off the tabs still count, so switching it back on shows what came in.
         int count = AlpakaConfig.instance.chatTabsShowCount ? unread[i] : 0;
+        int accent = ModernGuiUtils.getAccentColor() & 0xFFFFFF;
         Component cached = LABELS[i];
-        if (cached != null && LABEL_COUNTS[i] == count) return cached;
+        if (cached != null && LABEL_COUNTS[i] == count && LABEL_ACCENTS[i] == accent) return cached;
         MutableComponent label = Component.literal(tab.label);
         if (count > 0) {
             label.append(Component.literal(" " + (count > 99 ? "99+" : String.valueOf(count)))
-                    .withStyle(Style.EMPTY.withColor(ModernGuiUtils.getAccentColor() & 0xFFFFFF)));
+                    .withStyle(Style.EMPTY.withColor(accent)));
         }
         Component styled = inChatFont(label);
         LABELS[i] = styled;
         LABEL_COUNTS[i] = count;
+        LABEL_ACCENTS[i] = accent;
         return styled;
     }
 

@@ -95,6 +95,12 @@ public final class TerminalSession {
     private TerminalSolution solution;
     private long refusalSignature = 0L;
     private TerminalSolution refusalSolution = null;
+    /**
+     * True while TerminalScreen draws a frame it refreshed for at its start ({@link #holdForFrame}):
+     * the window reads the session a hundred times and more per frame, and nothing can change the
+     * chest or the clicks while a frame is drawn, so each of those reads skips {@link #refresh}.
+     */
+    private boolean heldForFrame = false;
 
     /** Per slot: the stack it held right after vanilla's own handling of the last click on it. */
     private final ItemStack[] afterClick = new ItemStack[TerminalSolution.MAX_SLOTS];
@@ -373,8 +379,20 @@ public final class TerminalSession {
         return refusalSolution;
     }
 
+    /** Refreshes once for the frame TerminalScreen is about to draw; reads skip it until {@link #releaseFrame}. */
+    void holdForFrame(long nowMs) {
+        heldForFrame = false;
+        refresh(nowMs);
+        heldForFrame = true;
+    }
+
+    void releaseFrame() {
+        heldForFrame = false;
+    }
+
     /** Brings pending clicks and the solution up to date with the chest. Cheap when nothing changed. */
     void refresh(long nowMs) {
+        if (heldForFrame) return;
         settleAnswers();
         state.expire(nowMs);
         boolean predict = AlpakaConfig.instance.terminalPredictClicks;

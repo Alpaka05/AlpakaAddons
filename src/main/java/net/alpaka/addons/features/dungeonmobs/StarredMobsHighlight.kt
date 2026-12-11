@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 import net.alpaka.addons.utils.EntityCache
 import net.alpaka.addons.utils.EntityColors
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.dungeon.room.DungeonRooms
 import net.alpaka.addons.features.slayer.BossHighlightRenderState
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.DungeonState
@@ -110,8 +111,9 @@ object StarredMobsHighlight {
         rescanIn = 0
     }
 
+    // The boss room by chat, or by position for a player who rejoined mid-boss and missed that line.
     private fun inClear(): Boolean =
-        DungeonState.inDungeon() && !DungeonState.inBossRoom && SkyblockUtils.isOnSkyblock()
+        DungeonState.inDungeon() && !DungeonRooms.inBossRoom() && SkyblockUtils.isOnSkyblock()
 
     private fun tick(mc: Minecraft) {
         targets.clear()

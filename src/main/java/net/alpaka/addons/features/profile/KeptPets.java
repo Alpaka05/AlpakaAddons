@@ -20,11 +20,13 @@ public final class KeptPets {
     /** One pet of the profile: its type ("GOLDEN_DRAGON"), rarity (0 Common to 5 Mythic), skin id or null, and whether it was out. */
     record Kept(String type, int rarity, String skin, boolean active) {}
 
-    /** How long a read of the file is good for; the dashboard writes a new one whenever it loads. */
+    /** How often the file is looked at again; the dashboard writes a new one whenever it loads. */
     private static final long REREAD_MS = 60_000L;
 
     private static volatile List<Kept> pets = List.of();
     private static volatile String readFor;
+    /** The file's time and size when it was read ({@link ProfileCache#stamp}); null when there was none. */
+    private static volatile String readStamp;
     private static volatile long readAt;
     private static volatile boolean reading;
 
@@ -44,11 +46,22 @@ public final class KeptPets {
         long now = System.currentTimeMillis();
         if (account.equals(readFor) && now - readAt < REREAD_MS) return;
         reading = true;
-        CompletableFuture.supplyAsync(() -> parse(ProfileCache.read(account))).whenComplete((read, failure) -> {
-            pets = read == null ? List.of() : read;
-            readFor = account;
-            readAt = System.currentTimeMillis();
-            reading = false;
+        CompletableFuture.runAsync(() -> {
+            try {
+                // The file is several megabytes packed; while it is the same one, what was read of it stays.
+                String stamp = ProfileCache.stamp(account);
+                if (stamp == null || !stamp.equals(readStamp) || !account.equals(readFor)) {
+                    pets = parse(ProfileCache.read(account));
+                    readStamp = stamp;
+                }
+            } catch (RuntimeException e) {
+                pets = List.of();
+                readStamp = null;
+            } finally {
+                readFor = account;
+                readAt = System.currentTimeMillis();
+                reading = false;
+            }
         });
     }
 

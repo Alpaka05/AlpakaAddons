@@ -264,6 +264,12 @@ public final class RagnarockFeature {
     record Piece(Style style, String text) {
     }
 
+    /** Whether the count or its result is under the crosshair now, so other text there can make room. */
+    public static boolean isShowing() {
+        if (!AlpakaConfig.instance.ragnarockEnabled) return false;
+        return seconds > 0 || (result != Result.NONE && System.currentTimeMillis() - resultAt <= RESULT_SHOWN_MS);
+    }
+
     public static void render(GuiGraphicsExtractor graphics) {
         if (seconds <= 0 && result == Result.NONE) return;
         if (!AlpakaConfig.instance.ragnarockEnabled) return;

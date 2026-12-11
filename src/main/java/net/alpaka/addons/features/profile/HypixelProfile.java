@@ -459,7 +459,10 @@ final class HypixelProfile {
         // A crop counts once it brought gold or better.
         java.util.Set<String> golden = new java.util.HashSet<>();
         for (String bracket : new String[] {"gold", "platinum", "diamond"}) {
-            for (JsonElement crop : Json.arr(j, "unique_brackets." + bracket)) golden.add(crop.getAsString());
+            for (JsonElement crop : Json.arr(j, "unique_brackets." + bracket)) {
+                // One odd entry is skipped; getAsString on it would throw and lose the whole profile.
+                if (crop != null && crop.isJsonPrimitive()) golden.add(crop.getAsString());
+            }
         }
         out.addProperty("uniqueGoldMedals", golden.size());
         JsonObject perks = new JsonObject();

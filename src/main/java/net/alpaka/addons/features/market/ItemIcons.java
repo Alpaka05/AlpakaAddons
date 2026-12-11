@@ -176,6 +176,7 @@ public final class ItemIcons {
     private static volatile Catalog catalog = null;
     private static volatile boolean fetching = false;
     private static volatile long retryAt = 0L;
+    private static HttpClient client;
     /** Built items by name; only touched on the render thread. */
     private static final Map<String, Icon> STACKS = new HashMap<>();
     /** Built items by SkyCofl's tag, final ones only; only touched on the render thread. */
@@ -376,6 +377,11 @@ public final class ItemIcons {
         return stack;
     }
 
+    private static synchronized HttpClient client() {
+        if (client == null) client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        return client;
+    }
+
     private static synchronized void load() {
         if (fetching || catalog != null || System.currentTimeMillis() < retryAt) return;
         fetching = true;
@@ -386,8 +392,7 @@ public final class ItemIcons {
                 .header("Accept-Encoding", "gzip")
                 .GET()
                 .build();
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
-                .sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+        client().sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
                 .whenComplete((response, error) -> {
                     try {
                         if (error != null || response == null || response.statusCode() != 200) {
@@ -433,10 +438,20 @@ public final class ItemIcons {
             String id = string(o, "id");
             String name = string(o, "name").replaceAll("§.", "").trim();
             String material = string(o, "material");
-            int damage = o.has("durability") ? o.get("durability").getAsInt() : 0;
+            int damage;
+            boolean museum;
+            boolean glowing;
+            try {
+                damage = o.has("durability") ? o.get("durability").getAsInt() : 0;
+                museum = o.has("museum") && o.get("museum").getAsBoolean();
+                glowing = o.has("glowing") && o.get("glowing").getAsBoolean();
+            } catch (RuntimeException odd) {
+                // One entry Hypixel wrote oddly is left out; thrown, it would cost the whole list.
+                continue;
+            }
             if (!id.isEmpty()) {
                 ids.add(id);
-                if (isVanilla(id, material, damage, o.has("museum") && o.get("museum").getAsBoolean())) vanilla.add(id);
+                if (isVanilla(id, material, damage, museum)) vanilla.add(id);
                 if (!name.isEmpty()) names.put(id, name);
                 Upgrades up = upgrades(o);
                 if (up != null) upgrades.put(id, up);
@@ -452,7 +467,6 @@ public final class ItemIcons {
                 String value = string(o.getAsJsonObject("skin"), "value");
                 if (!value.isEmpty()) skin = value;
             }
-            boolean glowing = o.has("glowing") && o.get("glowing").getAsBoolean();
             String color = o.has("color") ? string(o, "color") : null;
             String model = o.has("item_model") ? string(o, "item_model") : null;
             Info info = new Info(material, damage, skin, glowing, color, model == null || model.isEmpty() ? null : model);

@@ -551,7 +551,12 @@ public class AlpakaConfigRegistry {
                 "Shows a picture of your choice behind your inventory and every other container, in place of the darkening.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
-                v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
+                v -> {
+                    AlpakaConfig.instance.inventoryBackgroundEnabled = v;
+                    AlpakaConfig.save();
+                    if (v) InventoryBackground.preload();
+                    else InventoryBackground.unload();
+                },
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
@@ -2035,12 +2040,28 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.bossSpawnAlertEnabled = v; AlpakaConfig.save(); },
                 "boss spawn alert notification slayer popup toast warning notice"));
 
-        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Boss Cocoon Alert",
-                "Slides in a notice when your slayer boss spawns in a cocoon.",
+        // A setting of Boss Spawn Alert, not a feature of its own: it is the same nudge, a few
+        // seconds earlier, while the cocooned boss hatches.
+        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Cocoon Alert",
+                "Also slides in a notice when your slayer boss spawns in a cocoon.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.bossCocoonAlertEnabled,
                 v -> { AlpakaConfig.instance.bossCocoonAlertEnabled = v; AlpakaConfig.save(); },
                 "boss cocoon cocooned alert notification slayer popup toast warning hatch"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert", "Miniboss Alert",
+                "Shows the name of a slayer miniboss under your crosshair when you spawn one.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertEnabled,
+                v -> { AlpakaConfig.instance.minibossAlertEnabled = v; AlpakaConfig.save(); },
+                "miniboss mini boss mini-boss alert title crosshair slayer spawn spawned name warning notice sven alpha follower soul primal atoned revenant primordial voidling demon"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert_others", "Other Players' Minibosses",
+                "Also shows minibosses other players spawn close to you.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertOthers,
+                v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
+                "miniboss mini boss alert other others players nearby someone else spawn"));
 
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
@@ -2097,6 +2118,27 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerBossHighlightAttunement,
                 v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
                 "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
+                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
+                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Alpha Chief Line",
+                "Draws a line from your crosshair to the wolf the solver marks.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
+                "sven alpha chief solver line tracer crosshair"));
+
+        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Alpha Chief Color",
+                "Color of the solver's highlight and line.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.svenAlphaChiefSolverColor,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
+                "sven alpha chief solver color colour"));
 
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 

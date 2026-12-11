@@ -50,9 +50,10 @@ object SlayerHudRenderer {
     /**
      * How long a laid-out HUD is reused before being rebuilt.
      *
-     * The fastest-moving figure is the session clock, which changes once a second; everything else
-     * moves per boss. A quarter second is well inside "instant" for a reader while cutting the work
-     * to a handful of rebuilds a second regardless of frame rate. A change to which lines are shown
+     * The session figures only move when a boss dies (see
+     * [SlayerSessionTracker.Session.activeMsAtLastKill]); what still moves on its own is the Bear's
+     * countdown and the Ham Radio's count. A quarter second is well inside "instant" for a reader
+     * while cutting the work to a handful of rebuilds a second regardless of frame rate. A change to which lines are shown
      * bypasses this entirely and rebuilds at once, so ticking a box in the config is never laggy.
      */
     private const val REBUILD_INTERVAL_MS = 250L
@@ -286,7 +287,8 @@ object SlayerHudRenderer {
         }
 
         if (cfg.slayerHudShowSessionTime) {
-            val active = if (preview) 1_102_000L else session?.activeMs ?: 0L
+            // The clock as of the last kill, like every other figure here, so the row does not tick.
+            val active = if (preview) 1_102_000L else session?.activeMsAtLastKill ?: 0L
             rows.add(Line("Session", formatDuration(active), COLOR_VALUE))
         }
 

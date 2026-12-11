@@ -6,10 +6,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import org.joml.Matrix4f;
+import org.joml.Vector3fc;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -48,11 +51,21 @@ public final class HandItemGlowFeature {
     private static boolean maskedThisFrame = false;
     /** Set while a hand item is being submitted with the marker. */
     private static boolean submittingMask = false;
+    /** The first marked hand item this frame, or null: tells the outline where the item's pixels are. */
+    private static MaskItem maskItem = null;
+
+    /** The last quads looked at by {@link #shape}, and what they turned out to be. */
+    private static List<BakedQuad> shapeQuads = null;
+    private static float[] shapeResult = null;
+
     /**
-     * The pose of the first marked hand item this frame, model space to the hand's pose space, or
-     * null. Tells the outline which way the item's own pixels run on the screen.
+     * The first marked hand item of a frame: its pose (model space to the hand's pose space) and,
+     * for a flat item such as a sword (a sprite with a sixteenth of depth), the depth of its middle
+     * and how many texture pixels span the model. {@code grid} is 0 for anything else (a block, a
+     * head, a 3D model), which gets its outline from the screen instead.
      */
-    private static Matrix4f maskPose = null;
+    record MaskItem(Matrix4f pose, float planeZ, int grid) {
+    }
 
     /** Item submits created while {@link #capturing} was set, matched by identity. */
     private static final Set<Object> HAND_SUBMITS = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -91,16 +104,55 @@ public final class HandItemGlowFeature {
 
     /** Called for the outline phase's copy of an item, which draws its silhouette. */
     public static void onOutlineSubmitted(ItemFeatureRenderer.Submit submit) {
-        if (submittingMask && maskPose == null && submit.outlineColor() == MASK_COLOR) {
-            maskPose = new Matrix4f(submit.pose().pose());
+        if (submittingMask && maskItem == null && submit.outlineColor() == MASK_COLOR) {
+            float[] shape = shape(submit.quads());
+            maskItem = new MaskItem(new Matrix4f(submit.pose().pose()), shape[0], (int) shape[1]);
         }
     }
 
-    /** The pose noted by {@link #onOutlineSubmitted} this frame, or null; cleared by asking. */
-    static Matrix4f consumeMaskPose() {
-        Matrix4f pose = maskPose;
-        maskPose = null;
-        return pose;
+    /**
+     * Whether quads make a flat item, and its grid: {middle depth, texture pixels across the model}
+     * with 0 pixels for anything that isn't flat. A flat item's edges are faces one texture pixel
+     * long, so the shortest of them gives the texture's resolution (16 for vanilla, 32 for many packs).
+     */
+    private static float[] shape(List<BakedQuad> quads) {
+        if (quads == shapeQuads && shapeResult != null) return shapeResult;
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        float edge = Float.MAX_VALUE;
+        for (BakedQuad quad : quads) {
+            float qMinX = Float.MAX_VALUE, qMaxX = -Float.MAX_VALUE, qMinY = Float.MAX_VALUE, qMaxY = -Float.MAX_VALUE;
+            for (int i = 0; i < 4; i++) {
+                Vector3fc p = quad.position(i);
+                minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
+                minY = Math.min(minY, p.y()); maxY = Math.max(maxY, p.y());
+                minZ = Math.min(minZ, p.z()); maxZ = Math.max(maxZ, p.z());
+                qMinX = Math.min(qMinX, p.x()); qMaxX = Math.max(qMaxX, p.x());
+                qMinY = Math.min(qMinY, p.y()); qMaxY = Math.max(qMaxY, p.y());
+            }
+            float length = switch (quad.direction()) {
+                case UP, DOWN -> qMaxX - qMinX;
+                case EAST, WEST -> qMaxY - qMinY;
+                default -> Float.MAX_VALUE;
+            };
+            if (length > 1.0e-4f) edge = Math.min(edge, length);
+        }
+        boolean flat = !quads.isEmpty() && maxZ - minZ <= 0.1f
+                && minX >= -0.01f && maxX <= 1.01f && minY >= -0.01f && maxY <= 1.01f;
+        int grid = 0;
+        if (flat) {
+            grid = edge == Float.MAX_VALUE ? 16 : Math.clamp(Math.round(1.0f / edge), 8, 256);
+        }
+        shapeQuads = quads;
+        shapeResult = new float[] {flat ? (minZ + maxZ) * 0.5f : 0.5f, grid};
+        return shapeResult;
+    }
+
+    /** The item noted by {@link #onOutlineSubmitted} this frame, or null; cleared by asking. */
+    static MaskItem consumeMaskItem() {
+        MaskItem item = maskItem;
+        maskItem = null;
+        return item;
     }
 
     /** Called for every item submit the collector creates. */
@@ -129,6 +181,6 @@ public final class HandItemGlowFeature {
     public static void endFrame() {
         HAND_SUBMITS.clear();
         maskedThisFrame = false;
-        maskPose = null;
+        maskItem = null;
     }
 }

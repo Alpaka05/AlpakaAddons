@@ -20,6 +20,12 @@ layout(std140) uniform ItemGlowConfig {
     vec4 Shape;   // x: outline width (Pixel: item pixels, Smooth: px), y: search radius (px), z: inner glow, w: time (s)
     vec4 Runes;   // w: smooth outline
     vec4 Axes;    // xy: one item pixel along the item's x axis, in frame pixels; zw: along its y axis
+    vec4 PlaneX;         // the item's texture pixels (x, y, 1) to frame pixels (homogeneous): rows; PlaneX.w: texture pixels across
+    vec4 PlaneY;
+    vec4 PlaneW;
+    vec4 TextureX;       // and back: frame pixels (x, y, 1) to texture pixels, rows
+    vec4 TextureY;
+    vec4 TextureW;
 };
 
 layout(location = 0) in vec2 texCoord;

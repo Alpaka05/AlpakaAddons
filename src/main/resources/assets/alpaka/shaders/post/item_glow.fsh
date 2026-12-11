@@ -18,9 +18,15 @@ layout(std140) uniform ItemGlowConfig {
     vec4 OutlineChroma;  // x: on, y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
     vec4 GlowChroma;
     vec4 RuneChroma;
-    vec4 Shape;          // x: outline width (Pixel: item pixels, Smooth: px), y: search radius (px), z: inner glow, w: time (s)
-    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed, w: smooth outline
+    vec4 Shape;          // x: outline width (texture pixels; from the screen, Pixel: item pixels, Smooth: px), y: search radius (px), z: inner glow, w: time (s)
+    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed, w: outline mode (see main)
     vec4 Axes;           // xy: one item pixel along the item's x axis, in frame pixels; zw: along its y axis
+    vec4 PlaneX;         // the item's texture pixels (x, y, 1) to frame pixels (homogeneous): rows; PlaneX.w: texture pixels across
+    vec4 PlaneY;
+    vec4 PlaneW;
+    vec4 TextureX;       // and back: frame pixels (x, y, 1) to texture pixels, rows
+    vec4 TextureY;
+    vec4 TextureW;
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -51,6 +57,39 @@ float grow(sampler2D s, vec2 p, vec2 reach) {
         if (texelFetch(s, t, 0).r >= 0.5) return 1.0;
     }
     return 0.0;
+}
+
+vec2 toTexture(vec2 p) {
+    vec3 h = vec3(dot(TextureX.xyz, vec3(p, 1.0)), dot(TextureY.xyz, vec3(p, 1.0)), dot(TextureW.xyz, vec3(p, 1.0)));
+    return h.xy / h.z;
+}
+
+vec2 toFrame(vec2 t) {
+    vec3 h = vec3(dot(PlaneX.xyz, vec3(t, 1.0)), dot(PlaneY.xyz, vec3(t, 1.0)), dot(PlaneW.xyz, vec3(t, 1.0)));
+    return h.xy / h.z;
+}
+
+// A flat item's outline, on its texture: how far t (in texture pixels) is from the nearest opaque
+// texture pixel, measured as a square around each pixel (Pixel) or a circle (Smooth). A texture
+// pixel is opaque where the mask is set at its center on the screen.
+float textureDistance(vec2 t, float width, bool rounded) {
+    float grid = PlaneX.w;
+    ivec2 size = textureSize(MaskSampler, 0);
+    ivec2 base = ivec2(floor(t));
+    int reach = int(ceil(width)) + 1;
+    float best = 1.0e9;
+    for (int dy = -reach; dy <= reach; dy++) {
+        for (int dx = -reach; dx <= reach; dx++) {
+            vec2 cell = vec2(base + ivec2(dx, dy));
+            if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid || cell.y >= grid) continue;
+            vec2 q = max(abs(t - cell - 0.5) - 0.5, 0.0);
+            float d = rounded ? length(q) : max(q.x, q.y);
+            if (d >= best || d > width + 1.0) continue;
+            ivec2 s = clamp(ivec2(floor(toFrame(cell + 0.5))), ivec2(0), size - 1);
+            if (texelFetch(MaskSampler, s, 0).r >= 0.5) best = d;
+        }
+    }
+    return best;
 }
 
 // A color option's color here: its own, or its rainbow running across the screen.
@@ -115,8 +154,16 @@ void main() {
     vec3 rgb = tint(GlowColor.rgb, GlowChroma, p) * glow;
     float alpha = clamp(glow * 0.45, 0.0, 0.6);
     if (Shape.x > 0.0) {
+        // 0, 1: from the screen, Pixel or Smooth; 2, 3: on a flat item's texture, Pixel or Smooth.
+        int mode = int(Runes.w + 0.5);
         float cover;
-        if (Runes.w > 0.5) {
+        if (mode >= 2) {
+            vec2 t = toTexture(p);
+            // Texture pixels per frame pixel here, to smooth the edge over one frame pixel.
+            float step = 0.5 * (length(toTexture(p + vec2(1.0, 0.0)) - t) + length(toTexture(p + vec2(0.0, 1.0)) - t));
+            float d = textureDistance(t, Shape.x, mode == 3);
+            cover = clamp((Shape.x - d) / max(step, 1.0e-4) + 0.5, 0.0, 1.0);
+        } else if (mode == 1) {
             // Smooth: the real distance to the item, from the rows' distances along the column.
             int search = int(Shape.y);
             ivec2 isize = textureSize(DistSampler, 0);

@@ -298,14 +298,6 @@ public class AlpakaConfig {
     public boolean clutterAttachedArrows = true;
     /** Lightning bolts and the sky flash they cause. */
     public boolean clutterLightning = true;
-    /** Hides the flames on burning mobs, players and yourself in third person. Cosmetic only. */
-    public boolean hideEntityFire = false;
-    /** Opacity of the fire covering the screen while you burn in first person, 0..1; 1 is vanilla, 0 hides it. */
-    public float firstPersonFireOpacity = 1.0f;
-    /** How high that fire reaches up the screen, 0..1 of vanilla's height; 1 is vanilla. */
-    public float firstPersonFireHeight = 1.0f;
-    /** Draws that fire as one still frame instead of the flickering animation. */
-    public boolean firstPersonFireStatic = false;
     public boolean disableFrontPerspective = false;
     public boolean customSoundsEnabled = false;
     public float customSoundsVolume = 1.0f;
@@ -2012,8 +2004,6 @@ public class AlpakaConfig {
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
-        this.hideEntityFire = false;
-        this.firstPersonFireStatic = false;
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;

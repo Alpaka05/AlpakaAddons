@@ -44,7 +44,6 @@
     "ParticleEngineMixin",
     "PictureInPictureRendererMixin",
     "ScoreboardEntryFontMixin",
-    "ScreenEffectRendererMixin",
     "SoundEngineMixin",
     "SubmitNodeCollectionMixin",
     "TrueTypeGlyphProviderDefinitionMixin",

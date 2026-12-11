@@ -3,9 +3,10 @@ package net.alpaka.addons.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.viewmodel.HandItemLightingFeature;
-import net.alpaka.addons.features.viewmodel.HandItemStarlightFeature;
+import net.alpaka.addons.features.viewmodel.HandItemGlowFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
 import net.minecraft.client.renderer.SubmitNodeCollection;
+import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,7 +28,7 @@ public class SubmitNodeCollectionMixin {
     )
     private SubmitNode alpaka$rememberTranslucentHandItem(SubmitNode submit) {
         HandItemLightingFeature.onItemSubmitted(submit);
-        HandItemStarlightFeature.onItemSubmitted(submit);
+        HandItemGlowFeature.onItemSubmitted(submit);
         SwingTrailFeature.onItemSubmitted(submit);
         return submit;
     }
@@ -37,8 +38,10 @@ public class SubmitNodeCollectionMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/phase/SimpleFeatureRenderPhase;submit(Lnet/minecraft/client/renderer/feature/submit/SubmitNode;)V")
     )
     private SubmitNode alpaka$rememberSolidHandItem(SubmitNode submit) {
+        // The outline phase's copy of the item (Enchant Glow's mask) draws a silhouette, not the item.
+        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() != 0) return submit;
         HandItemLightingFeature.onItemSubmitted(submit);
-        HandItemStarlightFeature.onItemSubmitted(submit);
+        HandItemGlowFeature.onItemSubmitted(submit);
         SwingTrailFeature.onItemSubmitted(submit);
         return submit;
     }

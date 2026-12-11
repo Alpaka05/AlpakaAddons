@@ -112,7 +112,7 @@ public final class ConfigTree {
             "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
-            "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
+            "item_size_feature", "item_enchant_glow", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
             "item_viewmodel_reset",
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
@@ -205,7 +205,7 @@ public final class ConfigTree {
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar", "#Scoreboard"},
                     {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},
-                    {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect",
+                    {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_enchant_glow", "item_swing_trail", "item_equip_animation", "item_inspect",
                             "item_sword_block", "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},
                     {"Cosmetics", "custom_name_tag", "custom_damage_tags", "chroma_hat", "aura", "player_scale", "rare_drop_animation", "teleport_warp", "inventory_snow"}},
             {{"SkyBlock"},

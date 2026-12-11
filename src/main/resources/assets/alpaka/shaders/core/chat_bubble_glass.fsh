@@ -34,17 +34,23 @@ float bubbleBoxDistance(vec2 p, vec2 b, float topLeft, float topRight, float bot
 }
 
 // Coverage of the tail on the left of the box: the corner region outside a quarter ellipse centred
-// at the tail's top outer corner, so its outer edge curves in from the box's side down to a point.
+// at the tail's top outer corner, so its outer edge curves in from the box's side, down to a tip
+// that is rounded off rather than a point.
 float tailCoverage(vec2 p, vec2 b, float width, float height) {
     vec2 c = vec2(-b.x - width, b.y - height);
     vec2 axes = vec2(width, height);
-    float e = (length((p - c) / axes) - 1.0) * min(width, height);
-    float outside = smoothstep(-0.5, 0.5, e);
-    float below = 1.0 - smoothstep(-0.5, 0.5, p.y - b.y);
-    float above = smoothstep(-0.5, 0.5, p.y - c.y);
-    float right = 1.0 - smoothstep(-0.5, 0.5, p.x - (-b.x + 1.0));
-    float left = smoothstep(-0.5, 0.5, p.x - c.x);
-    return outside * below * above * right * left;
+    // Each edge as a distance, negative inside: the ellipse's outside, the box's bottom line.
+    float outside = -(length((p - c) / axes) - 1.0) * min(width, height);
+    float bottom = p.y - b.y;
+    // Where the two meet is the tip: their rounded intersection gives it a radius.
+    float r = min(width, height) * 0.4;
+    vec2 u = max(vec2(outside + r, bottom + r), vec2(0.0));
+    float d = min(-r, max(outside, bottom)) + length(u);
+    // Kept to the corner region; these edges lie inside the box or past the rounded tip.
+    d = max(d, c.y - p.y);
+    d = max(d, c.x - p.x);
+    d = max(d, p.x - (-b.x + 1.0));
+    return 1.0 - smoothstep(-0.5, 0.5, d);
 }
 
 // The whole bubble's coverage; bodyDistance is the box's own signed distance, for effects on its edge.
@@ -57,7 +63,7 @@ float bubbleCoverage(vec2 p, vec2 b, float radius, float tail, out float bodyDis
     bodyDistance = bubbleBoxDistance(p, b, tl, tr, bl, br);
     float coverage = 1.0 - smoothstep(-0.5, 0.5, bodyDistance);
     if (width > 0.5) {
-        float height = min(width * 1.5, b.y * 1.5);
+        float height = min(width * 1.5, b.y * 1.6);
         // The right tail is the left one mirrored.
         vec2 q = tail < 0.0 ? p : vec2(-p.x, p.y);
         coverage = max(coverage, tailCoverage(q, b, width, height));

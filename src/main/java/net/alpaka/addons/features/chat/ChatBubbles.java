@@ -54,7 +54,7 @@ public final class ChatBubbles {
     /** Corner radius in chat pixels: rounder than the HUD panels, as bubbles are small. */
     public static final int RADIUS = 5;
     /** How far the tail reaches out of the bubble's side, in chat pixels. */
-    public static final int TAIL = 5;
+    public static final int TAIL = 6;
     /** The chat box's left edge, relative to where vanilla starts its text. */
     private static final int BOX_LEFT = -4;
 

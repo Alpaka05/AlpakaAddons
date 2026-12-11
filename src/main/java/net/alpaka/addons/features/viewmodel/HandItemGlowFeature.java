@@ -36,6 +36,10 @@ public final class HandItemGlowFeature {
     public static final String[] MODE_NAMES = {"Every Item", "Enchanted Only"};
     private static final int MODE_ENCHANTED_ONLY = 1;
 
+    /** The outline styles, by {@link AlpakaConfig#itemGlowOutlineStyle}. */
+    public static final String[] OUTLINE_STYLE_NAMES = {"Pixel", "Smooth"};
+    static final int OUTLINE_SMOOTH = 1;
+
     /** Set while the hand renderer submits the local player's first-person item. */
     private static boolean capturing = false;
     /** Whether any hand item was submitted with the marker this frame. */

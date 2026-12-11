@@ -1704,9 +1704,19 @@ public class AlpakaConfigRegistry {
                 "How thick the outline is. Off leaves only the glow.",
                 ConfigCategory.VIEWMODEL,
                 () -> AlpakaConfig.instance.itemGlowOutlineWidth,
-                v -> { AlpakaConfig.instance.itemGlowOutlineWidth = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
-                0.0f, 8.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.1f px", val),
+                v -> { AlpakaConfig.instance.itemGlowOutlineWidth = (float) Math.round(v); AlpakaConfig.save(); },
+                0.0f, 24.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f px", val),
                 "enchant glow outline width thickness size border"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_outline_style", "Outline Style",
+                "Pixel grows the outline in square steps with a hard edge, like the item's own pixels. Smooth rounds its corners and softens its edge.",
+                ConfigCategory.VIEWMODEL,
+                () -> (float) AlpakaConfig.instance.itemGlowOutlineStyle,
+                v -> { AlpakaConfig.instance.itemGlowOutlineStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES[Math.round(val)],
+                "enchant glow outline style pixel pixelated blocky square sharp smooth round soft")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES));
 
         OPTIONS.add(ConfigOption.color("item_enchant_glow_color", "Glow Color",
                 "The color of the soft glow around the item. Switch on Chroma in the picker for a rainbow.",

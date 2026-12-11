@@ -19,7 +19,7 @@ layout(std140) uniform ItemGlowConfig {
     vec4 GlowChroma;
     vec4 RuneChroma;
     vec4 Shape;          // x: outline width (px), y: search radius (px), z: inner glow, w: time (s)
-    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed
+    vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed, w: smooth outline
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -104,13 +104,18 @@ void main() {
         int search = int(Shape.y);
         ivec2 isize = textureSize(DistSampler, 0);
         ivec2 ip = ivec2(p);
+        bool rounded = Runes.w > 0.5;
         float best = 1.0e9;
         for (int dy = -search; dy <= search; dy++) {
             int y = clamp(ip.y + dy, 0, isize.y - 1);
             float h = texelFetch(DistSampler, ivec2(ip.x, y), 0).r * 255.0;
-            best = min(best, h * h + float(dy * dy));
+            float ady = float(abs(dy));
+            // Pixel: the larger distance, a square around each item pixel. Smooth: the real distance.
+            best = min(best, rounded ? h * h + ady * ady : max(h, ady));
         }
-        float outline = clamp(Shape.x + 1.0 - sqrt(best), 0.0, 1.0) * OutlineColor.a;
+        float cover = rounded ? clamp(Shape.x + 1.0 - sqrt(best), 0.0, 1.0)
+                             : (best <= floor(Shape.x + 0.5) ? 1.0 : 0.0);
+        float outline = cover * OutlineColor.a;
         rgb = tint(OutlineColor.rgb, OutlineChroma, p) * outline + rgb * (1.0 - outline);
         alpha = outline + alpha * (1.0 - outline);
     }

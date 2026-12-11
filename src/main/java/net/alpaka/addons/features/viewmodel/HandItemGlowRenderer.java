@@ -49,8 +49,10 @@ import java.util.OptionalDouble;
  *       the item is near at all. Both are a few small passes.</li>
  *   <li><b>Distance.</b> With an outline, every pixel near the item notes how far along its row the
  *       nearest item pixel is ({@code item_glow_dist}). The last pass goes along the column over
- *       those, which makes the exact distance to the item, so the outline is the same width all
- *       round and has smooth corners, for two short loops per pixel instead of a disk of samples.</li>
+ *       those: the larger of the two distances makes the Pixel outline, a square grown around every
+ *       item pixel, which keeps the item's stair steps and sharp corners; their length makes the
+ *       Smooth one, the same width all round with rounded corners. Two short loops per pixel
+ *       instead of a disk of samples.</li>
  *   <li><b>Composite.</b> One pass over the frame ({@code item_glow}) adds the glow, the outline
  *       over it and the runes, which are glyphs of the enchanting table's alphabet in cells that
  *       drift upward and show only where the item is near.</li>
@@ -66,7 +68,7 @@ public final class HandItemGlowRenderer {
     /** Four halvings: the widest level is a sixteenth of the frame. */
     private static final int LEVELS = 4;
     /** Outlines wider than this many frame pixels would make the distance loops too long. */
-    private static final int MAX_SEARCH = 32;
+    private static final int MAX_SEARCH = 64;
     /** Targets nobody asked for in this long are let go. */
     private static final long RELEASE_AFTER_NANOS = 5_000_000_000L;
     private static final Identifier RUNES = Identifier.withDefaultNamespace("textures/font/ascii_sga.png");
@@ -168,7 +170,7 @@ public final class HandItemGlowRenderer {
         ensureTargets(main.width, main.height);
         AlpakaConfig cfg = AlpakaConfig.instance;
         float scale = Math.max(0.5f, main.height / 1080.0f);
-        float outlineWidth = Mth.clamp(cfg.itemGlowOutlineWidth, 0.0f, 8.0f) * scale;
+        float outlineWidth = Mth.clamp(cfg.itemGlowOutlineWidth, 0.0f, 24.0f) * scale;
         int search = Math.min(MAX_SEARCH, (int) Math.ceil(outlineWidth) + 1);
         float glowRadius = Mth.clamp(cfg.itemGlowSize, 0.0f, 64.0f) * scale;
 
@@ -281,7 +283,8 @@ public final class HandItemGlowRenderer {
                     .putVec4(chroma(cfg.itemGlowChroma, nowMs, chromaUnit))
                     .putVec4(chroma(cfg.itemGlowRuneChroma, nowMs, chromaUnit))
                     .putVec4(outlineWidth, search, Mth.clamp(cfg.itemGlowInner, 0.0f, 1.0f) * pulse, time)
-                    .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f), 0.0f)
+                    .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f),
+                            cfg.itemGlowOutlineStyle == HandItemGlowFeature.OUTLINE_SMOOTH ? 1.0f : 0.0f)
                     .get());
         }
     }

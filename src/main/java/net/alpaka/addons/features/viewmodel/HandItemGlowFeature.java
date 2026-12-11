@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import org.joml.Matrix4f;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -44,6 +46,13 @@ public final class HandItemGlowFeature {
     private static boolean capturing = false;
     /** Whether any hand item was submitted with the marker this frame. */
     private static boolean maskedThisFrame = false;
+    /** Set while a hand item is being submitted with the marker. */
+    private static boolean submittingMask = false;
+    /**
+     * The pose of the first marked hand item this frame, model space to the hand's pose space, or
+     * null. Tells the outline which way the item's own pixels run on the screen.
+     */
+    private static Matrix4f maskPose = null;
 
     /** Item submits created while {@link #capturing} was set, matched by identity. */
     private static final Set<Object> HAND_SUBMITS = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -70,12 +79,28 @@ public final class HandItemGlowFeature {
         if (!isEnabled() || item.isEmpty()) return vanilla;
         if (AlpakaConfig.instance.itemGlowMode == MODE_ENCHANTED_ONLY && !item.hasFoil()) return vanilla;
         maskedThisFrame = true;
+        submittingMask = true;
         return MASK_COLOR;
     }
 
     /** Called right after that submit call returns. */
     public static void endHandItem() {
         capturing = false;
+        submittingMask = false;
+    }
+
+    /** Called for the outline phase's copy of an item, which draws its silhouette. */
+    public static void onOutlineSubmitted(ItemFeatureRenderer.Submit submit) {
+        if (submittingMask && maskPose == null && submit.outlineColor() == MASK_COLOR) {
+            maskPose = new Matrix4f(submit.pose().pose());
+        }
+    }
+
+    /** The pose noted by {@link #onOutlineSubmitted} this frame, or null; cleared by asking. */
+    static Matrix4f consumeMaskPose() {
+        Matrix4f pose = maskPose;
+        maskPose = null;
+        return pose;
     }
 
     /** Called for every item submit the collector creates. */
@@ -104,5 +129,6 @@ public final class HandItemGlowFeature {
     public static void endFrame() {
         HAND_SUBMITS.clear();
         maskedThisFrame = false;
+        maskPose = null;
     }
 }

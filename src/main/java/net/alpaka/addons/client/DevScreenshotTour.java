@@ -978,7 +978,7 @@ public final class DevScreenshotTour {
             new Stop("enchant-glow-rainbow", () -> {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = true;
                 AlpakaConfig.instance.itemGlowChroma.enabled = true;
-                AlpakaConfig.instance.itemGlowOutlineWidth = 16.0f;
+                AlpakaConfig.instance.itemGlowOutlinePixels = 0.75f;
                 AlpakaConfig.instance.itemGlowSize = 40.0f;
                 AlpakaConfig.instance.itemGlowRuneAmount = 1.0f;
                 AlpakaConfig.instance.itemGlowRuneSize = 3.0f;
@@ -993,12 +993,12 @@ public final class DevScreenshotTour {
             new Stop("enchant-glow-outline-smooth", () -> AlpakaConfig.instance.itemGlowOutlineStyle = 1, () -> true, 5),
             new Stop("enchant-glow-glow-only", () -> {
                 AlpakaConfig.instance.itemGlowOutlineStyle = 0;
-                AlpakaConfig.instance.itemGlowOutlineWidth = 0.0f;
+                AlpakaConfig.instance.itemGlowOutlinePixels = 0.0f;
                 AlpakaConfig.instance.itemGlowSize = 24.0f;
             }, () -> true, 5),
             new Stop("enchant-glow-block", () -> {
                 glowSword(false, 0);
-                AlpakaConfig.instance.itemGlowOutlineWidth = 12.0f;
+                AlpakaConfig.instance.itemGlowOutlinePixels = 0.5f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = true;
                 holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
             }, () -> true, 30),
@@ -1015,7 +1015,7 @@ public final class DevScreenshotTour {
                 AlpakaConfig defaults = new AlpakaConfig();
                 AlpakaConfig.instance.itemGlowHideGlint = defaults.itemGlowHideGlint;
                 AlpakaConfig.instance.itemGlowSize = defaults.itemGlowSize;
-                AlpakaConfig.instance.itemGlowOutlineWidth = defaults.itemGlowOutlineWidth;
+                AlpakaConfig.instance.itemGlowOutlinePixels = defaults.itemGlowOutlinePixels;
                 AlpakaConfig.instance.itemGlowRuneAmount = defaults.itemGlowRuneAmount;
                 AlpakaConfig.instance.itemGlowRuneSize = defaults.itemGlowRuneSize;
             }, () -> true, 1),

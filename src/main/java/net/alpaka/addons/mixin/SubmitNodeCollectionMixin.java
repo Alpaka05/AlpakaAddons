@@ -39,7 +39,10 @@ public class SubmitNodeCollectionMixin {
     )
     private SubmitNode alpaka$rememberSolidHandItem(SubmitNode submit) {
         // The outline phase's copy of the item (Enchant Glow's mask) draws a silhouette, not the item.
-        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() != 0) return submit;
+        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() != 0) {
+            HandItemGlowFeature.onOutlineSubmitted(item);
+            return submit;
+        }
         HandItemLightingFeature.onItemSubmitted(submit);
         HandItemGlowFeature.onItemSubmitted(submit);
         SwingTrailFeature.onItemSubmitted(submit);

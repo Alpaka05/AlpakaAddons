@@ -6,7 +6,7 @@
 // light, the runes only do. See HandItemGlowRenderer for the passes before this one.
 
 uniform sampler2D MaskSampler;   // 1 on the item
-uniform sampler2D DistSampler;   // per row: pixels to the nearest item pixel, / 255
+uniform sampler2D DistSampler;   // Pixel: the item grown along its x axis; Smooth: per row, pixels to the nearest item pixel, / 255
 uniform sampler2D GlowSampler;   // the mask blurred by the glow's size, half the frame's size
 uniform sampler2D FarSampler;    // the mask blurred wide, a sixteenth of the frame's size
 uniform sampler2D RuneSampler;   // the enchanting table's alphabet (ascii_sga.png)
@@ -18,8 +18,9 @@ layout(std140) uniform ItemGlowConfig {
     vec4 OutlineChroma;  // x: on, y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
     vec4 GlowChroma;
     vec4 RuneChroma;
-    vec4 Shape;          // x: outline width (px), y: search radius (px), z: inner glow, w: time (s)
+    vec4 Shape;          // x: outline width (Pixel: item pixels, Smooth: px), y: search radius (px), z: inner glow, w: time (s)
     vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed, w: smooth outline
+    vec4 Axes;           // xy: one item pixel along the item's x axis, in frame pixels; zw: along its y axis
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -37,6 +38,19 @@ float hash12(vec2 p) {
 vec3 hsv2rgb(float h, float s, float v) {
     vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     return v * mix(vec3(1.0), k, s);
+}
+
+// The Pixel outline's half step: 1 where an item pixel lies on the segment from p - reach to
+// p + reach, sampled at most a pixel apart. Two of these, along the item's two pixel axes, grow
+// the item by a parallelogram of its own pixels.
+float grow(sampler2D s, vec2 p, vec2 reach) {
+    ivec2 size = textureSize(s, 0);
+    int n = max(1, min(64, int(ceil(length(reach)))));
+    for (int k = -n; k <= n; k++) {
+        ivec2 t = clamp(ivec2(floor(p + reach * (float(k) / float(n)))), ivec2(0), size - 1);
+        if (texelFetch(s, t, 0).r >= 0.5) return 1.0;
+    }
+    return 0.0;
 }
 
 // A color option's color here: its own, or its rainbow running across the screen.
@@ -101,20 +115,24 @@ void main() {
     vec3 rgb = tint(GlowColor.rgb, GlowChroma, p) * glow;
     float alpha = clamp(glow * 0.45, 0.0, 0.6);
     if (Shape.x > 0.0) {
-        int search = int(Shape.y);
-        ivec2 isize = textureSize(DistSampler, 0);
-        ivec2 ip = ivec2(p);
-        bool rounded = Runes.w > 0.5;
-        float best = 1.0e9;
-        for (int dy = -search; dy <= search; dy++) {
-            int y = clamp(ip.y + dy, 0, isize.y - 1);
-            float h = texelFetch(DistSampler, ivec2(ip.x, y), 0).r * 255.0;
-            float ady = float(abs(dy));
-            // Pixel: the larger distance, a square around each item pixel. Smooth: the real distance.
-            best = min(best, rounded ? h * h + ady * ady : max(h, ady));
+        float cover;
+        if (Runes.w > 0.5) {
+            // Smooth: the real distance to the item, from the rows' distances along the column.
+            int search = int(Shape.y);
+            ivec2 isize = textureSize(DistSampler, 0);
+            ivec2 ip = ivec2(p);
+            float best = 1.0e9;
+            for (int dy = -search; dy <= search; dy++) {
+                int y = clamp(ip.y + dy, 0, isize.y - 1);
+                float h = texelFetch(DistSampler, ivec2(ip.x, y), 0).r * 255.0;
+                best = min(best, h * h + float(dy * dy));
+            }
+            cover = clamp(Shape.x + 1.0 - sqrt(best), 0.0, 1.0);
+        } else {
+            // Pixel: the item grown along its x axis, now along its y axis. The outline's steps
+            // and corners are the item's own pixels, square however the item is turned.
+            cover = grow(DistSampler, p, Axes.zw * Shape.x);
         }
-        float cover = rounded ? clamp(Shape.x + 1.0 - sqrt(best), 0.0, 1.0)
-                             : (best <= floor(Shape.x + 0.5) ? 1.0 : 0.0);
         float outline = cover * OutlineColor.a;
         rgb = tint(OutlineColor.rgb, OutlineChroma, p) * outline + rgb * (1.0 - outline);
         alpha = outline + alpha * (1.0 - outline);

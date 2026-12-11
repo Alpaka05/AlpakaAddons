@@ -1701,11 +1701,17 @@ public class AlpakaConfigRegistry {
                 .withChroma(c -> c.itemGlowOutlineChroma, true));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
-                "How thick the outline is. Off leaves only the glow.",
+                "How thick the outline is, in the item's own pixels, so it grows with the item. Off leaves only the glow.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowOutlineWidth,
-                v -> { AlpakaConfig.instance.itemGlowOutlineWidth = (float) Math.round(v); AlpakaConfig.save(); },
-                0.0f, 24.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f px", val),
+                () -> AlpakaConfig.instance.itemGlowOutlinePixels,
+                v -> { AlpakaConfig.instance.itemGlowOutlinePixels = Math.round(v * 4.0f) / 4.0f; AlpakaConfig.save(); },
+                0.0f, 1.5f, val -> {
+                    float w = Math.round(val * 4.0f) / 4.0f;
+                    if (w == 0.0f) return "Off";
+                    String n = w == Math.rint(w) ? String.format(Locale.ROOT, "%.0f", w)
+                            : String.format(Locale.ROOT, "%.2f", w).replaceAll("0$", "");
+                    return n + (w == 1.0f ? " Item Pixel" : " Item Pixels");
+                },
                 "enchant glow outline width thickness size border"));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_outline_style", "Outline Style",

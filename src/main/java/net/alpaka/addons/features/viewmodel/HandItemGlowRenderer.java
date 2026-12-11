@@ -20,10 +20,12 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.Chroma;
 import net.alpaka.addons.mixin.RenderPipelinesAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
@@ -47,11 +49,13 @@ import java.util.OptionalDouble;
  *       panels' ({@code blur_down}, {@code blur_up}). The way back up stops at half the screen and
  *       is the glow; the smallest level, a sixteenth of the screen and widest of all, tells where
  *       the item is near at all. Both are a few small passes.</li>
- *   <li><b>Distance.</b> With an outline, every pixel near the item notes how far along its row the
- *       nearest item pixel is ({@code item_glow_dist}). The last pass goes along the column over
- *       those: the larger of the two distances makes the Pixel outline, a square grown around every
- *       item pixel, which keeps the item's stair steps and sharp corners; their length makes the
- *       Smooth one, the same width all round with rounded corners. Two short loops per pixel
+ *   <li><b>Outline.</b> The Pixel outline grows the item in its own pixel grid: the item's x and y
+ *       axes are projected onto the screen ({@link #itemAxes}), {@code item_glow_dist} grows the
+ *       mask along the one and the last pass along the other. That is the item grown by a
+ *       parallelogram of its own pixels, so the outline keeps the item's stair steps and square
+ *       corners however the item is turned. The Smooth outline instead notes how far along its row
+ *       the nearest item pixel is and goes along the column over those, which makes the exact
+ *       distance: the same width all round, rounded corners. Two short loops per pixel either way
  *       instead of a disk of samples.</li>
  *   <li><b>Composite.</b> One pass over the frame ({@code item_glow}) adds the glow, the outline
  *       over it and the runes, which are glyphs of the enchanting table's alphabet in cells that
@@ -145,18 +149,19 @@ public final class HandItemGlowRenderer {
      * Called right after the hand's frame was drawn, before that frame is closed: its outline phase
      * still holds the hand item's silhouette.
      */
-    public static void afterHand(FeatureRenderDispatcher.PreparedFrame frame) {
+    public static void afterHand(FeatureRenderDispatcher.PreparedFrame frame, Projection hudProjection) {
         for (TextureTarget target : retired) target.destroyBuffers();
         retired.clear();
         long now = System.nanoTime();
         boolean masked = HandItemGlowFeature.consumeMasked();
+        Matrix4f pose = HandItemGlowFeature.consumeMaskPose();
         if (!masked || !HandItemGlowFeature.isEnabled() || down == null) {
             if (mask != null && now - lastUsedNanos > RELEASE_AFTER_NANOS) release();
             return;
         }
         lastUsedNanos = now;
         try {
-            draw(frame, Minecraft.getInstance().gameRenderer.mainRenderTarget());
+            draw(frame, Minecraft.getInstance().gameRenderer.mainRenderTarget(), pose, hudProjection);
         } catch (RuntimeException e) {
             if (!warned) {
                 warned = true;
@@ -165,17 +170,29 @@ public final class HandItemGlowRenderer {
         }
     }
 
-    private static void draw(FeatureRenderDispatcher.PreparedFrame frame, RenderTarget main) {
+    private static void draw(FeatureRenderDispatcher.PreparedFrame frame, RenderTarget main, Matrix4f pose,
+                             Projection hudProjection) {
         if (main.width <= 0 || main.height <= 0) return;
         ensureTargets(main.width, main.height);
         AlpakaConfig cfg = AlpakaConfig.instance;
         float scale = Math.max(0.5f, main.height / 1080.0f);
-        float outlineWidth = Mth.clamp(cfg.itemGlowOutlineWidth, 0.0f, 24.0f) * scale;
+        Vector4f axes = new Vector4f();
+        if (!itemAxes(pose, hudProjection, main.width, main.height, axes)) {
+            // No item pose to go by (a skull, say): the screen's own axes, an item pixel a few pixels wide.
+            axes.set(3.0f * scale, 0.0f, 0.0f, 3.0f * scale);
+        }
+        // In the item's own pixels; the Smooth outline turns that into pixels of the frame.
+        float outlineWidth = Mth.clamp(cfg.itemGlowOutlinePixels, 0.0f, 1.5f);
+        boolean smooth = cfg.itemGlowOutlineStyle == HandItemGlowFeature.OUTLINE_SMOOTH;
+        if (smooth) {
+            float pixel = (float) Math.sqrt(Math.hypot(axes.x, axes.y) * Math.hypot(axes.z, axes.w));
+            outlineWidth = Math.min(outlineWidth * pixel, MAX_SEARCH - 1);
+        }
         int search = Math.min(MAX_SEARCH, (int) Math.ceil(outlineWidth) + 1);
         float glowRadius = Mth.clamp(cfg.itemGlowSize, 0.0f, 64.0f) * scale;
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        writeConfig(encoder, cfg, scale, outlineWidth, search);
+        writeConfig(encoder, cfg, scale, outlineWidth, search, smooth, axes);
         GpuSampler linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 
@@ -190,7 +207,7 @@ public final class HandItemGlowRenderer {
         // back up from the glow's level.
         int glowLevels = Mth.clamp(31 - Integer.numberOfLeadingZeros(Math.max(1, Math.round(glowRadius))), 1, LEVELS);
         float glowOffset = Mth.clamp(glowRadius / (1 << glowLevels), 0.5f, 2.5f);
-        float farOffset = Mth.clamp(1.25f * scale, 0.5f, 3.0f);
+        float farOffset = Mth.clamp(2.0f * scale, 0.5f, 3.0f);
         GpuTextureView input = mask.getColorTextureView();
         for (int i = 0; i < LEVELS; i++) {
             blurPass(encoder, down, input, levels.get(i), linear, i < glowLevels ? glowOffset : farOffset);
@@ -233,6 +250,29 @@ public final class HandItemGlowRenderer {
         }
     }
 
+    /**
+     * Where the item's own pixels run on the screen: the frame pixels one item pixel (a sixteenth
+     * of the model) moves along the model's x and y axes at its center, as (x.x, x.y, y.x, y.y).
+     * A flat item lies in that plane, so its texture's rows and columns run along them. False
+     * when the pose is unknown or the item is seen edge-on.
+     */
+    private static boolean itemAxes(Matrix4f pose, Projection hudProjection, int width, int height, Vector4f out) {
+        if (pose == null) return false;
+        // The hand is drawn with the HUD's projection and the view rotation on the model-view
+        // stack, which is still pushed while the hand's frame is open.
+        Matrix4f toClip = hudProjection.getMatrix(new Matrix4f()).mul(RenderSystem.getModelViewStack()).mul(pose);
+        Vector4f c = toClip.transform(new Vector4f(0.5f, 0.5f, 0.5f, 1.0f));
+        Vector4f x = toClip.transform(new Vector4f(0.5f + 1.0f / 16.0f, 0.5f, 0.5f, 1.0f));
+        Vector4f y = toClip.transform(new Vector4f(0.5f, 0.5f + 1.0f / 16.0f, 0.5f, 1.0f));
+        if (c.w <= 1.0e-4f || x.w <= 1.0e-4f || y.w <= 1.0e-4f) return false;
+        // Clip space to the frame's pixels, counted from the bottom as the targets' rows are.
+        float cx = (c.x / c.w * 0.5f + 0.5f) * width, cy = (c.y / c.w * 0.5f + 0.5f) * height;
+        out.set((x.x / x.w * 0.5f + 0.5f) * width - cx, (x.y / x.w * 0.5f + 0.5f) * height - cy,
+                (y.x / y.w * 0.5f + 0.5f) * width - cx, (y.y / y.w * 0.5f + 0.5f) * height - cy);
+        float area = Math.abs(out.x * out.w - out.y * out.z);
+        return area >= 0.5f && Float.isFinite(area);
+    }
+
     private static void blurPass(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView input,
                                  TextureTarget target, GpuSampler sampler, float offset) {
         try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow blur", target.getColorTextureView(), Optional.empty())) {
@@ -256,10 +296,11 @@ public final class HandItemGlowRenderer {
     }
 
     /** The settings as the shaders read them; see {@code ItemGlowConfig} in {@code item_glow.fsh}. */
-    private static void writeConfig(CommandEncoder encoder, AlpakaConfig cfg, float scale, float outlineWidth, int search) {
+    private static void writeConfig(CommandEncoder encoder, AlpakaConfig cfg, float scale, float outlineWidth, int search,
+                                    boolean smooth, Vector4f axes) {
         if (config == null) {
             config = RenderSystem.getDevice().createBuffer(() -> "Alpaka item glow config",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 128);
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 144);
         }
         long nowMs = System.currentTimeMillis();
         // Seconds, wrapped every hour so a float keeps the animation smooth.
@@ -273,7 +314,7 @@ public final class HandItemGlowRenderer {
         // One rainbow position is a few pixels of the frame, so a rainbow spans a sensible part of the item.
         float chromaUnit = 3.0f * scale;
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            encoder.writeToBuffer(config.slice(), Std140Builder.onStack(stack, 128)
+            encoder.writeToBuffer(config.slice(), Std140Builder.onStack(stack, 144)
                     .putVec4(rgb(cfg.itemGlowOutlineColor, 16), rgb(cfg.itemGlowOutlineColor, 8), rgb(cfg.itemGlowOutlineColor, 0),
                             alpha(cfg.itemGlowOutlineColor))
                     .putVec4(rgb(cfg.itemGlowColor, 16), rgb(cfg.itemGlowColor, 8), rgb(cfg.itemGlowColor, 0), glowStrength)
@@ -284,7 +325,8 @@ public final class HandItemGlowRenderer {
                     .putVec4(chroma(cfg.itemGlowRuneChroma, nowMs, chromaUnit))
                     .putVec4(outlineWidth, search, Mth.clamp(cfg.itemGlowInner, 0.0f, 1.0f) * pulse, time)
                     .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f),
-                            cfg.itemGlowOutlineStyle == HandItemGlowFeature.OUTLINE_SMOOTH ? 1.0f : 0.0f)
+                            smooth ? 1.0f : 0.0f)
+                    .putVec4(axes)
                     .get());
         }
     }

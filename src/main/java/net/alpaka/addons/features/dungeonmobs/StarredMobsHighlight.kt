@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.dungeonmobs
 
+import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 import net.alpaka.addons.utils.EntityCache
 import net.alpaka.addons.utils.EntityColors
 import net.alpaka.addons.config.AlpakaConfig
@@ -20,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.boss.wither.WitherBoss
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.phys.AABB
 
 /**
@@ -62,14 +65,14 @@ object StarredMobsHighlight {
     /** Counts the ticks in a dungeon, to spread the line of sight checks; see [canSee]. */
     private var ticks = 0L
 
-    /** Starred mob id to whether the player saw it when last checked. */
-    private val sight = HashMap<Int, Boolean>()
+    /** Starred mob id to whether the player saw it when last checked (-1 unknown, 0 false, 1 true). */
+    private val sight = Int2ByteOpenHashMap().apply { defaultReturnValue(-1) }
 
     /** Entity id to ARGB highlight color, for this tick. */
     private val targets = EntityColors()
 
     /** Ids of the mobs found under starred name tags by the last scan. */
-    private val starredIds = HashSet<Int>()
+    private val starredIds = IntOpenHashSet()
 
     /** [AlpakaConfig.starredMobsHighlightStyle], taken once per tick with [targets]. */
     private var style = EntityHighlight.STYLE_OUTLINE
@@ -138,7 +141,9 @@ object StarredMobsHighlight {
         // hides. Checked here rather than in the rescan, which only runs every few ticks.
         ticks++
         val color = cfg.starredMobsHighlightColor
-        for (id in starredIds) {
+        val it = starredIds.iterator()
+        while (it.hasNext()) {
+            val id = it.nextInt()
             val mob = level.getEntity(id) as? LivingEntity ?: continue
             if (!mob.isRemoved && mob.isAlive && !mob.isInvisible && canSee(player, mob)) {
                 targets.put(id, color)
@@ -155,10 +160,10 @@ object StarredMobsHighlight {
     private fun canSee(player: Player, mob: LivingEntity): Boolean {
         val distanceSq = player.distanceToSqr(mob)
         val every = if (distanceSq <= SIGHT_NEAR_SQ) 1 else if (distanceSq <= SIGHT_MID_SQ) 2 else 4
-        val known = sight[mob.id]
-        if (known != null && (ticks + mob.id) % every != 0L) return known
+        val known = sight.get(mob.id)
+        if (known != (-1).toByte() && (ticks + mob.id) % every != 0L) return known == 1.toByte()
         val visible = player.hasLineOfSight(mob)
-        sight[mob.id] = visible
+        sight.put(mob.id, if (visible) 1.toByte() else 0.toByte())
         return visible
     }
 
@@ -175,7 +180,10 @@ object StarredMobsHighlight {
             if (!isStarred(entity.id, name)) continue
             mobUnder(level, entity, player)?.let { starredIds.add(it.id) }
         }
-        sight.keys.retainAll(starredIds)
+        val sightIt = sight.int2ByteEntrySet().fastIterator()
+        while (sightIt.hasNext()) {
+            if (!starredIds.contains(sightIt.next().intKey)) sightIt.remove()
+        }
     }
 
     /**
@@ -192,6 +200,9 @@ object StarredMobsHighlight {
 
     private val starredTags = EntityCache<Pair<Component, Boolean>>()
 
+    private val LIVING_ENTITIES: EntityTypeTest<Entity, LivingEntity> = EntityTypeTest.forClass(LivingEntity::class.java)
+    private val scratchMobs = ArrayList<LivingEntity>(8)
+
     /**
      * The mob a name tag floats over. Hypixel spawns a mob's name tag straight after the mob, so the
      * few ids below the stand are tried first; the nearest mob underneath otherwise.
@@ -204,14 +215,21 @@ object StarredMobsHighlight {
             if (!isCandidate(mob, player)) continue
             if (mob.boundingBox.intersects(below)) return mob
         }
+        scratchMobs.clear()
         var best: LivingEntity? = null
         var bestDistance = Double.MAX_VALUE
-        for (mob in level.getEntitiesOfClass(LivingEntity::class.java, below) { isCandidate(it, player) }) {
-            val distance = mob.distanceToSqr(stand)
-            if (distance < bestDistance) {
-                bestDistance = distance
-                best = mob
+        try {
+            level.getEntities(LIVING_ENTITIES, below, { isCandidate(it, player) }, scratchMobs)
+            for (i in 0 until scratchMobs.size) {
+                val mob = scratchMobs[i]
+                val distance = mob.distanceToSqr(stand)
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    best = mob
+                }
             }
+        } finally {
+            scratchMobs.clear()
         }
         return best
     }

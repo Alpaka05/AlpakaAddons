@@ -660,9 +660,11 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
                         + (scroll + row - low) * lineHeight + ChatBubbles.PAD_BOTTOM;
                 int y0 = chatBottom - ChatBubbles.bottom(top, this.alpaka$bubbleGaps[top], lineHeight) - lineHeight
                         - (high - scroll - top) * lineHeight;
-                boolean lifted = hovered != null && this.trimmedMessages.get(scroll + row).parent() == hovered;
+                GuiMessage message = this.trimmedMessages.get(scroll + row).parent();
+                boolean lifted = hovered != null && message == hovered;
+                int rgb = ChatBubbles.channelColors() ? ChatBubbles.tint(message) : 0;
                 ChatBubbles.submit(-ChatBubbles.PAD_LEFT, y0, textWidth + ChatBubbles.PAD_RIGHT, y1,
-                        alpha * opacity, scale, lifted);
+                        alpha * opacity, rgb, scale, lifted);
             }
             row = top + 1;
         }

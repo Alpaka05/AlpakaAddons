@@ -9,6 +9,10 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
 
+import net.minecraft.client.multiplayer.chat.GuiMessage;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.function.IntPredicate;
 
 /**
@@ -45,10 +49,58 @@ public final class ChatBubbles {
     /** The lift of the message under the mouse, as the glass panel lifts it. */
     private static final int HOVER = 0x22FFFFFF;
 
+    /**
+     * How much of a channel's color a tinted bubble keeps; the rest is the chat's black, so the
+     * text stays readable on it.
+     */
+    static final float CHANNEL_SHADE = 0.5f;
+    /** Each message's tint, worked out once: sorting it into a channel runs its text through patterns. */
+    private static final Map<GuiMessage, Integer> TINTS = new IdentityHashMap<>();
+    private static final int TINT_LIMIT = 1024;
+
     private ChatBubbles() {}
 
     public static boolean isEnabled() {
         return AlpakaConfig.instance.betterChatOn(AlpakaConfig.instance.chatBubblesEnabled);
+    }
+
+    /** Whether the bubbles take their channel's color; see {@link #tint(GuiMessage)}. */
+    public static boolean channelColors() {
+        return AlpakaConfig.instance.chatBubbleChannelColors;
+    }
+
+    /**
+     * The bubble color of a message's channel, as RGB: Hypixel's own color for that chat, darkened
+     * ({@link #CHANNEL_SHADE}); 0, the chat's black, for public chat and notices. Sorted like the
+     * chat tabs sort it, from the message as Hypixel sent it.
+     */
+    public static int tint(GuiMessage message) {
+        Integer known = TINTS.get(message);
+        if (known != null) return known;
+        int tint = tint(ChatTab.classify(message.content()));
+        if (TINTS.size() >= TINT_LIMIT) TINTS.clear();
+        TINTS.put(message, tint);
+        return tint;
+    }
+
+    /** The bubble color of a channel, as RGB; 0 for none. */
+    static int tint(ChatTab tab) {
+        int color = switch (tab) {
+            case PARTY -> 0x5555FF;   // §9, Party >
+            case GUILD -> 0x00AA00;   // §2, Guild >
+            case COOP -> 0x55FFFF;    // §b, Co-op >
+            case PRIVATE -> 0xFF55FF; // §d, From / To
+            case NPC -> 0xFFFF55;     // §e, [NPC]
+            case ALL -> 0;
+        };
+        return shade(color, CHANNEL_SHADE);
+    }
+
+    static int shade(int rgb, float keep) {
+        int r = Math.round(((rgb >> 16) & 0xFF) * keep);
+        int g = Math.round(((rgb >> 8) & 0xFF) * keep);
+        int b = Math.round((rgb & 0xFF) * keep);
+        return (r << 16) | (g << 8) | b;
     }
 
     /**
@@ -131,9 +183,10 @@ public final class ChatBubbles {
      * chat's blurred background is on, the chat's flat background color otherwise.
      *
      * @param strength  the bubble's alpha, 0..1: the line's fade times the text background opacity
+     * @param rgb       the bubble's color, 0 for the chat's black
      * @param chatScale the chat's scale setting, which the pose already applies
      */
-    public static void submit(int x0, int y0, int x1, int y1, float strength, float chatScale, boolean hovered) {
+    public static void submit(int x0, int y0, int x1, int y1, float strength, int rgb, float chatScale, boolean hovered) {
         GuiGraphicsExtractor graphics = ChatBlurFeature.graphics();
         if (!(graphics instanceof AlpakaGuiElementSink sink)) return;
         int alpha = Math.round(Mth.clamp(strength, 0.0f, 1.0f) * 255.0f);
@@ -146,10 +199,10 @@ public final class ChatBubbles {
         if (alpha > 0) {
             if (ChatBlurFeature.isEnabled()) {
                 // No drop shadow: it would darken the gaps that keep the bubbles apart.
-                ChatBlurFeature.submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, toScreen, 0, scissor);
+                ChatBlurFeature.submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, rgb, toScreen, 0, scissor);
             } else {
                 sink.alpaka$submitElement(new RoundedRectRenderState(
-                        pose, x0, y0, x1, y1, radius, 0, alpha << 24, edge, scissor));
+                        pose, x0, y0, x1, y1, radius, 0, (alpha << 24) | (rgb & 0xFFFFFF), edge, scissor));
             }
         }
         if (hovered) {

@@ -91,4 +91,14 @@ class ChatBubblesTest {
         assertEquals(180.0f, ChatBubbles.contentHeight(3, 0, 10, LH, gaps, 180.0f));
         assertEquals(0.0f, ChatBubbles.contentHeight(0, 0, 0, LH, gaps, 180.0f));
     }
+
+    @Test
+    void channelsGetHypixelsColorsDarkened() {
+        assertEquals(0x005500, ChatBubbles.tint(ChatTab.GUILD));
+        assertEquals(0x2B2B80, ChatBubbles.tint(ChatTab.PARTY));
+        assertEquals(0, ChatBubbles.tint(ChatTab.ALL));
+        assertEquals(ChatBubbles.tint(ChatTab.GUILD), ChatBubbles.tint(ChatTab.classify("Guild > [VIP] Someone [MEMBER]: gg")));
+        assertEquals(ChatBubbles.tint(ChatTab.PARTY), ChatBubbles.tint(ChatTab.classify("Party > [MVP+] Alpaka: ready?")));
+        assertEquals(0, ChatBubbles.tint(ChatTab.classify("[MVP+] Alpaka: anyone selling a hyperion")));
+    }
 }

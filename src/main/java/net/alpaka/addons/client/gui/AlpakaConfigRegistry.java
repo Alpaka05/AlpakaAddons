@@ -802,6 +802,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatBubblesEnabled = v; AlpakaConfig.save(); },
                 "chat bubbles bubble messenger signal whatsapp separate messages split gap rounded background"));
 
+        OPTIONS.add(new ConfigOption("chat_bubble_channel_colors", "Channel Colors",
+                "Colors each bubble by the chat it came from: Party blue, Guild green, Co-op aqua, private messages pink, NPCs yellow. Needs Chat Bubbles.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubbleChannelColors,
+                v -> { AlpakaConfig.instance.chatBubbleChannelColors = v; AlpakaConfig.save(); },
+                "chat bubbles channel color colour tint party guild coop co-op private pm npc green blue background"));
+
         OPTIONS.add(new ConfigOption("chat_movable", "Movable Chat",
                 "Makes the chat a HUD element, so you can move and resize it in the HUD editor.",
                 ConfigCategory.VISUALS,

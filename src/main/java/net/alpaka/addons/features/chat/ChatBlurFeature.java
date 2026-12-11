@@ -242,7 +242,7 @@ public final class ChatBlurFeature {
         Matrix3x2f pose = new Matrix3x2f(graphics.pose());
         int radius = Math.round(RADIUS * toScreen);
         int shadow = Math.round(SHADOW * toScreen * panelAlpha);
-        submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, toScreen, shadow, sink.alpaka$currentScissor());
+        submitGlass(sink, pose, x0, y0, x1, y1, radius, alpha, 0, toScreen, shadow, sink.alpaka$currentScissor());
     }
 
     /** The graphics the chat is being extracted into, or null outside that (clickable-text capture). */
@@ -256,12 +256,14 @@ public final class ChatBlurFeature {
      * go in through here.
      *
      * @param alpha the tint's alpha, 0..255
+     * @param rgb   the tint's color, 0 for the chat's black
      */
     static void submitGlass(AlpakaGuiElementSink sink, Matrix3x2f pose, int x0, int y0, int x1, int y1,
-                            int radius, int alpha, float toScreen, int shadow, ScreenRectangle scissor) {
+                            int radius, int alpha, int rgb, float toScreen, int shadow, ScreenRectangle scissor) {
+        rgb &= 0xFFFFFF;
         if (!underHud()) {
             BlurRectRenderState panel = new BlurRectRenderState(
-                    pose, x0, y0, x1, y1, radius, alpha << 24, toScreen, 1.0f, shadow, scissor);
+                    pose, x0, y0, x1, y1, radius, (alpha << 24) | rgb, toScreen, 1.0f, shadow, scissor);
             // Before the submission, which Gnetum then hands to the frame's own pass; see request().
             requestForChat(panel.bounds());
             sink.alpaka$submitElement(panel);
@@ -272,12 +274,12 @@ public final class ChatBlurFeature {
         int glassAlpha = Math.round(glassTint(tint, veil) * 255.0f);
         int veilAlpha = Math.round(veil * 255.0f);
         BlurRectRenderState glass = new BlurRectRenderState(
-                pose, x0, y0, x1, y1, radius, glassAlpha << 24, toScreen, 1.0f, shadow, scissor);
+                pose, x0, y0, x1, y1, radius, (glassAlpha << 24) | rgb, toScreen, 1.0f, shadow, scissor);
         requestForChat(glass.bounds());
         sink.alpaka$submitUnderlay(glass);
         if (veilAlpha > 0) {
             sink.alpaka$submitElement(new RoundedRectRenderState(
-                    pose, x0, y0, x1, y1, radius, 0, veilAlpha << 24, Math.max(1, Math.round(toScreen)), scissor));
+                    pose, x0, y0, x1, y1, radius, 0, (veilAlpha << 24) | rgb, Math.max(1, Math.round(toScreen)), scissor));
         }
     }
 

@@ -875,6 +875,8 @@ public class AlpakaConfig {
     public boolean chatScrollbarEnabled = true;
     /** Every message in a rounded bubble of its own, with a little room between messages; see ChatBubbles. */
     public boolean chatBubblesEnabled = false;
+    /** Chat Bubbles in their channel's color: Guild green, Party blue, and so on; see ChatBubbles.tint. */
+    public boolean chatBubbleChannelColors = true;
     /** The chat is a HUD element: the HUD editor can move it and resize it. */
     public boolean chatMovable = false;
     /**

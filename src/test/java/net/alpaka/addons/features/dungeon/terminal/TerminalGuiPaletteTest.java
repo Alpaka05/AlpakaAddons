@@ -148,6 +148,22 @@ class TerminalGuiPaletteTest {
     }
 
     @Test
+    void theMinecraftStyleUsesFixedVanillaColors() {
+        TerminalGuiPalette mc = TerminalGuiPalette.minecraft();
+        // Whatever the settings say, every color the solution can give is a dye with its own glass pane.
+        for (int color : new int[]{mc.solution(), mc.next(), mc.third(), mc.rubixLeft(), mc.rubixRight(), mc.melody()}) {
+            assertNotNull(TerminalGuiPalette.paneColor(color), Integer.toHexString(color));
+        }
+        assertEquals("lime", TerminalGuiPalette.paneColor(mc.solution()));
+        assertEquals("light_blue", TerminalGuiPalette.paneColor(mc.next()));
+        assertEquals("purple", TerminalGuiPalette.paneColor(mc.third()));
+        assertEquals("orange", TerminalGuiPalette.paneColor(mc.rubixRight()));
+        assertEquals("magenta", TerminalGuiPalette.paneColor(mc.melody()));
+        assertNull(TerminalGuiPalette.paneColor(PALETTE.solution()), "a color of the player's own has no pane");
+        assertEquals(0, mc.roundness());
+    }
+
+    @Test
     void theHeaderNamesAreShort() {
         for (TerminalKind kind : TerminalKind.values()) {
             String title = TerminalGuiText.title(kind);

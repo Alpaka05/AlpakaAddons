@@ -3767,7 +3767,8 @@ public class AlpakaConfigRegistry {
                 "How the window looks. Flat: plain cells on a solid panel. Glass: the same on a see-through panel "
                         + "that blurs the world behind it (as strongly as Blur Strength under HUD Style). Both use the "
                         + "colors and roundness below. Minecraft: a chest-like "
-                        + "window with the real items, the solution colored behind them.",
+                        + "window with the real items in fixed vanilla colors: the panes to click as colored glass panes, "
+                        + "other items to click on a colored slot.",
                 ConfigCategory.SKYBLOCK,
                 () -> (float) AlpakaConfig.instance.terminalGuiStyle,
                 v -> { AlpakaConfig.instance.terminalGuiStyle = Math.round(v); AlpakaConfig.save(); },

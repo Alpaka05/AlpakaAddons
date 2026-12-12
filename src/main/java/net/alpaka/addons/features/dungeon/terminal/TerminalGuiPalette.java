@@ -71,10 +71,35 @@ public record TerminalGuiPalette(int solution, int next, int third, int rubixLef
         };
     }
 
-    /** The Minecraft style's fixed chest colors; only the solution colors stay the player's. */
-    public TerminalGuiPalette minecraft() {
-        return new TerminalGuiPalette(solution, next, third, rubixLeft, rubixRight, melody,
+    /**
+     * The Minecraft style's colors, all fixed whatever the settings say: the chest's greys, and for
+     * the solution Minecraft's own dye colors, which {@link #paneColor} turns into the vanilla
+     * stained glass pane of that color. Lime to click, light blue and purple for Click in Order's
+     * second and third, lime and orange for left and right clicks, magenta for Click the Button on
+     * Time - the mod's default colors as close as the dyes come.
+     */
+    public static TerminalGuiPalette minecraft() {
+        return new TerminalGuiPalette(DYE_LIME, DYE_LIGHT_BLUE, DYE_PURPLE, DYE_LIME, DYE_ORANGE, DYE_MAGENTA,
                 MC_PANEL, MC_SLOT, MC_TEXT, 0);
+    }
+
+    /** Minecraft's dye colors (DyeColor's texture colors) the Minecraft style draws the solution in. */
+    public static final int DYE_LIME = 0xFF80C71F;
+    public static final int DYE_LIGHT_BLUE = 0xFF3AB3DA;
+    public static final int DYE_PURPLE = 0xFF8932B8;
+    public static final int DYE_ORANGE = 0xFFF9801D;
+    public static final int DYE_MAGENTA = 0xFFC74EBD;
+
+    /** The dye name ("lime") of one of the Minecraft style's colors, for its stained glass pane; null for any other. */
+    public static String paneColor(int argb) {
+        return switch (argb) {
+            case DYE_LIME -> "lime";
+            case DYE_LIGHT_BLUE -> "light_blue";
+            case DYE_PURPLE -> "purple";
+            case DYE_ORANGE -> "orange";
+            case DYE_MAGENTA -> "magenta";
+            default -> null;
+        };
     }
 
     /** Vanilla's window grey, slot grey, and the dark grey of a container's title. */

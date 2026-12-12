@@ -18,9 +18,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -32,6 +30,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix3x2f;
 
 import java.util.ArrayList;
@@ -347,7 +346,7 @@ public class TerminalScreen extends ContainerScreen {
         TerminalSettings settings = TerminalSettings.current();
         style = TerminalGuiStyle.current();
         TerminalGuiPalette palette = style == TerminalGuiStyle.MINECRAFT
-                ? TerminalGuiPalette.current().minecraft() : TerminalGuiPalette.current();
+                ? TerminalGuiPalette.minecraft() : TerminalGuiPalette.current();
         TerminalSolution solution = solution();
         List<TerminalItem> items = items();
         TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth(),
@@ -633,9 +632,9 @@ public class TerminalScreen extends ContainerScreen {
     /**
      * The Minecraft style's grid: a sunken slot per play slot with the real item in it (faded where
      * the solution does not ask for it), and on top the pending veil, vanilla's hover highlight, a
-     * refusal's flash and the numbers. A glass pane the solution colors is itself drawn in that
-     * color ({@link #drawTintedPane}); any other item it colors gets the color inside its slot,
-     * behind it. Empty slots and filler are empty slots, as in the chest; Hide Other Items leaves
+     * refusal's flash and the numbers. The colors are fixed ({@link TerminalGuiPalette#minecraft}):
+     * a glass pane the solution colors is drawn as the vanilla pane of that color instead
+     * ({@link #solutionPane}); any other item it colors gets the color inside its slot, behind it. Empty slots and filler are empty slots, as in the chest; Hide Other Items leaves
      * the items the solution does not color out.
      */
     private void drawMinecraftGrid(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
@@ -650,7 +649,7 @@ public class TerminalScreen extends ContainerScreen {
         for (int slot : slots) {
             boolean real = clickable(slot, items) >= 0;
             int fill = real ? palette.fill(solution, slot) : 0;
-            boolean inSlot = fill != 0 && !isPane(stackToDraw(slot, now));
+            boolean inSlot = fill != 0 && solutionPane(stackToDraw(slot, now), fill) == null;
             drawSlot(graphics, l.cell(slot), inSlot ? fill : TerminalGuiPalette.MC_SLOT);
         }
         // Over the slots, under the items: the items draw above every fill of their stratum.
@@ -667,10 +666,8 @@ public class TerminalScreen extends ContainerScreen {
                     : mark == TerminalSolution.Mark.DONE ? 0.5f
                     : solution.loaded() ? 0.45f : 1.0f;
             if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
-            if (fill != 0 && isPane(stack)) {
-                drawTintedPane(graphics, l.cell(slot), TerminalGuiPalette.scaleAlpha(fill, alpha));
-                continue;
-            }
+            ItemStack pane = fill != 0 ? solutionPane(stack, fill) : null;
+            if (pane != null) stack = pane;
             // Click in Order's numbers are drawn as labels below, 1 included, which the count is not.
             drawItem(graphics, stack, l.cell(slot), alpha, kind != TerminalKind.NUMBERS);
         }
@@ -702,25 +699,33 @@ public class TerminalScreen extends ContainerScreen {
         }
     }
 
-    /** White stained glass, the texture of the white pane item, which a color tint turns into a pane of that color. */
-    private static final Identifier WHITE_GLASS = Identifier.withDefaultNamespace("textures/block/white_stained_glass.png");
+    /**
+     * The vanilla stained glass panes the Minecraft style draws solution panes as, by dye name;
+     * made on first use, as an ItemStack cannot be made before the game's components are bound.
+     */
+    private static java.util.Map<String, ItemStack> panes;
 
-    /** A glass pane of any color, the items the Minecraft style recolors instead of filling their slot. */
-    private static boolean isPane(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return id.endsWith("glass_pane");
+    private static java.util.Map<String, ItemStack> panes() {
+        if (panes == null) {
+            panes = java.util.Map.of(
+                    "lime", new ItemStack(Items.STAINED_GLASS_PANE.lime()),
+                    "light_blue", new ItemStack(Items.STAINED_GLASS_PANE.lightBlue()),
+                    "purple", new ItemStack(Items.STAINED_GLASS_PANE.purple()),
+                    "orange", new ItemStack(Items.STAINED_GLASS_PANE.orange()),
+                    "magenta", new ItemStack(Items.STAINED_GLASS_PANE.magenta()));
+        }
+        return panes;
     }
 
     /**
-     * A glass pane in exactly {@code argb}: the white pane's texture, tinted, at the size and place
-     * {@link #drawItem} gives an item, so it reads as the pane itself in another color. The texture
-     * is the resource pack's, like the items around it.
+     * The vanilla pane a glass pane the solution colors {@code fill} is drawn as, or null for an
+     * item that is no glass pane, which keeps the color in its slot instead. Only the drawing
+     * changes; the slot still holds, and a click still goes to, the server's item.
      */
-    private void drawTintedPane(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect r, int argb) {
-        int size = 16 * itemScale(r);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WHITE_GLASS, r.x() + (r.w() - size) / 2, r.y() + (r.h() - size) / 2,
-                0.0f, 0.0f, size, size, 16, 16, 16, 16, argb);
+    private static ItemStack solutionPane(ItemStack stack, int fill) {
+        if (stack.isEmpty() || !BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane")) return null;
+        String color = TerminalGuiPalette.paneColor(fill);
+        return color != null ? panes().get(color) : null;
     }
 
     /** Hide Other Items leaves out every cell the solution gives no color, once it knows the terminal. */

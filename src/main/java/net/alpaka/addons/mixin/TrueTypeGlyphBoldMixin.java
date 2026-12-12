@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Bold text in a TrueType font, the Smooth Font among them, gets a bold offset of its own instead
- * of the pixel font's; see {@link TrueTypeBold}.
+ * Text in a TrueType font, the Smooth Font among them, gets a bold and a shadow offset of its own
+ * instead of the pixel font's; see {@link TrueTypeBold}.
  */
 @Mixin(targets = "com.mojang.blaze3d.font.TrueTypeGlyphProvider$Glyph")
 public abstract class TrueTypeGlyphBoldMixin {
@@ -22,7 +22,7 @@ public abstract class TrueTypeGlyphBoldMixin {
             target = "Lcom/mojang/blaze3d/font/GlyphInfo;simple(F)Lcom/mojang/blaze3d/font/GlyphInfo;"))
     private GlyphInfo alpaka$tightBold(float advance, Operation<GlyphInfo> original) {
         float oversample = ((TrueTypeGlyphProviderAccessor) this.this$0).alpaka$oversample();
-        float bold = TrueTypeBold.offset(oversample);
-        return bold < 1.0f ? new TrueTypeBold.Info(advance, bold) : original.call(advance);
+        float offset = TrueTypeBold.offset(oversample);
+        return offset < 1.0f ? new TrueTypeBold.Info(advance, offset, offset) : original.call(advance);
     }
 }

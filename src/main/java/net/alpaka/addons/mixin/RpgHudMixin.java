@@ -43,13 +43,13 @@ public abstract class RpgHudMixin {
     }
 
     /**
-     * The action bar's line: gone while the chips show what it says, and otherwise lifted with the
-     * item name, above the block that stands where vanilla writes it.
+     * The action bar's line: gone while the chips show what it says, and otherwise lifted above
+     * the block and the chips that stand where vanilla writes it.
      */
     @WrapMethod(method = "extractOverlayMessage")
     private void alpaka$rpgHudNoActionBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
         if (RpgHud.hidesActionBar()) return;
-        int lift = RpgHud.itemNameLift();
+        int lift = RpgHud.actionBarLift();
         if (lift == 0) {
             original.call(graphics, deltaTracker);
             return;

@@ -144,6 +144,31 @@ class ClusterLayoutTest {
     }
 
     @Test
+    fun `a screen too narrow for the armor's row gets the column, and nothing leaves the screen`() {
+        // 320 is the narrowest GUI vanilla allows; 384 with a left-handed player's offhand slot.
+        for ((width, reserved) in listOf(320 to 0, 320 to ClusterLayout.OFFHAND_WIDTH, 384 to ClusterLayout.OFFHAND_WIDTH)) {
+            for (inventory in booleanArrayOf(true, false)) for (hotbar in booleanArrayOf(true, false)) {
+                val placed = ClusterLayout.lay(width, 240, hotbar, inventory, true, true, reserved)
+                val armor = placed.armor!!
+                val pet = placed.pet!!
+                assertTrue(armor.x1 <= width, "armor at $width, $reserved")
+                assertTrue(pet.x1 <= width, "pet at $width, $reserved")
+                assertTrue(placed.armorX.all { it == armor.x0 + ClusterLayout.INSET })
+                assertEquals(placed.hotbarY, placed.armorY[3])
+                // The pet stands on the column, the block's gap above it.
+                assertEquals(armor.y0 - ClusterLayout.GAP, pet.y1)
+                assertFalse(armor.overlaps(pet))
+                assertFalse(placed.bars.overlaps(armor))
+                assertFalse(placed.bars.overlaps(pet))
+            }
+        }
+        // Where the row fits it stays a row.
+        val wide = ClusterLayout.lay(427, 240, true, false, true, true, ClusterLayout.OFFHAND_WIDTH)
+        assertTrue(wide.armor!!.x1 <= 427)
+        assertEquals(ClusterLayout.PITCH, wide.armorX[1] - wide.armorX[0])
+    }
+
+    @Test
     fun `the bars' place is as tall as the two rows of bars`() {
         assertEquals(RpgHud.TOP_HEIGHT + RpgHud.BAR_GAP + RpgHud.HEALTH_HEIGHT, ClusterLayout.BARS_HEIGHT)
         assertEquals(ClusterLayout.HOTBAR_WIDTH, RpgHud.WIDTH)

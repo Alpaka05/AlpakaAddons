@@ -19,7 +19,8 @@ package net.alpaka.addons.features.rpghud
  *  [ hotbar                  ] [Feet]
  * ```
  *
- * Without the inventory the bars come down onto the hotbar and the armor lies next to it in a row.
+ * Without the inventory the bars come down onto the hotbar and the armor lies next to it in a row,
+ * or stays a column where the screen is too narrow for the row.
  * Only whole pixels come out of here, which is what an item needs to be drawn cleanly.
  */
 object ClusterLayout {
@@ -97,28 +98,34 @@ object ClusterLayout {
         var armorBox: Box? = null
         val armorX = IntArray(ARMOR_SLOTS)
         val armorY = IntArray(ARMOR_SLOTS)
+        // The pet's slot stands beside the bars, or on top of an armor column that reaches higher.
+        var petTop = bars.y0
         if (armor) {
-            if (inventory) {
-                // A column next to the inventory's rows and the hotbar: head by the first row, feet by the hotbar.
-                armorBox = Box(sideX, gridTop, sideX + slot, height)
+            val rowWidth = (ARMOR_SLOTS - 1) * PITCH + slot
+            if (inventory || sideX + rowWidth > width) {
+                // A column: head by the inventory's first row, feet by the hotbar. A screen too
+                // narrow for a row beside the hotbar gets the same column, which is one slot wide.
+                val columnTop = if (inventory) gridTop else hotbarTop - ROWS * PITCH
+                armorBox = Box(sideX, columnTop, sideX + slot, height)
                 for (i in 0 until ARMOR_SLOTS) {
                     armorX[i] = sideX + INSET
-                    armorY[i] = if (i < ROWS) gridTop + INSET + i * PITCH else hotbarY
+                    armorY[i] = if (i < ROWS) columnTop + INSET + i * PITCH else hotbarY
                 }
+                petTop = columnTop - GAP - slot
             } else {
                 // No rows to stand next to: a row beside the hotbar.
-                armorBox = Box(sideX, hotbarTop, sideX + (ARMOR_SLOTS - 1) * PITCH + slot, height)
+                armorBox = Box(sideX, hotbarTop, sideX + rowWidth, height)
                 for (i in 0 until ARMOR_SLOTS) {
                     armorX[i] = sideX + INSET + i * PITCH
                     armorY[i] = hotbarY
                 }
             }
         }
-        val petBox = if (pet) Box(sideX, bars.y0, sideX + slot, bars.y1) else null
+        val petBox = if (pet) Box(sideX, petTop, sideX + slot, petTop + slot) else null
         return Result(
             panel, if (hotbar && inventory) hotbarTop else -1, left + INSET, hotbarY,
             if (inventory) gridTop + INSET else -1, bars,
-            armorBox, armorX, armorY, petBox, sideX + INSET, bars.y0 + INSET,
+            armorBox, armorX, armorY, petBox, sideX + INSET, petTop + INSET,
         )
     }
 }

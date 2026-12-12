@@ -191,8 +191,7 @@ object RpgHud {
     /**
      * How far the held item's name moves up, or 0 where it stays. Over docked bars its line is the
      * chip row above the first one, and it stands in that row where a chip's text would. With the
-     * bars placed freely it only has to clear the block's panel. An action bar left on screen moves
-     * by the same amount, which keeps it the one line above the name that it is in vanilla.
+     * bars placed freely it only has to clear the block's panel.
      */
     @JvmStatic
     fun itemNameLift(): Int {
@@ -201,6 +200,16 @@ object RpgHud {
         val panel = RpgCluster.layout().panel ?: return 0
         val top = Minecraft.getInstance().window.guiScaledHeight - panel.y0
         return maxOf(0, top + NAME_CLEARANCE - VANILLA_NAME_TOP)
+    }
+
+    /**
+     * How far an action bar left on screen moves up. It stays the one line above the name that it
+     * is in vanilla, until the chips need that line too: then it stands above their topmost row.
+     */
+    @JvmStatic
+    fun actionBarLift(): Int {
+        val lift = itemNameLift()
+        return if (active() && docked()) lift + maxOf(0, overflowRows - 1) * CHIP_ROW else lift
     }
 
     /** While a second chip row is up it uses the name's line, and the name stays away for that time. */
@@ -216,8 +225,7 @@ object RpgHud {
     @JvmStatic
     fun stackTop(): Int {
         val top = if (docked()) rowsTop(maxOf(1, overflowRows)) else VANILLA_NAME_TOP + itemNameLift() + TEXT_IN_ROW
-        // An action bar left on screen stands one line above the name, lifted along with it.
-        return if (hidesActionBar()) top else maxOf(top, VANILLA_ACTION_BAR_TOP + itemNameLift() + TEXT_IN_ROW)
+        return if (hidesActionBar()) top else maxOf(top, VANILLA_ACTION_BAR_TOP + actionBarLift() + TEXT_IN_ROW)
     }
 
     private fun rowsTop(rowsAbove: Int): Int = dockBottom() + HEIGHT + rowsAbove * CHIP_ROW

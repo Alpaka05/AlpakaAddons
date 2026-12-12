@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.rpghud
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink
@@ -45,6 +46,8 @@ object RpgCluster {
     private const val RADIUS = HudPanel.RADIUS
     /** The selection mark follows the selected slot this fast (time constant, seconds). */
     private const val SELECT_TAU = 0.045
+    /** A pose scales or turns by less than this: over a whole screen that is under a pixel. */
+    private const val SAME_SCALE = 1.0e-3f
 
     private val HOTBAR_SPRITE: Identifier = Identifier.withDefaultNamespace("hud/hotbar")
     private val SELECTION_SPRITE: Identifier = Identifier.withDefaultNamespace("hud/hotbar_selection")
@@ -151,7 +154,7 @@ object RpgCluster {
         } else {
             val dt = (now - selectionMs).coerceIn(0L, 100L) / 1000.0
             selectionAt += (selected - selectionAt) * (1.0 - exp(-dt / SELECT_TAU)).toFloat()
-            if (kotlin.math.abs(selected - selectionAt) < 0.01f) selectionAt = selected
+            if (abs(selected - selectionAt) < 0.01f) selectionAt = selected
         }
         selectionMs = now
         val sink = graphics as? AlpakaGuiElementSink ?: return
@@ -165,12 +168,17 @@ object RpgCluster {
         pose.popMatrix()
     }
 
-    /** Whether [pose] leaves everything where it is drawn: vanilla draws its hotbar under such a one. */
-    private fun plain(pose: Matrix3x2f): Boolean =
-        near(pose.m00, 1f) && near(pose.m11, 1f) && near(pose.m01, 0f) && near(pose.m10, 0f) &&
-            near(pose.m20, 0f) && near(pose.m21, 0f)
-
-    private fun near(value: Float, wanted: Float): Boolean = kotlin.math.abs(value - wanted) < 1.0e-4f
+    /**
+     * Whether [pose] leaves everything where it is drawn: vanilla draws its hotbar under such a one.
+     * A mod that puts the hotbar back where it was does so by adding and taking away an offset,
+     * which at large coordinates leaves a rounding error; under half a screen pixel is not moved.
+     */
+    private fun plain(pose: Matrix3x2f): Boolean {
+        val toScreen = Minecraft.getInstance().window.guiScale.toFloat()
+        return abs(pose.m00 - 1f) < SAME_SCALE && abs(pose.m11 - 1f) < SAME_SCALE &&
+            abs(pose.m01) < SAME_SCALE && abs(pose.m10) < SAME_SCALE &&
+            abs(pose.m20) * toScreen < 0.5f && abs(pose.m21) * toScreen < 0.5f
+    }
 
     /** With the mod's other HUDs: what is not under vanilla's hotbar items. */
     fun draw(graphics: GuiGraphicsExtractor) {

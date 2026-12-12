@@ -220,7 +220,9 @@ object InventoryHudRenderer {
             val x = place.bars.x0
             val y = if (place.gridY >= 0) place.gridY - ClusterLayout.INSET
             else mc.window.guiScaledHeight - statusStackHeight(mc) - ClusterLayout.GAP - ClusterLayout.INVENTORY_HEIGHT
-            return HudBounds(x, y, x + ClusterLayout.HOTBAR_WIDTH, y + ClusterLayout.INVENTORY_HEIGHT)
+            // On the block's own hotbar the rows end at the line between them and the hotbar.
+            val bottom = if (place.divider >= 0) place.divider else y + ClusterLayout.INVENTORY_HEIGHT
+            return HudBounds(x, y, x + ClusterLayout.HOTBAR_WIDTH, bottom)
         }
 
         if (cfg.inventoryHudAttachToHotbar) {

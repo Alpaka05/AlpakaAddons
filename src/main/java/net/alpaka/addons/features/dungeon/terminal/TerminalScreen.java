@@ -412,7 +412,8 @@ public class TerminalScreen extends ContainerScreen {
             long best = practice.bestMs(kind);
             if (practice.solved()) {
                 text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
-                color = palette.solution();
+                // On the chest's grey the bright colors would not read; vanilla's darker green does.
+                color = style == TerminalGuiStyle.MINECRAFT ? 0xFF00AA00 : palette.solution();
             } else {
                 text = seconds(practice.elapsedMs(now)) + (best >= 0 ? "  Best " + seconds(best) : "");
                 color = palette.text();
@@ -423,11 +424,7 @@ public class TerminalScreen extends ContainerScreen {
             long since = now - refusedAtMs;
             if (text == null || since < 0 || since >= HINT_MS) return;
             if (since >= HINT_MS - 300) fade = (HINT_MS - since) / 300.0f;
-            color = AlpakaStyle.DANGER;
-        }
-        if (style == TerminalGuiStyle.MINECRAFT) {
-            // On the chest's grey the bright colors would not read; vanilla's darker red and green do.
-            color = color == AlpakaStyle.DANGER ? 0xFFAA0000 : color == palette.solution() ? 0xFF00AA00 : palette.text();
+            color = style == TerminalGuiStyle.MINECRAFT ? 0xFFAA0000 : AlpakaStyle.DANGER;
         }
         int w = txtWidth(text);
         TerminalGuiLayout.Rect strip = l.status(w, this.height);
@@ -758,7 +755,9 @@ public class TerminalScreen extends ContainerScreen {
             scale = Math.max(1, Math.round(scale * guiScale)) / (float) guiScale;
         }
         graphics.pose().pushMatrix();
-        graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
+        // The bitmap font also needs its origin on a whole pixel; the smooth font is centred exactly.
+        if (style.drawsCells()) graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
+        else graphics.pose().translate(r.x() + r.w() / 2, r.y() + r.h() / 2);
         graphics.pose().scale(scale, scale);
         // A shadow only under light text; under dark text on a light cell it would smudge it.
         graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, TerminalGuiPalette.light(color));

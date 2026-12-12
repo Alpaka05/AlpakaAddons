@@ -725,6 +725,8 @@ public class AlpakaConfig {
     public boolean solveMelodyTerminal = true;
     /** Master of its own feature row ("Custom Terminal GUI"); only acts while the terminal solvers are on. */
     public boolean terminalCustomGui = false;
+    /** Custom terminal GUI look: 0 Flat, 1 Glass, 2 Minecraft (TerminalGuiStyle). */
+    public int terminalGuiStyle = 0;
     /** 1.0..3.0; a cell is round(18 * scale) GUI pixels, shrunk to fit the window. */
     public float terminalGuiScale = 1.5f;
     /** Vanilla chest: items that are not part of the solution are not drawn (display only). */
@@ -753,6 +755,14 @@ public class AlpakaConfig {
     public int terminalMelodyColor = 0xFFFF55FF;
     /** Background of the custom terminal GUI. */
     public int terminalGuiBackgroundColor = 0xE0101014;
+    /** Custom terminal GUI: the cells that are not part of the solution; see-through so they suit any background. */
+    public int terminalGuiCellColor = 0x1FFFFFFF;
+    /** Custom terminal GUI: the title and the numbers on plain cells. */
+    public int terminalGuiTextColor = 0xFFEDEDED;
+    /** Custom terminal GUI: 0 square cells .. 100 round ones, in percent of half a cell. */
+    public int terminalGuiRoundness = 30;
+    /** Terminal practice: the time and best time in a strip under the window. */
+    public boolean terminalPracticeTimer = true;
     /** Terminal practice: best time per terminal in ms, keyed "PANES", or "PANES@150" with a simulated ping. */
     public Map<String, Long> terminalPracticeBestMs = new HashMap<>();
 

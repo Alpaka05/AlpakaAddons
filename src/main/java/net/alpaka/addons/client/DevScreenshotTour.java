@@ -670,7 +670,35 @@ public final class DevScreenshotTour {
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
             screen("terminal-gui-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
-            // Terminal practice ("/alpakaterminal"): a dealt terminal with the timer in the header.
+            // The same windows in the Glass and the Minecraft style; the tour's config is not saved.
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 1, () -> true, 1),
+            screen("terminal-gui-glass-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
+            screen("terminal-gui-glass-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX)),
+            screen("terminal-gui-glass-numbers", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.NUMBERS)),
+            screen("terminal-gui-glass-starts-with", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.STARTS_WITH)),
+            screen("terminal-gui-glass-select-all", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
+            screen("terminal-gui-glass-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 2, () -> true, 1),
+            screen("terminal-gui-minecraft-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
+            screen("terminal-gui-minecraft-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX)),
+            screen("terminal-gui-minecraft-numbers", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.NUMBERS)),
+            screen("terminal-gui-minecraft-starts-with", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.STARTS_WITH)),
+            screen("terminal-gui-minecraft-select-all", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
+            screen("terminal-gui-minecraft-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 0, () -> true, 1),
+            // Terminal practice ("/alpakaterminal"): a dealt terminal with the timer under it.
             new Stop("terminal-practice-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalPractice.open(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX, 0), () -> true, 30),
             // The same terminals in the vanilla chest, with the Terminal Solvers overlay (the default

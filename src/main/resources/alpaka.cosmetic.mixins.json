@@ -18,6 +18,7 @@
     "CameraTypeMixin",
     "ChatComponentScrollbarMixin",
     "ChatScreenScrollbarMixin",
+    "ChatTagIndicatorMixin",
     "ClientLevelClutterMixin",
     "ClientLevelMobDeathMixin",
     "ClientPacketListenerClutterMixin",

@@ -45,8 +45,8 @@ class DisableAllFeaturesTest {
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled",
             "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
             "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
-            "playerModelEnabled", "performanceHudEnabled",
-            "inventoryHudEnabled", "rpgHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
+            "playerModelEnabled", "performanceHudEnabled", "rpgHudEnabled",
+            "inventoryHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
             "itemSizeFeatureEnabled", "itemStarlightEnabled", "itemSwingTrailEnabled", "itemEquipAnimationEnabled", "blockOverlayEnabled",
             "etherwarpOverlayEnabled", "etherwarpSoundEnabled",
             // SkyBlock

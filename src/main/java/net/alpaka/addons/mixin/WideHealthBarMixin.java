@@ -36,7 +36,9 @@ public abstract class WideHealthBarMixin {
 
     @Unique
     private boolean alpaka$wideBar() {
+        // The RPG HUD draws health as a bar of its own; there are no hearts to widen then.
         return AlpakaConfig.instance.wideHealthBarEnabled
+                && !net.alpaka.addons.features.rpghud.RpgHud.active()
                 && this.getVehicleMaxHearts(this.getPlayerVehicleWithHealth()) == 0;
     }
 
@@ -63,9 +65,7 @@ public abstract class WideHealthBarMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractExperienceLevel(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V")
     )
     private void alpaka$levelOntoTheBar(GuiGraphicsExtractor graphics, Font font, int level, Operation<Void> original) {
-        // The RPG HUD's bars reach down to the experience bar as the centered hearts do.
-        boolean rpgBars = net.alpaka.addons.features.rpghud.RpgHud.active() && net.alpaka.addons.features.rpghud.RpgHud.docked();
-        if (!rpgBars && (!WideHealthBarFeature.centered() || !alpaka$wideBar())) {
+        if (!WideHealthBarFeature.centered() || !alpaka$wideBar()) {
             original.call(graphics, font, level);
             return;
         }
@@ -109,7 +109,8 @@ public abstract class WideHealthBarMixin {
     )
     private void alpaka$bubblesAboveTheWideRows(Hud hud, GuiGraphicsExtractor graphics, Player player, int vehicleHearts,
                                                 int yLineAir, int xRight, Operation<Void> original) {
-        if (vehicleHearts == 0 && AlpakaConfig.instance.wideHealthBarEnabled) {
+        if (vehicleHearts == 0 && AlpakaConfig.instance.wideHealthBarEnabled
+                && !net.alpaka.addons.features.rpghud.RpgHud.active()) {
             // Vanilla arrives here with yLineBase minus one row for the hearts and one for the hunger bar.
             int yLineBase = yLineAir + 20;
             int rows = WideHealthBarFeature.rows(player, this.displayHealth);

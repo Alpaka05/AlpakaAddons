@@ -1376,7 +1376,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("RPG HUD", ConfigCategory.VISUALS));
 
         OPTIONS.add(new ConfigOption("rpg_hud_enabled", "RPG HUD",
-                "Shows Health and Mana as smooth bars above the hotbar instead of hearts, with the rest of the action bar as chips over them. Only on SkyBlock. Move it in the HUD Editor.",
+                "Turns the bottom of the screen into one tidy block: the hotbar on a dark panel, Health, Mana and Experience as smooth bars above it instead of hearts and the experience bar, armor and pet beside it, and the rest of the action bar as chips on top. An Inventory HUD that is attached to the hotbar joins the block. Only on SkyBlock.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudEnabled,
                 v -> { AlpakaConfig.instance.rpgHudEnabled = v; AlpakaConfig.save(); },
@@ -1410,6 +1410,27 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.rpgHudShowDefense = v; AlpakaConfig.save(); },
                 "rpg hud defense defence chip stat"));
 
+        OPTIONS.add(new ConfigOption("rpg_hud_hotbar", "Restyle Hotbar",
+                "Draws the hotbar on the block's dark panel instead of the vanilla texture.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudHotbar,
+                v -> { AlpakaConfig.instance.rpgHudHotbar = v; AlpakaConfig.save(); },
+                "rpg hud hotbar restyle panel texture vanilla slots selection"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_armor", "Show Armor",
+                "Shows the armor you wear in four slots beside the hotbar.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowArmor,
+                v -> { AlpakaConfig.instance.rpgHudShowArmor = v; AlpakaConfig.save(); },
+                "rpg hud armor armour helmet chestplate leggings boots slots worn equipment"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_pet", "Show Pet",
+                "Shows your active pet in a slot beside the bars.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowPet,
+                v -> { AlpakaConfig.instance.rpgHudShowPet = v; AlpakaConfig.save(); },
+                "rpg hud pet active summoned slot head"));
+
         OPTIONS.add(ConfigOption.color("rpg_hud_health_color", "Health Color",
                 "The Health bar's color.",
                 ConfigCategory.VISUALS,
@@ -1424,8 +1445,15 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.rpgHudManaColor = v; AlpakaConfig.save(); },
                 "rpg hud mana bar color blue picker intelligence"));
 
+        OPTIONS.add(ConfigOption.color("rpg_hud_xp_color", "Experience Color",
+                "The Experience bar's color.",
+                ConfigCategory.VISUALS,
+                c -> c.rpgHudXpColor,
+                v -> { AlpakaConfig.instance.rpgHudXpColor = v; AlpakaConfig.save(); },
+                "rpg hud experience xp level bar color green picker"));
+
         OPTIONS.add(new ConfigOption("rpg_hud_reduce_motion", "Reduce Motion",
-                "Turns off the loss trail, the low health pulse and the shake, and lets the bars jump to their value.",
+                "Turns off the loss trail, the low health pulse, the shake and the sliding selection, and lets the bars jump to their value.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudReduceMotion,
                 v -> { AlpakaConfig.instance.rpgHudReduceMotion = v; AlpakaConfig.save(); },

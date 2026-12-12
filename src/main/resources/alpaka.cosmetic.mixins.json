@@ -20,6 +20,8 @@
     "ClientPacketListenerClutterMixin",
     "ClientPacketListenerMobDeathMixin",
     "ClientPacketListenerRpgHudMixin",
+    "ContextualBarLevelRpgHudMixin",
+    "ContextualBarsRpgHudMixin",
     "ClientPacketListenerTeleportWarpMixin",
     "EnderDragonClutterMixin",
     "EntityRenderDispatcherMixin",

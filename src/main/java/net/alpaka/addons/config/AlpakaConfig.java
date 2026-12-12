@@ -780,6 +780,11 @@ public class AlpakaConfig {
     public boolean rpgHudReduceMotion = false;
     public int rpgHudHealthColor = 0xFFD42A3A;
     public int rpgHudManaColor = 0xFF2A7FEE;
+    public int rpgHudXpColor = 0xFF5FB336;
+    /** The block around the hotbar: its panel in place of vanilla's texture, and the slots beside it. */
+    public boolean rpgHudHotbar = true;
+    public boolean rpgHudShowArmor = true;
+    public boolean rpgHudShowPet = true;
     public boolean rpgHudSmoothFont = true;
 
     // Inventory HUD. Shows the 27 main-inventory slots on screen; position and scale are set in

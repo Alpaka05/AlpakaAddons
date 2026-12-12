@@ -160,15 +160,22 @@ public final class DevScreenshotTour {
             screen("rpg-hud-0-settings", () -> AlpakaConfigScreen.openOnOption(null, "rpg_hud_enabled")),
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
-            new Stop("rpg-hud-1-normal", () -> {
+            new Stop(null, () -> {
                 Minecraft mc = Minecraft.getInstance();
                 mc.gameMode.setLocalMode(GameType.SURVIVAL);
                 AlpakaConfig.instance.rpgHudEnabled = true;
+                AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = true;
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(true);
-                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
-                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+                rpgGear();
             }, () -> true, 30),
+            // The gear came with advancements; their toasts and chat lines are not the HUD's.
+            new Stop("rpg-hud-1-normal", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.toastManager().clear();
+                mc.gui.hud.getChat().clearMessages(false);
+                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+            }, () -> true, 10),
             new Stop("rpg-hud-2-dungeon", () -> rpgBar(
                     "§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets"), () -> true, 20),
             // Four ticks after a hit: the fill is down, the trail still stands at the old value.
@@ -226,10 +233,32 @@ public final class DevScreenshotTour {
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }, () -> true, 20),
             new Stop("rpg-hud-14-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
+            // An inventory that only peeks in is no part of the block: it comes up above it, in its look.
+            new Stop("rpg-hud-15-peek", () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                AlpakaConfig.instance.inventoryHudVisibility = net.alpaka.addons.features.inventoryhud.InventoryHudVisibility.ITEM_CHANGE;
+                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+                rpgPickUp();
+            }, () -> true, 16),
+            // Vanilla's hotbar kept: the inventory stands on it with a panel of its own.
+            new Stop("rpg-hud-16-vanilla-hotbar", () -> {
+                AlpakaConfig.instance.inventoryHudVisibility = net.alpaka.addons.features.inventoryhud.InventoryHudVisibility.ALWAYS;
+                AlpakaConfig.instance.rpgHudHotbar = false;
+                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+            }, () -> true, 20),
+            new Stop("rpg-hud-17-no-slots", () -> {
+                AlpakaConfig.instance.rpgHudHotbar = true;
+                AlpakaConfig.instance.rpgHudShowArmor = false;
+                AlpakaConfig.instance.rpgHudShowPet = false;
+                AlpakaConfig.instance.inventoryHudEnabled = false;
+                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+            }, () -> true, 20),
             new Stop(null, () -> {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(false);
                 AlpakaConfig.instance.rpgHudEnabled = false;
+                AlpakaConfig.instance.rpgHudShowArmor = true;
+                AlpakaConfig.instance.rpgHudShowPet = true;
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = false;
             }, () -> true, 2)
@@ -1645,6 +1674,58 @@ public final class DevScreenshotTour {
     /** One action bar for the RPG HUD, written with formatting codes as Hypixel sends it. */
     private static void rpgBar(String text) {
         net.alpaka.addons.features.rpghud.RpgHud.demoBar(Component.literal(text));
+    }
+
+    /**
+     * What the RPG HUD's block shows: a sword in hand and a few things in the hotbar, a filled
+     * inventory, armor with the boots missing, and some experience. Through the server, as the game
+     * would.
+     */
+    private static void rpgGear() {
+        Minecraft mc = Minecraft.getInstance();
+        java.util.UUID id = mc.player.getUUID();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            net.minecraft.world.item.Item[] items = {
+                    net.minecraft.world.item.Items.DIAMOND_SWORD, net.minecraft.world.item.Items.BOW,
+                    net.minecraft.world.item.Items.ENDER_PEARL, net.minecraft.world.item.Items.GOLDEN_APPLE,
+                    net.minecraft.world.item.Items.ENCHANTED_BOOK, net.minecraft.world.item.Items.BLAZE_ROD,
+                    net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.OAK_LOG,
+                    net.minecraft.world.item.Items.NETHER_STAR, net.minecraft.world.item.Items.EMERALD,
+                    net.minecraft.world.item.Items.DIAMOND_PICKAXE, net.minecraft.world.item.Items.ARROW,
+            };
+            for (int slot = 0; slot < 36; slot++) {
+                // Gaps, as a real inventory has them; the last hotbar slots stay free.
+                if (slot % 4 == 3 || slot == 7 || slot == 8) continue;
+                net.minecraft.world.item.Item item = items[slot % items.length];
+                int count = Math.min(new net.minecraft.world.item.ItemStack(item).getMaxStackSize(), 1 + slot * 7 % 64);
+                player.getInventory().setItem(slot, new net.minecraft.world.item.ItemStack(item, count));
+            }
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_LEGGINGS));
+            player.experienceProgress = 0.62f;
+            player.setExperienceLevels(86);
+        });
+    }
+
+    /** One more item in the inventory, which is what makes an Inventory HUD set to On Item Change peek in. */
+    private static void rpgPickUp() {
+        Minecraft mc = Minecraft.getInstance();
+        java.util.UUID id = mc.player.getUUID();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            player.getInventory().setItem(11, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 12));
+        });
     }
 
     /** A burst of lines, as a busy chat delivers them. */

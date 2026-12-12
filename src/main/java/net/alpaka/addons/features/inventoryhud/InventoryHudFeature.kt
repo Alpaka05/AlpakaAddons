@@ -241,6 +241,22 @@ object InventoryHudFeature {
         return if (shown) 1.0f else 0.0f
     }
 
+    /**
+     * Up for good: always visible, and not flipped away with the key. The RPG HUD builds the
+     * inventory into its block then, where one that comes and goes would move the bars above it.
+     */
+    @JvmStatic
+    fun standing(): Boolean {
+        val cfg = AlpakaConfig.instance
+        return cfg.inventoryHudEnabled && cfg.inventoryHudVisibility == InventoryHudVisibility.ALWAYS && !inverted
+    }
+
+    /** Ends the fade where it is heading: for a panel that has just changed its place. */
+    @JvmStatic
+    fun settle() {
+        openAmount = targetOpen()
+    }
+
     /** Drops the manual flip and any pending peek. Used when leaving a world. */
     @JvmStatic
     fun reset() {

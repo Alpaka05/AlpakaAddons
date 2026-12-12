@@ -13,8 +13,8 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.item.component.ResolvableProfile
 
 /**
- * The pet the player has out on SkyBlock, for the Player Model HUD: which one it is, and the head
- * it wears.
+ * The pet the player has out on SkyBlock, for the Player Model HUD and the RPG HUD's pet slot: which
+ * one it is, and the head it wears.
  *
  * Which pet comes from text ([PetText]): the chat lines say it the moment it changes, the tab
  * list's Pet widget says it at any time, also right after joining. The head comes from the NEU
@@ -64,7 +64,11 @@ object CurrentPet {
 
     /** The head of the pet that is out, or null with no pet, off SkyBlock, or before it is known. */
     @JvmStatic
-    fun head(): ResolvableProfile? = if (onSkyblock && wanted()) head else null
+    fun head(): ResolvableProfile? = if (onSkyblock && modelWants()) head else null
+
+    /** The same head for the RPG HUD's pet slot, which shows it whether or not the model does. */
+    @JvmStatic
+    fun slotHead(): ResolvableProfile? = if (onSkyblock && slotWants()) head else null
 
     /** The pet's name tag, "[Lv100] Golden Dragon", whenever [head] has a head to wear it over. */
     @JvmStatic
@@ -88,10 +92,18 @@ object CurrentPet {
         "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMmU5ZjliMWZj" +
             "MDE0MTY2Y2I0NmEwOTNlNTM0OWIyYmY2ZWRkMjAxYjY4MGQ2MmU0OGRiZjNhZjliMDQ1OTExNiJ9fX0="
 
-    private fun wanted(): Boolean {
+    private fun modelWants(): Boolean {
         val cfg = AlpakaConfig.instance
         return cfg.playerModelEnabled && cfg.playerModelShowPet
     }
+
+    private fun slotWants(): Boolean {
+        val cfg = AlpakaConfig.instance
+        return cfg.rpgHudEnabled && cfg.rpgHudShowPet
+    }
+
+    /** Nothing is read while neither of the two places that show the pet is on. */
+    private fun wanted(): Boolean = modelWants() || slotWants()
 
     private fun onChat(message: Component) {
         if (!wanted()) return

@@ -33,15 +33,17 @@ object RpgHud {
     const val CHIP_GAP = 2
     const val CHIP_PAD = 4
     const val ROW_GAP = 2
-    const val HEALTH_HEIGHT = 13
+    /** The upper row of bars: experience on its left half, mana on its right. */
+    const val TOP_HEIGHT = 10
+    const val TOP_Y = CHIP_HEIGHT + ROW_GAP
     const val BAR_GAP = 1
-    const val MANA_HEIGHT = 11
-    const val HEALTH_Y = CHIP_HEIGHT + ROW_GAP
-    const val MANA_Y = HEALTH_Y + HEALTH_HEIGHT + BAR_GAP
-    const val HEIGHT = MANA_Y + MANA_HEIGHT
-
-    /** Docked, the Mana bar ends this far above the screen's bottom: hotbar, experience bar, 2 px. */
-    const val DOCK_BOTTOM = 31
+    const val HEALTH_HEIGHT = 11
+    const val HEALTH_Y = TOP_Y + TOP_HEIGHT + BAR_GAP
+    const val HEIGHT = HEALTH_Y + HEALTH_HEIGHT
+    /** Between the two halves of the upper row. */
+    const val HALF_GAP = 2
+    const val HALF_WIDTH = (WIDTH - HALF_GAP) / 2
+    const val MANA_X = HALF_WIDTH + HALF_GAP
 
     /** From one chip row to the next. */
     const val CHIP_ROW = CHIP_HEIGHT + CHIP_GAP
@@ -50,6 +52,8 @@ object RpgHud {
     private const val VANILLA_NAME_TOP = 59
     /** A line of text stands this far below the top of the chip row it is written in. */
     private const val TEXT_IN_ROW = 2
+    /** The name's line and a little air, measured up from what it has to clear. */
+    private const val NAME_CLEARANCE = 13
 
     /** A value the action bar has not confirmed for this long is drawn dimmed: it may be old. */
     const val STALE_MS = 2_500L
@@ -164,32 +168,54 @@ object RpgHud {
     @JvmStatic
     fun docked(): Boolean = AlpakaConfig.instance.rpgHudDocked
 
+    /**
+     * The bars' scale. Docked they are a part of the block around the hotbar, whose grid is the
+     * hotbar's own and cannot be scaled; only bars placed freely take the HUD's scale.
+     */
+    @JvmStatic
+    fun scale(): Float = if (docked()) 1f else AlpakaConfig.instance.rpgHudScale
+
+    /** Docked, the Health bar ends this far above the screen's bottom: on the block's panel. */
+    @JvmStatic
+    fun dockBottom(): Int {
+        val bars = RpgCluster.layout().bars
+        return Minecraft.getInstance().window.guiScaledHeight - bars.y1
+    }
+
     /** Vanilla's action bar line goes once its text demonstrably arrives here instead. */
     @JvmStatic
     fun hidesActionBar(): Boolean = overlayHookSeen && AlpakaConfig.instance.rpgHudHideActionBar && active()
 
     /**
-     * How far the held item's name moves up, or 0 where it stays. Its line is the chip row above
-     * the first one, and it stands in that row where a chip's text would.
+     * How far the held item's name moves up, or 0 where it stays. Over docked bars its line is the
+     * chip row above the first one, and it stands in that row where a chip's text would. With the
+     * bars placed freely it only has to clear the block's panel. An action bar left on screen moves
+     * by the same amount, which keeps it the one line above the name that it is in vanilla.
      */
     @JvmStatic
     fun itemNameLift(): Int {
-        if (!active() || !docked()) return 0
-        return rowsTop(1) - TEXT_IN_ROW - VANILLA_NAME_TOP
+        if (!active()) return 0
+        if (docked()) return rowsTop(1) - TEXT_IN_ROW - VANILLA_NAME_TOP
+        val panel = RpgCluster.layout().panel ?: return 0
+        val top = Minecraft.getInstance().window.guiScaledHeight - panel.y0
+        return maxOf(0, top + NAME_CLEARANCE - VANILLA_NAME_TOP)
     }
+
+    /** While a second chip row is up it uses the name's line, and the name stays away for that time. */
+    @JvmStatic
+    fun itemNameHidden(): Boolean = active() && docked() && overflowRows > 0
 
     /**
-     * How far up from the screen's bottom the docked block reaches. The row above the first chip
-     * row - the item name's line - is always counted, in use or not, so the Inventory HUD above it
-     * does not move when an item is switched or a chip moves up; only a third row pushes it.
+     * How far up from the screen's bottom everything under an Inventory HUD that peeks in reaches.
+     * The row above the first chip row - the item name's line - is always counted, in use or not,
+     * so the panel does not move when an item is switched or a chip moves up; only a third row
+     * pushes it. Without docked bars it is the name's line alone.
      */
     @JvmStatic
-    fun stackTop(): Int = rowsTop(maxOf(1, overflowRows))
+    fun stackTop(): Int =
+        if (docked()) rowsTop(maxOf(1, overflowRows)) else VANILLA_NAME_TOP + itemNameLift() + TEXT_IN_ROW
 
-    private fun rowsTop(rowsAbove: Int): Int {
-        val scale = AlpakaConfig.instance.rpgHudScale
-        return DOCK_BOTTOM + ceil(HEIGHT * scale).toInt() + ceil(rowsAbove * CHIP_ROW * scale).toInt()
-    }
+    private fun rowsTop(rowsAbove: Int): Int = dockBottom() + HEIGHT + rowsAbove * CHIP_ROW
 
     /** Every overlay message vanilla is about to show, Hypixel's and client-side ones alike. */
     @JvmStatic

@@ -67,6 +67,7 @@ public class AlpakaClient implements ClientModInitializer {
         resources.registerReloadListener(net.minecraft.resources.Identifier.fromNamespaceAndPath("alpaka", "container_background"),
                 (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
                         net.alpaka.addons.features.inventorybackground.InventoryBackground::onResourcesReloaded);
+        net.alpaka.addons.features.inventorybackground.InventoryBackground.register();
         SlayerDropTracker.registerEvents();
         DeployableTracker.registerEvents();
         net.alpaka.addons.features.slayer.SkyblockProfileTracker.INSTANCE.register();

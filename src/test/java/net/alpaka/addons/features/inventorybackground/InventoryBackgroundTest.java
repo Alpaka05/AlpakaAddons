@@ -7,8 +7,10 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -58,6 +60,81 @@ class InventoryBackgroundTest {
             assertEquals(2160, image.getHeight());
             assertEquals(0xFF00FF00, image.getPixel(1000, 1000));
         }
+    }
+
+    @Test
+    void targetSizeMatchesCoverViewportWithoutUpscaling() {
+        assertArrayEquals(new int[]{1920, 1080}, InventoryBackground.targetSize(3840, 2160, 1920, 1080, 3840));
+        assertArrayEquals(new int[]{2560, 1440}, InventoryBackground.targetSize(3840, 2160, 2560, 1440, 3840));
+        // 16:9 photo covering a 16:10 Retina display preserves aspect ratio at native height.
+        assertArrayEquals(new int[]{3492, 1964}, InventoryBackground.targetSize(3840, 2160, 3024, 1964, 3840));
+        // Smaller photo is never upscaled.
+        assertArrayEquals(new int[]{1280, 720}, InventoryBackground.targetSize(1280, 720, 2560, 1440, 3840));
+        // Zero target dimensions fall back to maxSide only.
+        assertArrayEquals(new int[]{3840, 2160}, InventoryBackground.targetSize(7680, 4320, 0, 0, 3840));
+        // Huge viewport still obeys maxSide.
+        assertArrayEquals(new int[]{3840, 2160}, InventoryBackground.targetSize(7680, 4320, 5120, 2880, 3840));
+    }
+
+    @Test
+    void decodePixelsZeroCopyAndDownscaledSlices() throws IOException {
+        byte[] png = encode(solid(64, 36, 0x336699), "png");
+
+        // Fits target -> adopts stb_image's buffer directly without copying.
+        try (InventoryBackground.DecodedImage unscaled = InventoryBackground.decodePixels(png, 1920, 1080, 3840)) {
+            assertNotNull(unscaled);
+            assertTrue(unscaled.stbOwned);
+            assertEquals(64, unscaled.width);
+            assertEquals(36, unscaled.height);
+            assertEquals(64, unscaled.sourceWidth);
+            assertEquals(36, unscaled.sourceHeight);
+            ByteBuffer slice = unscaled.rowSlice(10, 4);
+            assertEquals(64 * 4 * 4, slice.remaining());
+            assertEquals((byte) 0x33, slice.get(0));
+            assertEquals((byte) 0x66, slice.get(1));
+            assertEquals((byte) 0x99, slice.get(2));
+            assertEquals((byte) 0xFF, slice.get(3));
+            unscaled.close(); // idempotent close
+        }
+
+        // Larger than target -> resizes down and keeps original source dimensions.
+        try (InventoryBackground.DecodedImage scaled = InventoryBackground.decodePixels(png, 32, 18, 3840)) {
+            assertNotNull(scaled);
+            assertFalse(scaled.stbOwned);
+            assertEquals(32, scaled.width);
+            assertEquals(18, scaled.height);
+            assertEquals(64, scaled.sourceWidth);
+            assertEquals(36, scaled.sourceHeight);
+            ByteBuffer slice = scaled.rowSlice(0, 18);
+            assertEquals(32 * 18 * 4, slice.remaining());
+            assertEquals((byte) 0x33, slice.get(0));
+            assertEquals((byte) 0x66, slice.get(1));
+            assertEquals((byte) 0x99, slice.get(2));
+            assertEquals((byte) 0xFF, slice.get(3));
+        }
+    }
+
+    @Test
+    void stripsFitWithinVulkanStagingBlockSize() {
+        int rows4k = InventoryBackground.rowsPerStrip(3840, 2160);
+        assertTrue(rows4k > 0);
+        assertTrue((long) rows4k * 3840 * 4 <= InventoryBackground.STRIP_MAX_BYTES);
+        assertTrue((long) (rows4k + 1) * 3840 * 4 > InventoryBackground.STRIP_MAX_BYTES);
+
+        // Small textures upload in a single strip.
+        assertEquals(64, InventoryBackground.rowsPerStrip(64, 64));
+    }
+
+    @Test
+    void reloadsOnlyWhenWindowGrowsMateriallyBeyondDecodedSize() {
+        // Maximizing from small window to 1440p triggers a sharper reload.
+        assertTrue(InventoryBackground.needsSharperTexture(3840, 2160, 854, 480, 2560, 1440, 3840));
+        // Small window nudge (< 15%) does not thrash.
+        assertFalse(InventoryBackground.needsSharperTexture(3840, 2160, 1920, 1080, 2000, 1125, 3840));
+        // Shrinking never reloads.
+        assertFalse(InventoryBackground.needsSharperTexture(3840, 2160, 1920, 1080, 1280, 720, 3840));
+        // Already at full source resolution never reloads.
+        assertFalse(InventoryBackground.needsSharperTexture(1280, 720, 1280, 720, 2560, 1440, 3840));
     }
 
     @Test

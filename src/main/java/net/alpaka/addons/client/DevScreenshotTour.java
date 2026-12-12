@@ -109,6 +109,78 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "chat-heads".equals(System.getenv(ENV)) ? List.of(
+            // Chat Heads: the dev player is the one player in the lobby, so its lines get its head
+            // in every channel; a stranger, an NPC and Hypixel's notices get none.
+            screen("chat-heads-0-config", () -> AlpakaConfigScreen.openOnOption(null, "chat_heads")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("chat-heads-1-hud", () -> {
+                AlpakaConfig.instance.chatHeadsEnabled = true;
+                var chat = Minecraft.getInstance().gui.hud.getChat();
+                String me = Minecraft.getInstance().player.getGameProfile().name();
+                chat.addClientSystemMessage(Component.literal("§b[MVP§c+§b] " + me + "§f: anyone selling a hyperion"));
+                chat.addClientSystemMessage(Component.literal("§9Party §8> §b[MVP§c+§b] " + me + "§f: ready for the boss?"));
+                chat.addClientSystemMessage(Component.literal("§2Guild > §a[VIP] " + me + " §e[MEMBER]§f: gg, that drop was insane, how much magic find do you have? This one wraps."));
+                chat.addClientSystemMessage(Component.literal("§7[§822§7] §a[VIP] Stranger§f: not in this lobby, no head"));
+                chat.addClientSystemMessage(Component.literal("§e[NPC] Gavin§f: You can view it through the §bFishing Skill §fmenu!"));
+                chat.addClientSystemMessage(Component.literal("§6§lRARE DROP! §fWalker Scute §b(+87✯ Magic Find)"));
+            }, () -> true, 40),
+            new Stop("chat-heads-2-open", () -> Minecraft.getInstance().gui.setScreen(new ChatScreen("", false)), () -> true, 20),
+            new Stop("chat-heads-3-off", () -> {
+                AlpakaConfig.instance.chatHeadsEnabled = false;
+                net.alpaka.addons.client.gui.GuiFont.refreshChat();
+            }, () -> true, 10)
+    ) : "chat-bubbles".equals(System.getenv(ENV)) ? List.of(
+            // Chat Bubbles: short, long and wrapped messages, in the HUD and in the open chat,
+            // with the glass background and with vanilla's flat one, scrolled, and with a message
+            // under the mouse.
+            screen("chat-bubbles-0-config", () -> AlpakaConfigScreen.openOnOption(null, "chat_bubbles")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("chat-bubbles-1-hud", () -> {
+                AlpakaConfig.instance.betterChatEnabled = true;
+                AlpakaConfig.instance.chatBubblesEnabled = true;
+                AlpakaConfig.instance.chatBlurEnabled = true;
+                bubbleSample();
+            }, () -> true, 40),
+            new Stop("chat-bubbles-2-open", () -> Minecraft.getInstance().gui.setScreen(new ChatScreen("", false)), () -> true, 20),
+            new Stop("chat-bubbles-3-hover", () -> placeMouse(0.12, 0.62), () -> true, 10),
+            new Stop("chat-bubbles-4-flat", () -> AlpakaConfig.instance.chatBlurEnabled = false, () -> true, 10),
+            new Stop("chat-bubbles-5-long", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                for (int i = 1; i <= 30; i++) {
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal(i % 4 == 0
+                            ? "§7Line " + i + " §8- a longer message that wraps onto a second line of the chat box here"
+                            : "§7Line " + i));
+                }
+            }, () -> true, 40),
+            new Stop("chat-bubbles-6-scrolled", () -> Minecraft.getInstance().gui.hud.getChat().scrollChat(1000), () -> true, 40),
+            new Stop("chat-bubbles-7-glass-scrolled", () -> AlpakaConfig.instance.chatBlurEnabled = true, () -> true, 10),
+            new Stop("chat-bubbles-8-off", () -> {
+                AlpakaConfig.instance.chatBubblesEnabled = false;
+                Minecraft.getInstance().gui.hud.getChat().resetChatScroll();
+            }, () -> true, 10),
+            new Stop("chat-bubbles-9-closed", () -> {
+                AlpakaConfig.instance.chatBubblesEnabled = true;
+                Minecraft.getInstance().gui.setScreen(null);
+            }, () -> true, 10)
+    ) : "viewmodel-mouse".equals(System.getenv(ENV)) ? List.of(
+            // The viewmodel's setup mode with a sword in hand and every value at its default, then
+            // left open for two minutes, so the mouse controls can be tried with real input from
+            // outside (XTEST on the virtual display) and judged by the sliders and the item.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+                AlpakaConfig cfg = AlpakaConfig.instance;
+                cfg.resetItemViewmodel();
+                cfg.itemSizeFeatureEnabled = true;
+                cfg.itemSwayDisabled = true;
+                cfg.itemNoEquipEnabled = true;
+            }, () -> true, 20),
+            screen("viewmodel-mouse-0-start", () -> AlpakaConfigScreen.openOn("Viewmodel", "Viewmodel Modifiers").inSetupMode()),
+            new Stop("viewmodel-mouse-1-end", () -> {}, () -> true, 2400)
     ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
             // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
             // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),
@@ -132,28 +204,6 @@ public final class DevScreenshotTour {
             new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
-    ) : "sack-value".equals(System.getenv(ENV)) ? List.of(
-            // Chest Value in the Sack of Sacks: what the sacks hold, from Item Search's made-up sacks,
-            // with the two never opened named above the list; a line pointed at, lighting up its sack;
-            // then the sacks themselves, as the Contents switch has it.
-            new Stop(null, DevScreenshotTour::enterWorld,
-                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
-            new Stop(null, () -> {
-                AlpakaConfig.instance.chestValueEnabled = true;
-                AlpakaConfig.instance.chestValueSackContents = true;
-                net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen(null);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.itemvalue.ItemValuePreview.sackOfSacks());
-                net.alpaka.addons.features.chestvalue.ChestValueFeature.devShow();
-                placeMouse(0.5, 0.97);
-            }, net.alpaka.addons.features.itemvalue.ItemValuePreview::settled, 40),
-            new Stop("sack-value-contents", () -> {}, () -> true, 10),
-            new Stop("sack-value-line", () -> placeMouseAt(net.alpaka.addons.features.chestvalue.ChestValuePanel.devRowPoint(0)),
-                    () -> true, 20),
-            new Stop("sack-value-sacks", () -> {
-                placeMouse(0.5, 0.97);
-                AlpakaConfig.instance.chestValueSackContents = false;
-            }, () -> true, 10),
-            new Stop(null, () -> AlpakaConfig.instance.chestValueSackContents = true, () -> true, 1)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
@@ -350,6 +400,55 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
+            // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            new Stop(null, () -> {
+                Minecraft.getInstance().player.setXRot(-8.0f);
+                tourTime("noon");
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman (Judgement Core)
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-day-slayer-enderman", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
+            new Stop("rare-drop-effects-day-dye", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
+            new Stop("rare-drop-effects-day-dungeon", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
+            new Stop("rare-drop-effects-day-pet", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
+            new Stop("rare-drop-effects-day-valuable", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 5: Slayer Blaze
+            new Stop("rare-drop-effects-day-slayer-blaze", () -> {}, () -> true, 42),
+            // Nighttime pass to verify contrast and glow against dark skies.
+            new Stop(null, () -> {
+                tourTime("midnight");
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-night-slayer-enderman", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
+            new Stop("rare-drop-effects-night-dungeon", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
+            new Stop("rare-drop-effects-night-pet", () -> {}, () -> true, 42),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
+            new Stop("rare-drop-effects-night-valuable", () -> {}, () -> true, 42),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 5: Slayer Blaze over menu
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-menu-slayer-blaze", () -> {}, () -> true, 42),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new AlpakaConfigScreen(null));
+                // Advance from Slayer Blaze (5) -> 0,1,2,3 -> 4 (Valuable: Smoldering VI book)
+                for (int i = 0; i < 5; i++) {
+                    net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+                }
+            }, () -> true, 1),
+            new Stop("rare-drop-effects-menu-valuable", () -> {}, () -> true, 42),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
     ) : List.of(
             // With the mouse in the top-right corner, so the avatar visibly looks up and towards it.
             new Stop("main-menu", () -> {
@@ -372,11 +471,13 @@ public final class DevScreenshotTour {
             screen("config-name-tag", () -> AlpakaConfigScreen.openOn("Cosmetics", "Custom Name Tag")),
             screen("config-aura", () -> AlpakaConfigScreen.openOn("Cosmetics", "Aura")),
             screen("config-search", () -> new AlpakaConfigScreen(null, "blaze")),
+            screen("config-search-more", () -> new AlpakaConfigScreen(null, "blaze").withMoreOptionsOpen()),
             screen("config-inventory-hud", () -> AlpakaConfigScreen.openOn("Interface", "Inventory HUD")),
             screen("config-hud-style", () -> AlpakaConfigScreen.openOn("Design", "HUD Style")),
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
             screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("config-sounds", () -> AlpakaConfigScreen.openOn("Sounds", "Hotbar Scroll Sound")),
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
                     "This is how a notification looks. It slides away after the duration you set."), () -> true, 20),
@@ -663,54 +764,6 @@ public final class DevScreenshotTour {
                 placeMouse(0.02, 0.02);
             }, () -> true, 200),
             new Stop("profile-page-acc-tooltip", () -> placeMouse(0.40, 0.55), () -> true, 20),
-            // The Auction House and the Bazaar in the market screens, on chests filled locally.
-            screen("market-ah-main", net.alpaka.addons.features.market.MarketPreview::auctionHouse),
-            screen("market-ah-browser", net.alpaka.addons.features.market.MarketPreview::auctionBrowser),
-            new Stop("market-ah-browser-hover", () -> placeMouse(0.42, 0.3), () -> true, 15),
-            // A card a moment after its click: Hypixel has taken the item onto the cursor, the card
-            // stays and gives under the click.
-            new Stop("market-ah-press", () -> net.alpaka.addons.features.market.MarketPreview.pressLikeHypixel(12),
-                    () -> true, 2),
-            new Stop("market-ah-browser-filter", () -> placeMouse(0.14, 0.72), () -> true, 15),
-            new Stop(null, () -> placeMouse(0.5, 0.97), () -> true, 1),
-            new Stop("market-ah-inventory", () -> {
-                net.alpaka.addons.features.market.MarketPreview.inventory(true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-            }, () -> true, 30),
-            // Scrolled to the end with the drawer open: the last cards come out above it.
-            new Stop(null, () -> {
-                placeMouse(0.75, 0.75);
-                scroll(0.45, 0.4, -10);
-            }, () -> true, 10),
-            new Stop("market-ah-inventory-scrolled-end", () -> scroll(0.45, 0.4, -10), () -> true, 30),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.inventory(false), () -> true, 1),
-            new Stop("market-ah-view", () -> Minecraft.getInstance().gui.setScreen(
-                    net.alpaka.addons.features.market.MarketPreview.auctionView()), () -> true, 80),
-            screen("market-ah-confirm", net.alpaka.addons.features.market.MarketPreview::auctionConfirm),
-            screen("market-bazaar", net.alpaka.addons.features.market.MarketPreview::bazaar),
-            new Stop("market-bazaar-hover", () -> placeMouse(0.62, 0.42), () -> true, 15),
-            new Stop(null, () -> placeMouse(0.5, 0.97), () -> true, 1),
-            // With SkyCofl's price history beside the product; it loads from the network, so it gets time.
-            new Stop("market-bazaar-product", () -> Minecraft.getInstance().gui.setScreen(
-                    net.alpaka.addons.features.market.MarketPreview.bazaarProduct()), () -> true, 100),
-            new Stop("market-graph-hover", () -> placeMouse(0.72, 0.3), () -> true, 10),
-            new Stop("market-graph-month", () -> {
-                AlpakaConfig.instance.marketPriceHistoryRange = 2;
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.bazaarProduct());
-            }, () -> true, 80),
-            new Stop(null, () -> {
-                AlpakaConfig.instance.marketPriceHistoryRange = 1;
-                placeMouse(0.5, 0.97);
-            }, () -> true, 1),
-            // The product with the inventory open: the actions in the hero stay free, the drawer covers the order book.
-            new Stop("market-bazaar-product-inventory", () -> {
-                net.alpaka.addons.features.market.MarketPreview.inventory(true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.bazaarProduct());
-            }, () -> true, 80),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.inventory(false), () -> true, 1),
-            screen("market-bazaar-orders", net.alpaka.addons.features.market.MarketPreview::bazaarOrders),
-            screen("market-bazaar-sell-confirm", net.alpaka.addons.features.market.MarketPreview::bazaarSellConfirm),
-            screen("market-ah-manage", net.alpaka.addons.features.market.MarketPreview::manageAuctions),
             // The search sign as Hypixel writes it: two lines for the answer, the question last.
             screen("market-input-search", () -> net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
@@ -753,20 +806,7 @@ public final class DevScreenshotTour {
                 screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
                 screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
             }, () -> true, 5),
-            new Stop("market-classic", () -> {
-                net.alpaka.addons.features.market.MarketPreview.classic(net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, true);
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-            }, () -> true, 30),
-            new Stop(null, () -> net.alpaka.addons.features.market.MarketPreview.classic(
-                    net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, false), () -> true, 1),
-            // Item Search over made-up containers: everything, one item hovered, then a query.
-            screen("item-search", () -> net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen(null)),
-            new Stop("item-search-hover", () -> placeMouse(0.356, 0.24), () -> true, 15),
-            screen("item-search-query", () -> net.alpaka.addons.features.itemsearch.ItemSearchPreview.screen("diamond")),
-            screen("item-search-config", () -> AlpakaConfigScreen.openOn("Markets", "Item Search")),
-            screen("market-config", () -> AlpakaConfigScreen.openOn("Markets", "Custom Auction House")),
             screen("market-config-price-history", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
-            screen("market-config-bazaar", () -> AlpakaConfigScreen.openOn("Markets", "Custom Bazaar")),
             // The custom terminal window for each F7/M7 terminal, on chests filled locally.
             screen("terminal-gui-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
@@ -858,16 +898,6 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
             screen("chest-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Chest Value")),
-            // Over a card of the Auction House: the item the market screen draws under the mouse.
-            new Stop(null, () -> {
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.auctionBrowser());
-                placeMouse(0.42, 0.3);
-            }, () -> true, 15),
-            new Stop("item-value-market", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 40),
-            new Stop(null, () -> {
-                net.alpaka.addons.features.itemvalue.ItemValuePopup.close();
-                placeMouse(0.5, 0.97);
-            }, () -> true, 1),
             screen("item-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Item Value")),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
             new Stop("hud-editor-world", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
@@ -876,17 +906,28 @@ public final class DevScreenshotTour {
             new Stop("player-model-pet", () -> {
                 AlpakaConfig.instance.playerModelEnabled = true;
                 AlpakaConfig.instance.playerModelShowPet = true;
-                AlpakaConfig.instance.playerModelScale = 45;
+                AlpakaConfig.instance.playerModelShowPetNameTag = true;
+                AlpakaConfig.instance.playerModelShowEquipment = true;
+                // Stand-ins for SkyBlock's pieces, which only exist on Hypixel; the belt slot empty.
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.List.of(
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HEART_OF_THE_SEA),
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA),
+                        net.minecraft.world.item.ItemStack.EMPTY,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER)));
+                AlpakaConfig.instance.playerModelScale = 40;
                 // Clear of the editor's header and of the other HUDs' previews.
                 AlpakaConfig.instance.playerModelX = 330;
-                AlpakaConfig.instance.playerModelY = 215;
+                AlpakaConfig.instance.playerModelY = 150;
                 Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null));
             }, () -> true, 80),
             new Stop("player-model-pet-bob", () -> {}, () -> true, 26),
-            screen("player-model-pet-config", () -> AlpakaConfigScreen.openOnOption(null, "player_model_show_pet")),
+            screen("player-model-pet-config", () -> AlpakaConfigScreen.openOnOption(null, "player_model_show_equipment")),
             new Stop(null, () -> {
                 AlpakaConfig.instance.playerModelEnabled = false;
                 AlpakaConfig.instance.playerModelShowPet = false;
+                AlpakaConfig.instance.playerModelShowPetNameTag = false;
+                AlpakaConfig.instance.playerModelShowEquipment = false;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(null);
                 AlpakaConfig.instance.playerModelScale = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_SCALE;
                 AlpakaConfig.instance.playerModelX = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_X;
                 AlpakaConfig.instance.playerModelY = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_Y;
@@ -1200,6 +1241,28 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 net.alpaka.addons.features.viewmodel.ItemInspectFeature.devShow(-1, -1.0f);
                 AlpakaConfig.instance.itemInspectEnabled = false;
+            }, () -> true, 1),
+            // Sword Blocking: at rest, blocking, and a block-hit at three points of its swing.
+            new Stop(null, () -> {
+                AlpakaConfig.instance.swordBlockEnabled = true;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            }, () -> true, 10),
+            new Stop("sword-block-rest", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f), () -> true, 2),
+            new Stop("sword-block-in-25", () -> {
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.25f);
+            }, () -> true, 2),
+            new Stop("sword-block-in-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.5f), () -> true, 2),
+            new Stop("sword-block-in-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devTransition(0.75f), () -> true, 2),
+            new Stop("sword-block-hold", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.0f), () -> true, 2),
+            new Stop("sword-block-hit-25", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.25f), () -> true, 2),
+            new Stop("sword-block-hit-50", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.5f), () -> true, 2),
+            new Stop("sword-block-hit-75", () -> net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(true, 0.75f), () -> true, 2),
+            screen("sword-block-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Sword Blocking")),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.viewmodel.SwordBlockAnimation.devShow(false, -1.0f);
+                AlpakaConfig.instance.swordBlockEnabled = false;
             }, () -> true, 1),
             // The fire pit preview has to be on a tick before the clay arrives, as in a real fight.
             new Stop(null, DevScreenshotTour::firePitPreview, () -> true, 5),
@@ -1547,7 +1610,9 @@ public final class DevScreenshotTour {
 
     private static void begin(Minecraft mc, int index) {
         // Any value other than "1" picks the stops whose picture starts with it, so a change to one
-        // screen can be looked at without the whole tour: ALPAKA_SCREENSHOT_TOUR=config.
+        // screen can be looked at without the whole tour: ALPAKA_SCREENSHOT_TOUR=config. Several
+        // starts separated by commas pick each of them in one run, as the README's pictures are
+        // taken (docs/readme/README.md).
         String only = System.getenv(ENV);
         if (only != null && !only.equals("1")) {
             // A stop without a picture sets up the ones after it, the world for instance, so it runs
@@ -1561,10 +1626,17 @@ public final class DevScreenshotTour {
 
     private static boolean picked(int index, String only) {
         String shot = STOPS.get(index).shot();
-        if (shot != null) return shot.startsWith(only);
+        if (shot != null) return startsWithAny(shot, only);
         for (int later = index + 1; later < STOPS.size(); later++) {
             String laterShot = STOPS.get(later).shot();
-            if (laterShot != null && laterShot.startsWith(only)) return true;
+            if (laterShot != null && startsWithAny(laterShot, only)) return true;
+        }
+        return false;
+    }
+
+    private static boolean startsWithAny(String shot, String starts) {
+        for (String start : starts.split(",")) {
+            if (!start.isBlank() && shot.startsWith(start.trim())) return true;
         }
         return false;
     }
@@ -1740,8 +1812,14 @@ public final class DevScreenshotTour {
             java.lang.reflect.Field ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
             xpos.setAccessible(true);
             ypos.setAccessible(true);
-            xpos.setDouble(mc.mouseHandler, mc.getWindow().getScreenWidth() * x);
-            ypos.setDouble(mc.mouseHandler, mc.getWindow().getScreenHeight() * y);
+            double px = mc.getWindow().getScreenWidth() * x;
+            double py = mc.getWindow().getScreenHeight() * y;
+            xpos.setDouble(mc.mouseHandler, px);
+            ypos.setDouble(mc.mouseHandler, py);
+            // The pointer itself goes there too: 26.3 reads the real one again when a screen is set
+            // and with every move the window reports (setting a screen from the world moves it to
+            // the middle), which put the fields back before the picture was taken.
+            org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) px, (float) py);
         } catch (ReflectiveOperationException e) {
             AlpakaAddons.LOGGER.warn("Screenshot tour: could not place the mouse", e);
         }
@@ -1847,6 +1925,27 @@ public final class DevScreenshotTour {
         for (int i = 1; i <= 6; i++) {
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§7Tour line " + i + " §8- a message arriving in a burst"));
         }
+    }
+
+    /** Chat as it comes on SkyBlock: one-line notices, wrapped messages and a few in a row. */
+    private static void bubbleSample() {
+        var chat = Minecraft.getInstance().gui.hud.getChat();
+        chat.addClientSystemMessage(Component.literal("§3Sea Creature Guide §ftracks all of the §3Sea Creatures §ffound throughout SkyBlock."));
+        chat.addClientSystemMessage(Component.literal("§b§lTASK COMPLETE §7(x3)\n §fFishing Outpost - Chapter II\n §7Talk to Gavin\n §a§lREWARD\n §6+100 Coins"));
+        chat.addClientSystemMessage(Component.literal("§c§lHUB FISHING CHALLENGE! §eYou caught your first Sea Archer! Talk to Angler Marvin to claim your Rewards!"));
+        chat.addClientSystemMessage(Component.literal("§e[NPC] Gavin§f: You can view it through the §bFishing Skill §fmenu, or by typing §b/scg§f!"));
+        chat.addClientSystemMessage(Component.literal("§6§lBESTIARY §e§lSea Archer §79 → §e10"));
+        chat.addClientSystemMessage(Component.literal("§3You caught a Sea Archer! §7(x4)"));
+        chat.addClientSystemMessage(Component.literal("§3You caught a Sea Walker! §7(x6)"));
+        chat.addClientSystemMessage(Component.literal("§6§lRARE DROP! §fWalker Scute §b(+87✯ Magic Find)"));
+        String me = Minecraft.getInstance().getUser().getName();
+        chat.addClientSystemMessage(Component.literal("§9Party §8> §b[MVP§c+§b] " + me + "§f: ready for the boss?"));
+        chat.addClientSystemMessage(Component.literal("§2Guild > §a[VIP] Someone §e[MEMBER]§f: gg, that drop was insane, how much magic find do you have?"));
+        chat.addClientSystemMessage(Component.literal("§dFrom §b[MVP§c+§b] Friend§7: wanna do dungeons later?"));
+        chat.addClientSystemMessage(Component.literal("§bCo-op > §a[VIP] Islandmate§f: I put the scutes in the chest"));
+        chat.addClientSystemMessage(Component.literal("§7[§822§7] §b[MVP§c+§b] Stranger§f: anyone selling a hyperion"));
+        chat.addClientSystemMessage(Component.literal("§7[§8301§7] §b[MVP§c+§b] " + me + "§f: (selling) one for 780m, msg me"));
+        chat.addClientSystemMessage(Component.literal("§dTo §b[MVP§c+§b] Friend§7: sure, after the boss"));
     }
 
     /** The menu font in the chat and on a sidebar laid out like SkyBlock's. */

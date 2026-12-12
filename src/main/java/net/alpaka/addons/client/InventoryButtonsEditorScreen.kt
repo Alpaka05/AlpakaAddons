@@ -68,6 +68,8 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
     private var iconQuery: String? = null
     private var iconScroll = 0
     private var listScroll = 0
+    /** Scroll gathered that has not made a whole row yet; see mouseScrolled. */
+    private var scrollRemainder = 0.0
 
     /** The dragged button, where on it the mouse took hold, and whether it has moved yet. */
     private var dragging: InventoryButton? = null
@@ -556,16 +558,16 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
         if (scrollY == 0.0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
-        val step = if (scrollY > 0) -1 else 1
-        if (selected != null && inside(mouseX, mouseY, contentX(), gridY(), contentW(), gridH())) {
-            iconScroll = maxOf(0, iconScroll + step)
-            return true
-        }
-        if (selected == null && inside(mouseX, mouseY, contentX(), listY(), contentW(), listH())) {
-            listScroll = maxOf(0, listScroll + step)
-            return true
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+        val inGrid = selected != null && inside(mouseX, mouseY, contentX(), gridY(), contentW(), gridH())
+        val inList = selected == null && inside(mouseX, mouseY, contentX(), listY(), contentW(), listH())
+        if (!inGrid && !inList) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+        // A trackpad flick sends dozens of small deltas; a whole row each raced through the list.
+        // Rows move per whole unit gathered, so a wheel notch is still one row.
+        scrollRemainder -= scrollY
+        val step = scrollRemainder.toInt()
+        scrollRemainder -= step
+        if (inGrid) iconScroll = maxOf(0, iconScroll + step) else listScroll = maxOf(0, listScroll + step)
+        return true
     }
 
     private fun focusedText(): EditableText? = when (focus) {
@@ -577,8 +579,7 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
 
     override fun charTyped(event: CharacterEvent): Boolean {
         val text = focusedText() ?: return super.charTyped(event)
-        val cp = event.codepoint()
-        if (Character.isBmpCodePoint(cp) && text.insert(cp.toChar())) afterEdit()
+        if (text.insert(event.codepoint())) afterEdit()
         return true
     }
 

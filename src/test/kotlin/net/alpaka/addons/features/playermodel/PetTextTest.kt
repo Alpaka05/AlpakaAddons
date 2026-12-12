@@ -104,6 +104,23 @@ class PetTextTest {
     }
 
     @Test
+    fun linesWithALevelSayIt() {
+        assertEquals(100, tab(" §7[Lvl 100] §6Golden Dragon")!!.level)
+        assertEquals(200, tab(" §7[Lvl 200] §6[122✦] Golden Dragon")!!.level)
+        assertEquals(67, chat("§cAutopet §eequipped your §7[Lvl 67] §6Mosquito§e! §a§lVIEW RULE")!!.level)
+        // Summoning names no level.
+        assertEquals(-1, chat("§aYou summoned your §r§6Golden Dragon§r§a!")!!.level)
+    }
+
+    @Test
+    fun nameTagReadsLikeTheOneInTheWorld() {
+        assertEquals("[Lv100] Golden Dragon", PetText.nameTag(Pet("Golden Dragon", 4, false), 100).string)
+        assertEquals("Golden Dragon", PetText.nameTag(Pet("Golden Dragon", 4, false), -1).string)
+        val tag = PetText.nameTag(Pet("Flying Fish", 5, true), 87)
+        assertEquals(0xFF55FF, tag.siblings.last().style.color!!.value)
+    }
+
+    @Test
     fun petTypeIsTheRepositoryId() {
         assertEquals("GOLDEN_DRAGON", Pet("Golden Dragon", 4, false).type)
         assertEquals("FLYING_FISH", Pet("Flying Fish", 4, false).type)

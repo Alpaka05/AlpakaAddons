@@ -11,6 +11,8 @@ import net.alpaka.addons.features.inventoryhud.InventoryHudVisibility;
 import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.alpaka.addons.features.sound.CustomSoundFeature;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.alpaka.addons.utils.UpdateChecker;
@@ -84,7 +86,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Notification Customization", ConfigCategory.GENERAL));
 
         OPTIONS.add(new ConfigOption("notification_test", "Send Test Notification",
-                "Shows a sample notification with the duration and position set below.",
+                "Shows a sample notification with the duration, position and sound set below.",
                 ConfigCategory.GENERAL,
                 "Send Test Notification",
                 parent -> AlpakaNotifications.send("Test Notification",
@@ -107,6 +109,38 @@ public class AlpakaConfigRegistry {
                 0.0f, (float) (AlpakaNotifications.CORNER_NAMES.length - 1),
                 val -> AlpakaNotifications.CORNER_NAMES[Math.round(val)],
                 "notification corner position bottom top left right center centre popup toast side notices").choices(AlpakaNotifications.CORNER_NAMES));
+
+        OPTIONS.add(new ConfigOption("notification_sound", "Sound",
+                "Plays a soft chime with every notification.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.notificationSound,
+                v -> { AlpakaConfig.instance.notificationSound = v; AlpakaConfig.save(); },
+                "notification sound chime ding audio alert popup toast notice ping"));
+
+        OPTIONS.add(new ConfigOption("notification_sound_type", "Sound Type",
+                "Which sound plays with a notification. Selecting a sound plays a preview.",
+                ConfigCategory.GENERAL,
+                () -> (float) AlpakaConfig.instance.notificationSoundIndex,
+                v -> {
+                    int index = Math.round(v);
+                    if (index != AlpakaConfig.instance.notificationSoundIndex) {
+                        AlpakaConfig.instance.notificationSoundIndex = index;
+                        AlpakaConfig.save();
+                        CustomSoundFeature.previewNotificationSound();
+                    }
+                },
+                0.0f, (float) (AlpakaNotifications.SOUND_NAMES.length - 1),
+                val -> AlpakaNotifications.SOUND_NAMES[Math.clamp(Math.round(val), 0, AlpakaNotifications.SOUND_NAMES.length - 1)],
+                "notification sound type chime falling warm chord muted wood drop marimba water dull low soft choose pick")
+                .choices(AlpakaNotifications.SOUND_NAMES));
+
+        OPTIONS.add(new ConfigOption("notification_sound_volume", "Sound Volume",
+                "How loud the notification chime plays.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.notificationSoundVolume,
+                v -> { AlpakaConfig.instance.notificationSoundVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "notification sound chime volume loudness audio quiet loud percent"));
 
 
         // The menu's own typeface sits here rather than under Visuals: it changes the screen the
@@ -329,11 +363,11 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons, stuck arrows and lightning.",
+                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows lightning"));
+                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,
@@ -364,44 +398,35 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterAttachedArrows,
                 v -> { AlpakaConfig.instance.clutterAttachedArrows = v; AlpakaConfig.save(); },
                 "hide attached stuck arrows arrow body player ground wall block bow pincushion"));
-        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
-                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.clutterLightning,
-                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
-                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
 
-        OPTIONS.add(new ConfigOption("Hide Fire Overlay", ConfigCategory.VISUALS));
-
-        OPTIONS.add(new ConfigOption("hide_entity_fire", "Hide Mob Fire",
-                "Hides the flames on burning mobs and players, and on yourself in third person.",
+        OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
+                "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hideEntityFire,
-                v -> { AlpakaConfig.instance.hideEntityFire = v; AlpakaConfig.save(); },
-                "hide fire flame flames burning burn mob entity player overlay on fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_opacity", "First-Person Fire Opacity",
-                "How strongly the fire on your screen shows while you burn. 100% is vanilla, 0% hides it.",
+                () -> AlpakaConfig.instance.hidePlayersEnabled,
+                v -> { AlpakaConfig.instance.hidePlayersEnabled = v; AlpakaConfig.save(); },
+                "hide players other near nearby close around me crowd invisible vanish odin"));
+        OPTIONS.add(new ConfigOption("hide_players_distance", "Distance",
+                "How close another player has to be to be hidden, in blocks.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireOpacity * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireOpacity = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                0.0f, 100.0f, val -> val == 0.0f ? "Hidden (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
-                "hide first person fire flame opacity transparency fade weaker screen overlay burning low fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_height", "First-Person Fire Height",
-                "How far the fire on your screen reaches up while you burn. 100% is vanilla.",
+                () -> AlpakaConfig.instance.hidePlayersDistance,
+                v -> { AlpakaConfig.instance.hidePlayersDistance = HidePlayersFeature.snapDistance(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_DISTANCE, HidePlayersFeature.MAX_DISTANCE,
+                val -> String.format(Locale.ROOT, "%.1f blocks", val),
+                "hide players distance range radius blocks near close"));
+        OPTIONS.add(new ConfigOption("hide_players_transparent", "See-Through Instead",
+                "Draws those players as a faint ghost instead of hiding them. Their armor and held items are left out.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireHeight * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireHeight = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                10.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
-                "first person fire flame height low lower fire smaller screen overlay burning"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_static", "Disable Fire Animation",
-                "Shows the fire on your screen as a still image instead of flickering. Fire in the world keeps moving.",
+                () -> AlpakaConfig.instance.hidePlayersTransparent,
+                v -> { AlpakaConfig.instance.hidePlayersTransparent = v; AlpakaConfig.save(); },
+                "hide players transparent translucent see through ghost faint opacity alpha"));
+        OPTIONS.add(new ConfigOption("hide_players_opacity", "Opacity",
+                "How strongly a see-through player still shows.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireStatic,
-                v -> { AlpakaConfig.instance.firstPersonFireStatic = v; AlpakaConfig.save(); },
-                "first person fire flame animation animated flicker still static freeze screen overlay burning"));
+                () -> AlpakaConfig.instance.hidePlayersOpacity * 100.0f,
+                v -> { AlpakaConfig.instance.hidePlayersOpacity = HidePlayersFeature.snapOpacity(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
+                val -> String.format(Locale.ROOT, "%.0f%%", val),
+                "hide players opacity transparency alpha strength ghost"));
 
         OPTIONS.add(new ConfigOption("Camera", ConfigCategory.VISUALS));
 
@@ -518,11 +543,16 @@ public class AlpakaConfigRegistry {
                 "Shows a picture of your choice behind your inventory and every other container, in place of the darkening.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
-                v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
+                v -> {
+                    AlpakaConfig.instance.inventoryBackgroundEnabled = v;
+                    AlpakaConfig.save();
+                    if (v) InventoryBackground.preload();
+                    else InventoryBackground.unload();
+                },
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
-                "Which picture is shown: one of your saved pictures, or the one your resource pack brings.",
+                "Which picture is shown: one of your saved pictures, or one your resource pack brings.",
                 ConfigCategory.VISUALS,
                 () -> (float) InventoryBackground.choiceIndex(),
                 v -> InventoryBackground.choose(Math.round(v)),
@@ -727,6 +757,20 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatScrollbarEnabled = v; AlpakaConfig.save(); },
                 "chat scrollbar scroll bar drag thumb wide rounded mouse grab"));
 
+        OPTIONS.add(new ConfigOption("chat_bubbles", "Chat Bubbles",
+                "Puts every message in a rounded bubble of its own, like a messenger, so you can see which lines belong together.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubblesEnabled,
+                v -> { AlpakaConfig.instance.chatBubblesEnabled = v; AlpakaConfig.save(); },
+                "chat bubbles bubble messenger signal whatsapp separate messages split gap rounded background"));
+
+        OPTIONS.add(new ConfigOption("chat_bubble_channel_colors", "Channel Colors",
+                "Colors each bubble by the chat it came from: Party blue, Guild green, Co-op aqua, private messages pink, NPCs yellow. Needs Chat Bubbles.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubbleChannelColors,
+                v -> { AlpakaConfig.instance.chatBubbleChannelColors = v; AlpakaConfig.save(); },
+                "chat bubbles channel color colour tint party guild coop co-op private pm npc green blue background"));
+
         OPTIONS.add(new ConfigOption("chat_movable", "Movable Chat",
                 "Makes the chat a HUD element, so you can move and resize it in the HUD editor.",
                 ConfigCategory.VISUALS,
@@ -747,6 +791,13 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.chatCopyEnabled,
                 v -> { AlpakaConfig.instance.chatCopyEnabled = v; AlpakaConfig.save(); },
                 "chat copy clipboard message right click text paste shift color codes formatting"));
+
+        OPTIONS.add(new ConfigOption("chat_heads", "Chat Heads",
+                "Shows a player's head in front of their messages while they are in your lobby.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatHeadsEnabled,
+                v -> { AlpakaConfig.instance.chatHeadsEnabled = v; AlpakaConfig.save(); GuiFont.refreshChat(); },
+                "chat heads head face skin avatar player picture icon sender message lobby"));
 
         OPTIONS.add(new ConfigOption("expand_chat_history", "Expand Chat History",
                 "Keeps far more chat than vanilla's 100 lines, even after leaving a server.",
@@ -1053,6 +1104,20 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.playerModelShowPet,
                 v -> { AlpakaConfig.instance.playerModelShowPet = v; AlpakaConfig.save(); },
                 "player model hud avatar pet active current equipped autopet companion head floating skyblock"));
+
+        OPTIONS.add(new ConfigOption("player_model_show_pet_name_tag", "Show Pet Name Tag",
+                "Draws the pet's name tag, such as \"[Lv100] Golden Dragon\", above the pet. Needs Show Pet.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.playerModelShowPetNameTag,
+                v -> { AlpakaConfig.instance.playerModelShowPetNameTag = v; AlpakaConfig.save(); },
+                "player model hud avatar pet name tag label level rarity above"));
+
+        OPTIONS.add(new ConfigOption("player_model_show_equipment", "Show Equipment",
+                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.playerModelShowEquipment,
+                v -> { AlpakaConfig.instance.playerModelShowEquipment = v; AlpakaConfig.save(); },
+                "player model hud avatar equipment necklace cloak belt gloves bracelet slots skyblock worn"));
 
         OPTIONS.add(new ConfigOption("player_model_hide_armor", "Hide Armor on Model",
                 "Hides your armor on the player model.",
@@ -1705,6 +1770,30 @@ public class AlpakaConfigRegistry {
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "inspect animation speed fast slow duration pace multiplier"));
 
+        OPTIONS.add(new ConfigOption("Sword Blocking", ConfigCategory.VIEWMODEL));
+
+        OPTIONS.add(new ConfigOption("item_sword_block", "Sword Blocking",
+                "Holds a sword in the old 1.8 blocking pose while you hold the use key. Only on your screen: nothing is sent for it.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockEnabled,
+                v -> { AlpakaConfig.instance.swordBlockEnabled = v; AlpakaConfig.save(); },
+                "sword block blocking blockhit block hit 1.7 1.8 1.8.9 old animations right click pvp legacy"));
+
+        OPTIONS.add(new ConfigOption("item_sword_block_hit", "1.7 Block-Hit",
+                "Swings the sword in its blocking pose when you attack while blocking, as in 1.7. Off, it holds still as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockHit,
+                v -> { AlpakaConfig.instance.swordBlockHit = v; AlpakaConfig.save(); },
+                "sword block hit blockhit 1.7 swing attack while blocking old animations"));
+
+        OPTIONS.add(new ConfigOption("item_sword_block_transition", "Transition",
+                "How long the sword takes to move into and out of the blocking pose. Instant snaps there, as in 1.8.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.swordBlockTransition,
+                v -> { AlpakaConfig.instance.swordBlockTransition = (float) (Math.round(v / 10.0f) * 10); AlpakaConfig.save(); },
+                0.0f, 300.0f, val -> val == 0.0f ? "Instant" : String.format(Locale.ROOT, "%.0f ms", val),
+                "sword block transition smooth animation speed time duration instant snap fade ease"));
+
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
                 "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,
@@ -2075,12 +2164,28 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.bossSpawnAlertEnabled = v; AlpakaConfig.save(); },
                 "boss spawn alert notification slayer popup toast warning notice"));
 
-        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Boss Cocoon Alert",
-                "Slides in a notice when your slayer boss spawns in a cocoon.",
+        // A setting of Boss Spawn Alert, not a feature of its own: it is the same nudge, a few
+        // seconds earlier, while the cocooned boss hatches.
+        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Cocoon Alert",
+                "Also slides in a notice when your slayer boss spawns in a cocoon.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.bossCocoonAlertEnabled,
                 v -> { AlpakaConfig.instance.bossCocoonAlertEnabled = v; AlpakaConfig.save(); },
                 "boss cocoon cocooned alert notification slayer popup toast warning hatch"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert", "Miniboss Alert",
+                "Shows the name of a slayer miniboss under your crosshair when you spawn one.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertEnabled,
+                v -> { AlpakaConfig.instance.minibossAlertEnabled = v; AlpakaConfig.save(); },
+                "miniboss mini boss mini-boss alert title crosshair slayer spawn spawned name warning notice sven alpha follower soul primal atoned revenant primordial voidling demon"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert_others", "Other Players' Minibosses",
+                "Also shows minibosses other players spawn close to you.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertOthers,
+                v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
+                "miniboss mini boss alert other others players nearby someone else spawn"));
 
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
@@ -2137,6 +2242,27 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerBossHighlightAttunement,
                 v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
                 "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
+                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
+                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Alpha Chief Line",
+                "Draws a line from your crosshair to the wolf the solver marks.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
+                "sven alpha chief solver line tracer crosshair"));
+
+        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Alpha Chief Color",
+                "Color of the solver's highlight and line.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.svenAlphaChiefSolverColor,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
+                "sven alpha chief solver color colour"));
 
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 
@@ -2362,6 +2488,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
                 "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
 
+        OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
+                "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionEnabled,
+                v -> { AlpakaConfig.instance.itemProtectionEnabled = v; AlpakaConfig.save(); },
+                "item protection protect lock locked favorite favourite safe drop sell salvage trade auction accident misclick keep slot hotkey key unbound"));
+
+        OPTIONS.add(ConfigOption.keybind("item_protection_key", "Key",
+                "The key to press over an item in a menu to protect it or remove its protection. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
+                "item protection protect lock key"));
+
+        OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
+                "Draws a small padlock on the slot of a protected item.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionShowLock,
+                v -> { AlpakaConfig.instance.itemProtectionShowLock = v; AlpakaConfig.save(); },
+                "item protection lock padlock icon mark slot show"));
+
         OPTIONS.add(new ConfigOption("Resource Pack", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("cache_resource_pack", "Cache Resource Pack",
@@ -2373,108 +2519,15 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("Markets", ConfigCategory.SKYBLOCK));
 
-        // The market screens and their keys are left out while they aren't ready; see Markets.SCREENS_AVAILABLE.
-        if (net.alpaka.addons.features.market.Markets.SCREENS_AVAILABLE) {
-            OPTIONS.add(new ConfigOption("custom_auction_house", "Custom Auction House",
-                    "Shows the Auction House in Alpaka's design: categories with icons, auctions as cards with price, time and seller. Each click is the same click on Hypixel's menu.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> AlpakaConfig.instance.customAuctionHouseEnabled,
-                    v -> { AlpakaConfig.instance.customAuctionHouseEnabled = v; AlpakaConfig.save(); },
-                    "auction house ah auctions browser bin bid custom menu gui redesign cards market"));
-
-            OPTIONS.add(new ConfigOption("auction_house_hotkeys", "Enable Hotkeys",
-                    "Number keys open the first nine auctions or press the numbered buttons, Shift and a number picks a category, / or Ctrl+F searches, and the keys below turn the page and go back once you bind them. One click per key press.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> AlpakaConfig.instance.auctionHouseHotkeysEnabled,
-                    v -> { AlpakaConfig.instance.auctionHouseHotkeysEnabled = v; AlpakaConfig.save(); },
-                    "auction house ah hotkeys keys keyboard shortcuts number keys quick buy category page search"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_previous_page_key", "Previous Page Key",
-                    "Turns to the previous page. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.previousPage(),
-                    "auction house ah hotkeys previous page left arrow"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_next_page_key", "Next Page Key",
-                    "Turns to the next page. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.nextPage(),
-                    "auction house ah hotkeys next page right arrow"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_back_key", "Back Key",
-                    "Goes back to the menu before. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.back(),
-                    "auction house ah hotkeys back go back return backspace"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_search_key", "Search Key",
-                    "Opens the search, in addition to / and Ctrl+F. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.search(),
-                    "auction house ah hotkeys search find query slash"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_create_auction_key", "Create Auction Key",
-                    "Presses Create Auction in Manage Auctions. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.createAuction(),
-                    "auction house ah hotkeys create auction sell manage"));
-
-            OPTIONS.add(ConfigOption.keybind("auction_house_reset_settings_key", "Reset Settings Key",
-                    "Presses Reset Settings, which clears the sort and filters. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.AUCTION_HOUSE.resetSettings(),
-                    "auction house ah hotkeys reset settings sort filters clear"));
-
-            OPTIONS.add(new ConfigOption("custom_bazaar", "Custom Bazaar",
-                    "Shows the Bazaar in Alpaka's design, with buy and sell prices on every product. Each click is the same click on Hypixel's menu.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> AlpakaConfig.instance.customBazaarEnabled,
-                    v -> { AlpakaConfig.instance.customBazaarEnabled = v; AlpakaConfig.save(); },
-                    "bazaar bz buy sell order offer instant custom menu gui redesign prices market"));
-
-            OPTIONS.add(new ConfigOption("bazaar_hotkeys", "Enable Hotkeys",
-                    "Number keys open the first nine products or press the numbered buttons, Shift and a number picks a category, / or Ctrl+F searches, and the keys below turn the page and go back once you bind them. One click per key press.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> AlpakaConfig.instance.bazaarHotkeysEnabled,
-                    v -> { AlpakaConfig.instance.bazaarHotkeysEnabled = v; AlpakaConfig.save(); },
-                    "bazaar bz hotkeys keys keyboard shortcuts number keys instant buy sell category page search"));
-
-            OPTIONS.add(ConfigOption.keybind("bazaar_previous_page_key", "Previous Page Key",
-                    "Turns to the previous page. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.BAZAAR.previousPage(),
-                    "bazaar bz hotkeys previous page left arrow"));
-
-            OPTIONS.add(ConfigOption.keybind("bazaar_next_page_key", "Next Page Key",
-                    "Turns to the next page. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.BAZAAR.nextPage(),
-                    "bazaar bz hotkeys next page right arrow"));
-
-            OPTIONS.add(ConfigOption.keybind("bazaar_back_key", "Back Key",
-                    "Goes back to the menu before. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.BAZAAR.back(),
-                    "bazaar bz hotkeys back go back return backspace"));
-
-            OPTIONS.add(ConfigOption.keybind("bazaar_search_key", "Search Key",
-                    "Opens the search, in addition to / and Ctrl+F. Unbound by default.",
-                    ConfigCategory.SKYBLOCK,
-                    () -> net.alpaka.addons.features.market.MarketKeys.BAZAAR.search(),
-                    "bazaar bz hotkeys search find query slash"));
-        }
-
         OPTIONS.add(new ConfigOption("market_price_history", "Price History",
-                net.alpaka.addons.features.market.Markets.SCREENS_AVAILABLE
-                        ? "Shows the price history from SkyCofl on a product's or an auction's page. Needs Network Features."
-                        : "Shows the price history from SkyCofl in the Item Value popup. Needs Network Features.",
+                "Shows the price history from SkyCofl in the Item Value popup. Needs Network Features.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.marketPriceHistoryEnabled,
                 v -> { AlpakaConfig.instance.marketPriceHistoryEnabled = v; AlpakaConfig.save(); },
                 "price history graph chart coflnet skycofl bazaar auction trend range day week month"));
 
         OPTIONS.add(new ConfigOption("market_price_history_range", "Default Range",
-                "How far back the graph goes when a page opens. The range picked on the graph is remembered here.",
+                "How far back the graph goes when the popup opens. The range picked on the graph is remembered here.",
                 ConfigCategory.SKYBLOCK,
                 () -> (float) AlpakaConfig.instance.marketPriceHistoryRange,
                 v -> { AlpakaConfig.instance.marketPriceHistoryRange = Math.round(v); AlpakaConfig.save(); },
@@ -2510,37 +2563,6 @@ public class AlpakaConfigRegistry {
                 0.0f, (float) (net.alpaka.addons.features.itemvalue.ItemPrices.SIDES.length - 1),
                 val -> net.alpaka.addons.features.itemvalue.ItemPrices.SIDES[Math.round(val)],
                 "item value bazaar price instant buy sell side order offer").choices(net.alpaka.addons.features.itemvalue.ItemPrices.SIDES));
-
-        OPTIONS.add(new ConfigOption("item_search", "Item Search",
-                "A window with a search bar over everything you own: your inventory, Ender Chest, backpacks, sacks, wardrobe, Accessory Bag, Personal Vault and the chests on your island. Each place is known from the last time you opened it. Open it with its key or /alpakasearch; the key over an item in a menu searches for that item.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.itemSearchEnabled,
-                v -> { AlpakaConfig.instance.itemSearchEnabled = v; AlpakaConfig.save(); },
-                "item search find where storage ender chest echest backpack sack sacks wardrobe accessory bag vault island chest inventory lookup locate"));
-
-        OPTIONS.add(ConfigOption.keybind("item_search_key", "Key",
-                "Opens Item Search. In a menu, it searches for the item under the mouse. Unbound by default.",
-                ConfigCategory.SKYBLOCK,
-                () -> net.alpaka.addons.features.itemsearch.ItemSearchFeature.KEY,
-                "item search find"));
-
-        OPTIONS.add(new ConfigOption("item_search_open", "Open Item Search",
-                "Opens the search window. Works on SkyBlock only.",
-                ConfigCategory.SKYBLOCK,
-                "Open",
-                parent -> net.alpaka.addons.features.itemsearch.ItemSearchFeature.open(null, parent),
-                "item search open window"));
-
-        OPTIONS.add(new ConfigOption("item_search_clear", "Forget Saved Items",
-                "Forgets every remembered container of the profile you are on, so the search starts empty again.",
-                ConfigCategory.SKYBLOCK,
-                "Forget",
-                parent -> net.alpaka.addons.features.itemsearch.ItemSearchStore.clear(),
-                "item search clear reset forget saved items containers chests")
-                .confirm("Forget Saved Items",
-                        "Item Search forgets what it remembered from your Ender Chest, backpacks, sacks, wardrobe and island chests on this profile. "
-                                + "Each comes back the next time you open it.",
-                        "Forget", true));
 
         OPTIONS.add(new ConfigOption("chest_value", "Chest Value",
                 "Press the Chest Value key in a chest, backpack, Ender Chest or your inventory to show what everything in it is worth: every item with its price and share of the total. It stays shown in every menu until you press the key again. Needs Network Features.",
@@ -2679,13 +2701,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.ragnarockEnabled,
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
-
-        OPTIONS.add(new ConfigOption("deployable_timer", "Deployable Timer",
-                "Shows the deployables in range with the time they have left: power orbs and flares, mining lanterns, the Umberella, your Totem of Corruption and your Black Hole. Move it in the HUD editor.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.deployableTimerEnabled,
-                v -> { AlpakaConfig.instance.deployableTimerEnabled = v; AlpakaConfig.save(); },
-                "deployable timer power orb flare radiant mana flux overflux plasmaflux warning alert sos lantern mithril titanium glacite dwarven will-o'-wisp wisp umberella umbrella totem corruption black hole fishing mining hud icon time left range buff"));
 
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
@@ -3322,6 +3337,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.alwaysSprintIgnoreGarden = v; AlpakaConfig.save(); },
                 "always sprint garden farming disable ignore off skyblock island"));
 
+        OPTIONS.add(new ConfigOption("keep_cursor_position", "Keep Cursor Position",
+                "The cursor stays where it is when one menu follows another, such as backpack pages, instead of jumping back to the middle.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.keepCursorPositionEnabled,
+                v -> { AlpakaConfig.instance.keepCursorPositionEnabled = v; AlpakaConfig.save(); },
+                "keep cursor position mouse reset center centre middle inventory menu backpack storage page gui no cursor reset"));
+
         OPTIONS.add(new ConfigOption("hide_inventory_effects", "Hide Effects",
                 "Hides the list of active potion effects next to your inventory.",
                 ConfigCategory.SOUND_MISC,
@@ -3380,6 +3402,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundButtonClickVolume,
                 v -> AlpakaConfig.instance.customSoundButtonClickVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_button_click_test", "button click",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BUTTON_CLICK_SOUND, AlpakaConfig.instance.customSoundButtonClickVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_hotbar_scroll", "Hotbar Scroll Sound",
                 "Plays a custom sound when you scroll or switch hotbar slots.",
                 ConfigCategory.SOUND_MISC,
@@ -3390,6 +3415,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_hotbar_scroll_volume", "Volume", "hotbar scroll",
                 () -> AlpakaConfig.instance.customSoundHotbarScrollVolume,
                 v -> AlpakaConfig.instance.customSoundHotbarScrollVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_hotbar_scroll_test", "hotbar scroll",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.HOTBAR_EQUIP_SOUND, AlpakaConfig.instance.customSoundHotbarScrollVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_inventory_open_close", "Container Open & Close Sound",
                 "Plays a custom sound when you open or close a container.",
@@ -3402,6 +3430,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_inventory_open_close_test", "open/close",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.INVENTORY_OPEN_SOUND, AlpakaConfig.instance.customSoundInventoryOpenCloseVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_inventory_click", "Inventory Click Sound",
                 "Plays a custom sound when you click an item or pick it up.",
                 ConfigCategory.SOUND_MISC,
@@ -3412,6 +3443,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_inventory_click_volume", "Volume", "inventory click",
                 () -> AlpakaConfig.instance.customSoundInventoryClickVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryClickVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_inventory_click_test", "inventory click",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.INVENTORY_CLICK_SOUND, AlpakaConfig.instance.customSoundInventoryClickVolume)));
 
         OPTIONS.add(new ConfigOption("Gameplay Sounds", ConfigCategory.SOUND_MISC));
 
@@ -3426,6 +3460,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundRareDropVolume,
                 v -> AlpakaConfig.instance.customSoundRareDropVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_rare_drop_test", "rare drop",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.RARE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_notification", "Boss Spawn Sound",
                 "Plays a sound when a slayer boss spawns.",
                 ConfigCategory.SOUND_MISC,
@@ -3436,6 +3473,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_notification_volume", "Volume", "boss spawn",
                 () -> AlpakaConfig.instance.customSoundNotificationVolume,
                 v -> AlpakaConfig.instance.customSoundNotificationVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_notification_test", "boss spawn",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BOSS_SPAWN_SOUND, AlpakaConfig.instance.customSoundNotificationVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_player_hurt", "Player Hurt Sound",
                 "Plays a custom sound when you take damage.",
@@ -3448,6 +3488,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundPlayerHurtVolume,
                 v -> AlpakaConfig.instance.customSoundPlayerHurtVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_player_hurt_test", "player hurt",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.DAMAGE_SOUND, AlpakaConfig.instance.customSoundPlayerHurtVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_blaze_death", "Blaze Death Sound",
                 "Plays a custom sound when a blaze you fought dies. Other kills are ignored.",
                 ConfigCategory.SOUND_MISC,
@@ -3458,6 +3501,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_blaze_death_volume", "Volume", "blaze death",
                 () -> AlpakaConfig.instance.customSoundBlazeDeathVolume,
                 v -> AlpakaConfig.instance.customSoundBlazeDeathVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_blaze_death_test", "blaze death",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.BLAZE_DEATH_SOUND, AlpakaConfig.instance.customSoundBlazeDeathVolume)));
 
         OPTIONS.add(new ConfigOption("custom_sound_zombie_remedy", "Zombie Remedy Sound",
                 "Plays a custom sound for the zombie villager cure effect.",
@@ -3470,6 +3516,9 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.customSoundZombieRemedyVolume,
                 v -> AlpakaConfig.instance.customSoundZombieRemedyVolume = v));
 
+        OPTIONS.add(soundTest("custom_sound_zombie_remedy_test", "zombie remedy",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.ZOMBIE_REMEDY_SOUND, AlpakaConfig.instance.customSoundZombieRemedyVolume)));
+
         OPTIONS.add(new ConfigOption("custom_sound_successful_hit", "Successful Hit Sound",
                 "Plays a custom sound on a critical or successful hit.",
                 ConfigCategory.SOUND_MISC,
@@ -3480,6 +3529,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_successful_hit_volume", "Volume", "successful hit",
                 () -> AlpakaConfig.instance.customSoundSuccessfulHitVolume,
                 v -> AlpakaConfig.instance.customSoundSuccessfulHitVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_successful_hit_test", "successful hit",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.SUCCESSFUL_HIT_SOUND, AlpakaConfig.instance.customSoundSuccessfulHitVolume)));
 
         OPTIONS.add(new ConfigOption("Low Health Warning", ConfigCategory.SOUND_MISC));
 
@@ -3493,6 +3545,9 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(soundVolume("custom_sound_low_hp_heartbeat_volume", "Volume", "heartbeat",
                 () -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume,
                 v -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume = v));
+
+        OPTIONS.add(soundTest("custom_sound_low_hp_heartbeat_test", "heartbeat",
+                () -> CustomSoundFeature.testSound(CustomSoundFeature.HEARTBEAT_SOUND, AlpakaConfig.instance.customSoundLowHpHeartbeatVolume)));
 
         OPTIONS.add(new ConfigOption("low_hp_heartbeat_threshold", "Heartbeat Threshold",
                 "The health percentage at which the heartbeat starts.",
@@ -3794,10 +3849,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudBlur, v -> AlpakaConfig.instance.slayerTimerHudBlur = v);
         styleToggle("slayer_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
                 () -> AlpakaConfig.instance.slayerTimerHudSmoothFont, v -> AlpakaConfig.instance.slayerTimerHudSmoothFont = v);
-        styleToggle("deployable_timer_blur", "Blur", ConfigCategory.SKYBLOCK, true,
-                () -> AlpakaConfig.instance.deployableTimerHudBlur, v -> AlpakaConfig.instance.deployableTimerHudBlur = v);
-        styleToggle("deployable_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
-                () -> AlpakaConfig.instance.deployableTimerHudSmoothFont, v -> AlpakaConfig.instance.deployableTimerHudSmoothFont = v);
         styleToggle("performance_hud_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.performanceHudBlur, v -> AlpakaConfig.instance.performanceHudBlur = v);
         styleToggle("performance_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,
@@ -3855,6 +3906,19 @@ public class AlpakaConfigRegistry {
                 v -> { setter.accept(v); AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 sound + " sound volume loudness audio quiet loud percent");
+    }
+
+    /**
+     * A button that plays the sound once at its set volume, so it can be heard without waiting for
+     * it in game. It plays even while the sound is switched off.
+     */
+    private static ConfigOption soundTest(String id, String sound, Runnable play) {
+        return new ConfigOption(id, "Test Sound",
+                "Plays the " + sound + " sound once at the volume set above.",
+                ConfigCategory.SOUND_MISC,
+                "Test Sound",
+                parent -> play.run(),
+                sound + " sound test preview play listen try hear sample");
     }
 
     private static void buildCategoryCache() {

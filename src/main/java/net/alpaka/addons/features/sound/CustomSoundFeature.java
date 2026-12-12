@@ -25,6 +25,11 @@ public class CustomSoundFeature {
     public static SoundEvent RARE_DROP_SOUND;
     public static SoundEvent INSANE_DROP_SOUND;
     /**
+     * The chimes under every notification, one of which plays; see AlpakaNotifications. Indexed by
+     * the config's notificationSoundIndex; the order matches AlpakaNotifications.SOUND_NAMES.
+     */
+    public static SoundEvent[] NOTIFICATION_SOUNDS = new SoundEvent[0];
+    /**
      * Stand-ins for Hypixel's Etherwarp cue, played by EtherwarpOverlayFeature under its own toggle.
      * Indexed by the config's etherwarpSoundIndex; the order matches EtherwarpOverlayFeature.SOUND_NAMES.
      */
@@ -32,6 +37,14 @@ public class CustomSoundFeature {
 
     private static long lastHeartbeatTime = 0;
     private static int lastSelectedSlot = -1;
+    /** The player the hotbar slot belongs to; a new one (join, server switch, respawn) starts over. */
+    private static LocalPlayer hotbarPlayer;
+    /**
+     * Ticks after a new player during which slot changes are the server's, not the player's: it sends
+     * the held slot shortly after the join, which should not sound like equipping something.
+     */
+    private static final int HOTBAR_SETTLE_TICKS = 20;
+    private static int hotbarSettleTicks = 0;
 
     public static void register() {
         BUTTON_CLICK_SOUND = registerSound("alpaka:button_click");
@@ -47,6 +60,14 @@ public class CustomSoundFeature {
         HOTBAR_EQUIP_SOUND = registerSound("alpaka:hotbar_equip");
         RARE_DROP_SOUND = registerSound("alpaka:rare_drop");
         INSANE_DROP_SOUND = registerSound("alpaka:insane_drop");
+        NOTIFICATION_SOUNDS = new SoundEvent[] {
+                registerSound("alpaka:notification_falling"),
+                registerSound("alpaka:notification_warm"),
+                registerSound("alpaka:notification_chord"),
+                registerSound("alpaka:notification_muted"),
+                registerSound("alpaka:notification_wood"),
+                registerSound("alpaka:notification_drop"),
+        };
         ETHERWARP_SOUNDS = new SoundEvent[] {
                 registerSound("alpaka:etherwarp"),
                 registerSound("alpaka:etherwarp_pling"),
@@ -56,7 +77,15 @@ public class CustomSoundFeature {
         };
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!AlpakaConfig.instance.customSoundsEnabled) return;
+            if (client.player != hotbarPlayer) {
+                hotbarPlayer = client.player;
+                lastSelectedSlot = -1;
+                hotbarSettleTicks = HOTBAR_SETTLE_TICKS;
+            }
+            if (!AlpakaConfig.instance.customSoundsEnabled) {
+                lastSelectedSlot = -1;
+                return;
+            }
             if (client.player != null && client.level != null) {
                 LocalPlayer player = client.player;
 
@@ -74,7 +103,9 @@ public class CustomSoundFeature {
 
                 // 2. Hotbar Slot Equip Sound
                 int currentSlot = player.getInventory().getSelectedSlot();
-                if (lastSelectedSlot != -1 && currentSlot != lastSelectedSlot) {
+                if (hotbarSettleTicks > 0) {
+                    hotbarSettleTicks--;
+                } else if (lastSelectedSlot != -1 && currentSlot != lastSelectedSlot) {
                     playHotbarEquipSound();
                 }
                 lastSelectedSlot = currentSlot;
@@ -161,6 +192,46 @@ public class CustomSoundFeature {
         }
     }
 
+    /**
+     * Whether the boss spawn sound plays when a slayer boss spawns. Its notice then stays silent,
+     * so the two sounds don't play over each other.
+     */
+    public static boolean bossSpawnSoundPlays() {
+        return AlpakaConfig.instance.customSoundsEnabled && AlpakaConfig.instance.customSoundNotification;
+    }
+
+    /**
+     * The notification chime. It belongs to the notifications rather than to the custom sounds, so
+     * it has its own switch and volume in Notification Customization and plays while the custom
+     * sounds are off.
+     */
+    public static void playNotificationSound() {
+        if (!AlpakaConfig.instance.notificationSound) return;
+        playSelectedNotificationSound();
+    }
+
+    /** Plays the chosen chime even while the switch is off, for the choice in the settings. */
+    public static void previewNotificationSound() {
+        playSelectedNotificationSound();
+    }
+
+    private static void playSelectedNotificationSound() {
+        // Checked first: before register() (and in unit tests) there is no sound and no game.
+        SoundEvent[] sounds = NOTIFICATION_SOUNDS;
+        if (sounds.length == 0) return;
+        SoundEvent sound = sounds[Math.clamp(AlpakaConfig.instance.notificationSoundIndex, 0, sounds.length - 1)];
+        float vol = AlpakaConfig.instance.notificationSoundVolume;
+        if (sound == null || vol <= 0.0f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        // Notices may be queued off the game thread; the sound manager is only used on it.
+        mc.execute(() -> {
+            if (mc.getSoundManager() != null) {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+            }
+        });
+    }
+
     public static void playRareDropSound() {
         if (!AlpakaConfig.instance.customSoundRareDrop) return;
         playSound(RARE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume);
@@ -169,6 +240,18 @@ public class CustomSoundFeature {
     public static void playInsaneDropSound() {
         if (!AlpakaConfig.instance.customSoundRareDrop) return;
         playSound(INSANE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume);
+    }
+
+    /**
+     * Plays a sound for the Test Sound buttons in the settings, at the volume it would have in game,
+     * even while its switch or the custom sounds are off, so a sound can be heard before turning it on.
+     */
+    public static void testSound(SoundEvent sound, float volume) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null && sound != null) {
+            float vol = AlpakaConfig.instance.customSoundsVolume * volume;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+        }
     }
 
     /** Plays at the sound's own volume, scaled by the shared custom sounds volume. */

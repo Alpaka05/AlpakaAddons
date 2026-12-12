@@ -39,12 +39,32 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     /** The teammate under the mouse, on a button or on the map. */
     private var hovered: String? = null
 
+    /** The heads as last read, and the chest they were read from, by its stacks' identities. */
+    private var cachedTargets: List<LeapTarget> = emptyList()
+    private var targetsSignature = 0L
+    private var targetsRead = false
+
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
         AlpakaStyle.backdrop(graphics, width, height)
     }
 
+    /**
+     * The teammates' heads, read again only when the chest changed: every update from the server is
+     * a new ItemStack, so the stacks' identities show it without the names and lore read per frame.
+     */
+    private fun targets(): List<LeapTarget> {
+        var signature = 17L
+        for (slot in 0 until menu.rowCount * 9) signature = signature * 31 + System.identityHashCode(menu.getSlot(slot).item)
+        if (!targetsRead || signature != targetsSignature) {
+            cachedTargets = LeapMenu.targets(menu)
+            targetsSignature = signature
+            targetsRead = true
+        }
+        return cachedTargets
+    }
+
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
-        val targets = LeapMenu.targets(menu).take(MAX_BUTTONS)
+        val targets = targets().take(MAX_BUTTONS)
         val columns = if (targets.size <= 1) 1 else 2
         val rows = maxOf(1, (targets.size + 1) / 2)
         val gridW = columns * BUTTON_W + (columns - 1) * GAP

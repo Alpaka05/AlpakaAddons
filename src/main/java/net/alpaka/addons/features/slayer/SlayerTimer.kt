@@ -2,6 +2,7 @@ package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.notification.AlpakaNotifications
+import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.alpaka.addons.config.AlpakaStats
 
 /**
@@ -169,7 +170,9 @@ object SlayerTimer {
      * entity is new, so it is timed and can set a best like any other.
      */
     fun onBossCocooned(type: SlayerType?) {
-        if (!AlpakaConfig.instance.bossCocoonAlertEnabled) return
+        // A setting of Boss Spawn Alert, so it stays quiet while that is off.
+        val config = AlpakaConfig.instance
+        if (!config.bossSpawnAlertEnabled || !config.bossCocoonAlertEnabled) return
         val who = type?.let { it.display + " slayer boss" } ?: "Slayer boss"
         AlpakaNotifications.send("Boss Cocooned", "$who is hatching")
     }
@@ -182,7 +185,8 @@ object SlayerTimer {
         // Announced before the timer's own switch is consulted, because the alert is a separate
         // feature that happens to hang off the same moment.
         if (AlpakaConfig.instance.bossSpawnAlertEnabled) {
-            AlpakaNotifications.send("Boss Spawned", type.display + " slayer boss is up")
+            AlpakaNotifications.send("Boss Spawned", type.display + " slayer boss is up",
+                sound = !CustomSoundFeature.bossSpawnSoundPlays())
         }
 
         if (!AlpakaConfig.instance.slayerTimerEnabled) return

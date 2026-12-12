@@ -88,5 +88,35 @@
     "sounds": [
       "alpaka:insane_drop"
     ]
+  },
+  "notification_falling": {
+    "sounds": [
+      "alpaka:notification_falling"
+    ]
+  },
+  "notification_warm": {
+    "sounds": [
+      "alpaka:notification_warm"
+    ]
+  },
+  "notification_chord": {
+    "sounds": [
+      "alpaka:notification_chord"
+    ]
+  },
+  "notification_muted": {
+    "sounds": [
+      "alpaka:notification_muted"
+    ]
+  },
+  "notification_wood": {
+    "sounds": [
+      "alpaka:notification_wood"
+    ]
+  },
+  "notification_drop": {
+    "sounds": [
+      "alpaka:notification_drop"
+    ]
   }
 }

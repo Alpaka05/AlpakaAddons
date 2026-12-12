@@ -6,9 +6,9 @@ change. Ask only when something is genuinely unclear.
 
 ## 1. Base
 
-Every change goes against `main`, as one PR. `design-rework` was merged into main on 2026-10-29
-and is frozen: no branches, twin PRs or test builds for it. `mc-26.1.2` is only touched when the
-maintainer asks.
+Every change goes against `main` (Minecraft 26.3), as one PR. There are no twin PRs: `mc-26.3` was
+merged into main on 2026-12-07 and is frozen, like `design-rework` (merged 2026-10-29). `mc-26.2`
+(the old 26.2 main) and `mc-26.1.2` are only touched when the maintainer asks.
 
 ## 2. Branch, change, verify
 
@@ -37,10 +37,13 @@ export JAVA_HOME=$(ls -d ~/.jdks/*25* | head -1)
 Run on the server:
 
 ```bash
-alpaka-test-build main   # -> OneClient, cluster "26.2 Fabric"
+alpaka-test-build main   # -> OneClient, cluster "uwu" (26.3)
 ```
 
-The Modrinth App profile "Fabric 26.2" is no longer a deploy target (since 2026-10-30).
+Merged main alone (no open PRs) goes to the cluster "Peak" by itself: a timer runs
+`alpaka-main-build` every minute, and `alpaka-test-build main` calls it at the end. Never put PR
+builds into "Peak". The 26.2 clusters ("26.2 Fabric", "Skyblock") get no new builds; the deploy
+script refuses a jar whose Minecraft version doesn't match the cluster.
 
 It builds `origin/main` plus every open, non-draft PR against it (so the maintainer tests the whole
 pending state), puts the jar on the Mac and disables the old one. It prints which PRs went in and
@@ -50,8 +53,9 @@ catches up.
 
 - Only one build at a time.
 - If the Mac isn't reachable (lid closed, Remote Login off), say so instead of retrying in a loop.
-- `alpaka-deploy-mac <repo>` deploys one checkout as it is (OneClient for any checkout of
-  current main; `ALPAKA_TARGET=oneclient|modrinth` forces the target).
+- `alpaka-deploy-mac <repo>` deploys one checkout as it is; give the cluster's folder with
+  `ALPAKA_TARGET=oneclient ALPAKA_PROFILE=uwu`. Don't deploy a single feature branch into "uwu"
+  this way: that drops the other open PRs from the cluster.
 - Changes that only touch docs or agent files (nothing in the jar) need no deploy.
 
 ## 5. Report (German, short)
@@ -66,7 +70,7 @@ catches up.
 Check what's actually on the Mac instead of assuming:
 
 ```bash
-ssh mac 'ls "$HOME/Library/Application Support/Polyfrost/OneClient/clusters/26.2 Fabric/mods" | grep alpaka | grep -v disabled'
+ssh mac 'ls "$HOME/Library/Application Support/Polyfrost/OneClient/clusters/uwu/mods" | grep alpaka | grep -v disabled'
 ```
 
 The jar name ends in the commit hash; `git branch -a --contains <hash>` and

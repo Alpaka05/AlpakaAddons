@@ -119,7 +119,7 @@ public final class ProfileChart {
         List<ProfileHistory.Point> points = visible(all, range, now);
         if (points.size() < 2) {
             String text = all.size() >= 2 ? "Nothing recorded in this range. Pick a longer one."
-                    : own ? "No history yet. Alpaka records your profile every hour while you play SkyBlock, so the graph fills in over the next days."
+                    : own ? "No history yet. Alpaka records your profile each time you open the dashboard, so the graph fills in as you come back."
                     : "No history yet. Alpaka records this profile each time you look at it.";
             message(graphics, font, text, x, y, w, h);
             return false;

@@ -18,8 +18,8 @@ import net.alpaka.addons.features.market.Coins;
 import net.alpaka.addons.features.market.ItemIcons;
 import net.alpaka.addons.features.market.ItemTags;
 import net.alpaka.addons.features.market.MarketIcons;
+import net.alpaka.addons.features.market.MarketInk;
 import net.alpaka.addons.features.market.MarketKind;
-import net.alpaka.addons.features.market.MarketScreen;
 import net.alpaka.addons.features.market.Markets;
 import net.alpaka.addons.features.market.PriceGraph;
 import net.alpaka.addons.features.wheel.WheelMesh;
@@ -417,6 +417,9 @@ public final class ItemValuePopup {
             graphics.pose().pushMatrix();
             graphics.pose().scaleAround(scale, scale, Math.max(x, Math.min(x + w, anchorX)), Math.max(y, Math.min(y + h, anchorY)));
         }
+        // Items are never drawn under a fractional scale, where some of their texels come out one
+        // pixel wide and others two: the icon fills its well once the pop-in (a fifth of a second) ends.
+        iconHidden = scaling;
         AlpakaStyle.popover(graphics, x, y, w, h);
         String tip = drawHeader(graphics, font, x, y, w, mx, my);
         int cy = y + HEADER_H;
@@ -486,15 +489,20 @@ public final class ItemValuePopup {
         return height;
     }
 
+    /** Set while the popup pops in under a fractional scale, when the header leaves its icon out. */
+    private static boolean iconHidden = false;
+
     /** The item, its name and its total, and the close button. Returns a tooltip for what is under the mouse. */
     private static String drawHeader(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int mx, int my) {
-        int rarity = MarketScreen.vivid(MarketScreen.nameColor(stack.getHoverName()));
+        int rarity = MarketInk.vivid(MarketInk.nameColor(stack.getHoverName()));
         int well = 22;
         int wx = x + PAD;
         int wy = y + (HEADER_H - well) / 2;
         ModernGuiUtils.drawRoundedRect(graphics, wx, wy, well, well, 5, MarketIcons.fade(rarity, 0.14f));
-        graphics.item(stack, wx + 3, wy + 3);
-        graphics.itemDecorations(font, stack, wx + 3, wy + 3);
+        if (!iconHidden) {
+            graphics.item(stack, wx + 3, wy + 3);
+            graphics.itemDecorations(font, stack, wx + 3, wy + 3);
+        }
 
         int close = 14;
         int closeX = x + w - PAD - close;
@@ -998,8 +1006,8 @@ public final class ItemValuePopup {
 
     /** A left click at this point, as the menu would hand it over, for the screenshot tour. */
     public static void devClick(int[] point) {
-        if (screen != null) mouseClicked(screen, point[0], point[1], 0);
-        mouseReleased(0);
+        if (screen != null) mouseClicked(screen, point[0], point[1], MouseButtons.LEFT);
+        mouseReleased(MouseButtons.LEFT);
     }
 
     /** Folds or unfolds every group, for the screenshot tour. */

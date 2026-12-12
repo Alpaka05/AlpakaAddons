@@ -40,6 +40,10 @@ object CurrentPet {
     private const val TAB_HEADER = "Pet:"
 
     private var pet: PetText.Pet? = null
+    /** The pet's level, or -1 until a line says it. */
+    private var level = -1
+    /** The name tag for [pet] and [level], built again only when either changes. */
+    private var nameTag: Component? = null
     private var chatAtMs = 0L
     private var ticks = 0
 
@@ -62,6 +66,20 @@ object CurrentPet {
     @JvmStatic
     fun head(): ResolvableProfile? = if (onSkyblock && wanted()) head else null
 
+    /** The pet's name tag, "[Lv100] Golden Dragon", whenever [head] has a head to wear it over. */
+    @JvmStatic
+    fun nameTag(): Component? {
+        val current = pet ?: return null
+        if (head() == null) return null
+        return nameTag ?: PetText.nameTag(current, level).also { nameTag = it }
+    }
+
+    /** The sample pet's name tag, for the HUD editor while no pet is out. */
+    @JvmStatic
+    fun sampleNameTag(): Component = SAMPLE_NAME_TAG
+
+    private val SAMPLE_NAME_TAG: Component = PetText.nameTag(PetText.Pet("Golden Dragon", 4, false), 100)
+
     /** A Golden Dragon's head, for the HUD editor while no pet is out. */
     @JvmStatic
     fun sampleHead(): ResolvableProfile = profileOf(SAMPLE_TEXTURE)
@@ -81,7 +99,7 @@ object CurrentPet {
         if (!message.string.contains("ed your ")) return
         val update = PetText.parseChat(PetText.Colored.of(message)) ?: return
         chatAtMs = System.currentTimeMillis()
-        setPet(update.pet)
+        setPet(update.pet, update.level)
         resolveHead()
     }
 
@@ -94,7 +112,7 @@ object CurrentPet {
         if (!onSkyblock) return
 
         if (System.currentTimeMillis() - chatAtMs >= CHAT_WINS_MS) {
-            readTab(mc)?.let { setPet(it.pet) }
+            readTab(mc)?.let { setPet(it.pet, it.level) }
         }
         resolveHead()
     }
@@ -117,14 +135,21 @@ object CurrentPet {
         return null
     }
 
-    private fun setPet(next: PetText.Pet?) {
+    private fun setPet(next: PetText.Pet?, nextLevel: Int) {
         val now = pet
-        if (next == now) return
-        // The same pet from a line without a color is not news; the rarity it had stays.
-        if (next != null && now != null && next.rarity < 0 &&
-            next.name == now.name && next.skinned == now.skinned
-        ) return
+        val samePet = next != null && now != null && next.name == now.name && next.skinned == now.skinned &&
+            (next.rarity == now.rarity || next.rarity < 0)
+        if (samePet || (next == null && now == null)) {
+            // The same pet from a line without a color or a level is not news; what it had stays.
+            if (nextLevel >= 0 && nextLevel != level) {
+                level = nextLevel
+                nameTag = null
+            }
+            return
+        }
         pet = next
+        level = nextLevel
+        nameTag = null
         head = null
     }
 

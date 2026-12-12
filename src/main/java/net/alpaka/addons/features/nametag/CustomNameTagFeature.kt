@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.nametag
 
 import com.mojang.blaze3d.vertex.PoseStack
+import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -15,6 +16,7 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
@@ -70,11 +72,22 @@ object CustomNameTagFeature {
     /** The faint color 26.2's own name tags use for the see-through and sneaking passes: white at alpha 0x80. */
     private const val SEE_THROUGH_COLOR = 0x80FFFFFF.toInt()
 
+    /**
+     * The color of the full pass: white, and just short of opaque. 26.3 draws opaque world text
+     * with no background of its own in the solid phase, ahead of every backdrop, which then lay
+     * over the letters and dimmed them. Text that is not quite opaque stays in the text phase,
+     * where the order buckets decide, so the letters go on top of the backdrop.
+     */
+    private const val FULL_COLOR = 0xFEFFFFFF.toInt()
+
     /** The frame's alpha where it shows through walls; at full strength it outshone the tag itself. */
     private const val FRAME_SEE_THROUGH_ALPHA = 0x40
 
     /** Height of a text row in text pixels, which is also the backdrop height vanilla draws. */
     private const val ROW_HEIGHT = 9f
+
+    /** Vanilla lifts the name 1.15 rows above a below-name score line. */
+    private const val SCORE_LINE_SPACING = 1.15f
 
     /** Vanilla pads the backdrop one pixel around the text. */
     private const val BACKDROP_PAD = 1f
@@ -151,12 +164,20 @@ object CustomNameTagFeature {
         val font = mc.font
         val cfg = AlpakaConfig.instance
 
-        val glyphs = collectGlyphs(text, font)
+        val glyphs = glyphsFor(text, font, mc.player?.gameProfile?.name)
         if (glyphs.isEmpty()) return
-        markOwnName(glyphs, mc.player?.gameProfile?.name)
 
-        val totalWidth = glyphs.sumOf { it.width }
+        val totalWidth = cachedWidth
         val time = animationTime(cfg.nameTagAnimationSpeed)
+
+        poseStack.pushPose()
+        // The line a scoreboard can put below the name (health on some servers), as vanilla's
+        // EntityRenderer.submitNameDisplay draws it: in vanilla's own tag at the anchor, the name
+        // lifted above it: by vanilla's row and a bit, more for a tag scaled up, so the two do not overlap.
+        state.scoreText?.let { score ->
+            collector.submitNameTag(poseStack, attachment, 0, score, !state.isDiscrete, state.lightCoords, camera)
+            poseStack.translate(0f, ROW_HEIGHT * SCORE_LINE_SPACING * NAMETAG_SCALE * max(1f, cfg.nameTagScale), 0f)
+        }
 
         poseStack.pushPose()
         poseStack.translate(attachment.x, attachment.y + ATTACHMENT_LIFT + cfg.nameTagHeightOffset, attachment.z)
@@ -173,15 +194,15 @@ object CustomNameTagFeature {
         // As vanilla's full pass: never darker than a light level of 2, so the tag reads at night.
         val fullLight = net.minecraft.util.LightCoordsUtil.lightCoordsWithEmission(light, 2)
 
-        // Vanilla's pairing: a faint pass that is drawn through walls, then the full one that is
+        // Vanilla's pairing: a faint pass that is drawn through walls, and the full one that is
         // not. Sneaking ("discrete") keeps only the faint pass, and stops it seeing through walls.
         val fullyVisible = !state.isDiscrete
 
         submitBackdrop(poseStack, collector, cfg, x0, totalWidth.toFloat(), light, time, fullyVisible)
 
         // The letters go into a later order bucket than the backdrop, the split vanilla's text
-        // displays use. Within one bucket the backdrop - custom geometry - is drawn after the text,
-        // and covered the letters, fully so at a high backdrop opacity.
+        // displays use: within one bucket the backdrop would be drawn over them. See FULL_COLOR
+        // for why the full pass must not count as opaque.
         val textOut = collector.order(1)
         val faintMode = if (fullyVisible) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
         val count = glyphs.size
@@ -209,7 +230,7 @@ object CustomNameTagFeature {
                 val outline = if (cfg.nameTagOutlineEnabled) outlineColor(effectRgb) else 0
                 // The outline pass has no shadow of its own, so the two are exclusive.
                 val shadow = cfg.nameTagShadowEnabled && outline == 0
-                textOut.submitText(poseStack, x, 0f, sequence, shadow, Font.DisplayMode.NORMAL, fullLight, -1, 0, outline)
+                textOut.submitText(poseStack, x, 0f, sequence, shadow, Font.DisplayMode.NORMAL, fullLight, FULL_COLOR, 0, outline)
             }
             poseStack.popPose()
 
@@ -217,6 +238,38 @@ object CustomNameTagFeature {
         }
 
         poseStack.popPose()
+        poseStack.popPose()
+    }
+
+    /** The tag [cachedGlyphs] were made from, and what else they depend on. Render thread only. */
+    private var cachedText: Component? = null
+    private var cachedPlayerName: String? = null
+    private var cachedFont: Font? = null
+    private var cachedGeneration = -1
+    private var cachedGlyphs: List<Glyph> = emptyList()
+    private var cachedWidth = 0
+
+    /**
+     * The tag's glyphs, with the own name marked, kept from frame to frame while the tag reads the
+     * same: splitting and measuring it allocated a list and an object per letter every frame.
+     *
+     * Compared by value, not by object: vanilla builds the player's display name anew each frame
+     * (Player.getDisplayName), so the same object never comes back. A new font or resource reload
+     * (AlpakaStyle.fontGeneration) measures again.
+     */
+    private fun glyphsFor(text: Component, font: Font, playerName: String?): List<Glyph> {
+        val generation = AlpakaStyle.fontGeneration
+        if (font !== cachedFont || generation != cachedGeneration || playerName != cachedPlayerName || text != cachedText) {
+            val glyphs = collectGlyphs(text, font)
+            markOwnName(glyphs, playerName)
+            cachedText = text
+            cachedPlayerName = playerName
+            cachedFont = font
+            cachedGeneration = generation
+            cachedGlyphs = glyphs
+            cachedWidth = glyphs.sumOf { it.width }
+        }
+        return cachedGlyphs
     }
 
     /** Splits the tag into glyphs in visual order, keeping each one's style. */
@@ -319,11 +372,14 @@ object CustomNameTagFeature {
         val top = -BACKDROP_PAD
         val bottom = ROW_HEIGHT
 
-        // The backdrop goes in once: through walls unless sneaking, like vanilla's. The frame goes in
-        // twice, at full strength where the tag is in plain view and faintly through walls.
-        val backdropMode = if (seeThrough) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
+        // The backdrop goes in once, where the tag is in plain view. 26.3 draws everything that
+        // shows through walls in a pass of its own after the rest, so a see-through backdrop lay
+        // over the full letters and dimmed them; through a wall the tag is its faint letters and
+        // frame now, without the box. The frame goes in twice, at full strength where the tag is
+        // in plain view and faintly through walls: the faint copy over the full one changes nothing.
         if (backdropAlpha > 0) {
-            collector.submitTextBackground(poseStack, left, top, right, bottom, ARGB.color(backdropAlpha, 0), backdropMode, light)
+            collector.submitTextBackground(poseStack, left, top, right, bottom, ARGB.color(backdropAlpha, 0),
+                Font.DisplayMode.NORMAL, light)
         }
         if (frame && seeThrough) {
             submitFrame(poseStack, collector, left, right, top, bottom, time, light, FRAME_SEE_THROUGH_ALPHA, Font.DisplayMode.SEE_THROUGH)

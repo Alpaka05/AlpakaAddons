@@ -16,6 +16,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -58,6 +59,20 @@ final class ProfileCache {
             return answer.isJsonObject() && Json.at(answer, "profile.member") != null ? answer : null;
         } catch (IOException | RuntimeException e) {
             AlpakaAddons.LOGGER.debug("Profile Dashboard: the kept profile couldn't be read: {}", e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * The kept file's modification time and size for the account, or null without one: a new answer
+     * written changes it, so a reader can tell whether it has to read the file again.
+     */
+    static String stamp(String uuid) {
+        if (!valid(uuid)) return null;
+        try {
+            BasicFileAttributes attributes = Files.readAttributes(dir().resolve(uuid + ".json.gz"), BasicFileAttributes.class);
+            return attributes.lastModifiedTime().toMillis() + ":" + attributes.size();
+        } catch (IOException | RuntimeException e) {
             return null;
         }
     }

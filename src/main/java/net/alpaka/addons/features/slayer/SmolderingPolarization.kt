@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.slayer
 
+import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.mixin.PlayerTabOverlayAccessor
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -35,7 +36,9 @@ object SmolderingPolarization {
 
     private fun tick(mc: Minecraft) {
         if (++ticks % READ_INTERVAL_TICKS != 0) return
-        if (mc.player == null || !SkyblockUtils.isOnSkyblock()) {
+        val cfg = AlpakaConfig.instance
+        // Only the slayer HUD's "Bear" line reads it; without that line the tab list is left alone.
+        if (mc.player == null || !SkyblockUtils.isOnSkyblock() || !cfg.slayerHudEnabled || !cfg.slayerHudShowBear) {
             shownTime = null
             return
         }

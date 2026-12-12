@@ -1,11 +1,14 @@
 package net.alpaka.addons.features.notification
 
+import net.alpaka.addons.client.gui.AlpakaGuiElementSink
 import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.NoticeHost
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatOverHud
+import net.alpaka.addons.features.mainmenu.MenuStyle
+import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -47,6 +50,10 @@ object AlpakaNotifications {
     const val CORNER_TOP_RIGHT = 2
     const val CORNER_TOP_LEFT = 3
     const val TOP_CENTER = 4
+
+    /** Names of the sounds to pick from, in the order of CustomSoundFeature.NOTIFICATION_SOUNDS. */
+    @JvmField
+    val SOUND_NAMES = arrayOf("Falling", "Warm", "Chord", "Muted", "Wood", "Drop")
 
     /** Names for the config slider, indexed by the position constants. */
     @JvmField
@@ -131,8 +138,8 @@ object AlpakaNotifications {
     private const val BAR_INSET = HudPanel.RADIUS
     private const val BODY_TEXT = AlpakaStyle.HUD_TEXT_SOFT
 
-    /** How many pieces the bar's fade towards its tip is drawn in; the game has no horizontal gradient. */
-    private const val BAR_STEPS = 6
+    /** The time bar's strength at its tip; it runs there from full at its root. */
+    private const val BAR_TIP_ALPHA = 0x8C
 
     /**
      * How quickly a notice slides to the slot it should be in, as a time constant in milliseconds.
@@ -158,6 +165,9 @@ object AlpakaNotifications {
     }
 
     private val active = ArrayList<Notice>()
+    private var lastChimeMs = 0L
+    /** Notices closer together than this share one chime. */
+    private const val CHIME_GAP_MS = 400L
     private var nextId = 1L
     private var lastFrameMs = 0L
 
@@ -166,13 +176,14 @@ object AlpakaNotifications {
      * game runs on; drawing happens on its own. Returns the notice's id.
      *
      * [accent] of zero means the menu's own accent color, which is what a caller with no reason to
-     * pick something else should pass. [holdMs] of zero means the configured duration.
+     * pick something else should pass. [holdMs] of zero means the configured duration. [sound]
+     * false keeps the chime quiet, for a notice whose moment already has a sound of its own.
      */
     @JvmStatic
     @JvmOverloads
-    fun send(title: String, body: String = "", accent: Int = 0, holdMs: Long = 0L): Long {
+    fun send(title: String, body: String = "", accent: Int = 0, holdMs: Long = 0L, sound: Boolean = true): Long {
         val lines = if (body.isEmpty()) emptyList() else wrap(Component.literal(body))
-        return enqueue(title, lines, accent, holdMs)
+        return enqueue(title, lines, accent, holdMs, sound = sound)
     }
 
     /**
@@ -184,7 +195,7 @@ object AlpakaNotifications {
     @JvmStatic
     @JvmOverloads
     fun sendLines(title: String, lines: List<Component>, accent: Int = 0, holdMs: Long = 0L, maxLines: Int = MAX_BODY_LINES): Long =
-        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines)
+        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines, true)
 
     /** Whether the notice is on screen and not yet on its way out. */
     @JvmStatic
@@ -194,6 +205,17 @@ object AlpakaNotifications {
             val notice = active.firstOrNull { it.id == id } ?: return false
             return System.currentTimeMillis() < notice.retireAtMs - SLIDE_MS
         }
+    }
+
+    /**
+     * Whether notices are drawn on the HUD now. With the HUD hidden (F1) they are not, and a key
+     * hook must not answer a notice the player cannot see - Y would accept an invite unseen. Kept
+     * apart from [isShowing], which the hooks also use to drop a notice that is gone for good.
+     */
+    @JvmStatic
+    fun drawnOnHud(): Boolean {
+        val mc = Minecraft.getInstance()
+        return !mc.gui.hud.isHidden() && mc.level != null
     }
 
     /** Slides the notice out now instead of at the end of its hold. */
@@ -211,10 +233,17 @@ object AlpakaNotifications {
         return font.split(HudPanel.text(text, AlpakaConfig.instance.smoothOn(AlpakaConfig.instance.notificationSmoothFont)), WIDTH - PAD * 2)
     }
 
-    private fun enqueue(title: String, lines: List<FormattedCharSequence>, accent: Int, holdMs: Long, maxLines: Int = MAX_BODY_LINES): Long {
+    private fun enqueue(title: String, lines: List<FormattedCharSequence>, accent: Int, holdMs: Long,
+                        maxLines: Int = MAX_BODY_LINES, sound: Boolean = true): Long {
         val hold = if (holdMs > 0L) holdMs else configuredHoldMs()
         synchronized(active) {
             val now = System.currentTimeMillis()
+            // One chime for a burst: notices queued together (a party invite with its chat
+            // mention) would otherwise ring over each other.
+            if (sound && now - lastChimeMs >= CHIME_GAP_MS) {
+                lastChimeMs = now
+                CustomSoundFeature.playNotificationSound()
+            }
             active.removeAll { now >= it.retireAtMs }
 
             val id = nextId++
@@ -450,20 +479,15 @@ object AlpakaNotifications {
         val remaining = ((notice.retireAtMs - SLIDE_MS - now).toFloat() / notice.holdMs.toFloat()).coerceIn(0.0f, 1.0f)
         val filled = (barWidth * remaining).roundToInt()
         if (filled > 0) {
-            // Each piece of the fade is the whole fill as one rounded rod, clipped to its own span:
-            // the pieces meet edge to edge, and only the root and the tip show the rod's round ends.
-            val step = max(1, filled / BAR_STEPS)
-            var from = barLeft
-            var piece = 0
-            while (from < barLeft + filled) {
-                val to = min(from + step, barLeft + filled)
-                // From full strength at the root to a little over half at the tip.
-                val alpha = 0xFF - (0xFF - 0x8C) * piece / (BAR_STEPS - 1).coerceAtLeast(1)
-                graphics.enableScissor(from, barY, to, barY + BAR)
-                ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, faded(withAlpha(accent, alpha), shown))
-                graphics.disableScissor()
-                from = to
-                piece = min(piece + 1, BAR_STEPS - 1)
+            // One rod whose left corners carry full strength and right corners a little over half:
+            // the shader blends the corner colors across the quad, so the fade runs smoothly to
+            // the tip instead of in visible steps.
+            val root = faded(withAlpha(accent, 0xFF), shown)
+            val tip = faded(withAlpha(accent, BAR_TIP_ALPHA), shown)
+            if (graphics is AlpakaGuiElementSink) {
+                MenuStyle.gradientRect(graphics, barLeft, barY, filled, BAR, 1, 0, root, tip, tip, root)
+            } else {
+                ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, root)
             }
         }
     }

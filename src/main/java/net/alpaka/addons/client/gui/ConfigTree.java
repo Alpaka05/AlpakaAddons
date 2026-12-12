@@ -57,6 +57,11 @@ public final class ConfigTree {
             return all;
         }
 
+        /** Whether the feature's own name holds the query, which ranks it above other matches. */
+        public boolean matchesName(String normalizedQuery) {
+            return normalizedQuery.isEmpty() || title.toLowerCase(Locale.ROOT).contains(normalizedQuery);
+        }
+
         public boolean matches(String normalizedQuery) {
             if (normalizedQuery.isEmpty()) return true;
             if (title.toLowerCase(Locale.ROOT).contains(normalizedQuery)) return true;
@@ -101,32 +106,33 @@ public final class ConfigTree {
             "waypoints",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
-            "hide_visual_clutter",
+            "hide_visual_clutter", "hide_players",
             "hide_inventory_effects",
             "render_hand_third_person", "disable_front_perspective", "zoom",
             "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar",
-            "better_chat", "chat_search", "chat_copy", "expand_chat_history", "compact_chat", "message_filter",
+            "better_chat", "chat_search", "chat_copy", "chat_heads", "expand_chat_history", "compact_chat", "message_filter",
             "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
-            "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_viewmodel_reset",
+            "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
+            "item_viewmodel_reset",
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
             // SkyBlock
-            "etherwarp_overlay", "etherwarp_sound", "item_search",
+            "etherwarp_overlay", "etherwarp_sound",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
-            "boss_spawn_alert", "boss_cocoon_alert", "slayer_timer", "slayer_hud_enabled",
+            "boss_spawn_alert", "miniboss_alert", "slayer_timer", "slayer_hud_enabled",
             "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",
-            "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "deployable_timer", "cache_resource_pack",
-            "ignore_filler_panes",
-            "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
+            "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "cache_resource_pack",
+            "ignore_filler_panes", "item_protection",
+            "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
             "profile_dashboard",
             // SkyBlock: dungeon
             "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers",
             // Cosmetics
             "custom_name_tag", "chroma_hat", "aura", "player_scale", "custom_damage_tags", "rare_drop_animation", "teleport_warp",
             // Sound & utility
-            "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons", "always_sprint", "quick_join", "custom_sounds",
+            "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons", "always_sprint", "keep_cursor_position", "quick_join", "custom_sounds",
             "custom_sound_button_click", "custom_sound_hotbar_scroll", "custom_sound_inventory_open_close",
             "custom_sound_inventory_click", "custom_sound_rare_drop", "custom_sound_notification",
             "custom_sound_player_hurt", "custom_sound_blaze_death", "custom_sound_zombie_remedy",
@@ -144,8 +150,6 @@ public final class ConfigTree {
             Map.entry("slayer_hud_smooth_font", "slayer_hud_enabled"),
             Map.entry("slayer_timer_blur", "slayer_timer"),
             Map.entry("slayer_timer_smooth_font", "slayer_timer"),
-            Map.entry("deployable_timer_blur", "deployable_timer"),
-            Map.entry("deployable_timer_smooth_font", "deployable_timer"),
             Map.entry("performance_hud_blur", "performance_hud_enabled"),
             Map.entry("performance_hud_smooth_font", "performance_hud_enabled"),
             Map.entry("inventory_hud_blur", "inventory_hud_enabled"),
@@ -165,8 +169,7 @@ public final class ConfigTree {
             "Viewmodel Presets", "Presets",
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
-            "Scoreboard", "Scoreboard Style",
-            "Hide Fire Overlay", "Hide Fire Overlay"
+            "Scoreboard", "Scoreboard Style"
     );
 
     /** What a feature built from a header is about; it has no master option to take it from. */
@@ -176,7 +179,6 @@ public final class ConfigTree {
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
-            "Hide Fire Overlay", "Hides the flames on burning mobs, and fades, lowers or stills the fire on your screen while you burn.",
             "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
     );
 
@@ -188,7 +190,7 @@ public final class ConfigTree {
     private static final String[][][] LAYOUT = {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
-                            "always_sprint", "hide_inventory_effects", "quick_join", "disable_all_features", "reset_all_settings"},
+                            "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "disable_all_features", "reset_all_settings"},
                     {"Design", "menu_font", "menu_theme", "#HUD Style", "menu_accent_color", "custom_main_menu", "custom_escape_menu"},
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
@@ -196,25 +198,23 @@ public final class ConfigTree {
                             "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat"}},
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
-                            "#Hide Fire Overlay", "disable_front_perspective", "zoom"},
+                            "hide_players", "disable_front_perspective", "zoom"},
                     {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "#Container Background",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "wide_health_bar", "#Scoreboard"},
-                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_peek", "chat_in_menus", "compact_chat",
+                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_heads", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},
                     {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect",
-                            "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},
+                            "item_sword_block", "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},
                     {"Cosmetics", "custom_name_tag", "custom_damage_tags", "chroma_hat", "aura", "player_scale", "rare_drop_animation", "teleport_warp", "inventory_snow"}},
             {{"SkyBlock"},
                     {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
-                    {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "boss_cocoon_alert", "slayer_drop_tracker",
+                    {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
-                            "world_age_join_message_enabled", "ragnarock", "deployable_timer", "ignore_filler_panes", "cache_resource_pack",
+                            "world_age_join_message_enabled", "ragnarock", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
-                    {"Markets", "custom_auction_house", "custom_bazaar", "market_price_history", "custom_sign_input", "item_value",
-                            "item_search",
-                            "chest_value", "price_tooltip"},
+                    {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };
@@ -265,8 +265,8 @@ public final class ConfigTree {
 
         // A feature's key (the keybind titled "Key") always comes first, right under its
         // description, wherever it was registered; the rest keep their registry order (the sort is
-        // stable). Keys with titles of their own, such as the market screens' page keys, stay where
-        // they were registered, below the switch that turns them on.
+        // stable). Keys with titles of their own stay where they were registered, below the switch
+        // that turns them on.
         for (Feature feature : byKey.values()) {
             feature.settings.sort(java.util.Comparator.comparing(
                     (ConfigOption option) -> option.getType() != ConfigOption.Type.KEYBIND

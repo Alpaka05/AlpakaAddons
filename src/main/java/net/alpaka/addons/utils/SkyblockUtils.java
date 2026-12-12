@@ -345,7 +345,7 @@ public class SkyblockUtils {
     }
 
     /** The characters a regex '.' does not match without DOTALL. */
-    private static boolean isLineTerminator(char c) {
+    public static boolean isLineTerminator(char c) {
         return c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029';
     }
 

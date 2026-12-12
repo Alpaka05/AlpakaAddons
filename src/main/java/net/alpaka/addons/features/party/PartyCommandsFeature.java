@@ -4,6 +4,7 @@ import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.performance.PerformanceStats;
+import net.alpaka.addons.features.resourcepack.ServerPackCache;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
@@ -100,6 +101,8 @@ public final class PartyCommandsFeature {
 
     static void onChat(Component message) {
         if (!isEnabled()) return;
+        // The commands a key or Auto Answer sends are Hypixel's; nothing is read off other servers.
+        if (!ServerPackCache.isHypixel(Minecraft.getInstance().getCurrentServer())) return;
         String raw = message.getString();
         // Every request holds a '!', and stripping color codes only removes characters, so a message
         // without one is turned away before the strip and the split, as nearly every message is.
@@ -190,6 +193,8 @@ public final class PartyCommandsFeature {
         if (!isShowing()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
+        // Hidden with the HUD (F1): the key goes on, and the notice keeps its keys for when it shows again.
+        if (!AlpakaNotifications.drawnOnHud()) return false;
         char pressed = PartyInviteFeature.keyCharacter(key, keycode);
         if (pressed != 'y' && pressed != 'n') return false;
         if (!repeat) {

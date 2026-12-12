@@ -173,11 +173,12 @@ class AlpakaConfigLoadTest {
 
     @Test
     void anExistingFileKeepsTheKeysThatUsedToBeDefaults() throws IOException {
-        AlpakaConfig had = load("{\"configVersion\": 4, \"keyBindsImported\": true,"
-                + " \"keyBinds\": {\"key.alpaka.ah_back\": \"key.keyboard.unknown\"}}");
+        AlpakaConfig had = load("{\"configVersion\": 4, \"keyBindsImported\": true}");
         assertEquals("key.keyboard.c", had.keyBinds.get("key.alpaka.zoom"), "Zoom stays on C");
-        assertEquals("key.keyboard.left", had.keyBinds.get("key.alpaka.bz_previous_page"));
-        assertEquals("key.keyboard.unknown", had.keyBinds.get("key.alpaka.ah_back"), "a key the player unbound stays unbound");
+        assertEquals(1, had.keyBinds.size(), "no keys of the removed market screens are written");
+        assertEquals("key.keyboard.unknown", load("{\"configVersion\": 4, \"keyBindsImported\": true,"
+                + " \"keyBinds\": {\"key.alpaka.zoom\": \"key.keyboard.unknown\"}}").keyBinds.get("key.alpaka.zoom"),
+                "a key the player unbound stays unbound");
 
         assertEquals("key.keyboard.right", load("{\"configVersion\": 5, \"keyBindsImported\": true,"
                 + " \"keyBinds\": {\"key.alpaka.zoom\": \"key.keyboard.right\"}}").keyBinds.get("key.alpaka.zoom"),

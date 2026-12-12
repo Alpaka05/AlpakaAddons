@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,6 +24,23 @@ class AtomicJsonFileTest {
         AtomicJsonFile.write(file, "{\"a\":2}");
         assertEquals("{\"a\":2}", AtomicJsonFile.read(file));
         assertFalse(dir.resolve("alpaka.json.tmp").toFile().exists());
+        assertArrayEquals(new String[] {"alpaka.json"}, dir.toFile().list(), "no temporary file of any name is left");
+    }
+
+    @Test
+    void readingRemovesOnlyOldTempFilesOfAKilledWrite() throws Exception {
+        File file = dir.resolve("alpaka.json").toFile();
+        AtomicJsonFile.write(file, "{}");
+        File stale = dir.resolve("alpaka.json.7f3a.tmp").toFile();
+        File fresh = dir.resolve("alpaka.json.1b2c.tmp").toFile();
+        File other = dir.resolve("alpaka.json.notes.tmp").toFile();
+        for (File f : new File[] {stale, fresh, other}) assertTrue(f.createNewFile());
+        assertTrue(stale.setLastModified(System.currentTimeMillis() - 120_000L));
+        assertTrue(other.setLastModified(System.currentTimeMillis() - 120_000L));
+        assertEquals("{}", AtomicJsonFile.read(file));
+        assertFalse(stale.exists(), "a temporary file older than a minute is from a killed write");
+        assertTrue(fresh.exists(), "a recent one may belong to a write still going on");
+        assertTrue(other.exists(), "only names write() makes are touched");
     }
 
     @Test

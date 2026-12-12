@@ -58,14 +58,14 @@ class ChromaHatLayer(parent: RenderLayerParent<AvatarRenderState, PlayerModel>) 
         val rainbow = AlpakaConfig.instance.chromaHatChroma.enabled
         val opaque = AlpakaConfig.instance.chromaHatOpacity >= 100f
         val renderType = when {
-            opaque -> RenderTypes.entitySolid(ChromaHatFeature.TEXTURE)
+            opaque -> RenderTypes.entitySolid(ChromaHatFeature.OPAQUE_TEXTURE)
             rainbow -> RenderTypes.entityTranslucentEmissive(ChromaHatFeature.TEXTURE)
             else -> RenderTypes.entityTranslucent(ChromaHatFeature.TEXTURE)
         }
         poseStack.pushPose()
         parentModel.head.translateAndRotate(poseStack)
         collector.submitCustomGeometry(poseStack, renderType) { pose, consumer ->
-            ChromaHatFeature.emit(pose, consumer, wearingHelmet, rainbow, packedLight)
+            ChromaHatFeature.emit(pose, consumer, wearingHelmet, rainbow, opaque, packedLight)
         }
         poseStack.popPose()
     }

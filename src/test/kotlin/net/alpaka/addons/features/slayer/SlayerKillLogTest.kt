@@ -116,6 +116,14 @@ class SlayerKillLogTest {
     }
 
     @Test
+    fun fieldsThatStartLikeAFormulaAreDefused() {
+        assertEquals("'=1+1;'+1 Item;'@Name;'-Dash", log.csvLine(listOf("=1+1", "+1 Item", "@Name", "-Dash")))
+        // Still quoted where it needs it, with the mark inside the quotes.
+        assertEquals("\"'=A1;B1\"", log.csvLine(listOf("=A1;B1")))
+        assertEquals("-5;12;;Revenant Horror", log.csvLine(listOf("-5", "12", "", "Revenant Horror")))
+    }
+
+    @Test
     fun dropLineGivesItemAmountAndMagicFind() {
         val d = log.parseDrop(SlayerType.BLAZE, "2x ◆ Flawed Opal Gemstone",
             "RARE DROP!  (2x ◆ Flawed Opal Gemstone) +305% ✯ Magic Find", t0)!!

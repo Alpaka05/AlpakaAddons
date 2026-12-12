@@ -86,7 +86,7 @@ class DisableAllFeaturesTest {
             "blockIgnoreDepth", "blockIgnorePlants", "blockHideOnEtherwarp",
             // Better Chat, Chat Peek, Chat Tabs
             "smoothChatEnabled", "chatOpenAnimationEnabled", "chatSmoothScrollEnabled", "chatBlurEnabled",
-            "chatScrollbarEnabled", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
+            "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
             "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",

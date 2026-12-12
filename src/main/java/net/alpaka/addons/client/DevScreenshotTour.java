@@ -232,13 +232,18 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.rpgHudShowAbility = true;
                 rpgBar("§c9,734/12,480❤+§c120▄  §6§l10ᝐ§r     §b-300 Mana (§6Wither Impact§b)     §b1,800/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
             }, () -> true, 20),
-            // A name of two lines, as a dungeon weapon has it, with five lines: the frame holds six
-            // rows, so the last line stands above the picture and nothing in the frame moves.
-            new Stop("rpg-hud-21-long-name", () -> rpgName("\u269A Withered Hyperion \u272A\u272A\u272A\u272A\u272A"), () -> true, 20),
+            // A name of two lines, as a dungeon weapon has it, with six lines: the frame holds six
+            // rows, so the two passing lines stand above the picture and nothing in the frame moves.
+            new Stop("rpg-hud-21-long-name", () -> {
+                AlpakaConfig.instance.rpgHudShowDefense = true;
+                rpgName("\u269A Withered Hyperion \u272A\u272A\u272A\u272A\u272A");
+                rpgBar("§c9,734/12,480❤+§c120▄  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b-300 Mana (§6Wither Impact§b)     §b1,800/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
+            }, () -> true, 20),
             // Under an open menu the bars stay, as vanilla's hearts would.
             new Stop("rpg-hud-13-menu", () -> {
                 Minecraft mc = Minecraft.getInstance();
                 AlpakaConfig.instance.rpgHudShowAbility = false;
+                AlpakaConfig.instance.rpgHudShowDefense = false;
                 rpgName(null);
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }, () -> true, 20),

@@ -339,14 +339,14 @@ object RpgCluster {
                 y += LINE
             }
             // Under the name as many lines as the frame holds; the last ones, which are those that
-            // come and go, above the picture.
+            // come and go, above the picture, built upward from it as the strip's are.
             val under = columnUnder(place, lines, shown, name.size)
-            for (i in 0 until shown) {
-                if (i == under) y = box.y0 + ClusterLayout.INFO_PAD
+            for (i in 0 until under) {
                 val line = lines[i]
                 graphics.text(font, line.text, middle - line.width / 2, y, line.color, HudPanel.TEXT_SHADOW)
                 y += LINE
             }
+            stackUp(graphics, font, lines, under, shown, frame + ClusterLayout.INSET, middle, centered = true)
             return
         }
 
@@ -365,16 +365,26 @@ object RpgCluster {
             }
             edge = top
         }
-        // A message of several lines keeps them in reading order; the next message goes above it.
-        val x = box.x0 + ClusterLayout.INFO_PAD
-        var i = 0
-        while (i < shown) {
+        stackUp(graphics, font, lines, 0, shown, edge, box.x0 + ClusterLayout.INFO_PAD, centered = false)
+    }
+
+    /**
+     * Writes the lines from [from] up to [until] upward from [edge]: every message above the one
+     * before it, so the first stays where it is when another comes, and the lines of one message
+     * in reading order. [x] is the lines' left edge, or their middle when they are [centered].
+     */
+    private fun stackUp(
+        graphics: GuiGraphicsExtractor, font: Font, lines: List<RpgHud.Line>, from: Int, until: Int, edge: Int, x: Int, centered: Boolean,
+    ) {
+        var top = edge
+        var i = from
+        while (i < until) {
             var end = i
-            while (end + 1 < shown && lines[end + 1].entry == lines[i].entry) end++
-            edge -= (end - i + 1) * LINE
+            while (end + 1 < until && lines[end + 1].entry == lines[i].entry) end++
+            top -= (end - i + 1) * LINE
             for (row in i..end) {
                 val line = lines[row]
-                graphics.text(font, line.text, x, edge + 1 + (row - i) * LINE, line.color, HudPanel.TEXT_SHADOW)
+                graphics.text(font, line.text, if (centered) x - line.width / 2 else x, top + 1 + (row - i) * LINE, line.color, HudPanel.TEXT_SHADOW)
             }
             i = end + 1
         }

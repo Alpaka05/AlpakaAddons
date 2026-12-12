@@ -1,27 +1,27 @@
 package net.alpaka.addons.features.rpghud
 
 /**
- * Where the parts of the RPG HUD's block stand around the hotbar: the panel under the hotbar (and
- * the inventory, when that is up for good), the place of the bars above it, and the armor and pet
- * slots to the right.
+ * Where the parts of the RPG HUD's block stand around the hotbar: one panel that holds the bars,
+ * the inventory's rows and the hotbar, a panel beside it for the pet and the armor, and next to
+ * that the place of the held item's card.
  *
  * Everything hangs on the one thing that cannot move: vanilla's hotbar, 182 wide at the bottom
- * middle with a slot every 20 pixels. The inventory rows continue that grid upward, the armor slots
- * stand next to its rows, and the pet's slot is exactly as tall as the bars it stands beside, so the
- * whole block is one rectangle with the same gap between all of its parts:
+ * middle with a slot every 20 pixels. The inventory's rows continue that grid upward, the bars lie
+ * across the panel's top, and the slots beside the block stand next to the rows they belong to:
  *
  * ```
- *  [ XP        ][ Mana       ] [Pet ]
- *  [ Health                  ] [    ]
- *  [ inventory row           ] [Head]
- *  [ inventory row           ] [Body]
- *  [ inventory row           ] [Legs]
- *  [ hotbar                  ] [Feet]
+ *  ┌ XP ──────┬ Mana ──────┐ ┌─────┐ ┌──────┬────────────┐
+ *  │ Health                │ │ Pet │ │ held │ its name   │
+ *  │ inventory row         │ │ Head│ │ item │ what else  │
+ *  │ inventory row         │ │ Body│ └──────┴────────────┘
+ *  │ inventory row         │ │ Legs│
+ *  │ hotbar                │ │ Feet│
+ *  └───────────────────────┘ └─────┘
  * ```
  *
- * Without the inventory the bars come down onto the hotbar and the armor lies next to it in a row,
- * or stays a column where the screen is too narrow for the row.
- * Only whole pixels come out of here, which is what an item needs to be drawn cleanly.
+ * Without the inventory the panel is the bars on the hotbar, and the pet and the armor lie in a row
+ * beside the hotbar. Only whole pixels come out of here, which is what an item needs to be drawn
+ * cleanly.
  */
 object ClusterLayout {
 
@@ -33,10 +33,12 @@ object ClusterLayout {
     const val INSET = 3
     const val COLUMNS = 9
     const val ROWS = 3
-    /** Between any two parts of the block. */
+    /** Between any two panels of the block. */
     const val GAP = 2
-    /** The two rows of bars, and the pet's slot beside them. */
-    const val BARS_HEIGHT = 22
+    /** The bars' part of the panel: the inset, two rows of bars and the gap between them. */
+    const val BARS_HEIGHT = 23
+    /** The inventory's rows on the block's own hotbar, whose first slot row follows them directly. */
+    const val ROWS_HEIGHT = ROWS * PITCH
     /**
      * What vanilla may draw right of the hotbar, measured from the hotbar's edge: the offhand slot
      * of a left-handed player, and the attack indicator when it is set to the hotbar.
@@ -44,88 +46,149 @@ object ClusterLayout {
     const val OFFHAND_WIDTH = 29
     const val ATTACK_INDICATOR_WIDTH = 24
     /** The inventory as a panel of its own, as it shows above the block when it only peeks in. */
-    const val INVENTORY_HEIGHT = ROWS * PITCH + 2
+    const val INVENTORY_HEIGHT = ROWS_HEIGHT + 2
     const val ARMOR_SLOTS = 4
+    /** One slot with the panel's inset around its item. */
+    const val SLOT = 16 + 2 * INSET
+    /** The held item's card: its picture, twice an item's size, and a column of text beside it. */
+    const val INFO_PICTURE = 32
+    const val INFO_TEXT_GAP = 5
+    const val INFO_TEXT_WIDTH = 94
+    const val INFO_WIDTH = INSET + INFO_PICTURE + INFO_TEXT_GAP + INFO_TEXT_WIDTH + INSET + 1
+    /** The card is at least as tall as its picture with the inset around it. */
+    const val INFO_MIN_HEIGHT = INFO_PICTURE + 2 * INSET
+    /** A block no taller than this has the card at its own height, so the two end on one line. */
+    private const val INFO_STRETCH = 48
 
     class Box(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
-        val width: Int get() = x1 - x0
-        val height: Int get() = y1 - y0
-        fun overlaps(other: Box): Boolean = x0 < other.x1 && other.x0 < x1 && y0 < other.y1 && other.y0 < y1
+        val width get() = x1 - x0
+        val height get() = y1 - y0
+        fun overlaps(other: Box) = x0 < other.x1 && other.x0 < x1 && y0 < other.y1 && other.y0 < y1
     }
 
     /**
-     * @param panel the dark panel the block draws itself: under the hotbar, the inventory, or both
-     *   as one; null when it draws neither
-     * @param divider the line between the inventory's rows and the hotbar inside [panel], or -1
-     * @param gridY the top of the first inventory row's items, or -1 without the inventory
-     * @param bars where the docked bars go
-     * @param armorX the armor items' places, head to feet
+     * @property panel the block's main panel, or null where there is nothing of the block's to hold
+     * @property barsY the top of the bars' part of the panel, or -1 while the bars are placed freely
+     * @property gridY the first inventory row's items, or -1 without the rows
+     * @property divider the line between the hotbar and the rows above it, or -1
+     * @property itemsX the first hotbar item, and the first of every inventory row
+     * @property side the panel of the pet's and the armor's slots, or null
+     * @property petX the pet's item, or -1 without its slot
+     * @property top the highest edge of the block in the screen's middle; what is written or shown
+     *   above the block starts over it
+     * @property infoX the left edge of the held item's card
+     * @property infoAbove the card found no room beside the block and stands above it
      */
     class Result(
-        val panel: Box?, val divider: Int, val itemsX: Int, val hotbarY: Int, val gridY: Int, val bars: Box,
-        val armor: Box?, val armorX: IntArray, val armorY: IntArray,
-        val pet: Box?, val petX: Int, val petY: Int,
-    )
+        val panel: Box?, val barsY: Int, val gridY: Int, val divider: Int, val itemsX: Int, val hotbarY: Int,
+        val side: Box?, val armorX: IntArray, val armorY: IntArray, val petX: Int, val petY: Int,
+        val top: Int, val infoX: Int, val infoAbove: Boolean, private val screenHeight: Int,
+    ) {
+        /**
+         * The card's box for content [contentHeight] tall. Beside the block its top edge stays on
+         * the block's, so the picture and the name never move, and it grows downward; only a card
+         * taller than the block grows upward from the screen's bottom. Above the block it stands on
+         * the block and grows upward.
+         */
+        fun info(contentHeight: Int): Box {
+            if (infoAbove) return Box(infoX, top - GAP - contentHeight, infoX + INFO_WIDTH, top - GAP)
+            val room = screenHeight - top
+            val height = maxOf(contentHeight, if (room <= INFO_STRETCH) room else 0)
+            val y0 = minOf(top, screenHeight - height)
+            return Box(infoX, y0, infoX + INFO_WIDTH, y0 + height)
+        }
+    }
 
     /**
      * @param hotbar whether the block draws the hotbar's panel, in place of vanilla's texture
      * @param inventory whether the inventory's rows stand on the hotbar as part of the block
-     * @param reserved how far right of the hotbar vanilla draws something of its own; the slots
-     *   beside the block start after it
+     * @param bars whether the bars are docked: a part of the panel, across its top
+     * @param reserved how far right of the hotbar vanilla draws something of its own; what stands
+     *   beside the block starts after it
      */
     fun lay(
-        width: Int, height: Int, hotbar: Boolean, inventory: Boolean, armor: Boolean, pet: Boolean, reserved: Int = 0,
+        width: Int, height: Int, hotbar: Boolean, inventory: Boolean, bars: Boolean, armor: Boolean, pet: Boolean,
+        reserved: Int = 0,
     ): Result {
         val left = width / 2 - HOTBAR_WIDTH / 2
         val right = left + HOTBAR_WIDTH
         val hotbarTop = height - HOTBAR_HEIGHT
         val hotbarY = height - 19
-        // On the block's own hotbar the rows keep its pitch, so the panel grows by exactly a slot
-        // per row. Over vanilla's hotbar they are a panel of their own, a gap above it: flush on it
-        // the two looks would touch, and vanilla's selection frame reaches a pixel above the hotbar.
-        val gridTop = if (hotbar) hotbarTop - ROWS * PITCH else hotbarTop - GAP - INVENTORY_HEIGHT
-        val top = if (inventory) gridTop else hotbarTop
 
+        // The panel's parts, upward from the hotbar. On the block's own hotbar they follow it
+        // directly; over vanilla's they end a gap above it - flush on it the two looks would touch,
+        // and vanilla's selection frame reaches a pixel above the hotbar - with an inset of their own.
+        var edge = if (hotbar) hotbarTop else hotbarTop - GAP
+        var closed = hotbar
+        var gridY = -1
+        if (inventory) {
+            edge -= if (closed) ROWS_HEIGHT else INVENTORY_HEIGHT
+            closed = true
+            gridY = edge + INSET
+        }
+        var barsY = -1
+        if (bars) {
+            edge -= if (closed) BARS_HEIGHT else BARS_HEIGHT + INSET
+            closed = true
+            barsY = edge
+        }
         val panel = when {
-            hotbar -> Box(left, top, right, height)
-            inventory -> Box(left, gridTop, right, gridTop + INVENTORY_HEIGHT)
+            hotbar -> Box(left, edge, right, height)
+            closed -> Box(left, edge, right, hotbarTop - GAP)
             else -> null
         }
-        val bars = Box(left, top - GAP - BARS_HEIGHT, right, top - GAP)
+        val top = panel?.y0 ?: hotbarTop
 
         val sideX = right + reserved + GAP
-        val slot = HOTBAR_HEIGHT
-        var armorBox: Box? = null
         val armorX = IntArray(ARMOR_SLOTS)
         val armorY = IntArray(ARMOR_SLOTS)
-        // The pet's slot stands beside the bars, or on top of an armor column that reaches higher.
-        var petTop = bars.y0
-        if (armor) {
-            val rowWidth = (ARMOR_SLOTS - 1) * PITCH + slot
-            if (inventory || sideX + rowWidth > width) {
-                // A column: head by the inventory's first row, feet by the hotbar. A screen too
-                // narrow for a row beside the hotbar gets the same column, which is one slot wide.
-                val columnTop = if (inventory) gridTop else hotbarTop - ROWS * PITCH
-                armorBox = Box(sideX, columnTop, sideX + slot, height)
-                for (i in 0 until ARMOR_SLOTS) {
-                    armorX[i] = sideX + INSET
-                    armorY[i] = if (i < ROWS) columnTop + INSET + i * PITCH else hotbarY
+        var petX = -1
+        var petY = -1
+        var side: Box? = null
+        val slots = (if (pet) 1 else 0) + (if (armor) ARMOR_SLOTS else 0)
+        if (slots > 0) {
+            val rowWidth = (slots - 1) * PITCH + SLOT
+            if (slots > 1 && (inventory || sideX + rowWidth > width)) {
+                // A column: the boots by the hotbar and the rest upward, each piece by an inventory
+                // row where there are rows, and the pet on top - by the bars, when those are docked.
+                // A screen too narrow for the row gets the same column.
+                var y = hotbarY
+                if (armor) {
+                    for (i in 0 until ARMOR_SLOTS) {
+                        armorX[i] = sideX + INSET
+                        armorY[i] = if (inventory && i < ROWS) gridY + i * PITCH else hotbarY - (ARMOR_SLOTS - 1 - i) * PITCH
+                    }
+                    y = armorY[0]
                 }
-                petTop = columnTop - GAP - slot
+                if (pet) {
+                    petX = sideX + INSET
+                    petY = if (inventory) y - BARS_HEIGHT else y - PITCH
+                    y = petY
+                }
+                side = Box(sideX, y - INSET, sideX + SLOT, height)
             } else {
-                // No rows to stand next to: a row beside the hotbar.
-                armorBox = Box(sideX, hotbarTop, sideX + rowWidth, height)
-                for (i in 0 until ARMOR_SLOTS) {
-                    armorX[i] = sideX + INSET + i * PITCH
-                    armorY[i] = hotbarY
+                // A row beside the hotbar: the pet first, then the armor from head to feet.
+                var x = sideX + INSET
+                if (pet) {
+                    petX = x
+                    petY = hotbarY
+                    x += PITCH
                 }
+                if (armor) {
+                    for (i in 0 until ARMOR_SLOTS) {
+                        armorX[i] = x + i * PITCH
+                        armorY[i] = hotbarY
+                    }
+                }
+                side = Box(sideX, hotbarTop, sideX + rowWidth, height)
             }
         }
-        val petBox = if (pet) Box(sideX, petTop, sideX + slot, petTop + slot) else null
+
+        val beside = (side?.x1 ?: (right + reserved)) + GAP
+        val infoAbove = beside + INFO_WIDTH > width
         return Result(
-            panel, if (hotbar && inventory) hotbarTop else -1, left + INSET, hotbarY,
-            if (inventory) gridTop + INSET else -1, bars,
-            armorBox, armorX, armorY, petBox, sideX + INSET, petTop + INSET,
+            panel, barsY, gridY, if (hotbar && inventory) hotbarTop else -1, left + INSET, hotbarY,
+            side, armorX, armorY, petX, petY, top, if (infoAbove) left else beside, infoAbove, height,
         )
     }
 }

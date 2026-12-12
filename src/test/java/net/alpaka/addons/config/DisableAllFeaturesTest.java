@@ -123,6 +123,7 @@ class DisableAllFeaturesTest {
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",
             "rpgHudSmoothFont", "rpgHudDocked", "rpgHudHideActionBar", "rpgHudShowAbility", "rpgHudShowSkillXp",
             "rpgHudShowDefense", "rpgHudReduceMotion", "rpgHudHotbar", "rpgHudShowArmor", "rpgHudShowPet",
+            "rpgHudShowHeldItem", "rpgHudBlur",
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",

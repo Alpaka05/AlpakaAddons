@@ -107,6 +107,23 @@ public final class HudPanel {
     }
 
     /**
+     * As {@link #submit(GuiGraphicsExtractor, int, int, int, int, float, int, float)}, but into the
+     * layer under the whole HUD ({@link AlpakaGuiUnderlay}): for a panel that vanilla's own HUD
+     * parts stand on - the hotbar's items on the RPG HUD's block - and that is extracted after them.
+     */
+    public static void submitUnderHud(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1,
+                                      float scale, int tint, float opacity) {
+        if (!(graphics instanceof AlpakaGuiElementSink sink) || opacity <= 0.0f) return;
+        float toScreen = (float) Minecraft.getInstance().getWindow().getGuiScale() * scale;
+        BlurRectRenderState panel = new BlurRectRenderState(
+                new Matrix3x2f(graphics.pose()), x0, y0, x1, y1,
+                Math.round(RADIUS * toScreen), tint, toScreen, opacity,
+                Math.round(SHADOW * toScreen), sink.alpaka$currentScissor());
+        ChatBlurFeature.requestForHud(panel.bounds());
+        sink.alpaka$submitUnderlay(panel);
+    }
+
+    /**
      * How far a HUD's box reaches past its text, in GUI pixels: its own margin, or the panel's
      * padding when that is wider. The HUD editor draws and clamps that box, so a panel at the
      * screen's edge is kept on screen with the text inside it.

@@ -217,7 +217,7 @@ object InventoryHudRenderer {
             // The RPG HUD's block: as wide as the hotbar, unscaled, and either inside the block or
             // right above everything the block holds.
             val place = RpgCluster.layout()
-            val x = place.bars.x0
+            val x = place.itemsX - ClusterLayout.INSET
             val y = if (place.gridY >= 0) place.gridY - ClusterLayout.INSET
             else mc.window.guiScaledHeight - statusStackHeight(mc) - ClusterLayout.GAP - ClusterLayout.INVENTORY_HEIGHT
             // On the block's own hotbar the rows end at the line between them and the hotbar.
@@ -363,8 +363,8 @@ object InventoryHudRenderer {
     }
 
     /**
-     * The panel as the RPG HUD's block draws its parts: the block's dark panel and slot wells, as
-     * wide as the hotbar and on its 20px grid, at the items' own size whatever the HUD's scale says.
+     * The panel as the RPG HUD's block draws its parts: the block's glass, as wide as the hotbar
+     * and on its 20px grid, at the items' own size whatever the HUD's scale says.
      */
     private fun drawInBlockStyle(graphics: GuiGraphicsExtractor, x: Int, y: Int, shown: Float) {
         val mc = Minecraft.getInstance()
@@ -372,8 +372,7 @@ object InventoryHudRenderer {
         graphics.pose().pushMatrix()
         // The rise in whole pixels: the items ride on it, and an item between two pixels is smeared.
         graphics.pose().translate(x.toFloat(), (y + Math.round((1.0f - shown) * FADE_DRIFT)).toFloat())
-        RpgCluster.panel(graphics, 0, 0, ClusterLayout.HOTBAR_WIDTH, ClusterLayout.INVENTORY_HEIGHT, shown)
-        RpgCluster.wells(graphics, ClusterLayout.INSET, ClusterLayout.INSET, ROWS, shown)
+        RpgCluster.glass(graphics, 0, 0, ClusterLayout.HOTBAR_WIDTH, ClusterLayout.INVENTORY_HEIGHT, shown, false)
         GuiItemFade.begin(shown)
         try {
             drawItems(graphics, mc, player.inventory, ClusterLayout.INSET, ClusterLayout.INSET, ClusterLayout.PITCH)

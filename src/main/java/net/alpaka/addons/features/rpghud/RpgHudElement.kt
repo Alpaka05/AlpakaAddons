@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 
 /**
- * Editor handle for the RPG HUD's bars and chips. See [RpgHudRenderer] for the drawing.
+ * Editor handle for the RPG HUD's bars. See [RpgHudRenderer] for the drawing.
  *
  * Docked, the bars are a part of the block around the hotbar ([RpgCluster]): their place comes from
  * the screen and their size from the hotbar's grid, so there is nothing a drag or the scroll wheel
@@ -60,11 +60,12 @@ object RpgHudElement : HudElement {
     override fun bounds(): HudBounds {
         val cfg = AlpakaConfig.instance
         if (cfg.rpgHudDocked) {
-            val bars = RpgCluster.layout().bars
-            return HudBounds(bars.x0, bars.y1 - RpgHud.HEIGHT, bars.x1, bars.y1)
+            val place = RpgCluster.layout()
+            val x = place.itemsX - ClusterLayout.INSET
+            return HudBounds(x, place.barsY, x + RpgHud.WIDTH, place.barsY + RpgHud.HEIGHT)
         }
         val width = (RpgHud.WIDTH * cfg.rpgHudScale).roundToInt()
-        val height = ceil(RpgHud.HEIGHT * cfg.rpgHudScale).toInt()
+        val height = ceil(RpgHud.PANEL_HEIGHT * cfg.rpgHudScale).toInt()
         return HudBounds(cfg.rpgHudX, cfg.rpgHudY, cfg.rpgHudX + width, cfg.rpgHudY + height)
     }
 

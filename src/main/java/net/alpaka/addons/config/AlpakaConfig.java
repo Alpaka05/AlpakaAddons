@@ -785,6 +785,8 @@ public class AlpakaConfig {
     public boolean rpgHudHotbar = true;
     public boolean rpgHudShowArmor = true;
     public boolean rpgHudShowPet = true;
+    public boolean rpgHudShowHeldItem = true;
+    public boolean rpgHudBlur = true;
     public boolean rpgHudSmoothFont = true;
 
     // Inventory HUD. Shows the 27 main-inventory slots on screen; position and scale are set in

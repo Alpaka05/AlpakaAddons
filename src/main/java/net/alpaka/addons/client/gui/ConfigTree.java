@@ -151,6 +151,7 @@ public final class ConfigTree {
             Map.entry("performance_hud_blur", "performance_hud_enabled"),
             Map.entry("performance_hud_smooth_font", "performance_hud_enabled"),
             Map.entry("inventory_hud_blur", "inventory_hud_enabled"),
+            Map.entry("rpg_hud_blur", "rpg_hud_enabled"),
             Map.entry("rpg_hud_smooth_font", "rpg_hud_enabled"),
             Map.entry("dungeon_map_blur", "dungeon_map_enabled"),
             Map.entry("dungeon_map_smooth_font", "dungeon_map_enabled"),

@@ -1376,60 +1376,67 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("RPG HUD", ConfigCategory.VISUALS));
 
         OPTIONS.add(new ConfigOption("rpg_hud_enabled", "RPG HUD",
-                "Turns the bottom of the screen into one tidy block: the hotbar on a dark panel, Health, Mana and Experience as smooth bars above it instead of hearts and the experience bar, armor and pet beside it, and the rest of the action bar as chips on top. An Inventory HUD that is attached to the hotbar joins the block. Only on SkyBlock.",
+                "Turns the bottom of the screen into one tidy block of glass panels: Health, Mana and Experience as smooth bars over the hotbar instead of hearts and the experience bar, armor and pet beside it, and a card with the held item, its name and the rest of the action bar. An Inventory HUD that is attached to the hotbar joins the block, and the panels take its Background Opacity and Frame. Only on SkyBlock.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudEnabled,
                 v -> { AlpakaConfig.instance.rpgHudEnabled = v; AlpakaConfig.save(); },
-                "rpg mmo hud health mana bar bars status fancy hearts intelligence action bar actionbar chips smooth animated skyblock"));
+                "rpg mmo hud health mana bar bars status fancy hearts intelligence action bar actionbar held item name card glass smooth animated skyblock"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_hide_action_bar", "Hide Action Bar",
-                "Removes the action bar's line of text. What it said is in the bars and chips; anything unknown shows as a chip.",
+                "Removes the action bar's line of text. What it said is in the bars and on the held item's card; anything unknown shows as a line there.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudHideActionBar,
                 v -> { AlpakaConfig.instance.rpgHudHideActionBar = v; AlpakaConfig.save(); },
                 "rpg hud action bar actionbar hide remove text line overlay message"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_ability", "Show Ability Used",
-                "Shows the ability you just used and its mana cost as a chip.",
+                "Shows the ability you just used and its mana cost on the held item's card.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowAbility,
                 v -> { AlpakaConfig.instance.rpgHudShowAbility = v; AlpakaConfig.save(); },
-                "rpg hud ability used mana cost chip cast wither impact instant transmission"));
+                "rpg hud ability used mana cost line card cast wither impact instant transmission"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_skill_xp", "Show Skill XP",
-                "Shows skill XP gains as a chip.",
+                "Shows skill XP gains on the held item's card.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowSkillXp,
                 v -> { AlpakaConfig.instance.rpgHudShowSkillXp = v; AlpakaConfig.save(); },
-                "rpg hud skill xp experience gain chip farming combat mining skyhanni"));
+                "rpg hud skill xp experience gain line card farming combat mining skyhanni"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_defense", "Show Defense",
-                "Shows your Defense as a chip.",
+                "Shows your Defense on the held item's card.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowDefense,
                 v -> { AlpakaConfig.instance.rpgHudShowDefense = v; AlpakaConfig.save(); },
-                "rpg hud defense defence chip stat"));
+                "rpg hud defense defence line card stat"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_hotbar", "Restyle Hotbar",
-                "Draws the hotbar on the block's dark panel instead of the vanilla texture.",
+                "Draws the hotbar on the block's glass panel instead of the vanilla texture.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudHotbar,
                 v -> { AlpakaConfig.instance.rpgHudHotbar = v; AlpakaConfig.save(); },
                 "rpg hud hotbar restyle panel texture vanilla slots selection"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_armor", "Show Armor",
-                "Shows the armor you wear in four slots beside the hotbar.",
+                "Shows the armor you wear in four slots beside the block.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowArmor,
                 v -> { AlpakaConfig.instance.rpgHudShowArmor = v; AlpakaConfig.save(); },
                 "rpg hud armor armour helmet chestplate leggings boots slots worn equipment"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_pet", "Show Pet",
-                "Shows your active pet in a slot beside the bars.",
+                "Shows your active pet in a slot beside the block.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowPet,
                 v -> { AlpakaConfig.instance.rpgHudShowPet = v; AlpakaConfig.save(); },
                 "rpg hud pet active summoned slot head"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_held_item", "Show Held Item",
+                "Shows the item you hold on a card beside the block, with its name next to it instead of over the hotbar.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowHeldItem,
+                v -> { AlpakaConfig.instance.rpgHudShowHeldItem = v; AlpakaConfig.save(); },
+                "rpg hud held item hand name picture card selected tool highlight"));
 
         OPTIONS.add(ConfigOption.color("rpg_hud_health_color", "Health Color",
                 "The Health bar's color.",
@@ -3906,6 +3913,12 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.inventoryHudBlur,
                 v -> { AlpakaConfig.instance.inventoryHudBlur = v; AlpakaConfig.save(); },
                 "blur blurred background panel inventory hud flat design > hud style"));
+        OPTIONS.add(new ConfigOption("rpg_hud_blur", "Blur",
+                "Blurs the world behind the block's panels; without it they are plain tinted. Needs Blur on under Design → HUD Style.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudBlur,
+                v -> { AlpakaConfig.instance.rpgHudBlur = v; AlpakaConfig.save(); },
+                "blur blurred background panel glass frosted rpg hud design > hud style"));
         styleToggle("rpg_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,
                 () -> AlpakaConfig.instance.rpgHudSmoothFont, v -> AlpakaConfig.instance.rpgHudSmoothFont = v);
         styleToggle("notification_blur", "Blur", ConfigCategory.GENERAL, true,

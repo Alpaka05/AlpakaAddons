@@ -163,6 +163,9 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 Minecraft mc = Minecraft.getInstance();
                 mc.gameMode.setLocalMode(GameType.SURVIVAL);
+                // Scale 2 whatever the window: the block next to its card, as on a 1080p screen.
+                mc.options.guiScale().set(2);
+                mc.resizeGui();
                 AlpakaConfig.instance.rpgHudEnabled = true;
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = true;
@@ -194,8 +197,7 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().player.setHealth(20.0f);
                 rpgBar("§616,723/12,480❤     §a1,039§a❈ Defense     §b2,436/2,436✎ §3200ʬ");
             }, () -> true, 30),
-            // Everything at once, the two optional chips on: the center group needs a second row,
-            // which takes the item name's line.
+            // Everything at once, the two optional lines on: the card grows downward under the name.
             new Stop("rpg-hud-8-crowded", () -> {
                 AlpakaConfig.instance.rpgHudShowAbility = true;
                 AlpakaConfig.instance.rpgHudShowDefense = true;
@@ -253,12 +255,31 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
             }, () -> true, 20),
+            // Without the blur the panels are the plain tint with the same shadow and frame.
+            new Stop("rpg-hud-18-no-blur", () -> {
+                AlpakaConfig.instance.rpgHudShowArmor = true;
+                AlpakaConfig.instance.rpgHudShowPet = true;
+                AlpakaConfig.instance.inventoryHudEnabled = true;
+                AlpakaConfig.instance.rpgHudBlur = false;
+                rpgBar("§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana     §75/7 Secrets");
+            }, () -> true, 20),
+            // No card: the name is vanilla's line again, lifted above the block, and the lines stand alone.
+            new Stop("rpg-hud-19-no-held-item", () -> {
+                AlpakaConfig.instance.rpgHudBlur = true;
+                AlpakaConfig.instance.rpgHudShowHeldItem = false;
+                Minecraft.getInstance().player.getInventory().setSelectedSlot(1);
+                rpgBar("§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana     §75/7 Secrets");
+            }, () -> true, 20),
             new Stop(null, () -> {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(false);
+                Minecraft.getInstance().options.guiScale().set(0);
+                Minecraft.getInstance().resizeGui();
                 AlpakaConfig.instance.rpgHudEnabled = false;
                 AlpakaConfig.instance.rpgHudShowArmor = true;
                 AlpakaConfig.instance.rpgHudShowPet = true;
+                AlpakaConfig.instance.rpgHudShowHeldItem = true;
+                AlpakaConfig.instance.rpgHudBlur = true;
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = false;
             }, () -> true, 2)

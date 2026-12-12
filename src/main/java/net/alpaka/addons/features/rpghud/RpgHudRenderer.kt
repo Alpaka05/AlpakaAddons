@@ -18,37 +18,37 @@ import net.minecraft.network.chat.Component
 import org.joml.Matrix3x2f
 
 /**
- * Draws the RPG HUD's bars and chips: experience and mana side by side, health under them at full
- * width, the chips over them. The block around the hotbar they dock onto is [RpgCluster]'s.
+ * Draws the RPG HUD's bars: experience and mana side by side, health under them at full width.
+ * Docked they lie across the top of the block's panel ([RpgCluster]); placed freely they have a
+ * panel of their own in the same glass.
  *
- * A bar is a dark capsule with a gradient fill and one number, the current value, in the middle;
- * nothing else is written inside it, so the number always has its place to itself. The number is
- * small on purpose: the fill says how things stand at a glance, the number is for a closer look.
- * The fill is laid out in screen pixels rather than GUI pixels, which at GUI scale 3 gives it three
- * times as many steps to move through - that is what makes regeneration look like flow instead of
- * a march.
+ * A bar is a dark groove in the glass with a colored fill and one number, the current value, in the
+ * middle; nothing else is written inside it, so the number always has its place to itself. The
+ * number is small on purpose: the fill says how things stand at a glance, the number is for a
+ * closer look. The fill is laid out in screen pixels rather than GUI pixels, which at GUI scale 3
+ * gives it three times as many steps to move through - that is what makes regeneration look like
+ * flow instead of a march.
  */
 object RpgHudRenderer {
 
-    private const val TRACK = 0xD1160E0B.toInt()
-    private const val TRACK_EDGE = 0x1FFFFFFF
-    private const val HIGHLIGHT = 0x4DFFFFFF
+    /** The groove: dark enough to tell an empty bar from the glass around it, on any tint. */
+    private const val TRACK = 0x73000000
+    /** A bar's corners, a little tighter than the panel's they lie in. */
+    private const val BAR_RADIUS = 3
     private const val TRAIL_HEALTH = 0xB3F3C9B8.toInt()
     private const val TRAIL_MANA = 0xB3BFE0F6.toInt()
     private const val GOLD = 0xFFF2BD3A.toInt()
     private const val VIOLET = 0xFFA866F0.toInt()
     private const val LOW_EDGE = 0xFF5A5A
-    private const val NUMBER = 0xFFF2EBE4.toInt()
-    private const val NUMBER_STALE = 0xFF9A9088.toInt()
+    private const val NUMBER = AlpakaStyle.HUD_TEXT
+    private const val NUMBER_STALE = AlpakaStyle.HUD_TEXT_SOFT
     private const val NUMBER_DENIED = 0xFFFF9C9C.toInt()
-    private const val OUTLINE = 0xC71A0E0A.toInt()
     /** A mount's jump charge takes the experience bar's place, as it does in vanilla. */
     private const val JUMP = 0xFFE9E1D6.toInt()
     private const val TRAIL_XP = 0xB3DDF2B8.toInt()
 
     /** The numbers are drawn at about this share of the font's size. */
     private const val NUMBER_SCALE = 0.75f
-    private const val CHIP_BACK = 0xD1160E0B.toInt()
 
     /** The pulse starts below this share of the maximum and only stops above the second one. */
     private const val LOW_ON = 0.25f
@@ -204,19 +204,18 @@ object RpgHudRenderer {
         pose.translate(x.toFloat(), y.toFloat())
         pose.scale(scale, scale)
 
-        if (sample) RpgHud.sampleChips(font, smooth) else RpgHud.chips(font)
-        val rowsHeight = kotlin.math.ceil(RpgHud.overflowRows * RpgHud.CHIP_ROW * scale).toInt()
-        drawChips(graphics, font, scale, below = !RpgHud.docked() && y < rowsHeight)
+        // Placed freely the bars have no block to lie on, and get a panel of their own.
+        if (!RpgHud.docked()) RpgCluster.glass(graphics, 0, 0, RpgHud.WIDTH, RpgHud.PANEL_HEIGHT, 1f, under = false, scale = scale)
 
         val pulse = if (low && !sample && motion) (0.5 - 0.5 * kotlin.math.cos(now % PULSE_MS.toLong() / PULSE_MS * 2 * PI)).toFloat()
         else if (low && !sample) 1f else 0f
         drawBar(
-            graphics, scale, 0f, 0, RpgHud.WIDTH, RpgHud.HEALTH_Y, RpgHud.HEALTH_HEIGHT, cfg.rpgHudHealthColor, TRAIL_HEALTH,
+            graphics, scale, 0f, RpgHud.BAR_X, RpgHud.BAR_WIDTH, RpgHud.HEALTH_Y, cfg.rpgHudHealthColor, TRAIL_HEALTH,
             healthMotion.fill, healthMotion.trail, shieldMotion.fill, GOLD, above, GOLD,
             if (pulse > 0f) (((0.3f + 0.7f * pulse) * 255).roundToInt() shl 24) or LOW_EDGE else 0,
         )
         drawBar(
-            graphics, scale, 0f, 0, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, RpgHud.TOP_HEIGHT,
+            graphics, scale, 0f, RpgHud.BAR_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y,
             if (jumping) JUMP else cfg.rpgHudXpColor, TRAIL_XP,
             if (jumping) xpFill else xpMotion.fill, if (jumping) 0f else xpMotion.trail, 0f, 0, 0f, 0,
             if (jumpCooling) (0xFF shl 24) or LOW_EDGE else 0,
@@ -228,18 +227,18 @@ object RpgHudRenderer {
             (sin(t * 4 * PI) * 2.0 * (1.0 - t)).toFloat()
         } else 0f
         drawBar(
-            graphics, scale, shake, RpgHud.MANA_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, RpgHud.TOP_HEIGHT,
+            graphics, scale, shake, RpgHud.MANA_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y,
             cfg.rpgHudManaColor, TRAIL_MANA,
             manaMotion.fill, manaMotion.trail, 0f, 0, overflow, VIOLET,
             if (denied) (0xFF shl 24) or LOW_EDGE else 0,
         )
 
         val textScale = numberScale(smooth, scale)
-        drawLabel(graphics, font, "❤", healthText, 0, RpgHud.WIDTH, RpgHud.HEALTH_Y, RpgHud.HEALTH_HEIGHT, 0f,
+        drawLabel(graphics, font, "❤", healthText, RpgHud.BAR_X, RpgHud.BAR_WIDTH, RpgHud.HEALTH_Y, 0f,
             if (healthStale) NUMBER_STALE else NUMBER, smooth, textScale, scale)
-        drawLabel(graphics, font, null, levelText, 0, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, RpgHud.TOP_HEIGHT, 0f,
+        drawLabel(graphics, font, null, levelText, RpgHud.BAR_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, 0f,
             NUMBER, smooth, textScale, scale)
-        drawLabel(graphics, font, "✎", manaText, RpgHud.MANA_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, RpgHud.TOP_HEIGHT, shake,
+        drawLabel(graphics, font, "✎", manaText, RpgHud.MANA_X, RpgHud.HALF_WIDTH, RpgHud.TOP_Y, shake,
             if (denied) NUMBER_DENIED else if (manaStale) NUMBER_STALE else NUMBER, smooth, textScale, scale)
 
         pose.popMatrix()
@@ -251,12 +250,12 @@ object RpgHudRenderer {
      * pixels.
      *
      * @param shield where a second, gold fill under the main one ends (the shield over the health), or 0
-     * @param marker the share, from the right, of the capsule's edge drawn in [markerColor]: health
+     * @param marker the share, from the right, of the bar's edge drawn in [markerColor]: health
      *   above the maximum, and overflow mana. On the edge, so it never crosses the number.
-     * @param edge a color for the whole edge (low health, not enough mana), or 0 for the plain one
+     * @param edge a color for the whole edge (low health, not enough mana), or 0 for none
      */
     private fun drawBar(
-        graphics: GuiGraphicsExtractor, scale: Float, offsetX: Float, left: Int, width: Int, top: Int, height: Int,
+        graphics: GuiGraphicsExtractor, scale: Float, offsetX: Float, left: Int, width: Int, top: Int,
         color: Int, trailColor: Int, fill: Float, trail: Float, shield: Float, shieldColor: Int,
         marker: Float, markerColor: Int, edge: Int,
     ) {
@@ -268,30 +267,23 @@ object RpgHudRenderer {
         pose.scale(1f / k, 1f / k)
 
         val w = width * k
-        val h = height * k
-        val radius = h * scale / 2f
+        val h = RpgHud.BAR_HEIGHT * k
+        val radius = BAR_RADIUS * k * scale
         val line = maxOf(1, (k * scale).roundToInt())
         rect(sink, graphics, 0, 0, w, h, radius, 0, TRACK, TRACK, scale)
 
-        val inset = k
-        val inner = w - 2 * inset
-        val innerRadius = (h - 2 * inset) * scale / 2f
-        fun end(share: Float) = inset + (inner * share.coerceIn(0f, 1f)).roundToInt()
+        fun end(share: Float) = (w * share.coerceIn(0f, 1f)).roundToInt()
 
-        if (trail > fill) rect(sink, graphics, inset, inset, end(trail), h - inset, innerRadius, 0, trailColor, trailColor, scale)
-        if (shield > fill) rect(sink, graphics, inset, inset, end(shield), h - inset, innerRadius, 0, shieldColor, shieldColor, scale)
+        if (trail > fill) rect(sink, graphics, 0, 0, end(trail), h, radius, 0, trailColor, trailColor, scale)
+        if (shield > fill) rect(sink, graphics, 0, 0, end(shield), h, radius, 0, shieldColor, shieldColor, scale)
         val fillEnd = end(fill)
-        if (fillEnd > inset) {
-            val dark = ModernGuiUtils.lerpColor(color, 0xFF000000.toInt(), 0.5f)
-            val bright = ModernGuiUtils.lerpColor(color, 0xFFFFFFFF.toInt(), 0.18f)
-            rect(sink, graphics, inset, inset, fillEnd, h - inset, innerRadius, 0, dark, bright, scale)
-            // One light line along the top of the fill, clear of the rounded ends.
-            val from = inset + 3 * k
-            val to = fillEnd - 3 * k
-            if (to > from) graphics.fill(from, inset, to, inset + k, HIGHLIGHT)
+        if (fillEnd > 0) {
+            // A little deeper at its start than at its end: enough to read as a fill, not as a stripe.
+            val deep = ModernGuiUtils.lerpColor(color, 0xFF000000.toInt(), 0.28f)
+            rect(sink, graphics, 0, 0, fillEnd, h, radius, 0, deep, color, scale)
         }
 
-        rect(sink, graphics, 0, 0, w, h, radius, line, if (edge != 0) edge else TRACK_EDGE, if (edge != 0) edge else TRACK_EDGE, scale)
+        if (edge != 0) rect(sink, graphics, 0, 0, w, h, radius, line, edge, edge, scale)
         if (marker > 0f) {
             val from = w - (w * marker.coerceIn(0f, 1f)).roundToInt()
             graphics.enableScissor(from, 0, w, h)
@@ -328,17 +320,17 @@ object RpgHudRenderer {
 
     /**
      * The icon at the left end of a bar that starts at [left] and the number in its middle, small
-     * and with a thin dark outline around both.
+     * and with the drop shadow all the mod's HUD text has.
      */
     private fun drawLabel(
         graphics: GuiGraphicsExtractor, font: Font, icon: String?, number: Component?, left: Int, width: Int,
-        top: Int, height: Int, offsetX: Float, color: Int, smooth: Boolean, textScale: Float, scale: Float,
+        top: Int, offsetX: Float, color: Int, smooth: Boolean, textScale: Float, scale: Float,
     ) {
         // A line of digits is seven font pixels tall. Its corner goes onto a whole screen pixel, so
         // the pixel font is not smeared over two.
         val k = Minecraft.getInstance().window.guiScale.toFloat() * scale
-        val y = ((top + (height - 7 * textScale) / 2f) * k).roundToInt() / k
-        if (icon != null) small(graphics, font, iconText(icon, smooth), left + offsetX + 4f, y, textScale, NUMBER)
+        val y = ((top + (RpgHud.BAR_HEIGHT - 7 * textScale) / 2f) * k).roundToInt() / k
+        if (icon != null) small(graphics, font, iconText(icon, smooth), left + offsetX + 3f, y, textScale, NUMBER)
         if (number != null) {
             val x = left + offsetX + (width - font.width(number) * textScale) / 2f
             small(graphics, font, number, (x * k).roundToInt() / k, y, textScale, color)
@@ -350,20 +342,8 @@ object RpgHudRenderer {
         pose.pushMatrix()
         pose.translate(x, y)
         pose.scale(textScale, textScale)
-        outlined(graphics, font, text, 0, 0, color)
+        graphics.text(font, text, 0, 0, color, HudPanel.TEXT_SHADOW)
         pose.popMatrix()
-    }
-
-    /**
-     * Text with a one-pixel dark outline. A shadow alone left white digits on the bright end of a
-     * nearly full Mana bar hard to read; an outline holds on any fill and any world behind it.
-     */
-    private fun outlined(graphics: GuiGraphicsExtractor, font: Font, text: Component, x: Int, y: Int, color: Int) {
-        graphics.text(font, text, x - 1, y, OUTLINE, false)
-        graphics.text(font, text, x + 1, y, OUTLINE, false)
-        graphics.text(font, text, x, y - 1, OUTLINE, false)
-        graphics.text(font, text, x, y + 1, OUTLINE, false)
-        graphics.text(font, text, x, y, color, false)
     }
 
     private var iconGeneration = -1
@@ -378,41 +358,6 @@ object RpgHudRenderer {
             iconSmooth = smooth
         }
         return icons.getOrPut(icon) { HudPanel.text(Component.literal(icon), smooth) }
-    }
-
-    /**
-     * Draws the chips where [ChipLayout] put them. Rows above the first stand over the block; with
-     * [below] - a free-standing block too close to the screen's top for them - under it instead.
-     */
-    private fun drawChips(graphics: GuiGraphicsExtractor, font: Font, scale: Float, below: Boolean) {
-        for (group in 0..2) {
-            val chips = when (group) {
-                0 -> RpgHud.left
-                1 -> RpgHud.center
-                else -> RpgHud.right
-            }
-            for (chip in chips) {
-                val y = when {
-                    chip.row == 0 -> 0
-                    below -> RpgHud.HEIGHT + RpgHud.CHIP_GAP + (chip.row - 1) * RpgHud.CHIP_ROW
-                    else -> -chip.row * RpgHud.CHIP_ROW
-                }
-                drawChip(graphics, font, chip, chip.x, y, scale)
-            }
-        }
-    }
-
-    private fun drawChip(graphics: GuiGraphicsExtractor, font: Font, chip: RpgHud.Chip, x: Int, y: Int, scale: Float) {
-        val sink = graphics as? AlpakaGuiElementSink
-        if (sink != null) {
-            val toScreen = Minecraft.getInstance().window.guiScale.toFloat() * scale
-            val radius = RpgHud.CHIP_HEIGHT * toScreen / 2f
-            rect(sink, graphics, x, y, x + chip.width, y + RpgHud.CHIP_HEIGHT, radius, 0, CHIP_BACK, CHIP_BACK, toScreen)
-            rect(sink, graphics, x, y, x + chip.width, y + RpgHud.CHIP_HEIGHT, radius, maxOf(1, scale.roundToInt()), TRACK_EDGE, TRACK_EDGE, toScreen)
-        } else {
-            ModernGuiUtils.drawRect(graphics, x, y, chip.width, RpgHud.CHIP_HEIGHT, CHIP_BACK)
-        }
-        graphics.text(font, chip.text, x + RpgHud.CHIP_PAD, y + 2, chip.color, false)
     }
 
     /**

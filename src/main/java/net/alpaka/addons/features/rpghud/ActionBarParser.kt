@@ -78,7 +78,7 @@ object ActionBarParser {
     /** Patterns for a whole section between two gaps, for what the tokens left. */
     private val SECTIONS: List<Pair<Kind, Regex>> = listOf(
         Kind.SKYBLOCK_XP to Regex("\\+$NUM SkyBlock XP\\b.*"),
-        // By name: the chip for this is off by default, and any other "+N Something (...)" Hypixel
+        // By name: the line for this is off by default, and any other "+N Something (...)" Hypixel
         // comes up with has to fall through to UNKNOWN and be shown.
         Kind.SKILL_XP to Regex("\\+[\\d,.]+ (?:$SKILLS) \\(.*\\)"),
         Kind.LOCATION to Regex("[⏣] .+"),

@@ -30,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * The hooks are optional, so they are built to fail safe one by one: the action bar is only hidden
  * once {@link RpgHud#onOverlayMessage} has been reached, which is what proves its text arrives at
- * the chips, and the hotbar only loses its texture once the hook that draws the panel has run. A
+ * the card, and the hotbar only loses its texture once the hook at its start has run. A
  * missing hide hook leaves a vanilla element next to the bars, which is ugly but loses nothing.
  */
 @Mixin(Hud.class)
@@ -43,8 +43,8 @@ public abstract class RpgHudMixin {
     }
 
     /**
-     * The action bar's line: gone while the chips show what it says, and otherwise lifted above
-     * the block and the chips that stand where vanilla writes it.
+     * The action bar's line: gone while the bars and the card show what it says, and otherwise
+     * lifted above the block that stands where vanilla writes it.
      */
     @WrapMethod(method = "extractOverlayMessage")
     private void alpaka$rpgHudNoActionBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
@@ -78,22 +78,22 @@ public abstract class RpgHudMixin {
         if (RpgHud.active()) ci.cancel();
     }
 
-    /** The air is a chip. */
+    /** The air is a line on the card. */
     @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
     private void alpaka$rpgHudNoAirBubbles(CallbackInfo ci) {
         if (RpgHud.active()) ci.cancel();
     }
 
-    /** A mount's hearts would land in the bars; its health is a chip. */
+    /** A mount's hearts would land in the bars; its health is a line on the card. */
     @Inject(method = "extractVehicleHealth", at = @At("HEAD"), cancellable = true)
     private void alpaka$rpgHudNoMountHearts(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (RpgHud.active()) ci.cancel();
     }
 
-    /** The block's panel and selection mark, on screen before the hotbar's items. */
+    /** Whether the hotbar is drawn in its own place: only then does the block's panel take it in. */
     @Inject(method = "extractItemHotbar", at = @At("HEAD"))
-    private void alpaka$rpgHudPanelUnderHotbar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        RpgCluster.drawUnderHotbar(graphics);
+    private void alpaka$rpgHudAtHotbar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        RpgCluster.atHotbar(graphics);
     }
 
     /** The hotbar's texture and its selection frame, which the panel and its mark replace. */
@@ -108,17 +108,17 @@ public abstract class RpgHudMixin {
     }
 
     /**
-     * The held item's name, lifted above the chips. While a second chip row is up it uses that
-     * line, and the name - shown for two seconds after a switch - stays away for that time.
+     * The held item's name: on its card beside the block, and without the card lifted above the
+     * block that stands where vanilla writes it.
      */
     @WrapMethod(method = "extractSelectedItemName")
     private void alpaka$rpgHudLiftsItemName(GuiGraphicsExtractor graphics, Operation<Void> original) {
+        if (RpgHud.itemNameHidden()) return;
         int lift = RpgHud.itemNameLift();
         if (lift == 0) {
             original.call(graphics);
             return;
         }
-        if (RpgHud.itemNameHidden()) return;
         graphics.pose().pushMatrix();
         graphics.pose().translate(0.0f, -lift);
         original.call(graphics);

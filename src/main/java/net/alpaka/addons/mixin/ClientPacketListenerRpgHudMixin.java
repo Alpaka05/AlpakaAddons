@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * RPG HUD: marks the overlay messages that come from the server. Since 26.3 a client-side one
  * ({@code LocalPlayer.sendOverlayMessage}) takes the same road through {@code ChatListener} and
  * Fabric's message events, and without the mark another mod's text would be read as Hypixel's
- * action bar and wipe its chips until the next one arrives.
+ * action bar and wipe its lines until the next one arrives.
  *
  * Optional like the HUD's other hooks: while this one has never run, every overlay message counts
  * as the server's, which is how it was before the hook existed.

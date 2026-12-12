@@ -321,8 +321,6 @@ public class AlpakaConfig {
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
-    /** Lightning bolts and the sky flash they cause. */
-    public boolean clutterLightning = true;
     /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
     public boolean hidePlayersEnabled = false;
     /** How close, in blocks, another player has to be to be hidden. */

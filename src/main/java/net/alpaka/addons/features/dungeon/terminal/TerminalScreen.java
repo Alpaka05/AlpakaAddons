@@ -38,9 +38,8 @@ import java.util.List;
  *
  * <h2>Only the look changes</h2>
  *
- * This is still Hypixel's chest, the MarketScreen pattern: a vanilla chest screen whose drawing was
- * replaced, on the menu vanilla itself made from the server's packet; closing it is vanilla's own
- * close (compliance.md C2). The play area is drawn as a fixed grid, each cell exactly one chest slot
+ * This is still Hypixel's chest: a vanilla chest screen whose drawing was replaced, on the menu
+ * vanilla itself made from the server's packet; closing it is vanilla's own close (compliance.md C2). The play area is drawn as a fixed grid, each cell exactly one chest slot
  * at a place that follows from the slot index alone ({@link TerminalGuiLayout}). A press on a cell
  * is the click vanilla sends for that press on that slot - left or right, a quick move with Shift -
  * through {@link Outbound#menuClick}, at most one per press and in that press's own handler, or its

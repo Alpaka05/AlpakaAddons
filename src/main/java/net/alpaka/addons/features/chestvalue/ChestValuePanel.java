@@ -23,7 +23,7 @@ import net.alpaka.addons.features.market.Coins;
 import net.alpaka.addons.features.market.ItemIcons;
 import net.alpaka.addons.features.market.MarketIcons;
 import net.alpaka.addons.features.market.MarketKind;
-import net.alpaka.addons.features.market.MarketScreen;
+import net.alpaka.addons.features.market.MarketInk;
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.mixin.AbstractRecipeBookScreenAccessor;
 import net.alpaka.addons.utils.SkyblockUtils;
@@ -250,14 +250,13 @@ public final class ChestValuePanel {
     // ---- Reading the menu -----------------------------------------------------------------------
 
     /**
-     * Whether the panel goes with this menu at all: not with the market screens or the creative
-     * inventory, and not with Hypixel's Storage overview, whose slots are buttons for the backpacks
+     * Whether the panel goes with this menu at all: not with the creative inventory, and not with Hypixel's Storage overview, whose slots are buttons for the backpacks
      * and ender chest pages (one of them a Hunting Toolkit). A single backpack or page has it as usual.
      * On SkyBlock only the menus that hold the player's own items have it ({@link ChestValue#holdsOwnItems}),
      * not the SkyBlock Menu, skill or collection pages, whose items are buttons.
      */
     private static boolean applies(Screen s) {
-        if (!(s instanceof AbstractContainerScreen<?>) || s instanceof MarketScreen || s instanceof CreativeModeInventoryScreen) return false;
+        if (!(s instanceof AbstractContainerScreen<?>) || s instanceof CreativeModeInventoryScreen) return false;
         if (s instanceof InventoryScreen) return true;
         String title = plainTitle(s.getTitle());
         if ("Storage".equals(title)) return false;
@@ -983,7 +982,7 @@ public final class ChestValuePanel {
             }
         }
         int labelColor = !e.priced() || stack.isEmpty() ? AlpakaStyle.TEXT_MUTED
-                : MarketScreen.vivid(e.id.equals("PET") ? lastColor(stack.getHoverName()) : MarketScreen.nameColor(stack.getHoverName()));
+                : MarketInk.vivid(e.id.equals("PET") ? lastColor(stack.getHoverName()) : MarketInk.nameColor(stack.getHoverName()));
         graphics.text(font, GuiFont.text(AlpakaStyle.ellipsize(font, label(e, stack), right - labelX)), labelX, ty, labelColor, false);
     }
 
@@ -996,7 +995,7 @@ public final class ChestValuePanel {
             net.minecraft.network.chat.TextColor color = format == null ? null : net.minecraft.network.chat.TextColor.fromLegacyFormat(format);
             if (color != null) return color.getValue();
         }
-        int[] found = {MarketScreen.nameColor(name)};
+        int[] found = {MarketInk.nameColor(name)};
         name.visit((style, text) -> {
             if (!text.isBlank() && style.getColor() != null) found[0] = style.getColor().getValue();
             return Optional.empty();

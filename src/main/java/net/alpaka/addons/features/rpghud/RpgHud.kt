@@ -323,7 +323,7 @@ object RpgHud {
         val cfg = AlpakaConfig.instance
         val smooth = cfg.smoothOn(cfg.rpgHudSmoothFont)
         val options = (if (cfg.rpgHudShowAbility) 1 else 0) or (if (cfg.rpgHudShowSkillXp) 2 else 0) or
-            (if (cfg.rpgHudShowDefense) 4 else 0)
+            (if (cfg.rpgHudShowDefense) 4 else 0) or (if (cfg.ragnarockEnabled) 8 else 0)
         val generation = AlpakaStyle.fontGeneration
         if (!chipsDirty && generation == chipsFont && smooth == chipsSmooth && options == chipsOptions) return
         chipsDirty = false
@@ -360,6 +360,9 @@ object RpgHud {
                     Kind.ARMOR_STACK, Kind.VITALITY, Kind.TETHER, Kind.ALIGN -> add(left, font, whole, TEXT, smooth)
                     Kind.DEFENSE -> if (cfg.rpgHudShowDefense) add(left, font, whole, TEXT, smooth)
                     Kind.TRUE_DEFENSE, Kind.LOCATION -> Unit
+                    // The Ragnarock countdown shows the cast itself and takes it out of the action
+                    // bar; read before that happens, it would stand here a second time.
+                    Kind.CASTING -> if (!cfg.ragnarockEnabled) add(center, font, whole, TEXT, smooth)
                     Kind.NOT_ENOUGH_MANA -> add(rightLate, font, Component.literal("Not Enough Mana"), RED, smooth)
                     Kind.TICKERS -> add(right, font, whole, TEXT, smooth)
                     Kind.MANA_USE -> if (cfg.rpgHudShowAbility) add(centerLate, font, whole, TEXT, smooth)

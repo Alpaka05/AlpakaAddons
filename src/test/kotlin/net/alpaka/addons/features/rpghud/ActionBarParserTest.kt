@@ -153,4 +153,12 @@ class ActionBarParserTest {
         assertEquals(100, r.maxHealth)
         assertFalse(r.notEnoughMana)
     }
+
+    @Test
+    fun ragnarocksCastIsItsOwnPart() {
+        val bar = "1,250/1,250❤     CASTING IN 3s     200/200✎ Mana"
+        assertEquals(listOf("CASTING IN 3s"), texts(bar, Kind.CASTING))
+        assertEquals(emptyList<String>(), texts(bar, Kind.UNKNOWN))
+        assertEquals(listOf("CASTING"), texts("1,250/1,250❤     CASTING     200/200✎ Mana", Kind.CASTING))
+    }
 }

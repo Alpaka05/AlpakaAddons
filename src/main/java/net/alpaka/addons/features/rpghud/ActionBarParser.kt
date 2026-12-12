@@ -18,7 +18,7 @@ object ActionBarParser {
         MANA_USE, NOT_ENOUGH_MANA,
         TICKERS, ARMOR_STACK, ALIGN, TETHER,
         SECRETS, RIFT_TIME, PRESSURE, DRILL_FUEL, TREASURE, RACE, DPS, ARMADILLO, GECKO,
-        SKILL_XP, SKYBLOCK_XP, ESSENCE, LOCATION,
+        SKILL_XP, SKYBLOCK_XP, ESSENCE, LOCATION, CASTING,
         /** Text no pattern knows. It is shown as it came, so nothing new from Hypixel gets lost. */
         UNKNOWN,
     }
@@ -58,6 +58,8 @@ object ActionBarParser {
         Kind.DEFENSE to Regex("($NUM)[❈](?: Defense\\b)?"),
         Kind.MANA_USE to Regex("-($NUM) Mana \\((.+?)\\)"),
         Kind.NOT_ENOUGH_MANA to Regex("NOT ENOUGH MANA"),
+        // Ragnarock's cast, which the mod's own countdown cuts out of the action bar it lets through.
+        Kind.CASTING to Regex("CASTING(?: IN \\d+(?:\\.\\d+)?s)?"),
         Kind.SECRETS to Regex("(\\d+)/(\\d+) Secrets"),
         Kind.RIFT_TIME to Regex("(?:\\d+m ?)?\\d+s[ф] Left(?: [+-]\\d+[ms]!)?"),
         Kind.PRESSURE to Regex("Pressure: [❍]?\\d+%"),

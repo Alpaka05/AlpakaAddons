@@ -11,6 +11,7 @@ import net.alpaka.addons.features.chat.AlpakaChatScroll;
 import net.alpaka.addons.features.chat.ChatBlurFeature;
 import net.alpaka.addons.features.chat.ChatBubbles;
 import net.alpaka.addons.features.chat.ChatCopyFeature;
+import net.alpaka.addons.features.chat.ChatHeadsFeature;
 import net.alpaka.addons.features.chat.ChatHudElement;
 import net.alpaka.addons.features.chat.ChatScrollbar;
 import net.alpaka.addons.client.hud.VisiblePlacement;
@@ -132,7 +133,10 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         return original.call(alpaka$formatGuildMessage(message), font, width);
     }
 
-    /** The message with our guild and bridge formatting, or the message itself when neither applies. */
+    /**
+     * The message with our guild and bridge formatting and its sender's head, or the message itself
+     * when none of them applies.
+     */
     @Unique
     private static GuiMessage alpaka$formatGuildMessage(GuiMessage message) {
         Component original = message.content();
@@ -147,6 +151,11 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
 
         Component retagged = GuildPrefixFormatter.rewrite(component);
         if (retagged != null) component = retagged;
+
+        // Last, in front of everything: the formatters above match the line's start, and the
+        // sender is read from the message as Hypixel sent it.
+        Component withHead = ChatHeadsFeature.withHead(original, component);
+        if (withHead != null) component = withHead;
 
         if (component == original) return message;
         return new GuiMessage(message.addedTime(), component, message.signature(), message.source(), message.tag());

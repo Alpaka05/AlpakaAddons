@@ -109,6 +109,28 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "chat-heads".equals(System.getenv(ENV)) ? List.of(
+            // Chat Heads: the dev player is the one player in the lobby, so its lines get its head
+            // in every channel; a stranger, an NPC and Hypixel's notices get none.
+            screen("chat-heads-0-config", () -> AlpakaConfigScreen.openOnOption(null, "chat_heads")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("chat-heads-1-hud", () -> {
+                AlpakaConfig.instance.chatHeadsEnabled = true;
+                var chat = Minecraft.getInstance().gui.hud.getChat();
+                String me = Minecraft.getInstance().player.getGameProfile().name();
+                chat.addClientSystemMessage(Component.literal("§b[MVP§c+§b] " + me + "§f: anyone selling a hyperion"));
+                chat.addClientSystemMessage(Component.literal("§9Party §8> §b[MVP§c+§b] " + me + "§f: ready for the boss?"));
+                chat.addClientSystemMessage(Component.literal("§2Guild > §a[VIP] " + me + " §e[MEMBER]§f: gg, that drop was insane, how much magic find do you have? This one wraps."));
+                chat.addClientSystemMessage(Component.literal("§7[§822§7] §a[VIP] Stranger§f: not in this lobby, no head"));
+                chat.addClientSystemMessage(Component.literal("§e[NPC] Gavin§f: You can view it through the §bFishing Skill §fmenu!"));
+                chat.addClientSystemMessage(Component.literal("§6§lRARE DROP! §fWalker Scute §b(+87✯ Magic Find)"));
+            }, () -> true, 40),
+            new Stop("chat-heads-2-open", () -> Minecraft.getInstance().gui.setScreen(new ChatScreen("", false)), () -> true, 20),
+            new Stop("chat-heads-3-off", () -> {
+                AlpakaConfig.instance.chatHeadsEnabled = false;
+                net.alpaka.addons.client.gui.GuiFont.refreshChat();
+            }, () -> true, 10)
     ) : "chat-bubbles".equals(System.getenv(ENV)) ? List.of(
             // Chat Bubbles: short, long and wrapped messages, in the HUD and in the open chat,
             // with the glass background and with vanilla's flat one, scrolled, and with a message

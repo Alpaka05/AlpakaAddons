@@ -763,6 +763,32 @@ public class AlpakaConfig {
     public boolean solveLightsDevice = true;
     public boolean solveSharpshooter = true;
 
+    // RPG HUD. Health and Mana as bars and Hypixel's action bar as chips over them, on SkyBlock only.
+    public boolean rpgHudEnabled = false;
+    /** Centered above the hotbar; off once it is dragged in the HUD editor, on again by its Reset. */
+    public boolean rpgHudDocked = true;
+    public int rpgHudX = net.alpaka.addons.client.hud.HudDefaults.RPG_HUD_X;
+    public int rpgHudY = net.alpaka.addons.client.hud.HudDefaults.RPG_HUD_Y;
+    public float rpgHudScale = 1.0f;
+    /** Vanilla's action bar line goes; everything it said is in the bars and chips. */
+    public boolean rpgHudHideActionBar = true;
+    /** Chips for parts of the action bar that are left out unless asked for. */
+    public boolean rpgHudShowAbility = false;
+    public boolean rpgHudShowSkillXp = false;
+    public boolean rpgHudShowDefense = false;
+    /** No loss trail, pulse or shake, and fills that jump instead of flowing. */
+    public boolean rpgHudReduceMotion = false;
+    public int rpgHudHealthColor = 0xFFD42A3A;
+    public int rpgHudManaColor = 0xFF2A7FEE;
+    public int rpgHudXpColor = 0xFF5FB336;
+    /** The block around the hotbar: its panel in place of vanilla's texture, and the slots beside it. */
+    public boolean rpgHudHotbar = true;
+    public boolean rpgHudShowArmor = true;
+    public boolean rpgHudShowPet = true;
+    public boolean rpgHudShowHeldItem = true;
+    public boolean rpgHudBlur = true;
+    public boolean rpgHudSmoothFont = true;
+
     // Inventory HUD. Shows the 27 main-inventory slots on screen; position and scale are set in
     // the HUD editor, or it can ride directly above the hotbar.
     public boolean inventoryHudEnabled = false;
@@ -2088,6 +2114,7 @@ public class AlpakaConfig {
         this.messageFilterEnabled = false;
         this.chatTabsEnabled = false;
         this.inventoryHudEnabled = false;
+        this.rpgHudEnabled = false;
         this.dungeonMapEnabled = false;
         this.starredMobsHighlightEnabled = false;
         this.teammateClassGlowEnabled = false;

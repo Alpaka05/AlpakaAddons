@@ -8,6 +8,9 @@ import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.rpghud.ClusterLayout
+import net.alpaka.addons.features.rpghud.RpgCluster
+import net.alpaka.addons.features.rpghud.RpgHud
 import net.alpaka.addons.mixin.HudOverlayAccessor
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
@@ -169,6 +172,8 @@ object InventoryHudRenderer {
         return t * t * (3.0f - 2.0f * t)
     }
 
+    private var wasHeld = false
+
     /** Called every frame from the HUD hook. */
     @JvmStatic
     fun render(graphics: GuiGraphicsExtractor, @Suppress("UNUSED_PARAMETER") deltaTracker: DeltaTracker) {
@@ -180,8 +185,15 @@ object InventoryHudRenderer {
         // Behind a real menu the inventory is on screen anyway; chat is not a menu.
         if (mc.gui.screen() != null && mc.gui.screen() !is ChatScreen) return
 
+        // Up for good next to the RPG HUD, the rows are part of its block and drawn with it. Going
+        // in or out of the block they change their place, and a fade would run at the wrong one.
+        val held = RpgCluster.holdsInventory()
+        if (held != wasHeld) {
+            wasHeld = held
+            InventoryHudFeature.settle()
+        }
         val open = InventoryHudFeature.advanceOpenAmount()
-        if (open <= 0.001f) return
+        if (open <= 0.001f || held) return
 
         val scale = cfg.inventoryHudScale
         // visibleBounds, not footprint: attached-to-hotbar is on screen by construction, but a
@@ -200,6 +212,18 @@ object InventoryHudRenderer {
     fun footprint(cfg: AlpakaConfig, mc: Minecraft): HudBounds {
         val width = Math.round(panelWidth() * cfg.inventoryHudScale)
         val height = Math.round(panelHeight() * cfg.inventoryHudScale)
+
+        if (cfg.inventoryHudAttachToHotbar && RpgCluster.stylesInventory()) {
+            // The RPG HUD's block: as wide as the hotbar, unscaled, and either inside the block or
+            // right above everything the block holds.
+            val place = RpgCluster.layout()
+            val x = place.itemsX - ClusterLayout.INSET
+            val y = if (place.gridY >= 0) place.gridY - ClusterLayout.INSET
+            else mc.window.guiScaledHeight - statusStackHeight(mc) - ClusterLayout.GAP - ClusterLayout.INVENTORY_HEIGHT
+            // On the block's own hotbar the rows end at the line between them and the hotbar.
+            val bottom = if (place.divider >= 0) place.divider else y + ClusterLayout.INVENTORY_HEIGHT
+            return HudBounds(x, y, x + ClusterLayout.HOTBAR_WIDTH, bottom)
+        }
 
         if (cfg.inventoryHudAttachToHotbar) {
             val screenWidth = mc.window.guiScaledWidth
@@ -225,6 +249,8 @@ object InventoryHudRenderer {
      */
     private fun statusStackHeight(mc: Minecraft): Int {
         val player = mc.player ?: return HOTBAR_HEIGHT
+        // The RPG HUD replaces hearts, item name line and action bar with a block of its own height.
+        if (RpgHud.active()) return RpgHud.stackTop()
         var top = HOTBAR_HEIGHT
         // Creative and spectator draw no status bars.
         if (mc.gameMode?.canHurtPlayer() == true) {
@@ -276,6 +302,11 @@ object InventoryHudRenderer {
         val player = mc.player ?: return
 
         val shown = eased(open)
+        if (AlpakaConfig.instance.inventoryHudAttachToHotbar && RpgCluster.stylesInventory()) {
+            // Inside the block the rows are on screen already; above it they wear the block's look.
+            if (!RpgCluster.holdsInventory()) drawInBlockStyle(graphics, x, y, shown)
+            return
+        }
         graphics.pose().pushMatrix()
         graphics.pose().translate(x.toFloat(), y + (1.0f - shown) * FADE_DRIFT)
         graphics.pose().scale(scale, scale)
@@ -319,7 +350,11 @@ object InventoryHudRenderer {
 
         GuiItemFade.begin(shown)
         try {
-            drawItems(graphics, mc, player.inventory)
+            // Where the 16x16 face sits inside its 18px cell, which the two styles put in different
+            // places: the flat panel insets by its own margin, the chest style lands on the slots
+            // the texture already has.
+            drawItems(graphics, mc, player.inventory,
+                if (chestStyle()) CHEST_SLOT_X else FLAT_SLOT_X, if (chestStyle()) CHEST_SLOT_Y else FLAT_SLOT_Y, PITCH)
         } finally {
             GuiItemFade.end()
         }
@@ -327,7 +362,38 @@ object InventoryHudRenderer {
         graphics.pose().popMatrix()
     }
 
-    private fun drawItems(graphics: GuiGraphicsExtractor, mc: Minecraft, inventory: Inventory) {
+    /**
+     * The panel as the RPG HUD's block draws its parts: the block's glass, as wide as the hotbar
+     * and on its 20px grid, at the items' own size whatever the HUD's scale says.
+     */
+    private fun drawInBlockStyle(graphics: GuiGraphicsExtractor, x: Int, y: Int, shown: Float) {
+        val mc = Minecraft.getInstance()
+        val player = mc.player ?: return
+        graphics.pose().pushMatrix()
+        // The rise in whole pixels: the items ride on it, and an item between two pixels is smeared.
+        graphics.pose().translate(x.toFloat(), (y + Math.round((1.0f - shown) * FADE_DRIFT)).toFloat())
+        RpgCluster.glass(graphics, 0, 0, ClusterLayout.HOTBAR_WIDTH, ClusterLayout.INVENTORY_HEIGHT, shown, false)
+        GuiItemFade.begin(shown)
+        try {
+            drawItems(graphics, mc, player.inventory, ClusterLayout.INSET, ClusterLayout.INSET, ClusterLayout.PITCH)
+        } finally {
+            GuiItemFade.end()
+        }
+        graphics.pose().popMatrix()
+    }
+
+    /**
+     * The 27 items alone, [pitch] apart from ([x0], [y0]): for the RPG HUD's block, which has drawn
+     * the panel under them itself.
+     */
+    @JvmStatic
+    fun drawGrid(graphics: GuiGraphicsExtractor, x0: Int, y0: Int, pitch: Int) {
+        val mc = Minecraft.getInstance()
+        val player = mc.player ?: return
+        drawItems(graphics, mc, player.inventory, x0, y0, pitch)
+    }
+
+    private fun drawItems(graphics: GuiGraphicsExtractor, mc: Minecraft, inventory: Inventory, x0: Int, y0: Int, pitch: Int) {
         val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
         for (row in 0 until ROWS) {
             for (col in 0 until COLS) {
@@ -336,11 +402,8 @@ object InventoryHudRenderer {
                 val stack = inventory.getItem(slot)
                 if (stack.isEmpty) continue
 
-                // Where the 16x16 face sits inside its 18px cell, which the two styles put in
-                // different places: the flat panel insets by its own margin, the chest style lands
-                // on the slots the texture already has.
-                val slotX = (if (chestStyle()) CHEST_SLOT_X else FLAT_SLOT_X) + col * PITCH
-                val slotY = (if (chestStyle()) CHEST_SLOT_Y else FLAT_SLOT_Y) + row * PITCH
+                val slotX = x0 + col * pitch
+                val slotY = y0 + row * pitch
                 drawItem(graphics, stack, slotX, slotY,
                     InventoryHudFeature.popTime(slot - FIRST_SLOT, partialTick))
                 // Stack counts and durability bars, so the readout matches the real inventory.

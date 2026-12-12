@@ -45,7 +45,7 @@ class DisableAllFeaturesTest {
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled",
             "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
             "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
-            "playerModelEnabled", "performanceHudEnabled",
+            "playerModelEnabled", "performanceHudEnabled", "rpgHudEnabled",
             "inventoryHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
             "itemSizeFeatureEnabled", "itemStarlightEnabled", "itemSwingTrailEnabled", "itemEquipAnimationEnabled", "blockOverlayEnabled",
             "etherwarpOverlayEnabled", "etherwarpSoundEnabled",
@@ -121,6 +121,9 @@ class DisableAllFeaturesTest {
             // HUD style: how things look, like the fonts and colors
             "hudBlurAll", "hudSmoothFontAll", "slayerHudBlur", "slayerHudSmoothFont", "slayerTimerHudBlur",
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",
+            "rpgHudSmoothFont", "rpgHudDocked", "rpgHudHideActionBar", "rpgHudShowAbility", "rpgHudShowSkillXp",
+            "rpgHudShowDefense", "rpgHudReduceMotion", "rpgHudHotbar", "rpgHudShowArmor", "rpgHudShowPet",
+            "rpgHudShowHeldItem", "rpgHudBlur",
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",

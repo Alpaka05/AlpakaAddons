@@ -280,23 +280,10 @@ public class AlpakaConfig {
     public boolean cleanBlazeLightning = true;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
     public boolean cleanBlazeNameTags = false;
-    /** Legacy, before the Message Filter took over the Blaze chat lines. Read once by {@link #migrateTo3} and then cleared. */
-    public Boolean cleanBlazeWrongDaggerChat = null;
-    public Boolean cleanBlazeDamageChat = null;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
     public int blazeFirePitColor = 0xFFFF4714;
-    /**
-     * Legacy, from when Hide Slayer Chat Spam was a feature of its own; its groups are the Message
-     * Filter's Slayer Messages now. Read once by {@link #migrateTo3} and then cleared.
-     */
-    public Boolean hideSlayerChatMessages = null;
-    public Boolean hideSlayerChatQuest = null;
-    public Boolean hideSlayerChatRadio = null;
-    public Boolean hideSlayerChatLevelUp = null;
-    public Boolean hideSlayerChatHealing = null;
-    public Boolean hideSlayerChatSunshade = null;
     public boolean stopBlazeSpinning = true;
     /** Hides the red hurt flash on mobs and players. Cosmetic only, the hit itself is untouched. */
     public boolean hideHurtOverlayEnabled = false;
@@ -903,48 +890,8 @@ public class AlpakaConfig {
     public boolean compactChatEnabled = false;
     /** Seconds since the last identical message within which a repeat still stacks; 0 = back-to-back only. */
     public int compactChatWindowSeconds = 30;
-    /** Hides Hypixel chat spam; which kinds is up to the switches below. */
+    /** Hides the chat messages that match the player's own filters below. */
     public boolean messageFilterEnabled = false;
-    public boolean messageFilterEmpty = true;
-    public boolean messageFilterWelcome = true;
-    public boolean messageFilterGuildExp = true;
-    public boolean messageFilterKillCombo = true;
-    public boolean messageFilterProfileJoin = true;
-    public boolean messageFilterRewardBundles = true;
-    public boolean messageFilterAutopet = true;
-    public boolean messageFilterFireSale = true;
-    public boolean messageFilterWatchdog = true;
-    public boolean messageFilterStash = true;
-    public boolean messageFilterEventRewards = true;
-    public boolean messageFilterSacks = true;
-    public boolean messageFilterSkyMall = true;
-    /** "Warping..." and "Sending to server ..." while changing servers. */
-    public boolean messageFilterServerTransfer = true;
-    /** Dungeon chatter, only hidden inside a Catacombs run; one switch per group. */
-    public boolean messageFilterDungeonPrepare = true;
-    public boolean messageFilterDungeonStart = true;
-    public boolean messageFilterDungeonAmbience = true;
-    public boolean messageFilterDungeonPickup = true;
-    public boolean messageFilterDungeonReminder = true;
-    public boolean messageFilterDungeonBlessing = true;
-    public boolean messageFilterDungeonNotPossible = true;
-    public boolean messageFilterDungeonDamage = true;
-    public boolean messageFilterDungeonAbility = true;
-    public boolean messageFilterDungeonPuzzle = true;
-    public boolean messageFilterDungeonEnd = true;
-    /**
-     * Slayer chatter; one switch per group. Hidden from the chat log only, after every listener has
-     * read it, since the slayer tracking needs the same lines (see SlayerChatFilter).
-     */
-    public boolean messageFilterSlayerQuest = true;
-    public boolean messageFilterSlayerRadio = true;
-    public boolean messageFilterSlayerLevelUp = true;
-    public boolean messageFilterSlayerHealing = true;
-    public boolean messageFilterSlayerSunshade = true;
-    /** "Strike using the ... attunement on your dagger!", only in the Blaze zones. */
-    public boolean messageFilterBlazeWrongDagger = true;
-    /** "Your hit was reduced by Hellion Shield!" and "You took ... damage from ...", only in the Blaze zones. */
-    public boolean messageFilterBlazeDamage = true;
     /** The player's own filters, made in the Message Filter's sub menu. */
     public java.util.List<net.alpaka.addons.features.chat.CustomMessageFilter> messageFilterCustom = new java.util.ArrayList<>();
     /** All / Party / Guild / PMs tabs above the chat input. */
@@ -1783,32 +1730,11 @@ public class AlpakaConfig {
     }
 
     /**
-     * Layout 2 to 3: Hide Slayer Chat Spam and Clean Blaze's two chat switches became the Message
-     * Filter's Slayer Messages. A group that was not hidden before stays visible; one that was keeps
-     * its switch on; a field missing next to the others was on by default. A fresh install, or a file from before these fields, has none of them and keeps
-     * the defaults: Clean Blaze being off by default must not switch the Blaze lines off for it.
+     * Layout 2 to 3: once moved Hide Slayer Chat Spam and Clean Blaze's chat switches into the
+     * Message Filter. Its built-in filters are gone since, so there is nothing left to carry over;
+     * the step stays so the layout numbers keep their meaning.
      */
     private void migrateTo3() {
-        if (hideSlayerChatMessages == null && hideSlayerChatQuest == null && hideSlayerChatRadio == null
-                && hideSlayerChatLevelUp == null && hideSlayerChatHealing == null && hideSlayerChatSunshade == null
-                && cleanBlazeWrongDaggerChat == null && cleanBlazeDamageChat == null) return;
-        boolean slayerOn = !Boolean.FALSE.equals(hideSlayerChatMessages);
-        messageFilterSlayerQuest = slayerOn && !Boolean.FALSE.equals(hideSlayerChatQuest);
-        messageFilterSlayerRadio = slayerOn && !Boolean.FALSE.equals(hideSlayerChatRadio);
-        messageFilterSlayerLevelUp = slayerOn && !Boolean.FALSE.equals(hideSlayerChatLevelUp);
-        messageFilterSlayerHealing = slayerOn && !Boolean.FALSE.equals(hideSlayerChatHealing);
-        messageFilterSlayerSunshade = slayerOn && !Boolean.FALSE.equals(hideSlayerChatSunshade);
-        // Clean Blaze's chat lines only went while Clean Blaze itself was on.
-        messageFilterBlazeWrongDagger = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeWrongDaggerChat);
-        messageFilterBlazeDamage = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeDamageChat);
-        hideSlayerChatMessages = null;
-        hideSlayerChatQuest = null;
-        hideSlayerChatRadio = null;
-        hideSlayerChatLevelUp = null;
-        hideSlayerChatHealing = null;
-        hideSlayerChatSunshade = null;
-        cleanBlazeWrongDaggerChat = null;
-        cleanBlazeDamageChat = null;
     }
 
     /**

@@ -3659,8 +3659,9 @@ public class AlpakaConfigRegistry {
                 "terminal terminals pick which panes rubix same color numbers order starts with select all melody button"));
 
         OPTIONS.add(new ConfigOption("terminal_hide_other_items", "Hide Other Items",
-                "Items that are not part of the solution are not drawn in the chest window, and the custom window "
-                        + "leaves out every cell the solution does not color. Only changes what you see.",
+                "Items that are not part of the solution are not drawn in the chest window and the Minecraft style, "
+                        + "and the Flat and Glass styles leave out every cell the solution does not color. "
+                        + "Only changes what you see.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalHideOtherItems,
                 v -> { AlpakaConfig.instance.terminalHideOtherItems = v; AlpakaConfig.save(); },
@@ -3752,8 +3753,8 @@ public class AlpakaConfigRegistry {
                 "terminal melody color button on time column"));
 
         OPTIONS.add(new ConfigOption("terminal_custom_gui", "Custom Terminal GUI",
-                "Shows terminals in a compact window of plain cells in your own colors, the solution drawn in, "
-                        + "no items. Needs Terminal Solvers on, "
+                "Shows terminals in a compact window with the solution drawn in, in the style picked below. "
+                        + "Needs Terminal Solvers on, "
                         + "and opens only for the terminals ticked under Terminals. Only the clicks you make are sent, "
                         + "unchanged; a click the Terminal Solvers guards ignore is not sent at all. "
                         + "Practice anywhere with /alpakaterminal [terminal] [ping]; nothing is sent while you practice.",
@@ -3764,7 +3765,8 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("terminal_gui_style", "Style",
                 "How the window looks. Flat: plain cells on a solid panel. Glass: the same on a see-through panel "
-                        + "that blurs the world behind it. Both use the colors and roundness below. Minecraft: a chest-like "
+                        + "that blurs the world behind it (as strongly as Blur Strength under HUD Style). Both use the "
+                        + "colors and roundness below. Minecraft: a chest-like "
                         + "window with the real items, the solution colored behind them.",
                 ConfigCategory.SKYBLOCK,
                 () -> (float) AlpakaConfig.instance.terminalGuiStyle,

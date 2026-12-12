@@ -37,8 +37,8 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * The custom terminal window (design.md 5.2): the F7/M7 terminals in a compact window of plain
- * cells in the player's own colors, the solution drawn into them, no Minecraft items.
+ * The custom terminal window (design.md 5.2): the F7/M7 terminals in a compact window in one of
+ * three styles, the solution drawn into it.
  *
  * <h2>Look</h2>
  *
@@ -426,12 +426,19 @@ public class TerminalScreen extends ContainerScreen {
             color = AlpakaStyle.DANGER;
         }
         if (style == TerminalGuiStyle.MINECRAFT) {
-            // On the chest's grey the bright colors would not read; the dark text and a darker red do.
-            color = color == AlpakaStyle.DANGER ? 0xFFAA0000 : palette.text();
+            // On the chest's grey the bright colors would not read; vanilla's darker red and green do.
+            color = color == AlpakaStyle.DANGER ? 0xFFAA0000 : color == palette.solution() ? 0xFF00AA00 : palette.text();
         }
         int w = txtWidth(text);
         TerminalGuiLayout.Rect strip = l.status(w, this.height);
-        drawPanel(graphics, strip, Math.min(panelRadius, strip.h() / 2), palette, fade);
+        int stripRadius = Math.min(panelRadius, strip.h() / 2);
+        if (style == TerminalGuiStyle.FLAT) {
+            // A plain strip, without the window's shadow and edge.
+            ModernGuiUtils.drawRoundedRect(graphics, strip.x(), strip.y(), strip.w(), strip.h(), stripRadius,
+                    TerminalGuiPalette.scaleAlpha(palette.background(), fade));
+        } else {
+            drawPanel(graphics, strip, stripRadius, palette, fade);
+        }
         graphics.text(this.font, txt(text), strip.x() + (strip.w() - w) / 2, strip.y() + (strip.h() - 8) / 2,
                 TerminalGuiPalette.scaleAlpha(color, fade), false);
     }
@@ -462,17 +469,25 @@ public class TerminalScreen extends ContainerScreen {
                         TerminalGuiPalette.scaleAlpha(palette.neutral(0x14), fade));
             }
             case GLASS -> {
-                int tint = TerminalGuiPalette.scaleAlpha(palette.background(), 0.45f);
+                // Enough of the tint that faded text still reads over a bright sky.
+                int tint = TerminalGuiPalette.scaleAlpha(palette.background(), 0.6f);
+                boolean blurred = false;
                 if (graphics instanceof AlpakaGuiElementSink sink) {
                     float toScreen = (float) Minecraft.getInstance().getWindow().getGuiScale();
-                    BlurRectRenderState glass = new BlurRectRenderState(new Matrix3x2f(graphics.pose()),
-                            r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), Math.round(radius * toScreen), tint, toScreen,
-                            fade, Math.round(10 * toScreen), sink.alpaka$currentScissor());
-                    ChatBlurFeature.request(glass.bounds());
-                    sink.alpaka$submitElement(glass);
-                } else {
+                    Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+                    BlurRectRenderState glass = new BlurRectRenderState(pose, r.x(), r.y(), r.x() + r.w(), r.y() + r.h(),
+                            Math.round(radius * toScreen), tint, toScreen, fade, Math.round(10 * toScreen),
+                            sink.alpaka$currentScissor());
+                    if (ChatBlurFeature.request(glass.bounds())) {
+                        sink.alpaka$submitElement(glass);
+                        blurred = true;
+                    }
+                }
+                if (!blurred) {
+                    // No blur (Blur Strength at 0): the full background, or the text would sit on the bare world.
+                    ModernGuiUtils.drawPanelShadow(graphics, r.x(), r.y(), r.w(), r.h(), radius, fade);
                     ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
-                            TerminalGuiPalette.scaleAlpha(tint, fade));
+                            TerminalGuiPalette.scaleAlpha(palette.background(), fade));
                 }
                 ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius,
                         TerminalGuiPalette.scaleAlpha(palette.neutral(0x30), fade));
@@ -620,6 +635,10 @@ public class TerminalScreen extends ContainerScreen {
                                    int mouseX, int mouseY, long now) {
         int hovered = clickable(l.slotAt(mouseX, mouseY), items);
         int[] slots = kind.playSlots();
+        // Where the solution leaves the player stuck, Hide Other Items must not hide the items
+        // either: the same fallback as the cell styles.
+        boolean stuck = stuckSolved(solution, slots, now);
+        boolean showAll = stuck || palette.marksNothing(solution, items);
         for (int slot : slots) {
             boolean real = clickable(slot, items) >= 0;
             int fill = real ? palette.fill(solution, slot) : 0;
@@ -630,11 +649,12 @@ public class TerminalScreen extends ContainerScreen {
         for (int slot : slots) {
             if (clickable(slot, items) < 0) continue;
             int fill = palette.fill(solution, slot);
-            if (hidden(fill, settings, solution, false)) continue;
+            if (hidden(fill, settings, solution, showAll)) continue;
             ItemStack stack = stackToDraw(slot, now);
             if (stack.isEmpty()) continue;
             TerminalSolution.Mark mark = solution.mark(slot);
-            float alpha = fill != 0 ? 1.0f
+            // Faded where the solution does not want them, unless they are all the player has to go by.
+            float alpha = fill != 0 || showAll ? 1.0f
                     : mark == TerminalSolution.Mark.DONE ? 0.5f
                     : solution.loaded() ? 0.45f : 1.0f;
             if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
@@ -648,7 +668,7 @@ public class TerminalScreen extends ContainerScreen {
             TerminalGuiLayout.Rect r = l.cell(slot);
             int x0 = r.x() + 1, y0 = r.y() + 1, x1 = r.x() + r.w() - 1, y1 = r.y() + r.h() - 1;
             int fill = palette.fill(solution, slot);
-            boolean hidden = hidden(fill, settings, solution, false);
+            boolean hidden = hidden(fill, settings, solution, showAll);
             if (!hidden && pending(slot, now)) graphics.fill(x0, y0, x1, y1, 0xA0707070);
             if (slot == hovered) graphics.fill(x0, y0, x1, y1, 0x80FFFFFF);
             if (slot == refusedSlot) {
@@ -732,6 +752,11 @@ public class TerminalScreen extends ContainerScreen {
     private void drawLabel(GuiGraphicsExtractor graphics, String label, TerminalGuiLayout.Rect r, int color) {
         Component text = txt(label);
         float scale = Math.max(1.0f, Math.min(2.5f, r.h() / 18.0f));
+        if (!style.drawsCells()) {
+            // Minecraft's bitmap font on whole screen pixels, or some of its pixels come out wider.
+            int guiScale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+            scale = Math.max(1, Math.round(scale * guiScale)) / (float) guiScale;
+        }
         graphics.pose().pushMatrix();
         graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
         graphics.pose().scale(scale, scale);

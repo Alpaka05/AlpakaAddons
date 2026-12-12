@@ -80,6 +80,13 @@ object ClusterLayout {
     fun columnRows(height: Int): Int = (height - columnHeight(0)) / INFO_LINE
 
     /**
+     * How many of [rows] lines of text find no place under the picture of a column [frame] tall.
+     * Those go above the picture, and the column grows upward by as many lines: what already
+     * stands in the frame stays where it is.
+     */
+    fun columnOver(frame: Int, rows: Int): Int = maxOf(rows - columnRows(frame), 0)
+
+    /**
      * How tall the strip is: the picture's row, [base] tall, where there is a held item, and
      * [lines] above it.
      */
@@ -126,6 +133,9 @@ object ClusterLayout {
         /** How wide the name may be beside the strip's picture. */
         val infoNameWidth: Int get() = infoWidth - INSET - INFO_PICTURE - INFO_TEXT_GAP - INFO_PAD
 
+        /** How tall the column's frame is: from the block's top edge to the screen's bottom. */
+        val infoFrame: Int get() = screenHeight - top
+
         /** The card stands on the screen's bottom beside the block, or on the block where it is above it. */
         private val infoBottom: Int get() = if (infoAbove) top - GAP else screenHeight
 
@@ -137,7 +147,7 @@ object ClusterLayout {
         fun infoLines(column: Boolean, nameRows: Int, base: Int): Int {
             val room = infoBottom - GAP
             val lines = when {
-                column -> columnRows(room) - nameRows
+                column -> columnRows(infoFrame) + maxOf(room - infoFrame, 0) / INFO_LINE - nameRows
                 room < stripHeight(base, 1) -> 0
                 else -> (room - stripHeight(base, 1)) / INFO_LINE + 1
             }
@@ -147,9 +157,10 @@ object ClusterLayout {
         /**
          * The card's box for content [contentHeight] tall. It stands on the screen's bottom beside
          * the block, or on the block where it is above it. As a [column] it is a frame as tall as
-         * the block, in which the picture and the name have their place and the lines theirs, and
-         * only more lines than the frame holds make it taller. As a strip it is as tall as its
-         * content, which is built upward from the picture's row: that row never moves.
+         * the block, in which the picture and the name have their place and the lines theirs; more
+         * lines than the frame holds make it taller upward, and stand above the picture. As a strip
+         * it is as tall as its content, which is built upward from the picture's row. Either way
+         * nothing that stands on the card moves for a line that comes or goes.
          */
         fun info(contentHeight: Int, column: Boolean): Box {
             val bottom = infoBottom

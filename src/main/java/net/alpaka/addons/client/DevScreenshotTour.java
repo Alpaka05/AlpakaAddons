@@ -232,6 +232,9 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.rpgHudShowAbility = true;
                 rpgBar("§c9,734/12,480❤+§c120▄  §6§l10ᝐ§r     §b-300 Mana (§6Wither Impact§b)     §b1,800/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
             }, () -> true, 20),
+            // A name of two lines, as a dungeon weapon has it, with five lines: the frame holds six
+            // rows, so the last line stands above the picture and nothing in the frame moves.
+            new Stop("rpg-hud-21-long-name", () -> rpgName("\u269A Withered Hyperion \u272A\u272A\u272A\u272A\u272A"), () -> true, 20),
             // Under an open menu the bars stay, as vanilla's hearts would.
             new Stop("rpg-hud-13-menu", () -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -1742,6 +1745,20 @@ public final class DevScreenshotTour {
                     new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_LEGGINGS));
             player.experienceProgress = 0.62f;
             player.setExperienceLevels(86);
+        });
+    }
+
+    /** Names the held item as SkyBlock names one: in a color of its own and upright. */
+    private static void rpgName(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        java.util.UUID id = mc.player.getUUID();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            player.getMainHandItem().set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                    Component.literal(name).withStyle(style -> style.withColor(net.minecraft.ChatFormatting.GOLD).withItalic(false)));
         });
     }
 

@@ -296,7 +296,8 @@ object RpgCluster {
         val lines = cardLines(place, player, font)
         if (held.isEmpty && lines == 0) return 0
         if (!cardIsColumn(place, held)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
-        return ClusterLayout.columnHeight(nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size + lines)
+        val rows = nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size + lines
+        return place.infoFrame + ClusterLayout.columnOver(place.infoFrame, rows) * LINE
     }
 
     /**
@@ -304,8 +305,9 @@ object RpgCluster {
      *
      * Beside a block with everything on it the card is a column as tall as the block: the item's
      * picture, its name under it and the lines under the name, each in its place in a frame that
-     * stays as it is for as many lines as SkyBlock shows at once. Anywhere else it is a strip: the picture with the name beside it in a row
-     * that never moves, and the lines above that row, the lasting ones nearest to it.
+     * stays as it is for six rows of name and lines; further lines stand above the picture. Anywhere else it is a strip: the picture with
+     * the name beside it in a row that never moves, and the lines above that row, the lasting ones
+     * nearest to it.
      */
     private fun drawCard(graphics: GuiGraphicsExtractor, font: Font, place: ClusterLayout.Result, player: Player) {
         val height = cardHeight(place, player, font)
@@ -322,14 +324,20 @@ object RpgCluster {
         if (column) {
             val middle = (box.x0 + box.x1) / 2
             val picture = ClusterLayout.INFO_PICTURE
-            picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INFO_COLUMN_TOP, picture / 16)
-            var y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
+            // The frame hangs on the card's bottom; a card grown past it has the rest above it.
+            val frame = box.y1 - place.infoFrame
+            picture(graphics, held, middle - picture / 2, frame + ClusterLayout.INFO_COLUMN_TOP, picture / 16)
+            var y = frame + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
             val name = nameOf(held, font, smooth, place.infoTextWidth)
             for (i in name.indices) {
                 graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
                 y += LINE
             }
+            // Under the name as many lines as the frame holds; the last ones, which are those that
+            // come and go, above the picture.
+            val under = shown - ClusterLayout.columnOver(place.infoFrame, name.size + shown)
             for (i in 0 until shown) {
+                if (i == under) y = box.y0 + ClusterLayout.INFO_PAD
                 val line = lines[i]
                 graphics.text(font, line.text, middle - line.width / 2, y, line.color, HudPanel.TEXT_SHADOW)
                 y += LINE

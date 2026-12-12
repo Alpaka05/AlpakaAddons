@@ -205,10 +205,15 @@ class ClusterLayoutTest {
         }
         // A name of two lines and four more.
         assertEquals(6, ClusterLayout.columnRows(placed.info(0, true).height))
-        // Only more lines than it holds make it taller, upward from the screen's bottom.
-        val tall = placed.info(ClusterLayout.columnHeight(8), true)
+        assertEquals(placed.info(0, true).height, placed.infoFrame)
+        assertEquals(0, ClusterLayout.columnOver(placed.infoFrame, 6))
+        // More lines than it holds go above the picture: the card grows upward by a line for each,
+        // and its frame, measured from the bottom, stays where it is.
+        assertEquals(2, ClusterLayout.columnOver(placed.infoFrame, 8))
+        val tall = placed.info(placed.infoFrame + 2 * ClusterLayout.INFO_LINE, true)
         assertEquals(540, tall.y1)
-        assertEquals(ClusterLayout.columnHeight(8), tall.height)
+        assertEquals(placed.top - 2 * ClusterLayout.INFO_LINE, tall.y0)
+        assertEquals(placed.top, tall.y1 - placed.infoFrame)
         // Without the slots it stands beside the hotbar.
         assertEquals(lay(pet = false, armor = false).panel!!.x1 + ClusterLayout.GAP, lay(pet = false, armor = false).infoX)
         // Over a kept vanilla hotbar the block stands higher, and the column reaches down beside the hotbar.
@@ -276,7 +281,10 @@ class ClusterLayoutTest {
             if (placed.infoColumn) for (name in 0..2) {
                 val lines = placed.infoLines(true, name, 0)
                 assertTrue(lines >= ClusterLayout.columnRows(ClusterLayout.INFO_COLUMN_HEIGHT) - name)
-                assertTrue(placed.info(ClusterLayout.columnHeight(name + lines), true).y0 >= 0, "$width, $bits, $name")
+                val over = ClusterLayout.columnOver(placed.infoFrame, name + lines)
+                assertTrue(placed.info(placed.infoFrame + over * ClusterLayout.INFO_LINE, true).y0 >= ClusterLayout.GAP, "$width, $bits, $name")
+                val more = ClusterLayout.columnOver(placed.infoFrame, name + lines + 1)
+                assertTrue(placed.info(placed.infoFrame + more * ClusterLayout.INFO_LINE, true).y0 < ClusterLayout.GAP, "$width, $bits, $name: one more would fit")
             }
         }
         // Where there is room, far more than a card ever has.

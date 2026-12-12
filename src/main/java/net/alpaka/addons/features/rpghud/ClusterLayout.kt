@@ -36,6 +36,12 @@ object ClusterLayout {
     const val GAP = 2
     /** The two rows of bars, and the pet's slot beside them. */
     const val BARS_HEIGHT = 22
+    /**
+     * What vanilla may draw right of the hotbar, measured from the hotbar's edge: the offhand slot
+     * of a left-handed player, and the attack indicator when it is set to the hotbar.
+     */
+    const val OFFHAND_WIDTH = 29
+    const val ATTACK_INDICATOR_WIDTH = 24
     /** The inventory as a panel of its own, as it shows above the block when it only peeks in. */
     const val INVENTORY_HEIGHT = ROWS * PITCH + 2
     const val ARMOR_SLOTS = 4
@@ -63,8 +69,12 @@ object ClusterLayout {
     /**
      * @param hotbar whether the block draws the hotbar's panel, in place of vanilla's texture
      * @param inventory whether the inventory's rows stand on the hotbar as part of the block
+     * @param reserved how far right of the hotbar vanilla draws something of its own; the slots
+     *   beside the block start after it
      */
-    fun lay(width: Int, height: Int, hotbar: Boolean, inventory: Boolean, armor: Boolean, pet: Boolean): Result {
+    fun lay(
+        width: Int, height: Int, hotbar: Boolean, inventory: Boolean, armor: Boolean, pet: Boolean, reserved: Int = 0,
+    ): Result {
         val left = width / 2 - HOTBAR_WIDTH / 2
         val right = left + HOTBAR_WIDTH
         val hotbarTop = height - HOTBAR_HEIGHT
@@ -80,7 +90,7 @@ object ClusterLayout {
         }
         val bars = Box(left, top - GAP - BARS_HEIGHT, right, top - GAP)
 
-        val sideX = right + GAP
+        val sideX = right + reserved + GAP
         val slot = HOTBAR_HEIGHT
         var armorBox: Box? = null
         val armorX = IntArray(ARMOR_SLOTS)

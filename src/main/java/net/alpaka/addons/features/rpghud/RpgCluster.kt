@@ -11,12 +11,14 @@ import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.inventoryhud.InventoryHudFeature
 import net.alpaka.addons.features.inventoryhud.InventoryHudRenderer
 import net.alpaka.addons.features.playermodel.CurrentPet
+import net.minecraft.client.AttackIndicatorStatus
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.component.DataComponents
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.HumanoidArm
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ResolvableProfile
@@ -88,15 +90,32 @@ object RpgCluster {
         val cfg = AlpakaConfig.instance
         val hotbar = stylesHotbar()
         val inventory = holdsInventory()
-        val key = (window.guiScaledWidth.toLong() shl 32) or (window.guiScaledHeight.toLong() shl 8) or
-            (if (hotbar) 1L else 0L) or (if (inventory) 2L else 0L) or
+        val reserved = rightOfHotbar()
+        val key = (window.guiScaledWidth.toLong() shl 32) or (window.guiScaledHeight.toLong() shl 12) or
+            (reserved.toLong() shl 4) or (if (hotbar) 1L else 0L) or (if (inventory) 2L else 0L) or
             (if (cfg.rpgHudShowArmor) 4L else 0L) or (if (cfg.rpgHudShowPet) 8L else 0L)
         laid?.let { if (key == laidKey) return it }
         return ClusterLayout.lay(
-            window.guiScaledWidth, window.guiScaledHeight, hotbar, inventory, cfg.rpgHudShowArmor, cfg.rpgHudShowPet,
+            window.guiScaledWidth, window.guiScaledHeight, hotbar, inventory, cfg.rpgHudShowArmor, cfg.rpgHudShowPet, reserved,
         ).also {
             laid = it
             laidKey = key
+        }
+    }
+
+    /**
+     * How much room vanilla needs right of the hotbar. The attack indicator comes and goes with
+     * every swing, so its place is kept free for as long as the option puts it there.
+     */
+    private fun rightOfHotbar(): Int {
+        val mc = Minecraft.getInstance()
+        val player = mc.player ?: return 0
+        // Vanilla draws the offhand slot on the side of the arm that holds it, the indicator on the other.
+        val offhandRight = player.mainArm == HumanoidArm.LEFT
+        return when {
+            offhandRight -> if (player.offhandItem.isEmpty) 0 else ClusterLayout.OFFHAND_WIDTH
+            mc.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR -> ClusterLayout.ATTACK_INDICATOR_WIDTH
+            else -> 0
         }
     }
 

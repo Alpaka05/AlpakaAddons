@@ -368,7 +368,8 @@ object InventoryHudRenderer {
         val mc = Minecraft.getInstance()
         val player = mc.player ?: return
         graphics.pose().pushMatrix()
-        graphics.pose().translate(x.toFloat(), y + (1.0f - shown) * FADE_DRIFT)
+        // The rise in whole pixels: the items ride on it, and an item between two pixels is smeared.
+        graphics.pose().translate(x.toFloat(), (y + Math.round((1.0f - shown) * FADE_DRIFT)).toFloat())
         RpgCluster.panel(graphics, 0, 0, ClusterLayout.HOTBAR_WIDTH, ClusterLayout.INVENTORY_HEIGHT, shown)
         RpgCluster.wells(graphics, ClusterLayout.INSET, ClusterLayout.INSET, ROWS, shown)
         GuiItemFade.begin(shown)

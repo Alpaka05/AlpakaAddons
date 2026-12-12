@@ -116,6 +116,24 @@ class ClusterLayoutTest {
     }
 
     @Test
+    fun `the slots keep clear of what vanilla draws right of the hotbar`() {
+        val right = 427 / 2 + 91
+        for (inventory in booleanArrayOf(true, false)) {
+            // Vanilla: the offhand slot's sprite is 29 wide from the hotbar's edge, the attack
+            // indicator 18 wide and 6 away from it.
+            val offhand = ClusterLayout.lay(427, 240, true, inventory, true, true, ClusterLayout.OFFHAND_WIDTH)
+            assertTrue(offhand.armor!!.x0 >= right + 29)
+            assertTrue(offhand.pet!!.x0 >= right + 29)
+            val indicator = ClusterLayout.lay(427, 240, true, inventory, true, true, ClusterLayout.ATTACK_INDICATOR_WIDTH)
+            assertTrue(indicator.armor!!.x0 >= right + 6 + 18)
+            assertEquals(indicator.armor!!.x0 + ClusterLayout.INSET, indicator.armorX[0])
+            // The bars and the panel do not move for it.
+            assertEquals(lay(inventory = inventory).bars.x0, offhand.bars.x0)
+            assertEquals(lay(inventory = inventory).panel!!.x1, offhand.panel!!.x1)
+        }
+    }
+
+    @Test
     fun `the bars' place is as tall as the two rows of bars`() {
         assertEquals(RpgHud.TOP_HEIGHT + RpgHud.BAR_GAP + RpgHud.HEALTH_HEIGHT, ClusterLayout.BARS_HEIGHT)
         assertEquals(ClusterLayout.HOTBAR_WIDTH, RpgHud.WIDTH)

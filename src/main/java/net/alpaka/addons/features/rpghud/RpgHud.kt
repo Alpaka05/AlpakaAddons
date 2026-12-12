@@ -50,6 +50,8 @@ object RpgHud {
 
     /** The held item's name: vanilla draws its top this far above the bottom. */
     private const val VANILLA_NAME_TOP = 59
+    /** The action bar: vanilla writes it on a line 68 above the bottom, its text reaching 4 higher. */
+    private const val VANILLA_ACTION_BAR_TOP = 72
     /** A line of text stands this far below the top of the chip row it is written in. */
     private const val TEXT_IN_ROW = 2
     /** The name's line and a little air, measured up from what it has to clear. */
@@ -212,8 +214,11 @@ object RpgHud {
      * pushes it. Without docked bars it is the name's line alone.
      */
     @JvmStatic
-    fun stackTop(): Int =
-        if (docked()) rowsTop(maxOf(1, overflowRows)) else VANILLA_NAME_TOP + itemNameLift() + TEXT_IN_ROW
+    fun stackTop(): Int {
+        val top = if (docked()) rowsTop(maxOf(1, overflowRows)) else VANILLA_NAME_TOP + itemNameLift() + TEXT_IN_ROW
+        // An action bar left on screen stands one line above the name, lifted along with it.
+        return if (hidesActionBar()) top else maxOf(top, VANILLA_ACTION_BAR_TOP + itemNameLift() + TEXT_IN_ROW)
+    }
 
     private fun rowsTop(rowsAbove: Int): Int = dockBottom() + HEIGHT + rowsAbove * CHIP_ROW
 

@@ -52,6 +52,8 @@ object RpgHudElement : HudElement {
         val current = bounds()
         cfg.rpgHudX = current.x0
         cfg.rpgHudY = current.y0
+        // Docked, the bars were drawn unscaled; they leave at the size they had.
+        cfg.rpgHudScale = 1.0f
         cfg.rpgHudDocked = false
     }
 

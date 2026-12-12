@@ -447,7 +447,9 @@ public class TerminalScreen extends ContainerScreen {
         int radius = palette.cellRadius(l.cell());
         int hovered = clickable(l.slotAt(mouseX, mouseY), items);
         int[] slots = kind.playSlots();
-        boolean showItems = palette.marksNothing(solution, items) || stuckSolved(solution, slots, now);
+        // First and every frame, so its timer never keeps a start from an earlier stretch.
+        boolean stuck = stuckSolved(solution, slots, now);
+        boolean showItems = stuck || palette.marksNothing(solution, items);
         if (kind.isMelody()) drawMelodyBands(graphics, l, palette, solution, radius);
 
         for (int slot : slots) {
@@ -553,7 +555,7 @@ public class TerminalScreen extends ContainerScreen {
     private void drawItem(GuiGraphicsExtractor graphics, ItemStack stack, TerminalGuiLayout.Rect r, float alpha) {
         // About 78% of the cell, rounded to 16 px or a whole multiple and placed on whole pixels:
         // any other size or offset draws some of the item's texels one pixel wide and others two.
-        int scale = Math.max(1, Math.round(r.w() * 0.78f / 16.0f));
+        int scale = itemScale(r);
         int size = 16 * scale;
         graphics.pose().pushMatrix();
         graphics.pose().translate(r.x() + (r.w() - size) / 2, r.y() + (r.h() - size) / 2);
@@ -575,10 +577,23 @@ public class TerminalScreen extends ContainerScreen {
         graphics.pose().popMatrix();
     }
 
-    /** An item's count in the fallback, in the cell's bottom right corner as the chest draws it. */
+    /**
+     * An item's count in the fallback, in the cell's bottom right corner as the chest draws it, and
+     * as large as the item is drawn, so Click in Order's numbers stay readable in big cells.
+     */
     private void drawCount(GuiGraphicsExtractor graphics, String count, TerminalGuiLayout.Rect r, int color) {
         Component text = GuiFont.text(count);
-        graphics.text(this.font, text, r.x() + r.w() - 2 - this.font.width(text), r.y() + r.h() - 9, color, true);
+        int scale = itemScale(r);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(r.x() + r.w() - 1, r.y() + r.h() - 1);
+        if (scale != 1) graphics.pose().scale(scale, scale);
+        graphics.text(this.font, text, -1 - this.font.width(text), -8, color, true);
+        graphics.pose().popMatrix();
+    }
+
+    /** About 78% of the cell in whole multiples of 16 px; see {@link #drawItem}. */
+    private static int itemScale(TerminalGuiLayout.Rect r) {
+        return Math.max(1, Math.round(r.w() * 0.78f / 16.0f));
     }
 
     // ---- Input ----------------------------------------------------------------------------------

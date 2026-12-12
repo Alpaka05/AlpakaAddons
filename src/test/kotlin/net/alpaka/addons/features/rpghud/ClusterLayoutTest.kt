@@ -2,7 +2,6 @@ package net.alpaka.addons.features.rpghud
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -106,12 +105,23 @@ class ClusterLayoutTest {
     }
 
     @Test
-    fun `vanilla's hotbar kept, the inventory gets a panel that ends where the hotbar begins`() {
+    fun `vanilla's hotbar kept, the inventory is a panel of its own a gap above it`() {
         val placed = lay(hotbar = false)
         val panel = placed.panel!!
-        assertEquals(240 - ClusterLayout.HOTBAR_HEIGHT, panel.y1)
+        // Vanilla's selection frame reaches a pixel above the hotbar; the panel stays clear of it.
+        assertEquals(240 - ClusterLayout.HOTBAR_HEIGHT - ClusterLayout.GAP, panel.y1)
+        assertEquals(ClusterLayout.INVENTORY_HEIGHT, panel.height)
+        assertEquals(panel.y0 + ClusterLayout.INSET, placed.gridY)
+        // The last row ends as far from the panel's edge as the first begins.
+        assertEquals(panel.y1 - ClusterLayout.INSET, placed.gridY + 2 * ClusterLayout.PITCH + 16)
         assertEquals(-1, placed.divider)
-        assertNotNull(placed.armor)
+        assertEquals(panel.y0 - ClusterLayout.GAP, placed.bars.y1)
+        // The armor still stands next to its rows, and the boots next to the hotbar.
+        val armor = placed.armor!!
+        assertEquals(panel.y0, armor.y0)
+        assertEquals(240, armor.y1)
+        for (i in 0 until 3) assertEquals(placed.gridY + i * ClusterLayout.PITCH, placed.armorY[i], "armor $i")
+        assertEquals(placed.hotbarY, placed.armorY[3])
         assertNull(lay(hotbar = false, inventory = false).panel)
     }
 

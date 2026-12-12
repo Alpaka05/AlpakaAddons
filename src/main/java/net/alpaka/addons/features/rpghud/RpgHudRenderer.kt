@@ -188,7 +188,8 @@ object RpgHudRenderer {
             } else {
                 xpFill = player.experienceProgress.coerceIn(0f, 1f)
             }
-            levelText = levelNumber.of(player.experienceLevel.toLong(), false, smooth)
+            // No number at level 0, as in vanilla: on a fresh character it says nothing.
+            if (player.experienceLevel > 0) levelText = levelNumber.of(player.experienceLevel.toLong(), false, smooth)
             // A new level starts the bar over, and a mount's charge is no gain or loss of experience.
             if (player.experienceLevel != xpLevel || jumping != xpJumping) {
                 xpLevel = player.experienceLevel

@@ -79,13 +79,15 @@ object ClusterLayout {
         val right = left + HOTBAR_WIDTH
         val hotbarTop = height - HOTBAR_HEIGHT
         val hotbarY = height - 19
-        // The rows above the hotbar keep its pitch, so the panel grows by exactly a slot per row.
-        val gridTop = hotbarTop - ROWS * PITCH
+        // On the block's own hotbar the rows keep its pitch, so the panel grows by exactly a slot
+        // per row. Over vanilla's hotbar they are a panel of their own, a gap above it: flush on it
+        // the two looks would touch, and vanilla's selection frame reaches a pixel above the hotbar.
+        val gridTop = if (hotbar) hotbarTop - ROWS * PITCH else hotbarTop - GAP - INVENTORY_HEIGHT
         val top = if (inventory) gridTop else hotbarTop
 
         val panel = when {
             hotbar -> Box(left, top, right, height)
-            inventory -> Box(left, gridTop, right, hotbarTop)
+            inventory -> Box(left, gridTop, right, gridTop + INVENTORY_HEIGHT)
             else -> null
         }
         val bars = Box(left, top - GAP - BARS_HEIGHT, right, top - GAP)
@@ -101,7 +103,7 @@ object ClusterLayout {
                 armorBox = Box(sideX, gridTop, sideX + slot, height)
                 for (i in 0 until ARMOR_SLOTS) {
                     armorX[i] = sideX + INSET
-                    armorY[i] = hotbarY - (ARMOR_SLOTS - 1 - i) * PITCH
+                    armorY[i] = if (i < ROWS) gridTop + INSET + i * PITCH else hotbarY
                 }
             } else {
                 // No rows to stand next to: a row beside the hotbar.

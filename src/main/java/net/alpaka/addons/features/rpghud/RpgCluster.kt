@@ -59,6 +59,13 @@ object RpgCluster {
     /** Whether vanilla's hotbar hook has run: the hotbar only loses its texture once the panel can replace it. */
     private var hotbarHookSeen = false
 
+    /**
+     * Whether another mod draws the hotbar somewhere else or at another size (VanillaHUD does, by
+     * a transform around vanilla's whole hotbar method). The block is built around the hotbar's own
+     * place, so a moved hotbar keeps vanilla's look and the block does without it.
+     */
+    private var hotbarMoved = false
+
     private var selectionAt = -1f
     private var selectionMs = 0L
 
@@ -70,7 +77,8 @@ object RpgCluster {
 
     /** The hotbar on the HUD's own panel instead of vanilla's texture. */
     @JvmStatic
-    fun stylesHotbar(): Boolean = hotbarHookSeen && AlpakaConfig.instance.rpgHudHotbar && RpgHud.active()
+    fun stylesHotbar(): Boolean =
+        hotbarHookSeen && !hotbarMoved && AlpakaConfig.instance.rpgHudHotbar && RpgHud.active()
 
     /**
      * The inventory's rows are part of the block: the Inventory HUD is attached to the hotbar and up
@@ -128,6 +136,7 @@ object RpgCluster {
     @JvmStatic
     fun drawUnderHotbar(graphics: GuiGraphicsExtractor) {
         hotbarHookSeen = true
+        hotbarMoved = !plain(graphics.pose())
         if (!stylesHotbar()) return
         val mc = Minecraft.getInstance()
         val player = mc.player ?: return
@@ -155,6 +164,13 @@ object RpgCluster {
         rect(sink, graphics, 0, 0, 20, 20, 3, 1, AlpakaStyle.accent(), k)
         pose.popMatrix()
     }
+
+    /** Whether [pose] leaves everything where it is drawn: vanilla draws its hotbar under such a one. */
+    private fun plain(pose: Matrix3x2f): Boolean =
+        near(pose.m00, 1f) && near(pose.m11, 1f) && near(pose.m01, 0f) && near(pose.m10, 0f) &&
+            near(pose.m20, 0f) && near(pose.m21, 0f)
+
+    private fun near(value: Float, wanted: Float): Boolean = kotlin.math.abs(value - wanted) < 1.0e-4f
 
     /** With the mod's other HUDs: what is not under vanilla's hotbar items. */
     fun draw(graphics: GuiGraphicsExtractor) {

@@ -58,18 +58,18 @@ public final class ChatScrollbar {
      *
      * @param scroll    lines scrolled up from the newest, fractional while the smooth scroll glides
      * @param newSince  a message came in while scrolled up; the thumb takes the accent then
+     * @param max       the furthest the chat scrolls, in lines: {@code total - perPage}, more with Chat Bubbles
      */
     public static void draw(GuiGraphicsExtractor graphics, float chatScale, int boxRight, int chatBottom, int lineHeight,
-                            int total, int perPage, double scroll, boolean newSince, int mouseX, int mouseY) {
-        if (total <= perPage || perPage <= 0) return;
+                            int total, int perPage, double max, double scroll, boolean newSince, int mouseX, int mouseY) {
+        if (max <= 0.0 || perPage <= 0 || total <= 0) return;
         float unit = 1.0f / chatScale;
         int pad = ChatBlurFeature.isEnabled() ? ChatBlurFeature.PADDING : 0;
         float left = boxRight + pad + GAP * unit;
         float width = BAR_W * unit;
         float trackH = perPage * (float) lineHeight;
         float top = chatBottom - trackH;
-        float thumb = Math.max(MIN_THUMB * unit, trackH * perPage / total);
-        double max = total - perPage;
+        float thumb = Math.max(MIN_THUMB * unit, trackH * (float) Math.max(0.0, total - max) / total);
         float frac = (float) Math.max(0.0, Math.min(1.0, scroll / max));
         float thumbBottom = chatBottom - frac * (trackH - thumb);
 

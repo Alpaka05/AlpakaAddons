@@ -25,7 +25,8 @@ import java.util.Iterator;
  */
 public final class SmoothChatFeature {
 
-    private record Arrival(long startNanos, int lines) {}
+    /** {@code gaps}: the message boundaries the arrival adds, which Chat Bubbles give a little room each. */
+    private record Arrival(long startNanos, int lines, int gaps) {}
 
     /** Lines arriving this soon after the newest arrival join it rather than starting their own. */
     private static final long MERGE_NANOS = 50_000_000L;
@@ -59,18 +60,21 @@ public final class SmoothChatFeature {
         replaying = false;
     }
 
-    /** A live message just added this many lines at the front of the chat. */
-    public static void onLinesAdded(int count) {
+    /**
+     * A live message just added this many lines at the front of the chat, and {@code gaps} message
+     * boundaries: 1 for a new message under the last one, 0 when it took the newest one's place.
+     */
+    public static void onLinesAdded(int count, int gaps) {
         if (count <= 0 || replaying || !isEnabled()) return;
         long now = System.nanoTime();
         prune(now);
         Arrival newest = ARRIVALS.peekFirst();
         if (newest != null && now - newest.startNanos < MERGE_NANOS) {
             ARRIVALS.pollFirst();
-            ARRIVALS.addFirst(new Arrival(newest.startNanos, newest.lines + count));
+            ARRIVALS.addFirst(new Arrival(newest.startNanos, newest.lines + count, newest.gaps + gaps));
             return;
         }
-        ARRIVALS.addFirst(new Arrival(now, count));
+        ARRIVALS.addFirst(new Arrival(now, count, gaps));
     }
 
     /**
@@ -87,7 +91,7 @@ public final class SmoothChatFeature {
             int from = covered;
             int to = covered + arrival.lines;
             int overlap = Math.max(0, Math.min(to, end) - Math.max(from, index));
-            if (arrival.lines - overlap > 0) kept.addLast(new Arrival(arrival.startNanos, arrival.lines - overlap));
+            if (arrival.lines - overlap > 0) kept.addLast(new Arrival(arrival.startNanos, arrival.lines - overlap, arrival.gaps));
             covered = to;
         }
         ARRIVALS.clear();
@@ -116,17 +120,18 @@ public final class SmoothChatFeature {
 
     /**
      * How far down the whole chat is drawn right now, in chat-scaled pixels: the height of every
-     * animating arrival's lines that they have not yet claimed. 0 while nothing is animating.
+     * animating arrival's lines, and of the room before each of its messages ({@code gapHeight},
+     * 0 without Chat Bubbles), that they have not yet claimed. 0 while nothing is animating.
      */
-    public static float slideOffset(int lineHeight) {
+    public static float slideOffset(int lineHeight, int gapHeight) {
         if (ARRIVALS.isEmpty()) return 0.0f;
         long now = System.nanoTime();
         prune(now);
         float offset = 0.0f;
         for (Arrival arrival : ARRIVALS) {
-            offset += (1.0f - progress(arrival, now)) * arrival.lines * lineHeight;
+            offset += (1.0f - progress(arrival, now)) * (arrival.lines * lineHeight + arrival.gaps * gapHeight);
         }
-        return Math.min(offset, MAX_SLIDE_LINES * lineHeight);
+        return Math.min(offset, MAX_SLIDE_LINES * lineHeight + gapHeight);
     }
 
     /**

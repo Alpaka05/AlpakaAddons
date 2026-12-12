@@ -338,8 +338,8 @@ object RpgCluster {
                 graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
                 y += LINE
             }
-            // Under the name as many lines as the frame holds; the last ones, which are those that
-            // come and go, above the picture, built upward from it as the strip's are.
+            // Under the name as many lines as the frame holds; the last ones, which are mostly
+            // those that come and go, above the picture, built upward from it as the strip's are.
             val under = columnUnder(place, lines, shown, name.size)
             for (i in 0 until under) {
                 val line = lines[i]

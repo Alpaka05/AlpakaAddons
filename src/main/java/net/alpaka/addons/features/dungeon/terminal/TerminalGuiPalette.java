@@ -71,6 +71,17 @@ public record TerminalGuiPalette(int solution, int next, int third, int rubixLef
         };
     }
 
+    /** The Minecraft style's fixed chest colors; only the solution colors stay the player's. */
+    public TerminalGuiPalette minecraft() {
+        return new TerminalGuiPalette(solution, next, third, rubixLeft, rubixRight, melody,
+                MC_PANEL, MC_SLOT, MC_TEXT, 0);
+    }
+
+    /** Vanilla's window grey, slot grey, and the dark grey of a container's title. */
+    public static final int MC_PANEL = 0xFFC6C6C6;
+    public static final int MC_SLOT = 0xFF8B8B8B;
+    public static final int MC_TEXT = 0xFF404040;
+
     /**
      * Whether text needs to be light on this color. A see-through color lets the dimmed game and
      * the window behind it show through, taken to be fairly dark, so it counts for the rest.

@@ -3762,6 +3762,18 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.terminalCustomGui = v; AlpakaConfig.save(); },
                 "dungeon f7 m7 terminal custom gui window screen bigger larger clean odin grid practice simulator termsim"));
 
+        OPTIONS.add(new ConfigOption("terminal_gui_style", "Style",
+                "How the window looks. Flat: plain cells on a solid panel. Glass: the same on a see-through panel "
+                        + "that blurs the world behind it. Both use the colors and roundness below. Minecraft: a chest-like "
+                        + "window with the real items, the solution colored behind them.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.terminalGuiStyle,
+                v -> { AlpakaConfig.instance.terminalGuiStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.NAMES.length - 1),
+                val -> net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.of(Math.round(val)).displayName(),
+                "terminal gui style look theme flat glass blur transparent see-through minecraft vanilla chest items")
+                .choices(net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.NAMES));
+
         OPTIONS.add(new ConfigOption("terminal_gui_scale", "GUI Size",
                 "How large the cells of the custom window are. It shrinks to fit the screen.",
                 ConfigCategory.SKYBLOCK,
@@ -3771,28 +3783,29 @@ public class AlpakaConfigRegistry {
                 "terminal gui size scale cells bigger larger"));
 
         OPTIONS.add(ConfigOption.color("terminal_gui_background_color", "Background Color",
-                "The custom window's background.",
+                "The window's background in Flat; in Glass the tint over the blur, at about half its strength.",
                 ConfigCategory.SKYBLOCK,
                 c -> c.terminalGuiBackgroundColor,
                 v -> { AlpakaConfig.instance.terminalGuiBackgroundColor = v; AlpakaConfig.save(); },
                 "terminal gui background color panel"));
 
         OPTIONS.add(ConfigOption.color("terminal_gui_cell_color", "Cell Color",
-                "The cells the solution does not color: done, not part of it, or not known yet.",
+                "The cells the solution does not color (done, not part of it, or not known yet), in Flat and Glass.",
                 ConfigCategory.SKYBLOCK,
                 c -> c.terminalGuiCellColor,
                 v -> { AlpakaConfig.instance.terminalGuiCellColor = v; AlpakaConfig.save(); },
                 "terminal gui cell slot box color empty other done"));
 
         OPTIONS.add(ConfigOption.color("terminal_gui_text_color", "Text Color",
-                "The title and the numbers on uncolored cells. Numbers on colored cells turn dark or light to stay readable.",
+                "The title and the numbers on uncolored cells, in Flat and Glass. Numbers on colored cells turn dark "
+                        + "or light to stay readable.",
                 ConfigCategory.SKYBLOCK,
                 c -> c.terminalGuiTextColor,
                 v -> { AlpakaConfig.instance.terminalGuiTextColor = v; AlpakaConfig.save(); },
                 "terminal gui text font title number color"));
 
         OPTIONS.add(new ConfigOption("terminal_gui_roundness", "Corner Roundness",
-                "How round the cells and the window are, from square to round cells.",
+                "How round the cells and the window are in Flat and Glass, from square to round cells.",
                 ConfigCategory.SKYBLOCK,
                 () -> (float) AlpakaConfig.instance.terminalGuiRoundness,
                 v -> { AlpakaConfig.instance.terminalGuiRoundness = Math.round(v / 5.0f) * 5; AlpakaConfig.save(); },

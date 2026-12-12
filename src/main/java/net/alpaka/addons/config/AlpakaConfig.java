@@ -725,6 +725,8 @@ public class AlpakaConfig {
     public boolean solveMelodyTerminal = true;
     /** Master of its own feature row ("Custom Terminal GUI"); only acts while the terminal solvers are on. */
     public boolean terminalCustomGui = false;
+    /** Custom terminal GUI look: 0 Flat, 1 Glass, 2 Minecraft (TerminalGuiStyle). */
+    public int terminalGuiStyle = 0;
     /** 1.0..3.0; a cell is round(18 * scale) GUI pixels, shrunk to fit the window. */
     public float terminalGuiScale = 1.5f;
     /** Vanilla chest: items that are not part of the solution are not drawn (display only). */

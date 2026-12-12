@@ -859,6 +859,8 @@ public class AlpakaConfig {
     public boolean chatSearchEnabled = true;
     /** Right-clicking a message in the open chat copies its text; see ChatCopyFeature. */
     public boolean chatCopyEnabled = true;
+    /** A message a player in the lobby wrote starts with their head; see ChatHeadsFeature. */
+    public boolean chatHeadsEnabled = false;
     /** Scrolling the chat glides the lines into place instead of jumping a line per notch. */
     public boolean chatSmoothScrollEnabled = true;
     /** The open chat's scrollbar is a wider, rounded bar that can be dragged with the mouse. */
@@ -2093,6 +2095,7 @@ public class AlpakaConfig {
         this.scoreboardAlpakaFooter = false;
         this.chatSearchEnabled = false;
         this.chatCopyEnabled = false;
+        this.chatHeadsEnabled = false;
         this.alwaysSprintEnabled = false;
         this.keepCursorPositionEnabled = false;
         this.quickJoinEnabled = false;

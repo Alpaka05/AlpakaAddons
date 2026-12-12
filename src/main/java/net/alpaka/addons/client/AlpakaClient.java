@@ -44,7 +44,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes.init();
         net.alpaka.addons.client.gui.AlpakaGuiPipelines.init();
         net.alpaka.addons.features.chat.ChatBlurFeature.init();
-        net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
+        net.alpaka.addons.features.viewmodel.HandItemGlowFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
         net.alpaka.addons.features.teleportwarp.TeleportWarpFeature.init();

@@ -1285,14 +1285,38 @@ public class AlpakaConfig {
     public boolean itemSwingAlwaysFinishEnabled = false;
     public boolean itemIgnoreEmptyHandEnabled = false;
 
-    // Starlight: a drifting, twinkling galaxy over the held item; see HandItemStarlightFeature.
-    public boolean itemStarlightEnabled = false;
-    /** The nebula's color; the stars are tinged with it. */
-    public int itemStarlightColor = 0xFF9B5CFF;
-    /** How strongly the galaxy covers the item, 0..1. */
-    public float itemStarlightStrength = 0.8f;
-    /** 0: over every held item. 1: in place of the enchantment glint, so only on glinting items. */
-    public int itemStarlightMode = 0;
+    // Enchant Glow: outline, glow and runes around the first-person held item; see HandItemGlowFeature.
+    public boolean itemGlowEnabled = false;
+    /** 0: every held item. 1: only items with an enchantment glint. */
+    public int itemGlowMode = 0;
+    /** Leaves vanilla's enchantment glint off the held item. */
+    public boolean itemGlowHideGlint = false;
+    public int itemGlowOutlineColor = 0xFFD7B4FF;
+    public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
+    /** Outline width in the item's own pixels (a sixteenth of the item); 0 draws none. */
+    public float itemGlowOutlinePixels = 0.5f;
+    /** 0: square steps and corners on the item's own pixels. 1: rounded corners. */
+    public int itemGlowOutlineStyle = 0;
+    public int itemGlowColor = 0xFFDCC4FF;
+    public Chroma itemGlowChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
+    /** How far the glow reaches, in pixels of a 1080 pixel high frame; 0 draws none. */
+    public float itemGlowSize = 24.0f;
+    /** How bright the glow is, 0..3. */
+    public float itemGlowStrength = 1.5f;
+    /** Light along the item's own edges, 0..1. */
+    public float itemGlowInner = 0.3f;
+    /** How deep the glow breathes, 0..1 (0 = steady), and how fast. */
+    public float itemGlowPulse = 0.3f;
+    public float itemGlowPulseSpeed = 1.0f;
+    /** Glyphs of the enchanting table drifting up around the item. */
+    public boolean itemGlowRunesEnabled = true;
+    public int itemGlowRuneColor = 0xFFEFE4FF;
+    public Chroma itemGlowRuneChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
+    /** How many runes, 0.05..1. */
+    public float itemGlowRuneAmount = 0.6f;
+    /** Rune size: pixels per glyph pixel in a 1080 pixel high frame, 1..4. */
+    public float itemGlowRuneSize = 3.0f;
+    public float itemGlowRuneSpeed = 1.0f;
 
     // Swing trail: the tip of the held item draws a sweep in the air while it strikes; see SwingTrailFeature.
     public boolean itemSwingTrailEnabled = false;
@@ -1464,10 +1488,27 @@ public class AlpakaConfig {
         this.itemNoEquipEnabled = false;
         this.itemSwingAlwaysFinishEnabled = false;
         this.itemIgnoreEmptyHandEnabled = false;
-        this.itemStarlightEnabled = false;
-        this.itemStarlightColor = 0xFF9B5CFF;
-        this.itemStarlightStrength = 0.8f;
-        this.itemStarlightMode = 0;
+        AlpakaConfig defaults = new AlpakaConfig();
+        this.itemGlowEnabled = false;
+        this.itemGlowMode = defaults.itemGlowMode;
+        this.itemGlowHideGlint = defaults.itemGlowHideGlint;
+        this.itemGlowOutlineColor = defaults.itemGlowOutlineColor;
+        this.itemGlowOutlineChroma = defaults.itemGlowOutlineChroma;
+        this.itemGlowOutlinePixels = defaults.itemGlowOutlinePixels;
+        this.itemGlowOutlineStyle = defaults.itemGlowOutlineStyle;
+        this.itemGlowColor = defaults.itemGlowColor;
+        this.itemGlowChroma = defaults.itemGlowChroma;
+        this.itemGlowSize = defaults.itemGlowSize;
+        this.itemGlowStrength = defaults.itemGlowStrength;
+        this.itemGlowInner = defaults.itemGlowInner;
+        this.itemGlowPulse = defaults.itemGlowPulse;
+        this.itemGlowPulseSpeed = defaults.itemGlowPulseSpeed;
+        this.itemGlowRunesEnabled = defaults.itemGlowRunesEnabled;
+        this.itemGlowRuneColor = defaults.itemGlowRuneColor;
+        this.itemGlowRuneChroma = defaults.itemGlowRuneChroma;
+        this.itemGlowRuneAmount = defaults.itemGlowRuneAmount;
+        this.itemGlowRuneSize = defaults.itemGlowRuneSize;
+        this.itemGlowRuneSpeed = defaults.itemGlowRuneSpeed;
         this.itemSwingTrailEnabled = false;
         this.itemSwingTrailColor = 0xFFFFFFFF;
         this.itemSwingTrailDuration = 250.0f;
@@ -2111,7 +2152,7 @@ public class AlpakaConfig {
         this.bridgeBotFormatterEnabled = false;
         this.guildPrefixEnabled = false;
         this.itemSizeFeatureEnabled = false;
-        this.itemStarlightEnabled = false;
+        this.itemGlowEnabled = false;
         // Features added after the list above was written; the dialog promises every feature.
         this.updateNotificationsEnabled = false;
         this.scrollableTooltipsEnabled = false;

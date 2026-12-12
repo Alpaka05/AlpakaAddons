@@ -1,7 +1,7 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-// A copy of globals.glsl, as in starlight.fsh; only GameTime is read, to move the clouds.
+// A copy of globals.glsl; only GameTime is read, to move the clouds.
 layout(std140) uniform Globals {
     ivec3 CameraBlockPos;
     float GlintAlpha;

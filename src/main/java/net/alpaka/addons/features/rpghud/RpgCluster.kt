@@ -20,7 +20,9 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.component.DataComponents
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.FormattedText
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.EquipmentSlot
@@ -28,6 +30,7 @@ import net.minecraft.world.entity.HumanoidArm
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.Rarity
 import net.minecraft.world.item.component.ResolvableProfile
 import org.joml.Matrix3x2f
 
@@ -45,7 +48,7 @@ import org.joml.Matrix3x2f
  * chat's glass uses for the same reason, and nothing is drawn from inside vanilla's hotbar. That
  * layer does not keep the order its elements come in, so only the glass goes there: the frame, the
  * line over the hotbar and the selection mark are thin lines that cross no item, and are drawn with
- * everything else. Items are drawn at 16 pixels or twice that, on whole pixels.
+ * everything else. Items are drawn at 16 pixels or a whole multiple of that, on whole pixels.
  */
 object RpgCluster {
 
@@ -55,12 +58,11 @@ object RpgCluster {
     private const val RADIUS = HudPanel.RADIUS
     /** The selection mark follows the selected slot this fast (time constant, seconds). */
     private const val SELECT_TAU = 0.045
-    /** A pose scales or turns by less than this: over a whole screen that is about a pixel. */
+    /** A pose that scales or turns by less than this is one that does neither. */
     private const val SAME_SCALE = 1.0e-3f
-    /** From one line of the card's text to the next. */
-    private const val LINE = 10
-    /** The card's text stands this far under the card's top edge. */
-    private const val TEXT_TOP = 4
+    private const val LINE = ClusterLayout.INFO_LINE
+    /** The held item's name takes two lines at most; a longer one ends in this. */
+    private const val CUT = "\u2026"
 
     private val HOTBAR_SPRITE: Identifier = Identifier.withDefaultNamespace("hud/hotbar")
     private val SELECTION_SPRITE: Identifier = Identifier.withDefaultNamespace("hud/hotbar_selection")
@@ -93,12 +95,13 @@ object RpgCluster {
 
     private var nameStack: ItemStack? = null
     private var nameSource: Component? = null
+    private var nameRarity: Rarity? = null
+    private var nameRenamed = false
     private var nameFont = -1
     private var nameSmooth = false
+    private var nameWidth = -1
     private var nameLines: List<FormattedCharSequence> = emptyList()
-
-    /** How tall the card stood above the block when it was last drawn there, or 0. */
-    private var cardAbove = 0
+    private var nameWidths = IntArray(0)
 
     /** The hotbar on the HUD's own panel instead of vanilla's texture. */
     @JvmStatic
@@ -147,9 +150,15 @@ object RpgCluster {
      */
     @JvmStatic
     fun reach(): Int {
+        val mc = Minecraft.getInstance()
         val place = layout()
-        val block = Minecraft.getInstance().window.guiScaledHeight - place.top
-        return if (place.infoAbove && cardAbove > 0) block + ClusterLayout.GAP + cardAbove else block
+        val block = mc.window.guiScaledHeight - place.top
+        if (!place.infoAbove) return block
+        val player = mc.player ?: return block
+        val font = mc.font ?: return block
+        // Asked of this frame's card, not of the one last drawn: what stands above it is drawn first.
+        val card = cardHeight(place, player, font)
+        return if (card > 0) block + ClusterLayout.GAP + card else block
     }
 
     /**
@@ -231,7 +240,11 @@ object RpgCluster {
         drawCard(graphics, font, place, player)
     }
 
-    /** The selected slot: an edge in the accent around it, sliding over when the slot changes. */
+    /**
+     * The selected slot: an edge in the accent around its whole cell, sliding over when the slot
+     * changes. The cell is the hotbar's height and reaches a slot's inset to each side, so its edge
+     * lies on the panel's own edge and on the line over the hotbar instead of beside them.
+     */
     private fun drawSelection(graphics: GuiGraphicsExtractor, place: ClusterLayout.Result, player: Player) {
         val selected = player.inventory.selectedSlot.toFloat()
         val now = System.currentTimeMillis()
@@ -244,76 +257,145 @@ object RpgCluster {
         }
         selectionMs = now
         val k = Minecraft.getInstance().window.guiScale.toFloat()
+        val inset = ClusterLayout.INSET
         val pose = graphics.pose()
         pose.pushMatrix()
         // On whole screen pixels, so the mark's one-pixel edge stays one pixel wide on its way.
-        pose.translate((place.itemsX - 2 + selectionAt * ClusterLayout.PITCH).let { (it * k).roundToInt() / k }, (place.hotbarY - 2).toFloat())
+        pose.translate((place.itemsX - inset + selectionAt * ClusterLayout.PITCH).let { (it * k).roundToInt() / k }, (place.hotbarY - inset).toFloat())
         val sink = graphics as? AlpakaGuiElementSink
-        if (sink != null) rect(sink, graphics, 0, 0, 20, 20, 3, 1, AlpakaStyle.accent(), AlpakaStyle.accent(), false, 1f)
+        if (sink != null) rect(sink, graphics, 0, 0, ClusterLayout.SLOT, ClusterLayout.HOTBAR_HEIGHT, RADIUS, 1, AlpakaStyle.accent(), AlpakaStyle.accent(), false, 1f)
+        pose.popMatrix()
+    }
+
+    private fun heldItem(player: Player): ItemStack =
+        if (AlpakaConfig.instance.rpgHudShowHeldItem) player.mainHandItem else ItemStack.EMPTY
+
+    /** The card as a column: only where the block is tall enough, and only for a held item's card. */
+    private fun cardIsColumn(place: ClusterLayout.Result): Boolean = place.infoColumn && AlpakaConfig.instance.rpgHudShowHeldItem
+
+    /** How tall this frame's card is, or 0 without one. */
+    private fun cardHeight(place: ClusterLayout.Result, player: Player, font: Font): Int {
+        val cfg = AlpakaConfig.instance
+        val held = heldItem(player)
+        val lines = RpgHud.lines(font, place.infoTextWidth).size
+        if (held.isEmpty && lines == 0) return 0
+        if (!cardIsColumn(place)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
+        val name = if (held.isEmpty) 0 else nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
+        return ClusterLayout.columnHeight(name + lines)
+    }
+
+    /**
+     * The held item's card, with whatever else the action bar says as lines of text.
+     *
+     * Beside a block with everything on it the card is a column as tall as the block: the item's
+     * picture, its name under it and the lines under the name, each in its place in a frame that
+     * stays as it is. Anywhere else it is a strip: the picture with the name beside it in a row
+     * that never moves, and the lines above that row, the lasting ones nearest to it.
+     */
+    private fun drawCard(graphics: GuiGraphicsExtractor, font: Font, place: ClusterLayout.Result, player: Player) {
+        val height = cardHeight(place, player, font)
+        if (height == 0) return
+        val cfg = AlpakaConfig.instance
+        val smooth = cfg.smoothOn(cfg.rpgHudSmoothFont)
+        val held = heldItem(player)
+        val lines = RpgHud.lines(font, place.infoTextWidth)
+        val column = cardIsColumn(place)
+        val box = place.info(height, column)
+        glass(graphics, box.x0, box.y0, box.x1, box.y1, 1f, under = true)
+
+        if (column) {
+            val middle = (box.x0 + box.x1) / 2
+            val picture = ClusterLayout.INFO_COLUMN_PICTURE
+            if (!held.isEmpty) picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INSET, picture / 16)
+            var y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
+            if (!held.isEmpty) {
+                val name = nameOf(held, font, smooth, place.infoTextWidth)
+                for (i in name.indices) {
+                    graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
+                    y += LINE
+                }
+            }
+            for (line in lines) {
+                graphics.text(font, line.text, middle - line.width / 2, y, line.color, HudPanel.TEXT_SHADOW)
+                y += LINE
+            }
+            return
+        }
+
+        // Upward from the card's bottom: the picture's row first, then the lines over it.
+        var edge = box.y1 - ClusterLayout.INSET
+        if (!held.isEmpty) {
+            val top = box.y1 - place.infoBase
+            picture(graphics, held, box.x0 + ClusterLayout.INSET, top + (place.infoBase - ClusterLayout.INFO_PICTURE + 1) / 2, ClusterLayout.INFO_PICTURE / 16)
+            val name = nameOf(held, font, smooth, place.infoNameWidth)
+            val x = box.x0 + ClusterLayout.INSET + ClusterLayout.INFO_PICTURE + ClusterLayout.INFO_TEXT_GAP
+            // In the middle of the row's height; a line of text is 8 tall.
+            var y = top + (place.infoBase - (name.size * LINE - 2) + 1) / 2
+            for (line in name) {
+                graphics.text(font, line, x, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
+                y += LINE
+            }
+            edge = top
+        }
+        // A message of several lines keeps them in reading order; the next message goes above it.
+        val x = box.x0 + ClusterLayout.INFO_PAD
+        var i = 0
+        while (i < lines.size) {
+            var end = i
+            while (end + 1 < lines.size && lines[end + 1].entry == lines[i].entry) end++
+            edge -= (end - i + 1) * LINE
+            for (row in i..end) {
+                val line = lines[row]
+                graphics.text(font, line.text, x, edge + 1 + (row - i) * LINE, line.color, HudPanel.TEXT_SHADOW)
+            }
+            i = end + 1
+        }
+    }
+
+    /** An item at [times] its size: a whole multiple, so every texel is as many pixels wide. */
+    private fun picture(graphics: GuiGraphicsExtractor, stack: ItemStack, x: Int, y: Int, times: Int) {
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate(x.toFloat(), y.toFloat())
+        pose.scale(times.toFloat(), times.toFloat())
+        graphics.item(stack, 0, 0)
         pose.popMatrix()
     }
 
     /**
-     * The held item's card: its picture at twice an item's size, its name beside it, and under the
-     * name whatever else the action bar says. Lines come and go with the action bar, but they do so
-     * below the name, in one place, and move nothing else.
-     */
-    private fun drawCard(graphics: GuiGraphicsExtractor, font: Font, place: ClusterLayout.Result, player: Player) {
-        val cfg = AlpakaConfig.instance
-        val smooth = cfg.smoothOn(cfg.rpgHudSmoothFont)
-        val held = if (cfg.rpgHudShowHeldItem) player.mainHandItem else ItemStack.EMPTY
-        val name = if (held.isEmpty) emptyList() else nameOf(held, font, smooth)
-        val lines = RpgHud.lines(font)
-        val rows = name.size + lines.size
-        if (held.isEmpty && rows == 0) {
-            cardAbove = 0
-            return
-        }
-        val text = rows * LINE + TEXT_TOP + ClusterLayout.INSET - 1
-        val content = if (held.isEmpty) text else maxOf(ClusterLayout.INFO_MIN_HEIGHT, text)
-        val box = place.info(content)
-        cardAbove = if (place.infoAbove) box.height else 0
-        glass(graphics, box.x0, box.y0, box.x1, box.y1, 1f, under = true)
-
-        var textX = box.x0 + ClusterLayout.INSET + 2
-        if (!held.isEmpty) {
-            val pose = graphics.pose()
-            pose.pushMatrix()
-            pose.translate((box.x0 + ClusterLayout.INSET).toFloat(), (box.y0 + ClusterLayout.INSET).toFloat())
-            // Twice an item's size: a whole multiple, so every texel is two pixels wide.
-            pose.scale(2f, 2f)
-            graphics.item(held, 0, 0)
-            pose.popMatrix()
-            textX = box.x0 + ClusterLayout.INSET + ClusterLayout.INFO_PICTURE + ClusterLayout.INFO_TEXT_GAP
-        }
-        var y = box.y0 + TEXT_TOP
-        for (line in name) {
-            graphics.text(font, line, textX, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
-            y += LINE
-        }
-        for (line in lines) {
-            graphics.text(font, line.text, textX, y, line.color, HudPanel.TEXT_SHADOW)
-            y += LINE
-        }
-    }
-
-    /**
      * The held item's name as vanilla writes it over the hotbar - in its rarity's color, slanted
-     * when it was renamed - on two lines at most. Built again only for another stack with another name.
+     * when it was renamed - no wider than [width], on two lines at most. Built again only for
+     * another stack with another name or look.
      */
-    private fun nameOf(stack: ItemStack, font: Font, smooth: Boolean): List<FormattedCharSequence> {
+    private fun nameOf(stack: ItemStack, font: Font, smooth: Boolean, width: Int): List<FormattedCharSequence> {
         val generation = AlpakaStyle.fontGeneration
-        if (stack === nameStack && generation == nameFont && smooth == nameSmooth) return nameLines
+        val same = generation == nameFont && smooth == nameSmooth && width == nameWidth
+        if (stack === nameStack && same) return nameLines
         val source = stack.hoverName
-        val same = source == nameSource && generation == nameFont && smooth == nameSmooth
+        val rarity = stack.rarity
+        val renamed = stack.has(DataComponents.CUSTOM_NAME)
+        val alike = same && source == nameSource && rarity == nameRarity && renamed == nameRenamed
         nameStack = stack
-        if (same) return nameLines
+        if (alike) return nameLines
         nameSource = source
+        nameRarity = rarity
+        nameRenamed = renamed
         nameFont = generation
         nameSmooth = smooth
-        val name = Component.empty().append(source).withStyle(stack.rarity.color())
-        if (stack.has(DataComponents.CUSTOM_NAME)) name.withStyle(ChatFormatting.ITALIC)
-        nameLines = font.split(HudPanel.text(name, smooth), ClusterLayout.INFO_TEXT_WIDTH).take(2)
+        nameWidth = width
+        val name = Component.empty().append(source).withStyle(rarity.color())
+        if (renamed) name.withStyle(ChatFormatting.ITALIC)
+        val text = HudPanel.text(name, smooth)
+        val parts = font.splitIgnoringLanguage(text, width)
+        nameLines = if (parts.size <= 2) {
+            font.split(text, width)
+        } else {
+            // The name's end goes, and says so, rather than without a word.
+            val cut = HudPanel.text(Component.literal(CUT).withStyle(rarity.color()), smooth)
+            val second = FormattedText.composite(font.substrByWidth(parts[1], width - font.width(cut)), cut)
+            listOf(Language.getInstance().getVisualOrder(parts[0]), Language.getInstance().getVisualOrder(second))
+        }
+        nameWidths = IntArray(nameLines.size) { font.width(nameLines[it]) }
         return nameLines
     }
 

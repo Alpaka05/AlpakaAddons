@@ -10,18 +10,19 @@ package net.alpaka.addons.features.rpghud
  * across the panel's top, and the slots beside the block stand next to the rows they belong to:
  *
  * ```
- *  ┌ XP ──────┬ Mana ──────┐ ┌─────┐ ┌──────┬────────────┐
- *  │ Health                │ │ Pet │ │ held │ its name   │
- *  │ inventory row         │ │ Head│ │ item │ what else  │
- *  │ inventory row         │ │ Body│ └──────┴────────────┘
- *  │ inventory row         │ │ Legs│
- *  │ hotbar                │ │ Feet│
- *  └───────────────────────┘ └─────┘
+ *  ┌ XP ──────┬ Mana ──────┐ ┌─────┐ ┌───────────┐
+ *  │ Health                │ │ Pet │ │   held    │
+ *  │ inventory row         │ │ Head│ │   item    │
+ *  │ inventory row         │ │ Body│ │ its name  │
+ *  │ inventory row         │ │ Legs│ │ what else │
+ *  │ hotbar                │ │ Feet│ │           │
+ *  └───────────────────────┘ └─────┘ └───────────┘
  * ```
  *
- * Without the inventory the panel is the bars on the hotbar, and the pet and the armor lie in a row
- * beside the hotbar. Only whole pixels come out of here, which is what an item needs to be drawn
- * cleanly.
+ * Without the inventory the panel is the bars on the hotbar, the pet and the armor lie in a row
+ * beside the hotbar, and the card is a strip: the held item with its name beside it, on the screen's
+ * bottom or, where there is no room beside the block, on the block. Only whole pixels come out of
+ * here, which is what an item needs to be drawn cleanly.
  */
 object ClusterLayout {
 
@@ -50,15 +51,42 @@ object ClusterLayout {
     const val ARMOR_SLOTS = 4
     /** One slot with the panel's inset around its item. */
     const val SLOT = 16 + 2 * INSET
-    /** The held item's card: its picture, twice an item's size, and a column of text beside it. */
+    /** The held item's card beside the block; above the block it is as wide as the block. */
+    const val INFO_WIDTH = 138
+    /** The card's text stands this far inside its edges, and its lines this far apart. */
+    const val INFO_PAD = 4
+    const val INFO_LINE = 10
+    /** The card as a strip: the picture at twice an item's size, the name beside it. */
     const val INFO_PICTURE = 32
     const val INFO_TEXT_GAP = 5
-    const val INFO_TEXT_WIDTH = 94
-    const val INFO_WIDTH = INSET + INFO_PICTURE + INFO_TEXT_GAP + INFO_TEXT_WIDTH + INSET + 1
-    /** The card is at least as tall as its picture with the inset around it. */
-    const val INFO_MIN_HEIGHT = INFO_PICTURE + 2 * INSET
-    /** A block no taller than this has the card at its own height, so the two end on one line. */
-    private const val INFO_STRETCH = 48
+    const val INFO_BASE_HEIGHT = INFO_PICTURE + 2 * INSET
+    /** Beside a block up to this tall the picture's row is the block's height, so the two end on one line. */
+    private const val INFO_BASE_STRETCH = 48
+    /**
+     * The card as a column, beside a block with everything on it: the picture at three times an
+     * item's size, the name under it and room for what else there is to say.
+     */
+    const val INFO_COLUMN_PICTURE = 48
+    const val INFO_COLUMN_HEIGHT = BARS_HEIGHT + ROWS_HEIGHT + HOTBAR_HEIGHT
+
+    /** How tall the column is for [rows] lines of text under its picture. */
+    fun columnHeight(rows: Int): Int = INSET + INFO_COLUMN_PICTURE + 2 + maxOf(rows, 0) * INFO_LINE - 1 + INSET
+
+    /** How many lines of text a column [height] tall holds under its picture. */
+    fun columnRows(height: Int): Int = (height - columnHeight(0)) / INFO_LINE
+
+    /**
+     * How tall the strip is: the picture's row, [base] tall, where there is a held item, and
+     * [lines] above it.
+     */
+    fun stripHeight(base: Int, lines: Int): Int {
+        val text = if (lines > 0) INFO_PAD + lines * INFO_LINE - 1 else 0
+        return when {
+            base > 0 -> text + base
+            lines > 0 -> text + INSET
+            else -> 0
+        }
+    }
 
     class Box(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
         val width get() = x1 - x0
@@ -77,25 +105,34 @@ object ClusterLayout {
      * @property top the highest edge of the block in the screen's middle; what is written or shown
      *   above the block starts over it
      * @property infoX the left edge of the held item's card
+     * @property infoWidth how wide the card is
      * @property infoAbove the card found no room beside the block and stands above it
+     * @property infoColumn the block beside the card is tall enough for the card as a column
+     * @property infoBase how tall the picture's row is where the card is a strip
      */
     class Result(
         val panel: Box?, val barsY: Int, val gridY: Int, val divider: Int, val itemsX: Int, val hotbarY: Int,
         val side: Box?, val armorX: IntArray, val armorY: IntArray, val petX: Int, val petY: Int,
-        val top: Int, val infoX: Int, val infoAbove: Boolean, private val screenHeight: Int,
+        val top: Int, val infoX: Int, val infoWidth: Int, val infoAbove: Boolean, val infoColumn: Boolean,
+        val infoBase: Int, private val screenHeight: Int,
     ) {
+        /** How wide a line of the card's text may be. */
+        val infoTextWidth: Int get() = infoWidth - 2 * INFO_PAD
+
+        /** How wide the name may be beside the strip's picture. */
+        val infoNameWidth: Int get() = infoWidth - INSET - INFO_PICTURE - INFO_TEXT_GAP - INFO_PAD
+
         /**
-         * The card's box for content [contentHeight] tall. Beside the block its top edge stays on
-         * the block's, so the picture and the name never move, and it grows downward; only a card
-         * taller than the block grows upward from the screen's bottom. Above the block it stands on
-         * the block and grows upward.
+         * The card's box for content [contentHeight] tall. It stands on the screen's bottom beside
+         * the block, or on the block where it is above it. As a [column] it is a frame as tall as
+         * the block, in which the picture and the name have their place and the lines theirs, and
+         * only more lines than the frame holds make it taller. As a strip it is as tall as its
+         * content, which is built upward from the picture's row: that row never moves.
          */
-        fun info(contentHeight: Int): Box {
-            if (infoAbove) return Box(infoX, top - GAP - contentHeight, infoX + INFO_WIDTH, top - GAP)
-            val room = screenHeight - top
-            val height = maxOf(contentHeight, if (room <= INFO_STRETCH) room else 0)
-            val y0 = minOf(top, screenHeight - height)
-            return Box(infoX, y0, infoX + INFO_WIDTH, y0 + height)
+        fun info(contentHeight: Int, column: Boolean): Box {
+            val bottom = if (infoAbove) top - GAP else screenHeight
+            val height = if (column) maxOf(contentHeight, screenHeight - top) else contentHeight
+            return Box(infoX, bottom - height, infoX + infoWidth, bottom)
         }
     }
 
@@ -188,7 +225,10 @@ object ClusterLayout {
         val infoAbove = beside + INFO_WIDTH > width
         return Result(
             panel, barsY, gridY, if (hotbar && inventory) hotbarTop else -1, left + INSET, hotbarY,
-            side, armorX, armorY, petX, petY, top, if (infoAbove) left else beside, infoAbove, height,
+            side, armorX, armorY, petX, petY, top,
+            if (infoAbove) left else beside, if (infoAbove) HOTBAR_WIDTH else INFO_WIDTH, infoAbove,
+            !infoAbove && height - top >= INFO_COLUMN_HEIGHT,
+            if (!infoAbove && height - top in INFO_BASE_HEIGHT..INFO_BASE_STRETCH) height - top else INFO_BASE_HEIGHT, height,
         )
     }
 }

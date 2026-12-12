@@ -165,6 +165,8 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = true;
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(true);
+                // On Hypixel the first action bar shows the HUD that the line reaches it; here an empty one does.
+                mc.gui.hud.setOverlayMessage(Component.empty(), false);
                 rpgGear();
             }, () -> true, 30),
             // The gear came with advancements; their toasts and chat lines are not the HUD's.
@@ -192,7 +194,7 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().player.setHealth(20.0f);
                 rpgBar("§616,723/12,480❤     §a1,039§a❈ Defense     §b2,436/2,436✎ §3200ʬ");
             }, () -> true, 30),
-            // Everything at once, the two optional lines on: the card grows downward under the name.
+            // Everything at once, the two optional lines on: the lines go on top of the picture's row.
             new Stop("rpg-hud-8-crowded", () -> {
                 AlpakaConfig.instance.rpgHudShowAbility = true;
                 AlpakaConfig.instance.rpgHudShowDefense = true;
@@ -224,9 +226,15 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.inventoryHudVisibility = net.alpaka.addons.features.inventoryhud.InventoryHudVisibility.ALWAYS;
                 rpgBar("§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
             }, () -> true, 30),
+            // The card as a column with everything at once: its frame holds the lines, nothing moves.
+            new Stop("rpg-hud-20-inventory-crowded", () -> {
+                AlpakaConfig.instance.rpgHudShowAbility = true;
+                rpgBar("§c9,734/12,480❤+§c120▄  §6§l10ᝐ§r     §b-300 Mana (§6Wither Impact§b)     §b1,800/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
+            }, () -> true, 20),
             // Under an open menu the bars stay, as vanilla's hearts would.
             new Stop("rpg-hud-13-menu", () -> {
                 Minecraft mc = Minecraft.getInstance();
+                AlpakaConfig.instance.rpgHudShowAbility = false;
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }, () -> true, 20),
             new Stop("rpg-hud-14-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),

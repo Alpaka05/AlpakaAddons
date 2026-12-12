@@ -130,7 +130,9 @@ class ClusterLayoutTest {
             val placed = ClusterLayout.lay(
                 width, 240, bits and 1 != 0, bits and 2 != 0, bits and 4 != 0, bits and 8 != 0, bits and 16 != 0, reserved,
             )
-            val boxes = listOfNotNull(placed.panel, placed.side, placed.info(ClusterLayout.INFO_MIN_HEIGHT))
+            // The card with a held item and three lines, as the column where the block is tall enough.
+            val content = if (placed.infoColumn) ClusterLayout.columnHeight(4) else ClusterLayout.stripHeight(placed.infoBase, 3)
+            val boxes = listOfNotNull(placed.panel, placed.side, placed.info(content, placed.infoColumn))
             for (a in boxes.indices) for (b in a + 1 until boxes.size) {
                 assertFalse(boxes[a].overlaps(boxes[b]), "$width, $reserved, $bits: part $a over part $b")
             }
@@ -189,51 +191,97 @@ class ClusterLayoutTest {
     }
 
     @Test
-    fun `the held item's card stands beside the slots with its top on the block's`() {
+    fun `beside a block with everything on it the card is a column as tall as the block`() {
         val placed = lay()
         assertFalse(placed.infoAbove)
+        assertTrue(placed.infoColumn)
         assertEquals(placed.side!!.x1 + ClusterLayout.GAP, placed.infoX)
-        val card = placed.info(ClusterLayout.INFO_MIN_HEIGHT)
-        assertEquals(placed.top, card.y0)
-        assertEquals(ClusterLayout.INFO_MIN_HEIGHT, card.height)
-        assertEquals(ClusterLayout.INFO_WIDTH, card.width)
-        // More lines make it longer downward; the picture and the name stay where they are.
-        assertEquals(placed.top, placed.info(80).y0)
-        assertEquals(80, placed.info(80).height)
-        // Only a card taller than the block grows upward, from the screen's bottom.
-        val tall = placed.info(200)
+        assertEquals(ClusterLayout.INFO_WIDTH, placed.infoWidth)
+        // The frame is the block's height whatever stands in it: nothing in it moves for a line.
+        for (rows in 0..5) {
+            val card = placed.info(ClusterLayout.columnHeight(rows), true)
+            assertEquals(placed.top, card.y0, "$rows rows")
+            assertEquals(540, card.y1, "$rows rows")
+        }
+        assertEquals(5, ClusterLayout.columnRows(placed.info(0, true).height))
+        // Only more lines than it holds make it taller, upward from the screen's bottom.
+        val tall = placed.info(ClusterLayout.columnHeight(7), true)
         assertEquals(540, tall.y1)
-        assertEquals(200, tall.height)
+        assertEquals(ClusterLayout.columnHeight(7), tall.height)
         // Without the slots it stands beside the hotbar.
         assertEquals(lay(pet = false, armor = false).panel!!.x1 + ClusterLayout.GAP, lay(pet = false, armor = false).infoX)
+        // Over a kept vanilla hotbar the block stands higher, and the column reaches down beside the hotbar.
+        val kept = lay(hotbar = false)
+        assertTrue(kept.infoColumn)
+        assertEquals(kept.top, kept.info(0, true).y0)
+        assertEquals(540, kept.info(0, true).y1)
     }
 
     @Test
-    fun `beside a low block the card is as tall as the block`() {
-        val placed = lay(inventory = false)
-        val card = placed.info(ClusterLayout.INFO_MIN_HEIGHT)
-        assertEquals(placed.panel!!.y0, card.y0)
-        assertEquals(540, card.y1)
+    fun `beside a low block the card is a strip on the screen's bottom that grows upward`() {
+        // Beside the bars on the hotbar the picture's row is as tall as the two, so they end on one line.
+        val low = lay(inventory = false)
+        assertEquals(ClusterLayout.BARS_HEIGHT + ClusterLayout.HOTBAR_HEIGHT, low.infoBase)
+        assertEquals(low.top, low.info(ClusterLayout.stripHeight(low.infoBase, 0), false).y0)
+        // Beside a block lower or much taller than the picture it is the picture's own height.
+        assertEquals(ClusterLayout.INFO_BASE_HEIGHT, lay(inventory = false, bars = false).infoBase)
+        assertEquals(ClusterLayout.INFO_BASE_HEIGHT, lay(bars = false).infoBase)
+        for (placed in listOf(lay(inventory = false), lay(bars = false), lay(hotbar = false, inventory = false))) {
+            assertFalse(placed.infoAbove)
+            assertFalse(placed.infoColumn)
+            val bare = placed.info(ClusterLayout.stripHeight(placed.infoBase, 0), false)
+            assertEquals(540, bare.y1)
+            assertEquals(placed.infoBase, bare.height)
+            // Lines go on top: the picture's row, at the bottom, stays where it is.
+            val more = placed.info(ClusterLayout.stripHeight(placed.infoBase, 4), false)
+            assertEquals(540, more.y1)
+            assertEquals(bare.x0, more.x0)
+            assertTrue(more.y0 < bare.y0)
+        }
     }
 
     @Test
-    fun `a screen without room beside the block has the card above it`() {
+    fun `a screen without room beside the block has the card above it, as wide as the block`() {
         val placed = lay(width = 427, height = 240)
         assertTrue(placed.infoAbove)
-        val card = placed.info(ClusterLayout.INFO_MIN_HEIGHT)
-        assertEquals(placed.panel!!.x0, card.x0)
+        assertFalse(placed.infoColumn)
+        val panel = placed.panel!!
+        val card = placed.info(ClusterLayout.stripHeight(placed.infoBase, 0), false)
+        assertEquals(panel.x0, card.x0)
+        assertEquals(panel.x1, card.x1)
         assertEquals(placed.top - ClusterLayout.GAP, card.y1)
-        assertEquals(ClusterLayout.INFO_MIN_HEIGHT, card.height)
+        assertEquals(ClusterLayout.INFO_BASE_HEIGHT, card.height)
+        // It stands on the block and grows upward from there.
+        assertEquals(card.y1, placed.info(ClusterLayout.stripHeight(placed.infoBase, 3), false).y1)
+        // 640 wide - 1920x1080 at GUI scale 3 - has room beside the block only with the column of slots.
+        assertFalse(lay(width = 640, height = 360).infoAbove)
+        assertTrue(lay(width = 640, height = 360, inventory = false).infoAbove)
     }
 
     @Test
-    fun `the card's text column fills the card beside its picture`() {
+    fun `the card's heights add up from its parts`() {
+        // The column: inset, picture, a gap, the lines and the inset again; five lines fill the full block.
+        assertEquals(ClusterLayout.INFO_COLUMN_HEIGHT, ClusterLayout.columnHeight(5))
+        assertEquals(ClusterLayout.BARS_HEIGHT + ClusterLayout.ROWS_HEIGHT + ClusterLayout.HOTBAR_HEIGHT, ClusterLayout.INFO_COLUMN_HEIGHT)
+        assertEquals(0, ClusterLayout.columnRows(ClusterLayout.columnHeight(0)))
+        assertEquals(3, ClusterLayout.columnRows(ClusterLayout.columnHeight(3) + 9))
+        // The strip: nothing without a picture or a line, the picture's row alone, lines over it.
+        val base = ClusterLayout.INFO_BASE_HEIGHT
+        assertEquals(ClusterLayout.INFO_PICTURE + 2 * ClusterLayout.INSET, base)
+        assertEquals(0, ClusterLayout.stripHeight(0, 0))
+        assertEquals(base, ClusterLayout.stripHeight(base, 0))
+        assertEquals(ClusterLayout.INFO_LINE, ClusterLayout.stripHeight(base, 3) - ClusterLayout.stripHeight(base, 2))
+        assertEquals(ClusterLayout.INFO_LINE, ClusterLayout.stripHeight(0, 3) - ClusterLayout.stripHeight(0, 2))
+        assertTrue(ClusterLayout.stripHeight(0, 1) > ClusterLayout.INFO_LINE)
+        // The pictures are items at a whole multiple of their size.
+        assertEquals(0, ClusterLayout.INFO_PICTURE % 16)
+        assertEquals(0, ClusterLayout.INFO_COLUMN_PICTURE % 16)
+        // The text is as wide as the card without its padding, the name as what the picture leaves.
+        val beside = lay(inventory = false)
+        assertEquals(ClusterLayout.INFO_WIDTH - 2 * ClusterLayout.INFO_PAD, beside.infoTextWidth)
         assertEquals(
             ClusterLayout.INFO_WIDTH,
-            ClusterLayout.INSET + ClusterLayout.INFO_PICTURE + ClusterLayout.INFO_TEXT_GAP + ClusterLayout.INFO_TEXT_WIDTH + ClusterLayout.INSET + 1,
+            ClusterLayout.INSET + ClusterLayout.INFO_PICTURE + ClusterLayout.INFO_TEXT_GAP + beside.infoNameWidth + ClusterLayout.INFO_PAD,
         )
-        assertEquals(ClusterLayout.INFO_PICTURE + 2 * ClusterLayout.INSET, ClusterLayout.INFO_MIN_HEIGHT)
-        // The picture is an item at a whole multiple of its size.
-        assertEquals(0, ClusterLayout.INFO_PICTURE % 16)
     }
 }

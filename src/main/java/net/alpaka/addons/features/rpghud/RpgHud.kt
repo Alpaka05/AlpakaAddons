@@ -67,8 +67,13 @@ object RpgHud {
     private const val RED = 0xFFFF8A8A.toInt()
     private const val AIR = 0xFF8FDCFF.toInt()
 
-    /** One line on the held item's card. */
-    class Line(val text: FormattedCharSequence, val color: Int)
+    /**
+     * One line on the held item's card.
+     *
+     * @property entry which message the line belongs to: one too long for the card is several lines
+     * @property width how wide the line is written
+     */
+    class Line(val text: FormattedCharSequence, val color: Int, val entry: Int, val width: Int)
 
     private val healthModel = HealthModel()
 
@@ -118,6 +123,8 @@ object RpgHud {
     private var linesFont = -1
     private var linesSmooth = false
     private var linesOptions = 0
+    private var linesWidth = -1
+    private var entries = 0
 
     @JvmStatic
     fun register() {
@@ -211,7 +218,9 @@ object RpgHud {
         overlayHookSeen = true
         // With the action bar left on screen the message is already there to read.
         if (!hidesActionBar()) return
-        if (routing.isActionBar(message, message.string)) return
+        val plain = message.string
+        // An empty message only clears the line; there is nothing in it to show.
+        if (plain.isBlank() || routing.isActionBar(message, plain)) return
         notice = message
         noticeAtMs = System.currentTimeMillis()
         linesDirty = true
@@ -330,79 +339,74 @@ object RpgHud {
     fun manaDenied(now: Long): Boolean = denied || now - deniedSinceMs < DENY_MIN_MS
 
     /**
-     * The lines for the held item's card, brought up to date. They only change with a new message,
-     * a tick's air or mount, the font or a setting, so a frame without any of those reuses them.
+     * The lines for the held item's card, none wider than [width], brought up to date. They only
+     * change with a new message, a tick's air or mount, the font or a setting, so a frame without
+     * any of those reuses them.
      *
      * What stays while it applies comes first and what comes and goes after it, so a passing line
-     * never pushes a lasting one down.
+     * never moves a lasting one. An action bar left on screen says all of it itself; only the air
+     * and the mount, which the bars' hidden vanilla parts would show, are lines then.
      */
-    fun lines(font: Font): List<Line> {
+    fun lines(font: Font, width: Int): List<Line> {
         val cfg = AlpakaConfig.instance
         val smooth = cfg.smoothOn(cfg.rpgHudSmoothFont)
+        val replaced = hidesActionBar()
         val options = (if (cfg.rpgHudShowAbility) 1 else 0) or (if (cfg.rpgHudShowSkillXp) 2 else 0) or
-            (if (cfg.rpgHudShowDefense) 4 else 0) or (if (cfg.ragnarockEnabled) 8 else 0)
+            (if (cfg.rpgHudShowDefense) 4 else 0) or (if (cfg.ragnarockEnabled) 8 else 0) or (if (replaced) 16 else 0)
         val generation = AlpakaStyle.fontGeneration
-        if (!linesDirty && generation == linesFont && smooth == linesSmooth && options == linesOptions) return lines
+        if (!linesDirty && generation == linesFont && smooth == linesSmooth && options == linesOptions && width == linesWidth) return lines
         linesDirty = false
         linesFont = generation
         linesSmooth = smooth
         linesOptions = options
+        linesWidth = width
         lines.clear()
-        val left = ArrayList<Line>()
-        val center = ArrayList<Line>()
-        val right = ArrayList<Line>()
+        entries = 0
+        val passing = ArrayList<Line>()
 
         val read = reading
         val flat = text
-        val leftLate = ArrayList<Line>()
-        val centerLate = ArrayList<Line>()
-        val rightLate = ArrayList<Line>()
-        if (read != null && flat != null) {
+        if (replaced && read != null && flat != null) {
             for (part in read.parts) {
                 val whole by lazy(LazyThreadSafetyMode.NONE) { flat.slice(part.start, part.end) }
                 when (part.kind) {
                     Kind.HEALTH -> {
                         val plus = part.text.indexOf('+')
                         if (read.healAmount != null && plus > 0) {
-                            add(leftLate, font, flat.slice(part.start + plus, part.end), TEXT, smooth)
+                            add(passing, font, flat.slice(part.start + plus, part.end), TEXT, smooth)
                         }
                     }
                     Kind.MANA -> {
                         val space = part.text.lastIndexOf(' ')
                         if (read.overflowMana != null && space > 0) {
-                            add(rightLate, font, flat.slice(part.start + space + 1, part.end), TEXT, smooth)
+                            add(passing, font, flat.slice(part.start + space + 1, part.end), TEXT, smooth)
                         }
                     }
-                    Kind.ARMOR_STACK, Kind.VITALITY, Kind.TETHER, Kind.ALIGN -> add(left, font, whole, TEXT, smooth)
-                    Kind.DEFENSE -> if (cfg.rpgHudShowDefense) add(left, font, whole, TEXT, smooth)
+                    Kind.DEFENSE -> if (cfg.rpgHudShowDefense) add(lines, font, whole, TEXT, smooth)
                     Kind.TRUE_DEFENSE, Kind.LOCATION -> Unit
                     // The Ragnarock countdown shows the cast itself and takes it out of the action
                     // bar; read before that happens, it would stand here a second time.
-                    Kind.CASTING -> if (!cfg.ragnarockEnabled) add(center, font, whole, TEXT, smooth)
-                    Kind.NOT_ENOUGH_MANA -> add(rightLate, font, Component.literal("Not Enough Mana"), RED, smooth)
-                    Kind.TICKERS -> add(right, font, whole, TEXT, smooth)
-                    Kind.MANA_USE -> if (cfg.rpgHudShowAbility) add(centerLate, font, whole, TEXT, smooth)
-                    Kind.SKILL_XP -> if (cfg.rpgHudShowSkillXp) add(centerLate, font, whole, TEXT, smooth)
+                    Kind.CASTING -> if (!cfg.ragnarockEnabled) add(lines, font, whole, TEXT, smooth)
+                    Kind.NOT_ENOUGH_MANA -> add(passing, font, Component.literal("Not Enough Mana"), RED, smooth)
+                    Kind.MANA_USE -> if (cfg.rpgHudShowAbility) add(passing, font, whole, TEXT, smooth)
+                    Kind.SKILL_XP -> if (cfg.rpgHudShowSkillXp) add(passing, font, whole, TEXT, smooth)
+                    Kind.ARMOR_STACK, Kind.VITALITY, Kind.TETHER, Kind.ALIGN, Kind.TICKERS,
                     Kind.RACE, Kind.RIFT_TIME, Kind.PRESSURE, Kind.TREASURE, Kind.SECRETS, Kind.DRILL_FUEL,
-                    Kind.DPS, Kind.ARMADILLO, Kind.GECKO -> add(center, font, whole, TEXT, smooth)
-                    Kind.SKYBLOCK_XP, Kind.ESSENCE, Kind.UNKNOWN -> add(centerLate, font, whole, TEXT, smooth)
+                    Kind.DPS, Kind.ARMADILLO, Kind.GECKO -> add(lines, font, whole, TEXT, smooth)
+                    Kind.SKYBLOCK_XP, Kind.ESSENCE, Kind.UNKNOWN -> add(passing, font, whole, TEXT, smooth)
                 }
             }
         }
-        mountText?.let { add(left, font, Component.literal(it), TEXT, smooth) }
-        airText?.let { add(right, font, Component.literal(it), if (airLow) RED else AIR, smooth) }
-        notice?.let { add(centerLate, font, it, TEXT, smooth) }
-        lines += left
-        lines += center
-        lines += right
-        lines += leftLate
-        lines += centerLate
-        lines += rightLate
+        mountText?.let { add(lines, font, Component.literal(it), TEXT, smooth) }
+        airText?.let { add(lines, font, Component.literal(it), if (airLow) RED else AIR, smooth) }
+        notice?.let { add(passing, font, it, TEXT, smooth) }
+        lines += passing
         return lines
     }
 
     /** Adds [text] as a line; one too long for the card is broken into several, so no text is cut off. */
     private fun add(to: MutableList<Line>, font: Font, text: Component, color: Int, smooth: Boolean) {
-        for (line in font.split(HudPanel.text(text, smooth), ClusterLayout.INFO_TEXT_WIDTH)) to += Line(line, color)
+        val entry = entries++
+        for (line in font.split(HudPanel.text(text, smooth), linesWidth)) to += Line(line, color, entry, font.width(line))
     }
 }

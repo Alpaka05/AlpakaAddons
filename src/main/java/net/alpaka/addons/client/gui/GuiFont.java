@@ -33,6 +33,10 @@ import java.util.List;
  * is published only as a variable font now; its file here is the weight-600 instance cut from it
  * with fontTools ({@code fonttools varLib.instancer "Nunito[wght].ttf" wght=600 --static}).
  *
+ * None of these faces has SkyBlock's stat symbols (❈ ✎ ☣ ⫽ ⸕ ...), so each definition falls back on
+ * {@code symbols_s<n>.json} before vanilla's font: smooth symbols cut from Noto
+ * ({@code tools/BuildSymbolFont.py}), instead of vanilla's small pixel ones next to smooth text.
+ *
  * <h2>One definition per GUI scale</h2>
  *
  * A TrueType provider rasterises its glyphs {@code oversample} times finer than the GUI pixel

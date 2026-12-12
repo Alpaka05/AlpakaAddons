@@ -106,6 +106,9 @@ object CurrentEquipment {
     private class Held(val stack: ItemStack, val name: String, val kind: Kind, var lastAtMs: Long)
     private val held = ArrayDeque<Held>()
 
+    /** The last stack in hand that [rememberHeld] found not to be equipment. */
+    private var notEquipment: ItemStack? = null
+
     // The open menu, while it is one of the three.
     private var watched: AbstractContainerScreen<*>? = null
     private var pending: List<ItemStack>? = null
@@ -287,13 +290,20 @@ object CurrentEquipment {
     private fun rememberHeld(mc: Minecraft) {
         val stack = mc.player?.mainHandItem ?: return
         if (stack.isEmpty) return
+        // The same stack as last tick, already known not to be equipment: its lore is not read and
+        // matched again every tick while it stays in hand. A change in the slot brings a new stack.
+        if (stack === notEquipment) return
         val now = System.currentTimeMillis()
         val last = held.peekLast()
         if (last != null && ItemStack.matches(last.stack, stack)) {
             last.lastAtMs = now
             return
         }
-        val kind = EquipmentText.kind(stack.get(DataComponents.LORE)?.lines()?.map { it.string } ?: return) ?: return
+        val kind = EquipmentText.kind(stack.get(DataComponents.LORE)?.lines()?.map { it.string } ?: emptyList())
+        if (kind == null) {
+            notEquipment = stack
+            return
+        }
         held.addLast(Held(stack.copy(), stack.hoverName.string, kind, now))
         while (held.size > HELD_KEPT) held.removeFirst()
     }

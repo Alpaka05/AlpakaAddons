@@ -380,19 +380,26 @@ public final class PriceGraph {
         graphics.text(font, GuiFont.text(b), bx + 13, by + 24, AlpakaStyle.TEXT, false);
     }
 
+    // Built once: the graph asks for them every frame, and a formatter is costly to build and safe to share.
+    private static final DateTimeFormatter EDGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
+    private static final DateTimeFormatter EDGE_DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
+    private static final DateTimeFormatter EDGE_MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
+    private static final DateTimeFormatter HOVER_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.US);
+    private static final DateTimeFormatter HOVER_DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+
     private static DateTimeFormatter edgeFormat(PriceHistory.Range range) {
-        return DateTimeFormatter.ofPattern(switch (range) {
-            case DAY -> "HH:mm";
-            case WEEK, MONTH -> "MMM d";
-            case ALL -> "MMM yyyy";
-        }, Locale.US);
+        return switch (range) {
+            case DAY -> EDGE_TIME;
+            case WEEK, MONTH -> EDGE_DAY;
+            case ALL -> EDGE_MONTH;
+        };
     }
 
     private static DateTimeFormatter hoverFormat(PriceHistory.Range range) {
-        return DateTimeFormatter.ofPattern(switch (range) {
-            case DAY, WEEK -> "MMM d, HH:mm";
-            case MONTH, ALL -> "MMM d, yyyy";
-        }, Locale.US);
+        return switch (range) {
+            case DAY, WEEK -> HOVER_TIME;
+            case MONTH, ALL -> HOVER_DATE;
+        };
     }
 
     private static double last(List<PriceHistory.Point> points, boolean first) {

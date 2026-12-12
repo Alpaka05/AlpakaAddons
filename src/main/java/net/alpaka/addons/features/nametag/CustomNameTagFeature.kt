@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.nametag
 
 import com.mojang.blaze3d.vertex.PoseStack
+import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -15,6 +16,7 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
@@ -83,6 +85,9 @@ object CustomNameTagFeature {
 
     /** Height of a text row in text pixels, which is also the backdrop height vanilla draws. */
     private const val ROW_HEIGHT = 9f
+
+    /** Vanilla lifts the name 1.15 rows above a below-name score line. */
+    private const val SCORE_LINE_SPACING = 1.15f
 
     /** Vanilla pads the backdrop one pixel around the text. */
     private const val BACKDROP_PAD = 1f
@@ -159,12 +164,20 @@ object CustomNameTagFeature {
         val font = mc.font
         val cfg = AlpakaConfig.instance
 
-        val glyphs = collectGlyphs(text, font)
+        val glyphs = glyphsFor(text, font, mc.player?.gameProfile?.name)
         if (glyphs.isEmpty()) return
-        markOwnName(glyphs, mc.player?.gameProfile?.name)
 
-        val totalWidth = glyphs.sumOf { it.width }
+        val totalWidth = cachedWidth
         val time = animationTime(cfg.nameTagAnimationSpeed)
+
+        poseStack.pushPose()
+        // The line a scoreboard can put below the name (health on some servers), as vanilla's
+        // EntityRenderer.submitNameDisplay draws it: in vanilla's own tag at the anchor, the name
+        // lifted above it: by vanilla's row and a bit, more for a tag scaled up, so the two do not overlap.
+        state.scoreText?.let { score ->
+            collector.submitNameTag(poseStack, attachment, 0, score, !state.isDiscrete, state.lightCoords, camera)
+            poseStack.translate(0f, ROW_HEIGHT * SCORE_LINE_SPACING * NAMETAG_SCALE * max(1f, cfg.nameTagScale), 0f)
+        }
 
         poseStack.pushPose()
         poseStack.translate(attachment.x, attachment.y + ATTACHMENT_LIFT + cfg.nameTagHeightOffset, attachment.z)
@@ -225,6 +238,38 @@ object CustomNameTagFeature {
         }
 
         poseStack.popPose()
+        poseStack.popPose()
+    }
+
+    /** The tag [cachedGlyphs] were made from, and what else they depend on. Render thread only. */
+    private var cachedText: Component? = null
+    private var cachedPlayerName: String? = null
+    private var cachedFont: Font? = null
+    private var cachedGeneration = -1
+    private var cachedGlyphs: List<Glyph> = emptyList()
+    private var cachedWidth = 0
+
+    /**
+     * The tag's glyphs, with the own name marked, kept from frame to frame while the tag reads the
+     * same: splitting and measuring it allocated a list and an object per letter every frame.
+     *
+     * Compared by value, not by object: vanilla builds the player's display name anew each frame
+     * (Player.getDisplayName), so the same object never comes back. A new font or resource reload
+     * (AlpakaStyle.fontGeneration) measures again.
+     */
+    private fun glyphsFor(text: Component, font: Font, playerName: String?): List<Glyph> {
+        val generation = AlpakaStyle.fontGeneration
+        if (font !== cachedFont || generation != cachedGeneration || playerName != cachedPlayerName || text != cachedText) {
+            val glyphs = collectGlyphs(text, font)
+            markOwnName(glyphs, playerName)
+            cachedText = text
+            cachedPlayerName = playerName
+            cachedFont = font
+            cachedGeneration = generation
+            cachedGlyphs = glyphs
+            cachedWidth = glyphs.sumOf { it.width }
+        }
+        return cachedGlyphs
     }
 
     /** Splits the tag into glyphs in visual order, keeping each one's style. */

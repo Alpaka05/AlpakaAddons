@@ -90,9 +90,14 @@ public class ZoomFeature {
      */
     public static double fovDivisor() {
         long now = System.nanoTime();
+        boolean zooming = isZooming();
+        if (!zooming && shownLog == 0.0 && velocity == 0.0) {
+            lastFrameNanos = now;
+            return 1.0;
+        }
         double dt = lastFrameNanos == 0L ? 0.0 : Math.min(0.1, (now - lastFrameNanos) / 1.0e9);
         lastFrameNanos = now;
-        double target = Math.log(isZooming() ? zoomFactor : 1.0);
+        double target = Math.log(zooming ? zoomFactor : 1.0);
         AlpakaConfig config = AlpakaConfig.instance;
         shownLog = step(shownLog, target, dt, config.zoomAnimation, Math.max(0.01, config.zoomAnimationMs / 1000.0));
         return Math.exp(shownLog);

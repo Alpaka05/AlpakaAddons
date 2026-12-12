@@ -3,6 +3,7 @@ package net.alpaka.addons.features.party;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.alpaka.addons.features.resourcepack.ServerPackCache;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
@@ -82,6 +83,8 @@ public final class PartyInviteFeature {
 
     static void onChat(Component message) {
         if (!isEnabled()) return;
+        // The /party accept a key sends is Hypixel's; nothing is read off other servers.
+        if (!ServerPackCache.isHypixel(Minecraft.getInstance().getCurrentServer())) return;
 
         String fromClick = acceptTarget(message);
         if (fromClick != null) {
@@ -167,6 +170,8 @@ public final class PartyInviteFeature {
         if (!isShowing()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
+        // Hidden with the HUD (F1): the key goes on, and the notice keeps its keys for when it shows again.
+        if (!AlpakaNotifications.drawnOnHud()) return false;
         char pressed = keyCharacter(key, keycode);
         if (pressed != 'y' && pressed != 'n') return false;
         // A held key's repeats are taken as well, so nothing else sees them, but act only once.

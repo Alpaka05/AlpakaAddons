@@ -8,6 +8,10 @@
         },
         {
             "type": "reference",
+            "id": "alpaka:symbols_s3"
+        },
+        {
+            "type": "reference",
             "id": "minecraft:default"
         }
     ]

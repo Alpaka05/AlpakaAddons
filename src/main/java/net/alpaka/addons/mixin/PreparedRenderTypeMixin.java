@@ -16,10 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Keeps the mod's own shaders from crashing the game under "Improved Transparency".
  *
  * With that option on, 26.3 draws everything that blends in the world through a set of three
- * pipelines per render type, and throws on a render type that has none. The aura's shader has no
- * such set (the see-through block overlay has, built from vanilla's), so its geometry is left out
- * of those passes instead: the aura is not drawn while the option is on, and the game goes on.
- * Only the mod's own render types; another mod's missing set still shows as the error it is.
+ * pipelines per render type, and throws on a render type that has none. The block overlay and the
+ * aura bring such a set; this is the safety net for any of the mod's render types that ends up in
+ * those passes without one, whose geometry is then left out instead of crashing the game. In the
+ * required mixin config, since whether the game crashes depends on it. Only
+ * the mod's own render types; another mod's missing set still shows as the error it is.
  */
 @Mixin(PreparedRenderType.class)
 public class PreparedRenderTypeMixin {

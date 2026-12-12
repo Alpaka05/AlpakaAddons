@@ -37,6 +37,14 @@ public class CustomSoundFeature {
 
     private static long lastHeartbeatTime = 0;
     private static int lastSelectedSlot = -1;
+    /** The player the hotbar slot belongs to; a new one (join, server switch, respawn) starts over. */
+    private static LocalPlayer hotbarPlayer;
+    /**
+     * Ticks after a new player during which slot changes are the server's, not the player's: it sends
+     * the held slot shortly after the join, which should not sound like equipping something.
+     */
+    private static final int HOTBAR_SETTLE_TICKS = 20;
+    private static int hotbarSettleTicks = 0;
 
     public static void register() {
         BUTTON_CLICK_SOUND = registerSound("alpaka:button_click");
@@ -69,7 +77,15 @@ public class CustomSoundFeature {
         };
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!AlpakaConfig.instance.customSoundsEnabled) return;
+            if (client.player != hotbarPlayer) {
+                hotbarPlayer = client.player;
+                lastSelectedSlot = -1;
+                hotbarSettleTicks = HOTBAR_SETTLE_TICKS;
+            }
+            if (!AlpakaConfig.instance.customSoundsEnabled) {
+                lastSelectedSlot = -1;
+                return;
+            }
             if (client.player != null && client.level != null) {
                 LocalPlayer player = client.player;
 
@@ -87,7 +103,9 @@ public class CustomSoundFeature {
 
                 // 2. Hotbar Slot Equip Sound
                 int currentSlot = player.getInventory().getSelectedSlot();
-                if (lastSelectedSlot != -1 && currentSlot != lastSelectedSlot) {
+                if (hotbarSettleTicks > 0) {
+                    hotbarSettleTicks--;
+                } else if (lastSelectedSlot != -1 && currentSlot != lastSelectedSlot) {
                     playHotbarEquipSound();
                 }
                 lastSelectedSlot = currentSlot;

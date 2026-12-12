@@ -12,6 +12,7 @@ import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.alpaka.addons.utils.UpdateChecker;
@@ -362,11 +363,11 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons, stuck arrows and lightning.",
+                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows lightning"));
+                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,
@@ -397,44 +398,35 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterAttachedArrows,
                 v -> { AlpakaConfig.instance.clutterAttachedArrows = v; AlpakaConfig.save(); },
                 "hide attached stuck arrows arrow body player ground wall block bow pincushion"));
-        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
-                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.clutterLightning,
-                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
-                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
 
-        OPTIONS.add(new ConfigOption("Hide Fire Overlay", ConfigCategory.VISUALS));
-
-        OPTIONS.add(new ConfigOption("hide_entity_fire", "Hide Mob Fire",
-                "Hides the flames on burning mobs and players, and on yourself in third person.",
+        OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
+                "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hideEntityFire,
-                v -> { AlpakaConfig.instance.hideEntityFire = v; AlpakaConfig.save(); },
-                "hide fire flame flames burning burn mob entity player overlay on fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_opacity", "First-Person Fire Opacity",
-                "How strongly the fire on your screen shows while you burn. 100% is vanilla, 0% hides it.",
+                () -> AlpakaConfig.instance.hidePlayersEnabled,
+                v -> { AlpakaConfig.instance.hidePlayersEnabled = v; AlpakaConfig.save(); },
+                "hide players other near nearby close around me crowd invisible vanish odin"));
+        OPTIONS.add(new ConfigOption("hide_players_distance", "Distance",
+                "How close another player has to be to be hidden, in blocks.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireOpacity * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireOpacity = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                0.0f, 100.0f, val -> val == 0.0f ? "Hidden (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
-                "hide first person fire flame opacity transparency fade weaker screen overlay burning low fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_height", "First-Person Fire Height",
-                "How far the fire on your screen reaches up while you burn. 100% is vanilla.",
+                () -> AlpakaConfig.instance.hidePlayersDistance,
+                v -> { AlpakaConfig.instance.hidePlayersDistance = HidePlayersFeature.snapDistance(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_DISTANCE, HidePlayersFeature.MAX_DISTANCE,
+                val -> String.format(Locale.ROOT, "%.1f blocks", val),
+                "hide players distance range radius blocks near close"));
+        OPTIONS.add(new ConfigOption("hide_players_transparent", "See-Through Instead",
+                "Draws those players as a faint ghost instead of hiding them. Their armor and held items are left out.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireHeight * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireHeight = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                10.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
-                "first person fire flame height low lower fire smaller screen overlay burning"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_static", "Disable Fire Animation",
-                "Shows the fire on your screen as a still image instead of flickering. Fire in the world keeps moving.",
+                () -> AlpakaConfig.instance.hidePlayersTransparent,
+                v -> { AlpakaConfig.instance.hidePlayersTransparent = v; AlpakaConfig.save(); },
+                "hide players transparent translucent see through ghost faint opacity alpha"));
+        OPTIONS.add(new ConfigOption("hide_players_opacity", "Opacity",
+                "How strongly a see-through player still shows.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireStatic,
-                v -> { AlpakaConfig.instance.firstPersonFireStatic = v; AlpakaConfig.save(); },
-                "first person fire flame animation animated flicker still static freeze screen overlay burning"));
+                () -> AlpakaConfig.instance.hidePlayersOpacity * 100.0f,
+                v -> { AlpakaConfig.instance.hidePlayersOpacity = HidePlayersFeature.snapOpacity(v); AlpakaConfig.save(); },
+                HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
+                val -> String.format(Locale.ROOT, "%.0f%%", val),
+                "hide players opacity transparency alpha strength ghost"));
 
         OPTIONS.add(new ConfigOption("Camera", ConfigCategory.VISUALS));
 
@@ -551,11 +543,16 @@ public class AlpakaConfigRegistry {
                 "Shows a picture of your choice behind your inventory and every other container, in place of the darkening.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.inventoryBackgroundEnabled,
-                v -> { AlpakaConfig.instance.inventoryBackgroundEnabled = v; AlpakaConfig.save(); },
+                v -> {
+                    AlpakaConfig.instance.inventoryBackgroundEnabled = v;
+                    AlpakaConfig.save();
+                    if (v) InventoryBackground.preload();
+                    else InventoryBackground.unload();
+                },
                 "inventory background image picture wallpaper custom png jpg photo container chest gui backdrop"));
 
         OPTIONS.add(new ConfigOption("inventory_background_image", "Image",
-                "Which picture is shown: one of your saved pictures, or the one your resource pack brings.",
+                "Which picture is shown: one of your saved pictures, or one your resource pack brings.",
                 ConfigCategory.VISUALS,
                 () -> (float) InventoryBackground.choiceIndex(),
                 v -> InventoryBackground.choose(Math.round(v)),
@@ -759,6 +756,20 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.chatScrollbarEnabled,
                 v -> { AlpakaConfig.instance.chatScrollbarEnabled = v; AlpakaConfig.save(); },
                 "chat scrollbar scroll bar drag thumb wide rounded mouse grab"));
+
+        OPTIONS.add(new ConfigOption("chat_bubbles", "Chat Bubbles",
+                "Puts every message in a rounded bubble of its own, like a messenger, so you can see which lines belong together.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubblesEnabled,
+                v -> { AlpakaConfig.instance.chatBubblesEnabled = v; AlpakaConfig.save(); },
+                "chat bubbles bubble messenger signal whatsapp separate messages split gap rounded background"));
+
+        OPTIONS.add(new ConfigOption("chat_bubble_channel_colors", "Channel Colors",
+                "Colors each bubble by the chat it came from: Party blue, Guild green, Co-op aqua, private messages pink, NPCs yellow. Needs Chat Bubbles.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubbleChannelColors,
+                v -> { AlpakaConfig.instance.chatBubbleChannelColors = v; AlpakaConfig.save(); },
+                "chat bubbles channel color colour tint party guild coop co-op private pm npc green blue background"));
 
         OPTIONS.add(new ConfigOption("chat_movable", "Movable Chat",
                 "Makes the chat a HUD element, so you can move and resize it in the HUD editor.",
@@ -2035,12 +2046,28 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.bossSpawnAlertEnabled = v; AlpakaConfig.save(); },
                 "boss spawn alert notification slayer popup toast warning notice"));
 
-        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Boss Cocoon Alert",
-                "Slides in a notice when your slayer boss spawns in a cocoon.",
+        // A setting of Boss Spawn Alert, not a feature of its own: it is the same nudge, a few
+        // seconds earlier, while the cocooned boss hatches.
+        OPTIONS.add(new ConfigOption("boss_cocoon_alert", "Cocoon Alert",
+                "Also slides in a notice when your slayer boss spawns in a cocoon.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.bossCocoonAlertEnabled,
                 v -> { AlpakaConfig.instance.bossCocoonAlertEnabled = v; AlpakaConfig.save(); },
                 "boss cocoon cocooned alert notification slayer popup toast warning hatch"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert", "Miniboss Alert",
+                "Shows the name of a slayer miniboss under your crosshair when you spawn one.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertEnabled,
+                v -> { AlpakaConfig.instance.minibossAlertEnabled = v; AlpakaConfig.save(); },
+                "miniboss mini boss mini-boss alert title crosshair slayer spawn spawned name warning notice sven alpha follower soul primal atoned revenant primordial voidling demon"));
+
+        OPTIONS.add(new ConfigOption("miniboss_alert_others", "Other Players' Minibosses",
+                "Also shows minibosses other players spawn close to you.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.minibossAlertOthers,
+                v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
+                "miniboss mini boss alert other others players nearby someone else spawn"));
 
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
@@ -2097,6 +2124,27 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerBossHighlightAttunement,
                 v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
                 "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
+                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
+                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
+
+        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Alpha Chief Line",
+                "Draws a line from your crosshair to the wolf the solver marks.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
+                "sven alpha chief solver line tracer crosshair"));
+
+        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Alpha Chief Color",
+                "Color of the solver's highlight and line.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.svenAlphaChiefSolverColor,
+                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
+                "sven alpha chief solver color colour"));
 
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 
@@ -2322,6 +2370,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
                 "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
 
+        OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
+                "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionEnabled,
+                v -> { AlpakaConfig.instance.itemProtectionEnabled = v; AlpakaConfig.save(); },
+                "item protection protect lock locked favorite favourite safe drop sell salvage trade auction accident misclick keep slot hotkey key unbound"));
+
+        OPTIONS.add(ConfigOption.keybind("item_protection_key", "Key",
+                "The key to press over an item in a menu to protect it or remove its protection. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
+                "item protection protect lock key"));
+
+        OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
+                "Draws a small padlock on the slot of a protected item.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionShowLock,
+                v -> { AlpakaConfig.instance.itemProtectionShowLock = v; AlpakaConfig.save(); },
+                "item protection lock padlock icon mark slot show"));
+
         OPTIONS.add(new ConfigOption("Resource Pack", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("cache_resource_pack", "Cache Resource Pack",
@@ -2515,13 +2583,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.ragnarockEnabled,
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
-
-        OPTIONS.add(new ConfigOption("deployable_timer", "Deployable Timer",
-                "Shows the deployables in range with the time they have left: power orbs and flares, mining lanterns, the Umberella, your Totem of Corruption and your Black Hole. Move it in the HUD editor.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.deployableTimerEnabled,
-                v -> { AlpakaConfig.instance.deployableTimerEnabled = v; AlpakaConfig.save(); },
-                "deployable timer power orb flare radiant mana flux overflux plasmaflux warning alert sos lantern mithril titanium glacite dwarven will-o'-wisp wisp umberella umbrella totem corruption black hole fishing mining hud icon time left range buff"));
 
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
@@ -3670,10 +3731,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudBlur, v -> AlpakaConfig.instance.slayerTimerHudBlur = v);
         styleToggle("slayer_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
                 () -> AlpakaConfig.instance.slayerTimerHudSmoothFont, v -> AlpakaConfig.instance.slayerTimerHudSmoothFont = v);
-        styleToggle("deployable_timer_blur", "Blur", ConfigCategory.SKYBLOCK, true,
-                () -> AlpakaConfig.instance.deployableTimerHudBlur, v -> AlpakaConfig.instance.deployableTimerHudBlur = v);
-        styleToggle("deployable_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
-                () -> AlpakaConfig.instance.deployableTimerHudSmoothFont, v -> AlpakaConfig.instance.deployableTimerHudSmoothFont = v);
         styleToggle("performance_hud_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.performanceHudBlur, v -> AlpakaConfig.instance.performanceHudBlur = v);
         styleToggle("performance_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,

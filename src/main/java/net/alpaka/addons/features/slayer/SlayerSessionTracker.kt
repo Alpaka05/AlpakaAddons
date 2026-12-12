@@ -56,20 +56,35 @@ object SlayerSessionTracker {
         var timedBossCount: Int = 0
         var xpGained: Long = 0L
 
+        /**
+         * The session clock as it stood at the last kill, and the time the HUD shows.
+         *
+         * The HUD's figures only move when a boss dies. Read against the running clock, the rates
+         * sank every second between kills and jumped back up at each one, so the numbers never sat
+         * still long enough to read; measured up to the last kill they describe whole bosses only.
+         */
+        var activeMsAtLastKill: Long = 0L
+
         /** Mean time to kill a boss, or null until at least one boss has been timed end to end. */
         fun averageBossMs(): Long? =
             if (timedBossCount > 0) totalBossMs / timedBossCount else null
 
-        /** Kills extrapolated to an hour of *active* play, or null before any time has accrued. */
+        /** Kills extrapolated to an hour of *active* play up to the last kill, or null before one. */
         fun bossesPerHour(): Double? {
-            if (activeMs <= 0L || bossCount <= 0) return null
-            return bossCount * 3_600_000.0 / activeMs
+            if (activeMsAtLastKill <= 0L || bossCount <= 0) return null
+            return bossCount * 3_600_000.0 / activeMsAtLastKill
         }
 
-        /** Slayer XP gained extrapolated to an hour of *active* play, or null before any time has accrued. */
+        /** Slayer XP extrapolated to an hour of *active* play up to the last kill, or null before one. */
         fun xpPerHour(): Double? {
-            if (activeMs <= 0L || xpGained <= 0L) return null
-            return xpGained * 3_600_000.0 / activeMs
+            if (activeMsAtLastKill <= 0L || xpGained <= 0L) return null
+            return xpGained * 3_600_000.0 / activeMsAtLastKill
+        }
+
+        /** Counts a kill and takes the clock's reading for the HUD. */
+        fun recordKill() {
+            bossCount++
+            activeMsAtLastKill = activeMs
         }
     }
 
@@ -335,7 +350,7 @@ object SlayerSessionTracker {
         val session = session(type)
         // Killing a boss is proof the slayer is being run, whatever the sidebar says about zones.
         session.started = true
-        session.bossCount++
+        session.recordKill()
 
         // An untimed kill - a boss that came and went between two sidebar samples - has no fight of
         // its own to add, and must not close whatever clock is left running onto its time.

@@ -237,12 +237,17 @@ public class AlpakaConfig {
      */
     public boolean bossSpawnAlertEnabled = false;
     /**
-     * Whether a notice slides in when the slayer boss spawns inside a cocoon.
+     * Whether Boss Spawn Alert also slides in a notice when the slayer boss spawns inside a cocoon.
+     * A setting of that feature, so it only acts while the spawn alert is on.
      *
      * The cocoon takes a few seconds to hatch, so this comes first and the spawn alert follows once
      * the boss is actually up.
      */
     public boolean bossCocoonAlertEnabled = false;
+    /** Whether a slayer miniboss's name shows under the crosshair when it spawns. */
+    public boolean minibossAlertEnabled = false;
+    /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
+    public boolean minibossAlertOthers = false;
     /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
@@ -316,16 +321,14 @@ public class AlpakaConfig {
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
-    /** Lightning bolts and the sky flash they cause. */
-    public boolean clutterLightning = true;
-    /** Hides the flames on burning mobs, players and yourself in third person. Cosmetic only. */
-    public boolean hideEntityFire = false;
-    /** Opacity of the fire covering the screen while you burn in first person, 0..1; 1 is vanilla, 0 hides it. */
-    public float firstPersonFireOpacity = 1.0f;
-    /** How high that fire reaches up the screen, 0..1 of vanilla's height; 1 is vanilla. */
-    public float firstPersonFireHeight = 1.0f;
-    /** Draws that fire as one still frame instead of the flickering animation. */
-    public boolean firstPersonFireStatic = false;
+    /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
+    public boolean hidePlayersEnabled = false;
+    /** How close, in blocks, another player has to be to be hidden. */
+    public float hidePlayersDistance = 3.0f;
+    /** Draw those players see-through instead of hiding them. */
+    public boolean hidePlayersTransparent = false;
+    /** Opacity of a see-through player, 0..1. */
+    public float hidePlayersOpacity = 0.25f;
     public boolean disableFrontPerspective = false;
     public boolean customSoundsEnabled = false;
     public float customSoundsVolume = 1.0f;
@@ -534,18 +537,16 @@ public class AlpakaConfig {
     public int slayerBossHighlightColor = 0xFFFF5555;
     /** On the Blaze slayer, color the boss and its demons by their current attunement. */
     public boolean slayerBossHighlightAttunement = true;
+    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    public boolean svenAlphaChiefSolver = true;
+    /** Draw a line from the crosshair to that wolf. */
+    public boolean svenAlphaChiefSolverLine = true;
+    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
 
-    // Deployable timer: the strongest deployable of each family in range, with its time left.
-    public boolean deployableTimerEnabled = false;
-    public int deployableTimerHudX = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_X;
-    public int deployableTimerHudY = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_Y;
-    public float deployableTimerHudScale = 1.0f;
-    public boolean deployableTimerHudBlur = true;
-    public boolean deployableTimerHudSmoothFont = true;
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
@@ -554,6 +555,13 @@ public class AlpakaConfig {
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
+    /**
+     * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
+     * ItemProtectionFeature. The protected items themselves are kept in alpaka-protected-items.json.
+     */
+    public boolean itemProtectionEnabled = true;
+    /** A small padlock on a protected item's slot. */
+    public boolean itemProtectionShowLock = true;
     /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
@@ -855,6 +863,10 @@ public class AlpakaConfig {
     public boolean chatSmoothScrollEnabled = true;
     /** The open chat's scrollbar is a wider, rounded bar that can be dragged with the mouse. */
     public boolean chatScrollbarEnabled = true;
+    /** Every message in a rounded bubble of its own, with a little room between messages; see ChatBubbles. */
+    public boolean chatBubblesEnabled = false;
+    /** Chat Bubbles in their channel's color: Guild green, Party blue, and so on; see ChatBubbles.tint. */
+    public boolean chatBubbleChannelColors = true;
     /** The chat is a HUD element: the HUD editor can move it and resize it. */
     public boolean chatMovable = false;
     /**
@@ -2020,8 +2032,6 @@ public class AlpakaConfig {
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
-        this.hideEntityFire = false;
-        this.firstPersonFireStatic = false;
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
@@ -2046,7 +2056,6 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
-        this.deployableTimerEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;
@@ -2056,6 +2065,7 @@ public class AlpakaConfig {
         this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
+        this.itemProtectionEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;
@@ -2095,7 +2105,7 @@ public class AlpakaConfig {
         this.itemInspectEnabled = false;
         this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
-        this.bossCocoonAlertEnabled = false;
+        this.minibossAlertEnabled = false;
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
@@ -2136,7 +2146,8 @@ public class AlpakaConfig {
         }
     }
 
-    public static void save() {
+    /** Synchronized: a save from another thread must not interleave with the render thread's. */
+    public static synchronized void save() {
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

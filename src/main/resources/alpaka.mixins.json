@@ -19,6 +19,8 @@
     "AbstractRecipeBookScreenAccessor",
     "AbstractContainerScreenMixin",
     "AbstractContainerScreenFillerPaneMixin",
+    "AbstractContainerScreenItemProtectionMixin",
+    "MultiPlayerGameModeItemProtectionMixin",
     "ScreenItemValueMixin",
     "KeyboardHandlerItemValueMixin",
     "GuiMixin",
@@ -53,7 +55,8 @@
     "ClientPacketListenerPackCacheMixin",
     "ClientCommonPacketListenerPackCacheMixin",
     "ClientPacketListenerMixin",
-    "ClientPacketListenerTeleportMixin"
+    "ClientPacketListenerTeleportMixin",
+    "PreparedRenderTypeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,7 +1,9 @@
 package net.alpaka.addons.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.alpaka.addons.features.cosmetics.ChromaHatLayer;
+import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
 import net.minecraft.client.model.player.PlayerModel;
@@ -40,6 +42,19 @@ public class AvatarRendererMixin {
     )
     private void alpaka$rememberPlayerScale(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         PlayerScaleFeature.extract(entity, state);
+        HidePlayersFeature.extract(entity, state);
+    }
+
+    /**
+     * Leaves out armor, held items and the cape of a player Hide Players draws see-through: they
+     * have no translucent variant and would stay opaque around a faint body.
+     */
+    @ModifyReturnValue(
+        method = "shouldRenderLayers(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)Z",
+        at = @At("RETURN")
+    )
+    private boolean alpaka$noLayersOnGhost(boolean render, AvatarRenderState state) {
+        return render && !HidePlayersFeature.isGhost(state);
     }
 
     /** Lifts the name tag attachment with the head, once vanilla has filled it in. */

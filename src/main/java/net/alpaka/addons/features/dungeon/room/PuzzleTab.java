@@ -91,15 +91,25 @@ public final class PuzzleTab {
         int count = -1;
         int undiscovered = 0;
         Map<DungeonPuzzle, Entry> entries = new EnumMap<>(DungeonPuzzle.class);
-        for (String raw : lines) {
-            if (raw == null) continue;
-            String line = raw.trim();
-            if (line.isEmpty()) continue;
-            Matcher header = HEADER.matcher(line);
-            if (header.matches()) {
-                count = Integer.parseInt(header.group("count"));
+        for (int i = 0, n = lines.size(); i < n; i++) {
+            String raw = lines.get(i);
+            if (raw == null || raw.isEmpty()) continue;
+            // Most tab-list lines are unrelated; check for the puzzle markers before trimming or running regexes.
+            int bracket = raw.indexOf('[');
+            if (bracket < 0) {
+                if (raw.indexOf("Puzzles: (") < 0) continue;
+                String line = raw.trim();
+                if (line.startsWith("Puzzles: (")) {
+                    Matcher header = HEADER.matcher(line);
+                    if (header.matches()) {
+                        count = Integer.parseInt(header.group("count"));
+                    }
+                }
                 continue;
             }
+            if (raw.indexOf(']', bracket + 1) < 0) continue;
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
             Matcher m = LINE.matcher(line);
             if (!m.matches()) continue;
             String name = m.group("name");
@@ -116,13 +126,16 @@ public final class PuzzleTab {
 
     /**
      * The tab as it is now. The tab list snapshot is shared per tick, so the parse is redone only
-     * when a new snapshot arrives.
+     * when a new snapshot arrives with changed content.
      */
     public static Parsed current() {
         List<String> lines = SkyblockUtils.getTabListLines();
         if (lines != lastLines) {
+            boolean same = lastLines != null && lines.equals(lastLines);
             lastLines = lines;
-            lastParsed = parse(lines);
+            if (!same) {
+                lastParsed = parse(lines);
+            }
         }
         return lastParsed;
     }

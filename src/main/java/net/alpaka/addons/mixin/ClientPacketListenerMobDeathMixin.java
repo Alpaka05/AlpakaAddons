@@ -1,6 +1,7 @@
 package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.features.mobdeath.HideMobDeathsFeature;
+import net.alpaka.addons.features.slayer.AlphaChiefSolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
@@ -12,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Death smoke the server sends as plain particles instead of the entity event; see
  * {@link HideMobDeathsFeature}. After the thread check, like ClientPacketListenerMixin, so the level
- * is read on the client thread.
+ * is read on the client thread. Also hands the particles to {@link AlphaChiefSolver}, which takes a
+ * soul particle as a hint which Alpha Chief is possessed.
  */
 @Mixin(ClientPacketListener.class)
 public class ClientPacketListenerMobDeathMixin {
@@ -25,6 +27,7 @@ public class ClientPacketListenerMobDeathMixin {
             cancellable = true
     )
     private void alpaka$hideDeathSmokePacket(ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
+        AlphaChiefSolver.onParticles(packet);
         var level = Minecraft.getInstance().level;
         if (level != null && HideMobDeathsFeature.shouldHideSmokePacket(packet, level)) {
             ci.cancel();

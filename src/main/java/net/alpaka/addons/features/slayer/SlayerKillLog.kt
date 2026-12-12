@@ -219,8 +219,13 @@ object SlayerKillLog {
         private fun month(ms: Long) = MONTH.format(Instant.ofEpochMilli(ms).atZone(zone))
     }
 
-    /** One CSV line for a German Excel: semicolons, quotes only where a field needs them. */
-    internal fun csvLine(fields: List<String>): String = fields.joinToString(";") { field ->
+    /**
+     * One CSV line for a German Excel: semicolons, quotes only where a field needs them. Text from
+     * the server that starts like a formula ("=", "+", "-", "@") gets a "'" in front, so a
+     * spreadsheet shows it rather than running it; a number, negative or not, stays a number.
+     */
+    internal fun csvLine(fields: List<String>): String = fields.joinToString(";") { raw ->
+        val field = if (raw.isNotEmpty() && raw[0] in "=+-@" && raw.toDoubleOrNull() == null) "'$raw" else raw
         if (field.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) {
             "\"" + field.replace("\"", "\"\"") + "\""
         } else {

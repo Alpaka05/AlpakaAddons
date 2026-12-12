@@ -17,9 +17,14 @@ import net.minecraft.client.resources.server.PackReloadConfig;
 import net.minecraft.client.resources.server.ServerPackManager;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,7 +102,12 @@ public final class ServerPackCache {
         Map<UUID, Path> packs = new LinkedHashMap<>();
         for (Map.Entry<UUID, String> entry : readFile().entrySet()) {
             Path path = packPath(entry.getKey(), entry.getValue());
-            if (Files.isRegularFile(path)) packs.put(entry.getKey(), path);
+            // The file name alone proves nothing: vanilla hashes a cached download again before it
+            // uses it, and so does this. It runs once at startup, before the game reads the same
+            // files for its first resource load anyway.
+            if (!Files.isRegularFile(path)) continue;
+            if (hasSha1(path, entry.getValue())) packs.put(entry.getKey(), path);
+            else AlpakaAddons.LOGGER.warn("Not loading cached server pack {}: its contents don't match its hash", path);
         }
         if (packs.isEmpty()) return;
 
@@ -222,6 +232,19 @@ public final class ServerPackCache {
         if (path == null || path.getFileName() == null) return null;
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         return SHA1.matcher(name).matches() ? name : null;
+    }
+
+    /** Whether the file's SHA-1 is the given one; false when it cannot be read. */
+    static boolean hasSha1(Path path, String hash) {
+        try (InputStream in = Files.newInputStream(path)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            byte[] buffer = new byte[64 * 1024];
+            for (int read; (read = in.read(buffer)) > 0; ) digest.update(buffer, 0, read);
+            return HexFormat.of().formatHex(digest.digest()).equals(hash.toLowerCase(Locale.ROOT));
+        } catch (IOException | NoSuchAlgorithmException e) {
+            AlpakaAddons.LOGGER.warn("Could not hash {}", path, e);
+            return false;
+        }
     }
 
     private static Path packPath(UUID id, String hash) {

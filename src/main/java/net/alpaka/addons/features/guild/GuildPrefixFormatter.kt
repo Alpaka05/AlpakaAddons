@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.guild
 
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.contents.PlainTextContents
@@ -114,13 +115,18 @@ object GuildPrefixFormatter {
         return false
     }
 
-    /** Carries "already done" down the recursion, so only the first marker in the line is replaced. */
+    /**
+     * Carries "already done" down the recursion: the first text run with something visible in it
+     * decides, so only a marker at the very start of the line is replaced.
+     */
     private class Replaced {
         var done = false
     }
 
     /**
-     * Rebuilds the component with the marker replaced in the first text run that holds it.
+     * Rebuilds the component with the marker replaced, if the line starts with it: the first text run
+     * that shows anything must hold it, with nothing but color codes or spaces in front. A "Guild >"
+     * further along - party or all chat, a DM, a guild message quoting another - stays as it is.
      *
      * Returns null when nothing matched anywhere, which lets the caller pass the original through
      * untouched rather than an identical copy.
@@ -131,13 +137,18 @@ object GuildPrefixFormatter {
         val contents = component.contents
         val rebuilt: MutableComponent = if (!state.done && contents is PlainTextContents) {
             val text = contents.text()
-            val at = text.indexOf(TARGET)
-            if (at >= 0) {
-                state.done = true
-                changed = true
-                Component.literal(text.substring(0, at) + replacement + text.substring(at + TARGET.length))
-            } else {
+            if (SkyblockUtils.cleanColor(text).isEmpty()) {
+                // Only codes or spaces, such as an empty root: the line has not started yet.
                 Component.literal(text)
+            } else {
+                state.done = true
+                val at = text.indexOf(TARGET)
+                if (at >= 0 && SkyblockUtils.cleanColor(text.substring(0, at)).isEmpty()) {
+                    changed = true
+                    Component.literal(text.substring(0, at) + replacement + text.substring(at + TARGET.length))
+                } else {
+                    Component.literal(text)
+                }
             }
         } else {
             MutableComponent.create(component.contents)

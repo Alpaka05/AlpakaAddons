@@ -1,7 +1,10 @@
 package net.alpaka.addons.features.resourcepack;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,6 +45,17 @@ class ServerPackCacheTest {
     void hashComesFromTheDownloadFileName() {
         assertEquals(HASH, ServerPackCache.hashOf(Path.of("downloads", "id", HASH)));
         assertNull(ServerPackCache.hashOf(Path.of("downloads", "id", "pack.zip")));
+    }
+
+    @Test
+    void cachedPackMustMatchItsHash(@TempDir Path dir) throws IOException {
+        Path pack = dir.resolve("pack");
+        Files.writeString(pack, "abc");
+        // SHA-1 of "abc".
+        assertTrue(ServerPackCache.hasSha1(pack, "a9993e364706816aba3e25717850c26c9cd0d89d"));
+        assertTrue(ServerPackCache.hasSha1(pack, "A9993E364706816ABA3E25717850C26C9CD0D89D"));
+        assertFalse(ServerPackCache.hasSha1(pack, HASH), "a file put under another pack's hash is not that pack");
+        assertFalse(ServerPackCache.hasSha1(dir.resolve("missing"), HASH));
     }
 
     @Test

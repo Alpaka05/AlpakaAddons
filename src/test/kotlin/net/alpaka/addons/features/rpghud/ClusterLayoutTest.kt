@@ -268,6 +268,27 @@ class ClusterLayoutTest {
     }
 
     @Test
+    fun `a message of several lines is not split between the name's side and the picture's`() {
+        val frame = ClusterLayout.INFO_COLUMN_HEIGHT
+        // One line a message: six rows fit, the seventh goes above the picture.
+        assertEquals(5, ClusterLayout.columnUnder(frame, 10, 1, 5) { it })
+        assertEquals(5, ClusterLayout.columnUnder(frame, 10, 1, 6) { it })
+        assertEquals(4, ClusterLayout.columnUnder(frame, 10, 2, 5) { it })
+        // The last message has two lines and only its first would fit: both go above.
+        val wrapped = intArrayOf(0, 1, 2, 3, 4, 4)
+        assertEquals(4, ClusterLayout.columnUnder(frame, 10, 1, 6) { wrapped[it] })
+        // A message that fits whole stays under the name.
+        val early = intArrayOf(0, 1, 1, 2, 3, 4)
+        assertEquals(5, ClusterLayout.columnUnder(frame, 10, 1, 6) { early[it] })
+        // Without the room above for the whole message it is split after all: nothing is left out.
+        assertEquals(5, ClusterLayout.columnUnder(frame, 1, 1, 6) { wrapped[it] })
+        // Never more above the picture than there is room for, given no more lines than fit.
+        val placed = lay(height = 240)
+        val most = placed.infoLines(true, 2, 0)
+        assertTrue(most - ClusterLayout.columnUnder(placed.infoFrame, placed.infoSpare, 2, most) { it / 3 } <= placed.infoSpare)
+    }
+
+    @Test
     fun `the card never holds more lines than fit under the screen's top`() {
         // 320 by 240 is the smallest GUI vanilla allows.
         for (width in intArrayOf(320, 640, 960)) for (bits in 0 until 8) {

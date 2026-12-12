@@ -296,18 +296,23 @@ object RpgCluster {
         val lines = cardLines(place, player, font)
         if (held.isEmpty && lines == 0) return 0
         if (!cardIsColumn(place, held)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
-        val rows = nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size + lines
-        return place.infoFrame + ClusterLayout.columnOver(place.infoFrame, rows) * LINE
+        val name = nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
+        val under = columnUnder(place, RpgHud.lines(font, place.infoTextWidth), lines, name)
+        return place.infoFrame + (lines - under) * LINE
     }
+
+    /** How many of the column's [shown] lines stand under the name; the rest stand above the picture. */
+    private fun columnUnder(place: ClusterLayout.Result, lines: List<RpgHud.Line>, shown: Int, nameRows: Int): Int =
+        ClusterLayout.columnUnder(place.infoFrame, place.infoSpare, nameRows, shown) { lines[it].entry }
 
     /**
      * The held item's card, with whatever else the action bar says as lines of text.
      *
      * Beside a block with everything on it the card is a column as tall as the block: the item's
      * picture, its name under it and the lines under the name, each in its place in a frame that
-     * stays as it is for six rows of name and lines; further lines stand above the picture. Anywhere else it is a strip: the picture with
-     * the name beside it in a row that never moves, and the lines above that row, the lasting ones
-     * nearest to it.
+     * stays as it is for six rows of name and lines; further lines stand above the picture.
+     * Anywhere else it is a strip: the picture with the name beside it in a row that never moves,
+     * and the lines above that row, the lasting ones nearest to it.
      */
     private fun drawCard(graphics: GuiGraphicsExtractor, font: Font, place: ClusterLayout.Result, player: Player) {
         val height = cardHeight(place, player, font)
@@ -335,7 +340,7 @@ object RpgCluster {
             }
             // Under the name as many lines as the frame holds; the last ones, which are those that
             // come and go, above the picture.
-            val under = shown - ClusterLayout.columnOver(place.infoFrame, name.size + shown)
+            val under = columnUnder(place, lines, shown, name.size)
             for (i in 0 until shown) {
                 if (i == under) y = box.y0 + ClusterLayout.INFO_PAD
                 val line = lines[i]

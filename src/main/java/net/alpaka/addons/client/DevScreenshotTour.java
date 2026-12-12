@@ -239,6 +239,7 @@ public final class DevScreenshotTour {
             new Stop("rpg-hud-13-menu", () -> {
                 Minecraft mc = Minecraft.getInstance();
                 AlpakaConfig.instance.rpgHudShowAbility = false;
+                rpgName(null);
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }, () -> true, 20),
             new Stop("rpg-hud-14-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
@@ -1748,7 +1749,7 @@ public final class DevScreenshotTour {
         });
     }
 
-    /** Names the held item as SkyBlock names one: in a color of its own and upright. */
+    /** Names the held item as SkyBlock names one, in a color of its own and upright; null takes the name away. */
     private static void rpgName(String name) {
         Minecraft mc = Minecraft.getInstance();
         java.util.UUID id = mc.player.getUUID();
@@ -1757,8 +1758,8 @@ public final class DevScreenshotTour {
         server.execute(() -> {
             net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) return;
-            player.getMainHandItem().set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                    Component.literal(name).withStyle(style -> style.withColor(net.minecraft.ChatFormatting.GOLD).withItalic(false)));
+            player.getMainHandItem().set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name == null ? null
+                    : Component.literal(name).withStyle(style -> style.withColor(net.minecraft.ChatFormatting.GOLD).withItalic(false)));
         });
     }
 

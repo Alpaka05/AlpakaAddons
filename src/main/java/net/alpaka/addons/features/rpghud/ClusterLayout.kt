@@ -65,7 +65,8 @@ object ClusterLayout {
     /**
      * The card as a column, beside a block with everything on it: the picture, the name under it
      * and room for what else there is to say. The picture is no larger than in the strip, so the
-     * column holds six lines of text: a name of two and four more before anything has to move.
+     * column holds six lines of text: a name of two and four more. Further lines stand above the
+     * picture, in room the column grows by.
      */
     const val INFO_COLUMN_HEIGHT = BARS_HEIGHT + ROWS_HEIGHT + HOTBAR_HEIGHT
     /** The column's picture stands this far under its top edge, and the text this far under the picture. */
@@ -85,6 +86,19 @@ object ClusterLayout {
      * stands in the frame stays where it is.
      */
     fun columnOver(frame: Int, rows: Int): Int = maxOf(rows - columnRows(frame), 0)
+
+    /**
+     * How many of [shown] lines stand under a name of [nameRows] lines in a column [frame] tall;
+     * the rest, the last ones, stand above the picture. A message of several lines ([entry] says
+     * which message a line belongs to) goes above the picture as a whole rather than with its end
+     * over its beginning, where the [spare] lines of room above the frame allow that.
+     */
+    inline fun columnUnder(frame: Int, spare: Int, nameRows: Int, shown: Int, entry: (Int) -> Int): Int {
+        val most = shown - columnOver(frame, nameRows + shown)
+        var under = most
+        while (under in 1 until shown && entry(under) == entry(under - 1)) under--
+        return if (shown - under <= spare) under else most
+    }
 
     /**
      * How tall the strip is: the picture's row, [base] tall, where there is a held item, and
@@ -136,6 +150,9 @@ object ClusterLayout {
         /** How tall the column's frame is: from the block's top edge to the screen's bottom. */
         val infoFrame: Int get() = screenHeight - top
 
+        /** How many lines fit above the column's frame, under the screen's top. */
+        val infoSpare: Int get() = maxOf(screenHeight - GAP - infoFrame, 0) / INFO_LINE
+
         /** The card stands on the screen's bottom beside the block, or on the block where it is above it. */
         private val infoBottom: Int get() = if (infoAbove) top - GAP else screenHeight
 
@@ -147,7 +164,7 @@ object ClusterLayout {
         fun infoLines(column: Boolean, nameRows: Int, base: Int): Int {
             val room = infoBottom - GAP
             val lines = when {
-                column -> columnRows(infoFrame) + maxOf(room - infoFrame, 0) / INFO_LINE - nameRows
+                column -> columnRows(infoFrame) + infoSpare - nameRows
                 room < stripHeight(base, 1) -> 0
                 else -> (room - stripHeight(base, 1)) / INFO_LINE + 1
             }

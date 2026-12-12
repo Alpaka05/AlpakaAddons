@@ -90,6 +90,16 @@ public final class TerminalGuiLayout {
      *                  a wider panel. Never wider than the screen allows.
      */
     public static TerminalGuiLayout of(TerminalKind kind, float scale, int screenW, int screenH, int minPanelW) {
+        return of(kind, scale, screenW, screenH, minPanelW, false);
+    }
+
+    /**
+     * As {@link #of(TerminalKind, float, int, int, int)}; with {@code keepStatus} the panel also
+     * leaves room for the status strip under it, for a note that is always there (the practice
+     * timer), so the strip never covers the bottom row.
+     */
+    public static TerminalGuiLayout of(TerminalKind kind, float scale, int screenW, int screenH, int minPanelW,
+                                       boolean keepStatus) {
         int[] area = kind.playArea();
         int firstRow = area[0];
         int rows = area[1] - area[0] + 1;
@@ -97,7 +107,8 @@ public final class TerminalGuiLayout {
         int columns = area[3] - area[2] + 1;
 
         int availW = screenW - 2 * MARGIN;
-        int availH = screenH - 2 * MARGIN;
+        int below = keepStatus ? STATUS_GAP + STATUS_H : 0;
+        int availH = screenH - 2 * MARGIN - below;
         int pitch = pitchFor(scale);
         while (pitch > MIN_PITCH && (gridSize(columns, pitch) + 2 * PAD > availW
                 || HEADER_H + PAD + gridSize(rows, pitch) > availH)) {
@@ -109,7 +120,7 @@ public final class TerminalGuiLayout {
         int panelW = Math.max(gridW + 2 * PAD, Math.min(minPanelW, availW));
         int panelH = HEADER_H + gridH + PAD;
         int panelX = (screenW - panelW) / 2;
-        int panelY = (screenH - panelH) / 2;
+        int panelY = (screenH - below - panelH) / 2;
         int gridX = panelX + (panelW - gridW) / 2;
         int gridY = panelY + HEADER_H;
         return new TerminalGuiLayout(kind, firstRow, firstColumn, rows, columns, pitch, gap, panelX, panelY,

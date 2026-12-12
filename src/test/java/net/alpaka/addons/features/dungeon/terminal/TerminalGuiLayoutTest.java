@@ -223,6 +223,26 @@ class TerminalGuiLayoutTest {
             assertEquals(l.grid().w() + 2 * TerminalGuiLayout.PAD, l.panel().w(), kind + ": the grid and its padding");
             assertEquals(TerminalGuiLayout.HEADER_H + l.grid().h() + TerminalGuiLayout.PAD, l.panel().h(), kind.toString());
         }
+        // Where the header is wider than the grid, exactly the header's width.
+        TerminalGuiLayout rubix = TerminalGuiLayout.of(TerminalKind.RUBIX, 1.5f, 960, 540, 120);
+        assertTrue(rubix.grid().w() + 2 * TerminalGuiLayout.PAD < 120);
+        assertEquals(120, rubix.panel().w());
+    }
+
+    @Test
+    void anAlwaysShownStatusNeverCoversTheGrid() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                for (int[] screen : SCREENS) {
+                    if (screen[1] < 180) continue;
+                    TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true);
+                    TerminalGuiLayout.Rect strip = l.status(80, screen[1]);
+                    String where = kind + " at " + scale + " on " + screen[0] + "x" + screen[1];
+                    assertFalse(strip.overlaps(l.panel()), where);
+                    assertTrue(strip.y() + strip.h() <= screen[1], where);
+                }
+            }
+        }
     }
 
     @Test

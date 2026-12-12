@@ -2,6 +2,8 @@ package net.alpaka.addons.features.dungeon.terminal;
 
 import net.alpaka.addons.config.AlpakaConfig;
 
+import java.util.List;
+
 /**
  * The custom terminal window's colors: the terminal colors from the settings, the window's own
  * background, cell and text colors, and which of them a cell gets. Pure apart from
@@ -80,6 +82,28 @@ public record TerminalGuiPalette(int solution, int next, int third, int rubixLef
         float b = (argb & 0xFF) / 255.0f;
         float seen = a * (0.2126f * r + 0.7152f * g + 0.0722f * b) + (1.0f - a) * 0.2f;
         return seen < 0.6f;
+    }
+
+    /** Whether text in this color is light, by its color alone: light text gets a shadow, dark text none. */
+    public static boolean light(int argb) {
+        float r = ((argb >> 16) & 0xFF) / 255.0f;
+        float g = ((argb >> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b >= 0.6f;
+    }
+
+    /**
+     * Whether the solution marks nothing in a full terminal that is not solved: a title or item the
+     * solver cannot read, or practice of a terminal whose solver is off. The cells alone would then
+     * leave the player stuck, so the window shows the items.
+     */
+    public boolean marksNothing(TerminalSolution s, List<TerminalItem> items) {
+        if (s.solved()) return false;
+        for (int slot : s.kind().playSlots()) {
+            if (slot >= items.size() || items.get(slot).empty()) return false;
+            if (fill(s, slot) != 0 || s.mark(slot) == TerminalSolution.Mark.DONE) return false;
+        }
+        return true;
     }
 
     /** The number on a cell filled with {@code fill}: light on a dark color, dark on a light one. */

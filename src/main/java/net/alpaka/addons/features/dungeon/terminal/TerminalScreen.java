@@ -42,10 +42,12 @@ import java.util.List;
  * cell: a cell the solution gives a color is filled with it (with its number, where it has one),
  * every other one gets the plain cell color, and with Hide Other Items those are left out. Empty
  * slots and Hypixel's filler draw nothing. Background, cell and text colors and the corners'
- * roundness are settings ({@link TerminalGuiPalette}). Only when the solution marks nothing in a
- * full terminal that is not solved (a title the solver cannot read, practice with the solver off)
- * does the window show the items themselves, so the terminal stays playable. A refused click's note and the practice
- * timer sit in a strip under the panel.
+ * roundness are settings ({@link TerminalGuiPalette}). The window shows the items themselves only
+ * where the cells alone would leave the player stuck, so the terminal stays playable: when the
+ * solution marks nothing in a full terminal ({@link TerminalGuiPalette#marksNothing}), and when it
+ * calls the terminal solved but the terminal stays open with no click pending for
+ * {@link #STUCK_MS} (the solver missed an item). A refused click's note and the practice timer sit
+ * in a strip under the panel.
  *
  * <h2>Only the look changes</h2>
  *
@@ -87,6 +89,12 @@ public class TerminalScreen extends ContainerScreen {
     /** The refusal sound at most this often, so a burst of refused clicks is one sound, not a rattle. */
     private static final long SOUND_GAP_MS = 150L;
     private static final long TIP_DELAY_MS = 300L;
+    /**
+     * How long a terminal may stay open, solved as far as the solver knows and no click pending,
+     * before the items come back. Hypixel closes a solved terminal well within this, so only a
+     * missed item waits that long.
+     */
+    private static final long STUCK_MS = 1000L;
 
     private final TerminalKind kind;
     private final String plainTitle;
@@ -122,6 +130,9 @@ public class TerminalScreen extends ContainerScreen {
 
     private Object tipKey = null;
     private long tipSince = 0L;
+
+    /** Since when the solution has called the terminal solved with no click pending; -1 while not. */
+    private long solvedIdleSinceMs = -1L;
 
     private TerminalScreen(ChestMenu menu, Inventory inventory, Component title, TerminalKind kind, String plainTitle,
                            TerminalSession session, TerminalPractice practice) {
@@ -323,7 +334,8 @@ public class TerminalScreen extends ContainerScreen {
         TerminalGuiPalette palette = TerminalGuiPalette.current();
         TerminalSolution solution = solution();
         List<TerminalItem> items = items();
-        TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth());
+        TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth(),
+                practice != null);
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
@@ -435,7 +447,7 @@ public class TerminalScreen extends ContainerScreen {
         int radius = palette.cellRadius(l.cell());
         int hovered = clickable(l.slotAt(mouseX, mouseY), items);
         int[] slots = kind.playSlots();
-        boolean showItems = needsItems(solution, items, palette, slots);
+        boolean showItems = palette.marksNothing(solution, items) || stuckSolved(solution, slots, now);
         if (kind.isMelody()) drawMelodyBands(graphics, l, palette, solution, radius);
 
         for (int slot : slots) {
@@ -462,7 +474,7 @@ public class TerminalScreen extends ContainerScreen {
                         TerminalGuiPalette.withAlpha(palette.background(), 0x90));
                 ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xB0));
             }
-            if (slot == hovered) {
+            if (slot == hovered && !hidden) {
                 ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x20));
                 ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xA0));
             }
@@ -476,7 +488,13 @@ public class TerminalScreen extends ContainerScreen {
                             TerminalGuiPalette.scaleAlpha(AlpakaStyle.DANGER, t));
                 }
             }
-            if (hidden || showItems) continue;
+            if (hidden) continue;
+            if (showItems) {
+                ItemStack stack = stackToDraw(slot, now);
+                String count = TerminalGuiText.itemCount(kind, stack.getCount());
+                if (count != null) drawCount(graphics, count, r, palette.text());
+                continue;
+            }
             String label = solution.label(slot);
             if (label != null && !label.isEmpty()) {
                 drawLabel(graphics, label, r, fill != 0 ? TerminalGuiPalette.labelOn(fill) : palette.text());
@@ -495,19 +513,20 @@ public class TerminalScreen extends ContainerScreen {
     }
 
     /**
-     * Whether the cells alone would leave the player stuck: every play slot holds something, the
-     * terminal is not solved, yet the solution marks nothing - a title or item the solver cannot
-     * read, or practice of a terminal whose solver is off. Then the items are shown, as the chest
-     * would show them.
+     * Whether the solution has called the terminal solved, with no click pending, for
+     * {@link #STUCK_MS} while it is still open: then the solver missed something, and the items
+     * show what is left.
      */
-    private static boolean needsItems(TerminalSolution solution, List<TerminalItem> items, TerminalGuiPalette palette,
-                                      int[] slots) {
-        if (solution.solved()) return false;
-        for (int slot : slots) {
-            if (slot >= items.size() || items.get(slot).empty()) return false;
-            if (palette.fill(solution, slot) != 0 || solution.mark(slot) == TerminalSolution.Mark.DONE) return false;
+    private boolean stuckSolved(TerminalSolution solution, int[] slots, long now) {
+        // Practice stays open on purpose once solved, to show the time.
+        boolean idle = practice == null && solution.solved();
+        for (int i = 0; idle && i < slots.length; i++) idle = !pending(slots[i], now);
+        if (!idle) {
+            solvedIdleSinceMs = -1L;
+            return false;
         }
-        return true;
+        if (solvedIdleSinceMs < 0) solvedIdleSinceMs = now;
+        return now - solvedIdleSinceMs >= STUCK_MS;
     }
 
     /**
@@ -552,8 +571,14 @@ public class TerminalScreen extends ContainerScreen {
         graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
         graphics.pose().scale(scale, scale);
         // A shadow only under light text; under dark text on a light cell it would smudge it.
-        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, !TerminalGuiPalette.dark(color));
+        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, TerminalGuiPalette.light(color));
         graphics.pose().popMatrix();
+    }
+
+    /** An item's count in the fallback, in the cell's bottom right corner as the chest draws it. */
+    private void drawCount(GuiGraphicsExtractor graphics, String count, TerminalGuiLayout.Rect r, int color) {
+        Component text = GuiFont.text(count);
+        graphics.text(this.font, text, r.x() + r.w() - 2 - this.font.width(text), r.y() + r.h() - 9, color, true);
     }
 
     // ---- Input ----------------------------------------------------------------------------------

@@ -98,6 +98,55 @@ class TerminalGuiPaletteTest {
         assertEquals(0, new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, -3).roundness());
     }
 
+    /** A full Click in Order: red panes 1..10 in its play slots (rows 1-2, columns 2-6). */
+    private static java.util.List<TerminalItem> fullNumbers() {
+        java.util.List<TerminalItem> items = new java.util.ArrayList<>();
+        for (int slot = 0; slot < 36; slot++) items.add(TerminalItem.empty(slot));
+        int n = 1;
+        for (int slot : TerminalKind.NUMBERS.playSlots()) {
+            items.set(slot, TerminalItem.of(slot, "red_stained_glass_pane", "" + n, n, false));
+            n++;
+        }
+        return items;
+    }
+
+    @Test
+    void theItemsComeBackOnlyWhereTheCellsWouldLeaveThePlayerStuck() {
+        java.util.List<TerminalItem> full = fullNumbers();
+        // The solver off (practice) or unable to read the terminal: nothing marked, so items.
+        assertTrue(PALETTE.marksNothing(TerminalSolution.empty(TerminalKind.NUMBERS), full));
+        // Solved normally: the window is about to close, no items.
+        TerminalSolution solved = TerminalSolution.builder(TerminalKind.NUMBERS).loaded(true).solved(true).build();
+        assertFalse(PALETTE.marksNothing(solved, full));
+        // Anything marked, even only done: the cells tell the player enough.
+        TerminalSolution marked = TerminalSolution.builder(TerminalKind.NUMBERS).mark(11, Mark.CLICK).loaded(true).build();
+        assertFalse(PALETTE.marksNothing(marked, full));
+        TerminalSolution done = TerminalSolution.builder(TerminalKind.NUMBERS).mark(11, Mark.DONE).loaded(true).build();
+        assertFalse(PALETTE.marksNothing(done, full));
+        // Still filling: wait for the solver rather than flash items.
+        java.util.List<TerminalItem> filling = new java.util.ArrayList<>(full);
+        filling.set(11, TerminalItem.empty(11));
+        assertFalse(PALETTE.marksNothing(TerminalSolution.empty(TerminalKind.NUMBERS), filling));
+    }
+
+    @Test
+    void theFallbackKeepsClickInOrdersNumbers() {
+        // Every number of Click in Order, 1 included, since the order is all there is to see.
+        assertEquals("1", TerminalGuiText.itemCount(TerminalKind.NUMBERS, 1));
+        assertEquals("14", TerminalGuiText.itemCount(TerminalKind.NUMBERS, 14));
+        // Elsewhere as the chest draws counts: only above one.
+        assertNull(TerminalGuiText.itemCount(TerminalKind.SELECT_ALL, 1));
+        assertEquals("3", TerminalGuiText.itemCount(TerminalKind.SELECT_ALL, 3));
+        assertNull(TerminalGuiText.itemCount(TerminalKind.NUMBERS, 0));
+    }
+
+    @Test
+    void lightTextGetsAShadowDarkTextNone() {
+        assertTrue(TerminalGuiPalette.light(0xFFEDEDED));
+        assertTrue(TerminalGuiPalette.light(0x8CEDEDED), "muted text: the color decides, not its alpha");
+        assertFalse(TerminalGuiPalette.light(TerminalGuiPalette.TEXT_ON_LIGHT));
+    }
+
     @Test
     void theHeaderNamesAreShort() {
         for (TerminalKind kind : TerminalKind.values()) {

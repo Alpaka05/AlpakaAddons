@@ -23,6 +23,15 @@ public final class TerminalGuiText {
     }
 
     /**
+     * The count drawn on an item when the window falls back to showing items: as the chest shows
+     * it, and for Click in Order every number, 1 included, as that is the order. Null for none.
+     */
+    public static String itemCount(TerminalKind kind, int count) {
+        if (count <= 0) return null;
+        return count > 1 || kind == TerminalKind.NUMBERS ? Integer.toString(count) : null;
+    }
+
+    /**
      * What the terminal asks for, beside its name in the header: What Starts With's letter in
      * quotes, Select All's color in Title Case. Hypixel still says "Silver" for light gray, as 1.8
      * did, so that one carries the modern name too. Null for the other terminals.

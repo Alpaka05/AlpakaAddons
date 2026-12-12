@@ -100,10 +100,7 @@ object RpgHud {
     private var reading: ActionBarParser.Reading? = null
     private var text: ActionBarText? = null
     private var readingAtMs = 0L
-    private var lastServerMessage: Component? = null
-    /** The action bar the first stage has read and the later ones have not seen yet. */
-    private var readAtAllow: Component? = null
-    private var lastServerPlain: String? = null
+    private val routing = BarRouting()
     private var notice: Component? = null
     private var noticeAtMs = 0L
 
@@ -131,36 +128,23 @@ object RpgHud {
 
     @JvmStatic
     fun register() {
-        // Read at the first stage, before MODIFY_GAME: Skyblocker's status bars and SkyHanni rewrite
-        // the action bar there and take health and mana out, and GAME only sees what they left.
+        // Three events for one message; [BarRouting] says at which of them it is read and why.
         ClientReceiveMessageEvents.ALLOW_GAME.register { message, overlay ->
-            if (overlay) {
-                onServerBar(message)
-                readAtAllow = message
-            }
+            if (overlay && routing.allow(message)) onServerBar(message)
             true
         }
-        // What vanilla is about to be handed, rewritten or not: the overlay hook must know it as
-        // Hypixel's, or the leftovers would come back as a notice next to their own chips.
         ClientReceiveMessageEvents.GAME.register { message, overlay ->
-            if (overlay) {
-                if (readAtAllow == null) onServerBar(message)
-                readAtAllow = null
-                if (active()) {
-                    lastServerMessage = message
-                    lastServerPlain = message.string
-                }
-            }
+            if (overlay && routing.game(message, if (active()) message.string else null)) onServerBar(message)
         }
-        // A mod that cancelled the message before this one's turn still leaves its numbers to read.
         ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay ->
-            if (overlay) {
-                if (readAtAllow !== message) onServerBar(message)
-                readAtAllow = null
-            }
+            if (overlay && routing.canceled(message)) onServerBar(message)
         }
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
     }
+
+    /** From the packet handler, around an overlay message the server sent. */
+    @JvmStatic
+    fun serverOverlay(inside: Boolean) = routing.serverPacket(inside)
 
     /** The dev screenshot tour only: its world stands in for SkyBlock, with action bars fed by hand. */
     @JvmStatic var demo = false
@@ -213,7 +197,7 @@ object RpgHud {
         overlayHookSeen = true
         // With the action bar left on screen the message is already there to read.
         if (!hidesActionBar()) return
-        if (message === lastServerMessage || message.string == lastServerPlain) return
+        if (routing.isActionBar(message, message.string)) return
         notice = message
         noticeAtMs = System.currentTimeMillis()
         chipsDirty = true
@@ -221,11 +205,11 @@ object RpgHud {
 
     private fun onServerBar(message: Component) {
         if (!active()) return
+        // A warp's first action bar can come before the tick that notices the new world.
+        checkWorld(Minecraft.getInstance())
         val now = System.currentTimeMillis()
         val flat = ActionBarText.of(message)
         val read = ActionBarParser.parse(flat.plain)
-        lastServerMessage = message
-        lastServerPlain = message.string
         text = flat
         reading = read
         readingAtMs = now
@@ -263,11 +247,7 @@ object RpgHud {
 
     private fun tick(mc: Minecraft) {
         val player = mc.player
-        val world: Any? = mc.level
-        if (world !== level.get()) {
-            level = WeakReference(world)
-            reset()
-        }
+        checkWorld(mc)
         if (player == null || !AlpakaConfig.instance.rpgHudEnabled) return
 
         val maxHealth = player.maxHealth
@@ -304,6 +284,14 @@ object RpgHud {
         }
     }
 
+    private fun checkWorld(mc: Minecraft) {
+        val world: Any? = mc.level
+        if (world !== level.get()) {
+            level = WeakReference(world)
+            reset()
+        }
+    }
+
     /** A new world is a new server or island: nothing read before says anything about it. */
     private fun reset() {
         healthModel.reset()
@@ -319,8 +307,7 @@ object RpgHud {
         reading = null
         text = null
         notice = null
-        lastServerMessage = null
-        lastServerPlain = null
+        routing.reset()
         chipsDirty = true
     }
 

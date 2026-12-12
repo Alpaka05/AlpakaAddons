@@ -19,6 +19,7 @@
     "ClientLevelMobDeathMixin",
     "ClientPacketListenerClutterMixin",
     "ClientPacketListenerMobDeathMixin",
+    "ClientPacketListenerRpgHudMixin",
     "ClientPacketListenerTeleportWarpMixin",
     "EnderDragonClutterMixin",
     "EntityRenderDispatcherMixin",

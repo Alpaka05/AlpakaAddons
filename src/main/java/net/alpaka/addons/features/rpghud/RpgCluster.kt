@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.rpghud
 
+import java.util.Optional
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -23,6 +24,7 @@ import net.minecraft.core.component.DataComponents
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
+import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.EquipmentSlot
@@ -300,7 +302,7 @@ object RpgCluster {
      *
      * Beside a block with everything on it the card is a column as tall as the block: the item's
      * picture, its name under it and the lines under the name, each in its place in a frame that
-     * stays as it is. Anywhere else it is a strip: the picture with the name beside it in a row
+     * stays as it is for as many lines as SkyBlock shows at once. Anywhere else it is a strip: the picture with the name beside it in a row
      * that never moves, and the lines above that row, the lasting ones nearest to it.
      */
     private fun drawCard(graphics: GuiGraphicsExtractor, font: Font, place: ClusterLayout.Result, player: Player) {
@@ -317,10 +319,12 @@ object RpgCluster {
 
         if (column) {
             val middle = (box.x0 + box.x1) / 2
-            val picture = ClusterLayout.INFO_COLUMN_PICTURE
-            if (!held.isEmpty) picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INSET, picture / 16)
-            var y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
+            val picture = ClusterLayout.INFO_PICTURE
+            // An empty hand leaves no hole where its picture would be: the lines start at the top.
+            var y = box.y0 + ClusterLayout.INFO_PAD
             if (!held.isEmpty) {
+                picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INFO_COLUMN_TOP, picture / 16)
+                y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
                 val name = nameOf(held, font, smooth, place.infoTextWidth)
                 for (i in name.indices) {
                     graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
@@ -403,13 +407,24 @@ object RpgCluster {
         nameLines = if (parts.size <= 2) {
             font.split(text, width)
         } else {
-            // The name's end goes, and says so, rather than without a word.
-            val cut = HudPanel.text(Component.literal(CUT).withStyle(rarity.color()), smooth)
-            val second = FormattedText.composite(font.substrByWidth(parts[1], width - font.width(cut)), cut)
+            // The name's end goes, and says so, rather than without a word - in the look of the
+            // text it follows, which on SkyBlock is the name's own color and not the rarity's.
+            val kept = font.substrByWidth(parts[1], width - font.width(FormattedText.of(CUT, lastStyle(parts[1]))))
+            val second = FormattedText.composite(kept, FormattedText.of(CUT, lastStyle(kept)))
             listOf(Language.getInstance().getVisualOrder(parts[0]), Language.getInstance().getVisualOrder(second))
         }
         nameWidths = IntArray(nameLines.size) { font.width(nameLines[it]) }
         return nameLines
+    }
+
+    /** The style of [text]'s last piece that is not empty. */
+    private fun lastStyle(text: FormattedText): Style {
+        var last = Style.EMPTY
+        text.visit({ style, piece ->
+            if (piece.isNotEmpty()) last = style
+            Optional.empty<Unit>()
+        }, Style.EMPTY)
+        return last
     }
 
     /** The pet's head as an item, built once per head. */

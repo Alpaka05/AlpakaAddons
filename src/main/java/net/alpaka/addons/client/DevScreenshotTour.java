@@ -165,7 +165,8 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.inventoryHudEnabled = false;
                 AlpakaConfig.instance.persistentItemNameEnabled = true;
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(true);
-                // On Hypixel the first action bar shows the HUD that the line reaches it; here an empty one does.
+                // The HUD hides the action bar only after its hook has seen a message. On Hypixel the
+                // first action bar is that message; here an empty one is.
                 mc.gui.hud.setOverlayMessage(Component.empty(), false);
                 rpgGear();
             }, () -> true, 30),

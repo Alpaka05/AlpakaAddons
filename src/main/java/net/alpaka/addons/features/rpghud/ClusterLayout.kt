@@ -56,21 +56,25 @@ object ClusterLayout {
     /** The card's text stands this far inside its edges, and its lines this far apart. */
     const val INFO_PAD = 4
     const val INFO_LINE = 10
-    /** The card as a strip: the picture at twice an item's size, the name beside it. */
+    /** The picture is the held item at twice an item's size. As a strip the card has the name beside it. */
     const val INFO_PICTURE = 32
     const val INFO_TEXT_GAP = 5
     const val INFO_BASE_HEIGHT = INFO_PICTURE + 2 * INSET
     /** Beside a block up to this tall the picture's row is the block's height, so the two end on one line. */
-    private const val INFO_BASE_STRETCH = 48
+    private const val INFO_BASE_STRETCH = 50
     /**
-     * The card as a column, beside a block with everything on it: the picture at three times an
-     * item's size, the name under it and room for what else there is to say.
+     * The card as a column, beside a block with everything on it: the picture, the name under it
+     * and room for what else there is to say. The picture is no larger than in the strip, so the
+     * column holds six lines of text: a name of two and four more before anything has to move.
      */
-    const val INFO_COLUMN_PICTURE = 48
     const val INFO_COLUMN_HEIGHT = BARS_HEIGHT + ROWS_HEIGHT + HOTBAR_HEIGHT
+    /** The column's picture stands this far under its top edge, and the text this far under the picture. */
+    const val INFO_COLUMN_TOP = 6
+    const val INFO_COLUMN_GAP = 3
 
     /** How tall the column is for [rows] lines of text under its picture. */
-    fun columnHeight(rows: Int): Int = INSET + INFO_COLUMN_PICTURE + 2 + maxOf(rows, 0) * INFO_LINE - 1 + INSET
+    fun columnHeight(rows: Int): Int =
+        INFO_COLUMN_TOP + INFO_PICTURE + INFO_COLUMN_GAP + maxOf(rows, 0) * INFO_LINE - 1 + INSET
 
     /** How many lines of text a column [height] tall holds under its picture. */
     fun columnRows(height: Int): Int = (height - columnHeight(0)) / INFO_LINE

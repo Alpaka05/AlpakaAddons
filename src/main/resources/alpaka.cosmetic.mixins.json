@@ -47,6 +47,7 @@
     "ParticleEngineMixin",
     "PictureInPictureRendererMixin",
     "ScoreboardEntryFontMixin",
+    "RpgHudMixin",
     "SoundEngineMixin",
     "SubmitNodeCollectionMixin",
     "TrueTypeGlyphProviderDefinitionMixin",

@@ -8,6 +8,7 @@ import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.rpghud.RpgHud
 import net.alpaka.addons.mixin.HudOverlayAccessor
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
@@ -225,6 +226,8 @@ object InventoryHudRenderer {
      */
     private fun statusStackHeight(mc: Minecraft): Int {
         val player = mc.player ?: return HOTBAR_HEIGHT
+        // The RPG HUD replaces hearts, item name line and action bar with a block of its own height.
+        if (RpgHud.active() && RpgHud.docked()) return RpgHud.stackTop()
         var top = HOTBAR_HEIGHT
         // Creative and spectator draw no status bars.
         if (mc.gameMode?.canHurtPlayer() == true) {

@@ -1373,6 +1373,64 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.teammateClassGlowEnabled = v; AlpakaConfig.save(); },
                 "dungeon teammate teammates team party class classes glow outline color colour archer berserk healer mage tank rank"));
 
+        OPTIONS.add(new ConfigOption("RPG HUD", ConfigCategory.VISUALS));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_enabled", "RPG HUD",
+                "Shows Health and Mana as smooth bars above the hotbar instead of hearts, with the rest of the action bar as chips over them. Only on SkyBlock. Move it in the HUD Editor.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudEnabled,
+                v -> { AlpakaConfig.instance.rpgHudEnabled = v; AlpakaConfig.save(); },
+                "rpg mmo hud health mana bar bars status fancy hearts intelligence action bar actionbar chips smooth animated skyblock"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_hide_action_bar", "Hide Action Bar",
+                "Removes the action bar's line of text. What it said is in the bars and chips; anything unknown shows as a chip.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudHideActionBar,
+                v -> { AlpakaConfig.instance.rpgHudHideActionBar = v; AlpakaConfig.save(); },
+                "rpg hud action bar actionbar hide remove text line overlay message"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_ability", "Show Ability Used",
+                "Shows the ability you just used and its mana cost as a chip.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowAbility,
+                v -> { AlpakaConfig.instance.rpgHudShowAbility = v; AlpakaConfig.save(); },
+                "rpg hud ability used mana cost chip cast wither impact instant transmission"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_skill_xp", "Show Skill XP",
+                "Shows skill XP gains as a chip.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowSkillXp,
+                v -> { AlpakaConfig.instance.rpgHudShowSkillXp = v; AlpakaConfig.save(); },
+                "rpg hud skill xp experience gain chip farming combat mining skyhanni"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_show_defense", "Show Defense",
+                "Shows your Defense as a chip.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudShowDefense,
+                v -> { AlpakaConfig.instance.rpgHudShowDefense = v; AlpakaConfig.save(); },
+                "rpg hud defense defence chip stat"));
+
+        OPTIONS.add(ConfigOption.color("rpg_hud_health_color", "Health Color",
+                "The Health bar's color.",
+                ConfigCategory.VISUALS,
+                c -> c.rpgHudHealthColor,
+                v -> { AlpakaConfig.instance.rpgHudHealthColor = v; AlpakaConfig.save(); },
+                "rpg hud health bar color red picker"));
+
+        OPTIONS.add(ConfigOption.color("rpg_hud_mana_color", "Mana Color",
+                "The Mana bar's color.",
+                ConfigCategory.VISUALS,
+                c -> c.rpgHudManaColor,
+                v -> { AlpakaConfig.instance.rpgHudManaColor = v; AlpakaConfig.save(); },
+                "rpg hud mana bar color blue picker intelligence"));
+
+        OPTIONS.add(new ConfigOption("rpg_hud_reduce_motion", "Reduce Motion",
+                "Turns off the loss trail, the low health pulse and the shake, and lets the bars jump to their value.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.rpgHudReduceMotion,
+                v -> { AlpakaConfig.instance.rpgHudReduceMotion = v; AlpakaConfig.save(); },
+                "rpg hud reduce motion animation animations trail pulse shake smooth off static"));
+
         OPTIONS.add(new ConfigOption("Inventory HUD", ConfigCategory.VISUALS));
 
         OPTIONS.add(new ConfigOption("inventory_hud_enabled", "Inventory HUD",
@@ -3820,6 +3878,8 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.inventoryHudBlur,
                 v -> { AlpakaConfig.instance.inventoryHudBlur = v; AlpakaConfig.save(); },
                 "blur blurred background panel inventory hud flat design > hud style"));
+        styleToggle("rpg_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,
+                () -> AlpakaConfig.instance.rpgHudSmoothFont, v -> AlpakaConfig.instance.rpgHudSmoothFont = v);
         styleToggle("notification_blur", "Blur", ConfigCategory.GENERAL, true,
                 () -> AlpakaConfig.instance.notificationBlur, v -> AlpakaConfig.instance.notificationBlur = v);
         styleToggle("notification_smooth_font", "Smooth Font", ConfigCategory.GENERAL, false,

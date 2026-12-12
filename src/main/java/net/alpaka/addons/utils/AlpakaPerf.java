@@ -49,6 +49,7 @@ public final class AlpakaPerf {
         HUD_SLAYER_TIMER("alpaka:hud_slayer_timer"),
         HUD_DUNGEON_MAP("alpaka:hud_dungeon_map"),
         HUD_INVENTORY("alpaka:hud_inventory"),
+        HUD_RPG("alpaka:hud_rpg"),
         HUD_NOTIFICATIONS("alpaka:hud_notifications"),
         HUD_SCOREBOARD("alpaka:hud_scoreboard"),
         BLUR_CAPTURE("alpaka:blur_capture"),

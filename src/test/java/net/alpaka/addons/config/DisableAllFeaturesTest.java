@@ -46,7 +46,7 @@ class DisableAllFeaturesTest {
             "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
             "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
             "playerModelEnabled", "performanceHudEnabled",
-            "inventoryHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
+            "inventoryHudEnabled", "rpgHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
             "itemSizeFeatureEnabled", "itemStarlightEnabled", "itemSwingTrailEnabled", "itemEquipAnimationEnabled", "blockOverlayEnabled",
             "etherwarpOverlayEnabled", "etherwarpSoundEnabled",
             // SkyBlock
@@ -121,6 +121,8 @@ class DisableAllFeaturesTest {
             // HUD style: how things look, like the fonts and colors
             "hudBlurAll", "hudSmoothFontAll", "slayerHudBlur", "slayerHudSmoothFont", "slayerTimerHudBlur",
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",
+            "rpgHudSmoothFont", "rpgHudDocked", "rpgHudHideActionBar", "rpgHudShowAbility", "rpgHudShowSkillXp",
+            "rpgHudShowDefense", "rpgHudReduceMotion",
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",

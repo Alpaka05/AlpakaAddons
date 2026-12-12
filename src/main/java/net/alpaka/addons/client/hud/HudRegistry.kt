@@ -24,6 +24,7 @@ object HudRegistry {
         SlayerTimerHudElement,
         PlayerModelHudElement,
         InventoryHudElement,
+        net.alpaka.addons.features.rpghud.RpgHudElement,
         net.alpaka.addons.features.dungeonmap.DungeonMapHudElement
     )
 

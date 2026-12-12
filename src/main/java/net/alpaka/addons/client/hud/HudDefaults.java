@@ -74,6 +74,13 @@ public final class HudDefaults {
     public static final int INVENTORY_X = 10;
     public static final int INVENTORY_Y = 10;
 
+    /**
+     * Only used once the RPG HUD's bars are dragged off their place above the hotbar; they then
+     * start under the top row's center.
+     */
+    public static final int RPG_HUD_X = 150;
+    public static final int RPG_HUD_Y = 80;
+
     /** Below the performance line; the map is only shown in Catacombs runs. */
     public static final int DUNGEON_MAP_X = 10;
     public static final int DUNGEON_MAP_Y = 48;

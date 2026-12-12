@@ -63,7 +63,9 @@ public abstract class WideHealthBarMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractExperienceLevel(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V")
     )
     private void alpaka$levelOntoTheBar(GuiGraphicsExtractor graphics, Font font, int level, Operation<Void> original) {
-        if (!WideHealthBarFeature.centered() || !alpaka$wideBar()) {
+        // The RPG HUD's bars reach down to the experience bar as the centered hearts do.
+        boolean rpgBars = net.alpaka.addons.features.rpghud.RpgHud.active() && net.alpaka.addons.features.rpghud.RpgHud.docked();
+        if (!rpgBars && (!WideHealthBarFeature.centered() || !alpaka$wideBar())) {
             original.call(graphics, font, level);
             return;
         }

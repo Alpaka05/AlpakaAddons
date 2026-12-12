@@ -153,6 +153,81 @@ public final class DevScreenshotTour {
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
             new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
             new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
+    ) : "rpg-hud".equals(System.getenv(ENV)) ? List.of(
+            // The RPG HUD in a world. SkyBlock's action bar does not exist here, so each stop feeds
+            // one by hand, as Hypixel writes it; the world is switched to survival on the client so
+            // the experience bar and the item name stand where they do on SkyBlock.
+            screen("rpg-hud-0-settings", () -> AlpakaConfigScreen.openOnOption(null, "rpg_hud_enabled")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("rpg-hud-1-normal", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gameMode.setLocalMode(GameType.SURVIVAL);
+                AlpakaConfig.instance.rpgHudEnabled = true;
+                AlpakaConfig.instance.persistentItemNameEnabled = true;
+                net.alpaka.addons.features.rpghud.RpgHud.setDemo(true);
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+                rpgBar("§c9,734/12,480❤     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana");
+            }, () -> true, 30),
+            new Stop("rpg-hud-2-dungeon", () -> rpgBar(
+                    "§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets"), () -> true, 20),
+            // Four ticks after a hit: the fill is down, the trail still stands at the old value.
+            new Stop("rpg-hud-3-hit", () -> rpgBar(
+                    "§c5,365/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b1,680/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets"), () -> true, 4),
+            new Stop("rpg-hud-4-low", () -> rpgBar(
+                    "§c2,120/12,480❤+§c120▄     §a1,039§a❈ Defense     §b146/2,436✎ Mana     §75/7 Secrets"), () -> true, 30),
+            new Stop("rpg-hud-5-not-enough-mana", () -> rpgBar(
+                    "§c2,120/12,480❤+§c120▄     §a1,039§a❈ Defense     §c§lNOT ENOUGH MANA     §75/7 Secrets"), () -> true, 3),
+            // A shield over hurt health: the hearts hold the health, the number both.
+            new Stop("rpg-hud-6-shield", () -> {
+                Minecraft.getInstance().player.setHealth(9.6f);
+                rpgBar("§69,000/12,480❤     §a1,039§a❈ Defense     §b2,436/2,436✎ §3200ʬ");
+            }, () -> true, 30),
+            new Stop("rpg-hud-7-above-max", () -> {
+                Minecraft.getInstance().player.setHealth(20.0f);
+                rpgBar("§616,723/12,480❤     §a1,039§a❈ Defense     §b2,436/2,436✎ §3200ʬ");
+            }, () -> true, 30),
+            // Everything at once, the two optional chips on: the center group needs a second row,
+            // which takes the item name's line.
+            new Stop("rpg-hud-8-crowded", () -> {
+                AlpakaConfig.instance.rpgHudShowAbility = true;
+                AlpakaConfig.instance.rpgHudShowDefense = true;
+                rpgBar("§c9,734/12,480❤+§c120▄  §6§l10ᝐ§r     §b-300 Mana (§6Wither Impact§b)     §b1,800/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
+            }, () -> true, 20),
+            // Text no pattern knows, and a client-side overlay message next to Hypixel's bar.
+            new Stop("rpg-hud-9-unknown", () -> {
+                AlpakaConfig.instance.rpgHudShowAbility = false;
+                AlpakaConfig.instance.rpgHudShowDefense = false;
+                rpgBar("§c9,734/12,480❤     §dSome New Thing §e12     §b2,100/2,436✎ Mana");
+                Minecraft.getInstance().gui.hud.setOverlayMessage(Component.literal("Press Shift to dismount"), false);
+            }, () -> true, 20),
+            new Stop("rpg-hud-10-rift", () -> {
+                Minecraft.getInstance().player.setHealth(15.0f);
+                rpgBar("§a71m31sф Left     §7⏣ §dWizard Tower     §b209/209✎ Mana");
+            }, () -> true, 30),
+            // Over the bright sky, the Mana bar nearly full: the number has to hold there too.
+            new Stop("rpg-hud-11-sky", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.player.setHealth(20.0f);
+                mc.player.setXRot(-80.0f);
+                rpgBar("§c12,300/12,480❤     §a1,039§a❈ Defense     §b2,410/2,436✎ Mana     §75/7 Secrets");
+            }, () -> true, 30),
+            new Stop("rpg-hud-12-inventory", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.player.setXRot(0.0f);
+                AlpakaConfig.instance.inventoryHudEnabled = true;
+                AlpakaConfig.instance.inventoryHudAttachToHotbar = true;
+                AlpakaConfig.instance.inventoryHudVisibility = net.alpaka.addons.features.inventoryhud.InventoryHudVisibility.ALWAYS;
+                rpgBar("§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
+            }, () -> true, 30),
+            new Stop("rpg-hud-13-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.rpghud.RpgHud.setDemo(false);
+                AlpakaConfig.instance.rpgHudEnabled = false;
+                AlpakaConfig.instance.inventoryHudEnabled = false;
+                AlpakaConfig.instance.persistentItemNameEnabled = false;
+            }, () -> true, 2)
     ) : "dungeon-map".equals(System.getenv(ENV)) ? List.of(
             screen("dungeon-map-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_enabled")),
             screen("dungeon-map-player-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_player_icons")),
@@ -1564,6 +1639,11 @@ public final class DevScreenshotTour {
 
     /** A burst of lines, as a busy chat delivers them. */
     /** Puts an item in the player's main hand, through the server as the game would. */
+    /** One action bar for the RPG HUD, written with formatting codes as Hypixel sends it. */
+    private static void rpgBar(String text) {
+        net.alpaka.addons.features.rpghud.RpgHud.demoBar(Component.literal(text));
+    }
+
     private static void holdItem(net.minecraft.world.item.Item item) {
         Minecraft mc = Minecraft.getInstance();
         java.util.UUID id = mc.player.getUUID();

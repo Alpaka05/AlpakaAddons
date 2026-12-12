@@ -122,6 +122,24 @@ object ClusterLayout {
         /** How wide the name may be beside the strip's picture. */
         val infoNameWidth: Int get() = infoWidth - INSET - INFO_PICTURE - INFO_TEXT_GAP - INFO_PAD
 
+        /** The card stands on the screen's bottom beside the block, or on the block where it is above it. */
+        private val infoBottom: Int get() = if (infoAbove) top - GAP else screenHeight
+
+        /**
+         * How many lines fit on the card before it would leave the screen's top: as a column under
+         * a name of [nameRows] lines, as a strip over a picture's row [base] tall (0 without one).
+         * More than these cannot be shown anywhere, and the last ones are what comes and goes.
+         */
+        fun infoLines(column: Boolean, nameRows: Int, base: Int): Int {
+            val room = infoBottom - GAP
+            val lines = when {
+                column -> columnRows(room) - nameRows
+                room < stripHeight(base, 1) -> 0
+                else -> (room - stripHeight(base, 1)) / INFO_LINE + 1
+            }
+            return maxOf(lines, 0)
+        }
+
         /**
          * The card's box for content [contentHeight] tall. It stands on the screen's bottom beside
          * the block, or on the block where it is above it. As a [column] it is a frame as tall as
@@ -130,7 +148,7 @@ object ClusterLayout {
          * content, which is built upward from the picture's row: that row never moves.
          */
         fun info(contentHeight: Int, column: Boolean): Box {
-            val bottom = if (infoAbove) top - GAP else screenHeight
+            val bottom = infoBottom
             val height = if (column) maxOf(contentHeight, screenHeight - top) else contentHeight
             return Box(infoX, bottom - height, infoX + infoWidth, bottom)
         }

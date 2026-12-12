@@ -259,6 +259,27 @@ class ClusterLayoutTest {
     }
 
     @Test
+    fun `the card never holds more lines than fit under the screen's top`() {
+        // 320 by 240 is the smallest GUI vanilla allows.
+        for (width in intArrayOf(320, 640, 960)) for (bits in 0 until 8) {
+            val placed = ClusterLayout.lay(width, 240, bits and 1 != 0, bits and 2 != 0, bits and 4 != 0, true, true)
+            for (base in intArrayOf(0, placed.infoBase)) {
+                val lines = placed.infoLines(false, 0, base)
+                assertTrue(lines > 0, "$width, $bits, $base")
+                assertTrue(placed.info(ClusterLayout.stripHeight(base, lines), false).y0 >= 0, "$width, $bits, $base")
+                assertTrue(placed.info(ClusterLayout.stripHeight(base, lines + 1), false).y0 < ClusterLayout.GAP, "$width, $bits, $base: one more would fit")
+            }
+            if (placed.infoColumn) for (name in 0..2) {
+                val lines = placed.infoLines(true, name, 0)
+                assertTrue(lines >= ClusterLayout.columnRows(ClusterLayout.INFO_COLUMN_HEIGHT) - name)
+                assertTrue(placed.info(ClusterLayout.columnHeight(name + lines), true).y0 >= 0, "$width, $bits, $name")
+            }
+        }
+        // Where there is room, far more than a card ever has.
+        assertTrue(lay().infoLines(true, 2, 0) > 20)
+    }
+
+    @Test
     fun `the card's heights add up from its parts`() {
         // The column: inset, picture, a gap, the lines and the inset again; five lines fill the full block.
         assertEquals(ClusterLayout.INFO_COLUMN_HEIGHT, ClusterLayout.columnHeight(5))

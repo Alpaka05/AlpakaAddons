@@ -273,11 +273,22 @@ object RpgCluster {
     /** The card as a column: only where the block is tall enough, and only for a held item's card. */
     private fun cardIsColumn(place: ClusterLayout.Result): Boolean = place.infoColumn && AlpakaConfig.instance.rpgHudShowHeldItem
 
+    /** How many of the card's lines are shown: all of them, unless the screen is too low for that. */
+    private fun cardLines(place: ClusterLayout.Result, player: Player, font: Font): Int {
+        val cfg = AlpakaConfig.instance
+        val held = heldItem(player)
+        val lines = RpgHud.lines(font, place.infoTextWidth).size
+        if (lines == 0) return 0
+        val column = cardIsColumn(place)
+        val name = if (!column || held.isEmpty) 0 else nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
+        return minOf(lines, place.infoLines(column, name, if (held.isEmpty) 0 else place.infoBase))
+    }
+
     /** How tall this frame's card is, or 0 without one. */
     private fun cardHeight(place: ClusterLayout.Result, player: Player, font: Font): Int {
         val cfg = AlpakaConfig.instance
         val held = heldItem(player)
-        val lines = RpgHud.lines(font, place.infoTextWidth).size
+        val lines = cardLines(place, player, font)
         if (held.isEmpty && lines == 0) return 0
         if (!cardIsColumn(place)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
         val name = if (held.isEmpty) 0 else nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
@@ -299,6 +310,7 @@ object RpgCluster {
         val smooth = cfg.smoothOn(cfg.rpgHudSmoothFont)
         val held = heldItem(player)
         val lines = RpgHud.lines(font, place.infoTextWidth)
+        val shown = cardLines(place, player, font)
         val column = cardIsColumn(place)
         val box = place.info(height, column)
         glass(graphics, box.x0, box.y0, box.x1, box.y1, 1f, under = true)
@@ -315,7 +327,8 @@ object RpgCluster {
                     y += LINE
                 }
             }
-            for (line in lines) {
+            for (i in 0 until shown) {
+                val line = lines[i]
                 graphics.text(font, line.text, middle - line.width / 2, y, line.color, HudPanel.TEXT_SHADOW)
                 y += LINE
             }
@@ -340,9 +353,9 @@ object RpgCluster {
         // A message of several lines keeps them in reading order; the next message goes above it.
         val x = box.x0 + ClusterLayout.INFO_PAD
         var i = 0
-        while (i < lines.size) {
+        while (i < shown) {
             var end = i
-            while (end + 1 < lines.size && lines[end + 1].entry == lines[i].entry) end++
+            while (end + 1 < shown && lines[end + 1].entry == lines[i].entry) end++
             edge -= (end - i + 1) * LINE
             for (row in i..end) {
                 val line = lines[row]

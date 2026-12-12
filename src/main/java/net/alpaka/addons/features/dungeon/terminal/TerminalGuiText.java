@@ -8,6 +8,21 @@ public final class TerminalGuiText {
     private TerminalGuiText() {}
 
     /**
+     * The header's name for the terminal: short, so it never makes the window wider than its grid
+     * needs, and the name players use for it where Hypixel's is long.
+     */
+    public static String title(TerminalKind kind) {
+        return switch (kind) {
+            case PANES -> "Correct Panes";
+            case RUBIX -> "Same Color";
+            case NUMBERS -> "Click in Order";
+            case STARTS_WITH -> "Starts With";
+            case SELECT_ALL -> "Select All";
+            case MELODY -> "Melody";
+        };
+    }
+
+    /**
      * What the terminal asks for, beside its name in the header: What Starts With's letter in
      * quotes, Select All's color in Title Case. Hypixel still says "Silver" for light gray, as 1.8
      * did, so that one carries the modern name too. Null for the other terminals.

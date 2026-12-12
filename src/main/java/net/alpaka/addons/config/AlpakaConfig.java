@@ -753,6 +753,12 @@ public class AlpakaConfig {
     public int terminalMelodyColor = 0xFFFF55FF;
     /** Background of the custom terminal GUI. */
     public int terminalGuiBackgroundColor = 0xE0101014;
+    /** Custom terminal GUI: the cells that are not part of the solution; see-through so they suit any background. */
+    public int terminalGuiCellColor = 0x1FFFFFFF;
+    /** Custom terminal GUI: the title and the numbers on plain cells. */
+    public int terminalGuiTextColor = 0xFFEDEDED;
+    /** Custom terminal GUI: 0 square cells .. 100 round ones, in percent of half a cell. */
+    public int terminalGuiRoundness = 30;
     /** Terminal practice: best time per terminal in ms, keyed "PANES", or "PANES@150" with a simulated ping. */
     public Map<String, Long> terminalPracticeBestMs = new HashMap<>();
 

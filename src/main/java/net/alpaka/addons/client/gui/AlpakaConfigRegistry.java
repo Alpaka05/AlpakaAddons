@@ -3659,7 +3659,8 @@ public class AlpakaConfigRegistry {
                 "terminal terminals pick which panes rubix same color numbers order starts with select all melody button"));
 
         OPTIONS.add(new ConfigOption("terminal_hide_other_items", "Hide Other Items",
-                "In the chest window, items that are not part of the solution are not drawn. Only changes what you see.",
+                "Items that are not part of the solution are not drawn in the chest window, and the custom window "
+                        + "leaves out every cell the solution does not color. Only changes what you see.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalHideOtherItems,
                 v -> { AlpakaConfig.instance.terminalHideOtherItems = v; AlpakaConfig.save(); },
@@ -3751,7 +3752,8 @@ public class AlpakaConfigRegistry {
                 "terminal melody color button on time column"));
 
         OPTIONS.add(new ConfigOption("terminal_custom_gui", "Custom Terminal GUI",
-                "Shows terminals in a larger, cleaner window with the solution drawn in. Needs Terminal Solvers on, "
+                "Shows terminals in a compact window of plain cells in your own colors, the solution drawn in, "
+                        + "no items. Needs Terminal Solvers on, "
                         + "and opens only for the terminals ticked under Terminals. Only the clicks you make are sent, "
                         + "unchanged; a click the Terminal Solvers guards ignore is not sent at all. "
                         + "Practice anywhere with /alpakaterminal [terminal] [ping]; nothing is sent while you practice.",
@@ -3774,6 +3776,28 @@ public class AlpakaConfigRegistry {
                 c -> c.terminalGuiBackgroundColor,
                 v -> { AlpakaConfig.instance.terminalGuiBackgroundColor = v; AlpakaConfig.save(); },
                 "terminal gui background color panel"));
+
+        OPTIONS.add(ConfigOption.color("terminal_gui_cell_color", "Cell Color",
+                "The cells the solution does not color: done, not part of it, or not known yet.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.terminalGuiCellColor,
+                v -> { AlpakaConfig.instance.terminalGuiCellColor = v; AlpakaConfig.save(); },
+                "terminal gui cell slot box color empty other done"));
+
+        OPTIONS.add(ConfigOption.color("terminal_gui_text_color", "Text Color",
+                "The title and the numbers on uncolored cells. Numbers on colored cells turn dark or light to stay readable.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.terminalGuiTextColor,
+                v -> { AlpakaConfig.instance.terminalGuiTextColor = v; AlpakaConfig.save(); },
+                "terminal gui text font title number color"));
+
+        OPTIONS.add(new ConfigOption("terminal_gui_roundness", "Corner Roundness",
+                "How round the cells and the window are, from square to round cells.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.terminalGuiRoundness,
+                v -> { AlpakaConfig.instance.terminalGuiRoundness = Math.round(v / 5.0f) * 5; AlpakaConfig.save(); },
+                0.0f, 100.0f, val -> Math.round(val / 5.0f) * 5 + "%",
+                "terminal gui corner roundness rounded radius round square circle"));
 
         OPTIONS.add(new ConfigOption("device_solvers", "Device Solvers",
                 "Marks what to do at the F7 and M7 devices in the Goldor phase, in the Solvers colors. It only draws, "

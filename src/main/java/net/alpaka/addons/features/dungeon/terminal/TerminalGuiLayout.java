@@ -1,7 +1,5 @@
 package net.alpaka.addons.features.dungeon.terminal;
 
-import net.alpaka.addons.client.gui.AlpakaStyle;
-
 /**
  * Where the custom terminal window puts things: the panel, its header, and one cell for each play
  * slot of the terminal. Pure arithmetic, so the hit-testing can be checked without a game.
@@ -16,13 +14,20 @@ import net.alpaka.addons.client.gui.AlpakaStyle;
  * Cells sit {@code round(18 * scale)} GUI pixels apart, the vanilla slot pitch scaled up, with a
  * small gap between them. When the screen is too small for that, the pitch shrinks until the panel
  * fits, down to {@link #MIN_PITCH}.
+ *
+ * The panel is only as wide as it has to be: the grid, or the header's title and buttons where
+ * those are wider. Notes that come and go (a refused click, the practice timer) sit in a strip
+ * under the panel ({@link #status}), so they never make it wider.
  */
 public final class TerminalGuiLayout {
 
-    /** The header's height, the same as every other window of the mod. */
-    public static final int HEADER_H = AlpakaStyle.HEADER_H;
+    /** The header's height: one line of text and its two small buttons. */
+    public static final int HEADER_H = 20;
     /** Space between the panel's edge and its content. */
-    public static final int PAD = AlpakaStyle.PAD;
+    public static final int PAD = 6;
+    /** The strip under the panel for a short note, and its distance from the panel. */
+    public static final int STATUS_H = 14;
+    public static final int STATUS_GAP = 4;
     /** Space kept free around the panel, so it never touches the screen's edge. */
     public static final int MARGIN = 8;
     /** Vanilla's slot pitch, which the GUI Size setting scales. */
@@ -95,18 +100,18 @@ public final class TerminalGuiLayout {
         int availH = screenH - 2 * MARGIN;
         int pitch = pitchFor(scale);
         while (pitch > MIN_PITCH && (gridSize(columns, pitch) + 2 * PAD > availW
-                || HEADER_H + 2 * PAD + gridSize(rows, pitch) > availH)) {
+                || HEADER_H + PAD + gridSize(rows, pitch) > availH)) {
             pitch--;
         }
         int gap = gapFor(pitch);
         int gridW = gridSize(columns, pitch);
         int gridH = gridSize(rows, pitch);
         int panelW = Math.max(gridW + 2 * PAD, Math.min(minPanelW, availW));
-        int panelH = HEADER_H + PAD + gridH + PAD;
+        int panelH = HEADER_H + gridH + PAD;
         int panelX = (screenW - panelW) / 2;
         int panelY = (screenH - panelH) / 2;
         int gridX = panelX + (panelW - gridW) / 2;
-        int gridY = panelY + HEADER_H + PAD;
+        int gridY = panelY + HEADER_H;
         return new TerminalGuiLayout(kind, firstRow, firstColumn, rows, columns, pitch, gap, panelX, panelY,
                 panelW, panelH, gridX, gridY);
     }
@@ -152,6 +157,18 @@ public final class TerminalGuiLayout {
     /** The header strip at the top of the panel. */
     public Rect header() {
         return new Rect(panelX, panelY, panelW, HEADER_H);
+    }
+
+    /**
+     * The strip for a note {@code textW} pixels wide, centred under the panel; on a screen too
+     * small for that, at its bottom edge over the panel. It may be wider than the panel, which keeps
+     * its size.
+     */
+    public Rect status(int textW, int screenH) {
+        int w = textW + 2 * PAD;
+        int x = panelX + (panelW - w) / 2;
+        int y = Math.max(0, Math.min(panelY + panelH + STATUS_GAP, screenH - STATUS_H));
+        return new Rect(x, y, w, STATUS_H);
     }
 
     /** The whole grid, gaps included. */

@@ -33,8 +33,19 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * The custom terminal window (design.md 5.2): the F7/M7 terminals in a larger, cleaner window in
- * the config menu's design, with the solution drawn into it.
+ * The custom terminal window (design.md 5.2): the F7/M7 terminals in a compact window of plain
+ * cells in the player's own colors, the solution drawn into them, no Minecraft items.
+ *
+ * <h2>Look</h2>
+ *
+ * The panel is only as wide as the grid or the short header needs. Each play slot is a rounded
+ * cell: a cell the solution gives a color is filled with it (with its number, where it has one),
+ * every other one gets the plain cell color, and with Hide Other Items those are left out. Empty
+ * slots and Hypixel's filler draw nothing. Background, cell and text colors and the corners'
+ * roundness are settings ({@link TerminalGuiPalette}). Only when the solution marks nothing in a
+ * full terminal that is not solved (a title the solver cannot read, practice with the solver off)
+ * does the window show the items themselves, so the terminal stays playable. A refused click's note and the practice
+ * timer sit in a strip under the panel.
  *
  * <h2>Only the look changes</h2>
  *
@@ -68,7 +79,7 @@ public class TerminalScreen extends ContainerScreen {
     /** Terminals the player switched to the vanilla chest, for the rest of the session. */
     private static final EnumSet<TerminalKind> CLASSIC = EnumSet.noneOf(TerminalKind.class);
 
-    private static final int BUTTON = 16;
+    private static final int BUTTON = 14;
     /** How long a refused cell flashes red. */
     private static final long FLASH_MS = 320L;
     /** How long the header explains a refused click. */
@@ -264,28 +275,26 @@ public class TerminalScreen extends ContainerScreen {
 
     // ---- Geometry of the header -----------------------------------------------------------------
 
-    /** How wide the header's content needs the panel: name, argument, room for a refusal note, buttons. */
+    /** How wide the header's content needs the panel: the short name, the argument, the buttons. */
     private int minPanelWidth() {
-        int width = TerminalGuiLayout.PAD + 2 + GuiFont.width(this.font, kind.displayName());
-        if (argument != null) width += 6 + GuiFont.width(this.font, argument);
-        int note = 0;
-        for (TerminalClicks.Verdict verdict : TerminalClicks.Verdict.values()) {
-            String text = TerminalGuiText.refusal(verdict);
-            if (text != null) note = Math.max(note, GuiFont.width(this.font, text));
-        }
-        if (practice != null) note = Math.max(note, GuiFont.width(this.font, "Solved in 99.99 s  New Best!"));
-        return width + 10 + note + 8 + BUTTON + 4 + BUTTON + TerminalGuiLayout.PAD;
+        int width = TerminalGuiLayout.PAD + 1 + GuiFont.width(this.font, TerminalGuiText.title(kind));
+        if (argument != null) width += 4 + GuiFont.width(this.font, argument);
+        int buttons = practice == null ? BUTTON + 2 + BUTTON : BUTTON;
+        return width + 8 + buttons + BUTTON_INSET;
     }
+
+    /** The buttons' distance from the panel's right edge. */
+    private static final int BUTTON_INSET = 3;
 
     private static TerminalGuiLayout.Rect closeButton(TerminalGuiLayout l) {
         TerminalGuiLayout.Rect panel = l.panel();
-        return new TerminalGuiLayout.Rect(panel.x() + panel.w() - TerminalGuiLayout.PAD - BUTTON,
+        return new TerminalGuiLayout.Rect(panel.x() + panel.w() - BUTTON_INSET - BUTTON,
                 panel.y() + (TerminalGuiLayout.HEADER_H - BUTTON) / 2, BUTTON, BUTTON);
     }
 
     private static TerminalGuiLayout.Rect classicButton(TerminalGuiLayout l) {
         TerminalGuiLayout.Rect close = closeButton(l);
-        return new TerminalGuiLayout.Rect(close.x() - 4 - BUTTON, close.y(), BUTTON, BUTTON);
+        return new TerminalGuiLayout.Rect(close.x() - 2 - BUTTON, close.y(), BUTTON, BUTTON);
     }
 
     // ---- Drawing --------------------------------------------------------------------------------
@@ -318,14 +327,16 @@ public class TerminalScreen extends ContainerScreen {
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
-        ModernGuiUtils.drawPanelShadow(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS, 1.0f);
-        ModernGuiUtils.drawRoundedRect(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS,
+        int panelRadius = palette.panelRadius(palette.cellRadius(l.cell()), TerminalGuiLayout.PAD);
+        ModernGuiUtils.drawPanelShadow(graphics, panel.x(), panel.y(), panel.w(), panel.h(), panelRadius, 1.0f);
+        ModernGuiUtils.drawRoundedRect(graphics, panel.x(), panel.y(), panel.w(), panel.h(), panelRadius,
                 palette.background());
-        ModernGuiUtils.drawRoundedOutline(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS,
-                palette.neutral(0x1C));
+        ModernGuiUtils.drawRoundedOutline(graphics, panel.x(), panel.y(), panel.w(), panel.h(), panelRadius,
+                palette.neutral(0x14));
 
-        String tip = drawHeader(graphics, l, palette, mouseX, mouseY, now);
+        String tip = drawHeader(graphics, l, palette, mouseX, mouseY);
         drawGrid(graphics, l, palette, settings, solution, items, mouseX, mouseY, now);
+        drawStatus(graphics, l, palette, panelRadius, now);
 
         if (tip == null) {
             tipKey = null;
@@ -340,16 +351,17 @@ public class TerminalScreen extends ContainerScreen {
         }
     }
 
-    /** The header: the terminal's name and what it asks for, a refusal note, Classic and close. Returns a tooltip or null. */
+    /** The header: the terminal's short name and what it asks for, Classic and close. Returns a tooltip or null. */
     private String drawHeader(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
-                              int mouseX, int mouseY, long now) {
+                              int mouseX, int mouseY) {
         TerminalGuiLayout.Rect panel = l.panel();
         int textY = panel.y() + (TerminalGuiLayout.HEADER_H - 8) / 2;
-        int x = panel.x() + TerminalGuiLayout.PAD + 2;
-        graphics.text(this.font, GuiFont.text(kind.displayName()), x, textY, palette.text(), false);
-        x += GuiFont.width(this.font, kind.displayName());
+        int x = panel.x() + TerminalGuiLayout.PAD + 1;
+        String title = TerminalGuiText.title(kind);
+        // With an argument that is what matters ("Starts With 'S'"), so the name steps back.
+        graphics.text(this.font, GuiFont.text(title), x, textY, argument != null ? palette.mutedText() : palette.text(), false);
         if (argument != null) {
-            graphics.text(this.font, GuiFont.text(argument), x + 6, textY, AlpakaStyle.accent(), false);
+            graphics.text(this.font, GuiFont.text(argument), x + GuiFont.width(this.font, title) + 4, textY, palette.text(), false);
         }
 
         TerminalGuiLayout.Rect close = closeButton(l);
@@ -358,48 +370,44 @@ public class TerminalScreen extends ContainerScreen {
         boolean hoverClassic = practice == null && classic.contains(mouseX, mouseY);
         if (practice == null) glyphButton(graphics, classic, MarketIcons.Glyph.CLASSIC, hoverClassic, palette, false);
         glyphButton(graphics, close, MarketIcons.Glyph.CLOSE, hoverClose, palette, true);
-        if (practice != null) {
-            drawPracticeStatus(graphics, close, textY, palette, now);
-            ModernGuiUtils.drawRect(graphics, panel.x() + TerminalGuiLayout.PAD, panel.y() + TerminalGuiLayout.HEADER_H - 1,
-                    panel.w() - 2 * TerminalGuiLayout.PAD, 1, palette.neutral(0x24));
-            if (hoverClose) return "Close";
-            return null;
-        }
-
-        // A refused click explains itself for a moment, after the fact.
-        String note = TerminalGuiText.refusal(refusedVerdict);
-        long since = now - refusedAtMs;
-        if (note != null && since >= 0 && since < HINT_MS) {
-            float fade = since < HINT_MS - 300 ? 1.0f : (HINT_MS - since) / 300.0f;
-            int w = GuiFont.width(this.font, note);
-            graphics.text(this.font, GuiFont.text(note), classic.x() - 8 - w, textY,
-                    TerminalGuiPalette.scaleAlpha(AlpakaStyle.DANGER, fade), false);
-        }
-
-        ModernGuiUtils.drawRect(graphics, panel.x() + TerminalGuiLayout.PAD, panel.y() + TerminalGuiLayout.HEADER_H - 1,
-                panel.w() - 2 * TerminalGuiLayout.PAD, 1, palette.neutral(0x24));
 
         if (hoverClose) return "Close";
         if (hoverClassic) return "Classic View: show Hypixel's own chest for this terminal instead, until you restart the game.";
         return null;
     }
 
-    /** Practice: the time so far and the best, or once solved the final time, right of the title. */
-    private void drawPracticeStatus(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect close, int textY,
-                                    TerminalGuiPalette palette, long now) {
-        long best = practice.bestMs(kind);
+    /**
+     * The strip under the panel: a refused click's note for a moment after the fact, or in
+     * practice the time so far and the best, then the final time.
+     */
+    private void drawStatus(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
+                            int panelRadius, long now) {
         String text;
         int color;
-        if (practice.solved()) {
-            text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
-            color = AlpakaStyle.accent();
+        float fade = 1.0f;
+        if (practice != null) {
+            long best = practice.bestMs(kind);
+            if (practice.solved()) {
+                text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
+                color = palette.solution();
+            } else {
+                text = seconds(practice.elapsedMs(now)) + (best >= 0 ? "  Best " + seconds(best) : "");
+                color = palette.text();
+            }
+            if (practice.pingMs() > 0) text = practice.pingMs() + " ms  " + text;
         } else {
-            text = seconds(practice.elapsedMs(now)) + (best >= 0 ? "  Best " + seconds(best) : "");
-            color = palette.mutedText();
+            text = TerminalGuiText.refusal(refusedVerdict);
+            long since = now - refusedAtMs;
+            if (text == null || since < 0 || since >= HINT_MS) return;
+            if (since >= HINT_MS - 300) fade = (HINT_MS - since) / 300.0f;
+            color = AlpakaStyle.DANGER;
         }
-        if (practice.pingMs() > 0) text = practice.pingMs() + " ms  " + text;
         int w = GuiFont.width(this.font, text);
-        graphics.text(this.font, GuiFont.text(text), close.x() - 8 - w, textY, color, false);
+        TerminalGuiLayout.Rect strip = l.status(w, this.height);
+        ModernGuiUtils.drawRoundedRect(graphics, strip.x(), strip.y(), strip.w(), strip.h(),
+                Math.min(panelRadius, strip.h() / 2), TerminalGuiPalette.scaleAlpha(palette.background(), fade));
+        graphics.text(this.font, GuiFont.text(text), strip.x() + (strip.w() - w) / 2, strip.y() + (strip.h() - 8) / 2,
+                TerminalGuiPalette.scaleAlpha(color, fade), false);
     }
 
     private static String seconds(long ms) {
@@ -418,66 +426,45 @@ public class TerminalScreen extends ContainerScreen {
     }
 
     /**
-     * The cells. First every cell's ground and item, then - over the items - what goes on top: the
-     * pending mark, the hover ring, a refusal's flash and the labels.
+     * The cells. First every cell's fill (or, as the fallback, its item), then over them what goes
+     * on top: the pending mark, the hover ring, a refusal's flash and the numbers.
      */
     private void drawGrid(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
                           TerminalSettings settings, TerminalSolution solution, List<TerminalItem> items,
                           int mouseX, int mouseY, long now) {
-        int radius = Math.max(2, l.cell() / 7);
+        int radius = palette.cellRadius(l.cell());
         int hovered = clickable(l.slotAt(mouseX, mouseY), items);
+        int[] slots = kind.playSlots();
+        boolean showItems = needsItems(solution, items, palette, slots);
         if (kind.isMelody()) drawMelodyBands(graphics, l, palette, solution, radius);
 
-        int[] slots = kind.playSlots();
         for (int slot : slots) {
+            if (clickable(slot, items) < 0) continue;
             TerminalGuiLayout.Rect r = l.cell(slot);
-            boolean real = clickable(slot, items) >= 0;
-            int fill = real ? palette.fill(solution, slot) : 0;
-            TerminalSolution.Mark mark = solution.mark(slot);
-            int ground;
-            if (!real) ground = palette.neutral(0x0A);
-            else if (fill != 0) ground = fill;
-            else if (mark == TerminalSolution.Mark.DONE) ground = palette.neutral(0x30);
-            else ground = palette.neutral(0x16);
-            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, ground);
-            if (fill != 0) {
-                // A ring in the color around a dark centre only tinted with it: glass panes and the
-                // other see-through items would otherwise take on the solution's color, and a red
-                // pane on a green cell reads as a green one.
-                int ring = Math.max(2, l.cell() / 12);
-                int innerRadius = Math.max(1, radius - ring);
-                int x = r.x() + ring, y = r.y() + ring, w = r.w() - 2 * ring, h = r.h() - 2 * ring;
-                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, innerRadius,
-                        TerminalGuiPalette.withAlpha(palette.background(), 0xFF));
-                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, innerRadius, TerminalGuiPalette.withAlpha(fill, 0x48));
+            int fill = palette.fill(solution, slot);
+            if (hidden(fill, settings, solution, showItems)) continue;
+            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, fill != 0 ? fill : palette.cell());
+            if (showItems) {
+                ItemStack stack = stackToDraw(slot, now);
+                if (!stack.isEmpty()) drawItem(graphics, stack, r, pending(slot, now) ? 0.5f : 1.0f);
             }
-
-            if (!real) continue;
-            // Hide Other Items leaves out what the solution does not use, once it knows what that is.
-            boolean other = fill == 0 && mark == TerminalSolution.Mark.OTHER;
-            if (other && settings.hideOtherItems() && solution.loaded()) continue;
-            float alpha = fill != 0 ? 1.0f
-                    : mark == TerminalSolution.Mark.DONE ? 0.5f
-                    : solution.loaded() ? 0.45f : 1.0f;
-            if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
-            ItemStack stack = stackToDraw(slot, now);
-            if (!stack.isEmpty()) drawItem(graphics, stack, r, alpha);
         }
 
         graphics.nextStratum();
         for (int slot : slots) {
-            TerminalGuiLayout.Rect r = l.cell(slot);
             if (clickable(slot, items) < 0) continue;
+            TerminalGuiLayout.Rect r = l.cell(slot);
             int fill = palette.fill(solution, slot);
-            if (pending(slot, now)) {
+            boolean hidden = hidden(fill, settings, solution, showItems);
+            if (!hidden && pending(slot, now)) {
                 // Neutral, and the same for a right or a wrong click: only "the server has not answered yet".
                 ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
-                        TerminalGuiPalette.withAlpha(palette.background(), 0x70));
+                        TerminalGuiPalette.withAlpha(palette.background(), 0x90));
                 ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xB0));
             }
             if (slot == hovered) {
-                ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x18));
-                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x90));
+                ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x20));
+                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xA0));
             }
             if (slot == refusedSlot) {
                 long since = now - refusedAtMs;
@@ -489,16 +476,38 @@ public class TerminalScreen extends ContainerScreen {
                             TerminalGuiPalette.scaleAlpha(AlpakaStyle.DANGER, t));
                 }
             }
+            if (hidden || showItems) continue;
             String label = solution.label(slot);
             if (label != null && !label.isEmpty()) {
-                drawLabel(graphics, label, r, fill != 0 ? 0xFFFFFFFF : palette.text());
+                drawLabel(graphics, label, r, fill != 0 ? TerminalGuiPalette.labelOn(fill) : palette.text());
             } else if (kind == TerminalKind.NUMBERS && fill == 0 && solution.mark(slot) != TerminalSolution.Mark.DONE) {
-                // A pane of Click in Order the solution gives no label: its number as the stack
-                // says it, so nothing the vanilla chest shows goes missing.
+                // A pane of Click in Order further down the line: its number, quieter, so the
+                // whole order can be read ahead as in the chest.
                 ItemStack stack = stackToDraw(slot, now);
-                if (!stack.isEmpty()) drawCount(graphics, stack.getCount(), r, palette.mutedText());
+                if (!stack.isEmpty()) drawLabel(graphics, Integer.toString(stack.getCount()), r, palette.mutedText());
             }
         }
+    }
+
+    /** Hide Other Items leaves out every cell the solution gives no color, once it knows the terminal. */
+    private static boolean hidden(int fill, TerminalSettings settings, TerminalSolution solution, boolean showItems) {
+        return fill == 0 && !showItems && settings.hideOtherItems() && solution.loaded();
+    }
+
+    /**
+     * Whether the cells alone would leave the player stuck: every play slot holds something, the
+     * terminal is not solved, yet the solution marks nothing - a title or item the solver cannot
+     * read, or practice of a terminal whose solver is off. Then the items are shown, as the chest
+     * would show them.
+     */
+    private static boolean needsItems(TerminalSolution solution, List<TerminalItem> items, TerminalGuiPalette palette,
+                                      int[] slots) {
+        if (solution.solved()) return false;
+        for (int slot : slots) {
+            if (slot >= items.size() || items.get(slot).empty()) return false;
+            if (palette.fill(solution, slot) != 0 || solution.mark(slot) == TerminalSolution.Mark.DONE) return false;
+        }
+        return true;
     }
 
     /**
@@ -542,13 +551,9 @@ public class TerminalScreen extends ContainerScreen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
         graphics.pose().scale(scale, scale);
-        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, true);
+        // A shadow only under light text; under dark text on a light cell it would smudge it.
+        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, !TerminalGuiPalette.dark(color));
         graphics.pose().popMatrix();
-    }
-
-    private void drawCount(GuiGraphicsExtractor graphics, int count, TerminalGuiLayout.Rect r, int color) {
-        Component text = GuiFont.text(Integer.toString(count));
-        graphics.text(this.font, text, r.x() + r.w() - 2 - this.font.width(text), r.y() + r.h() - 9, color, true);
     }
 
     // ---- Input ----------------------------------------------------------------------------------

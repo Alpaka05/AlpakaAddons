@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TerminalGuiPaletteTest {
 
     private static final TerminalGuiPalette PALETTE = new TerminalGuiPalette(
-            0xFF00FF00, 0xFF0000FF, 0xFF8800FF, 0xFF11FF11, 0xFFFF7711, 0xFFFF00FF, 0xE0101014);
+            0xFF00FF00, 0xFF0000FF, 0xFF8800FF, 0xFF11FF11, 0xFFFF7711, 0xFFFF00FF, 0xE0101014, 0x1FFFFFFF,
+            0xFFEDEDED, 30);
 
     @Test
     void clickInOrderByItsMarks() {
@@ -69,14 +70,41 @@ class TerminalGuiPaletteTest {
     }
 
     @Test
-    void textStaysReadableOnTheBackground() {
-        assertTrue(TerminalGuiPalette.dark(0xE0101014), "the default");
+    void numbersStayReadableOnTheirCell() {
+        assertTrue(TerminalGuiPalette.dark(0xE0101014), "the default background");
         assertTrue(TerminalGuiPalette.dark(0xFF000000));
         assertFalse(TerminalGuiPalette.dark(0xFFF2F2F2));
         assertTrue(TerminalGuiPalette.dark(0x10FFFFFF), "almost see-through: the dimmed game shows");
-        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, PALETTE.text());
-        assertEquals(TerminalGuiPalette.TEXT_ON_LIGHT,
-                new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0xFFF2F2F2).text());
+        // Dark numbers on the default bright green, light ones on the default blue, purple and orange.
+        assertEquals(TerminalGuiPalette.TEXT_ON_LIGHT, TerminalGuiPalette.labelOn(0xFF55FF55));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFF3FA8FF));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFF8E6BFF));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFFFF7A55));
+        // The title and plain cells' numbers are the set text color.
+        assertEquals(0xFFEDEDED, PALETTE.text());
+        assertEquals(0x8CEDEDED, PALETTE.mutedText());
+    }
+
+    @Test
+    void roundnessGoesFromSquareToRound() {
+        TerminalGuiPalette square = new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        TerminalGuiPalette round = new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 100);
+        assertEquals(0, square.cellRadius(24));
+        assertEquals(0, square.panelRadius(0, TerminalGuiLayout.PAD), "a square window around square cells");
+        assertEquals(12, round.cellRadius(24), "a circle");
+        assertEquals(4, PALETTE.cellRadius(24));
+        // Out of range from a hand-edited config.
+        assertEquals(100, new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 400).roundness());
+        assertEquals(0, new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, -3).roundness());
+    }
+
+    @Test
+    void theHeaderNamesAreShort() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            String title = TerminalGuiText.title(kind);
+            assertNotNull(title);
+            assertTrue(title.length() <= 14, kind + ": " + title);
+        }
     }
 
     @Test

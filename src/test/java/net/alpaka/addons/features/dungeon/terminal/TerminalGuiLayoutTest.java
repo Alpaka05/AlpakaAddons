@@ -217,6 +217,33 @@ class TerminalGuiLayoutTest {
     }
 
     @Test
+    void thePanelIsOnlyAsWideAsItsContent() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            TerminalGuiLayout l = TerminalGuiLayout.of(kind, 1.5f, 960, 540, 0);
+            assertEquals(l.grid().w() + 2 * TerminalGuiLayout.PAD, l.panel().w(), kind + ": the grid and its padding");
+            assertEquals(TerminalGuiLayout.HEADER_H + l.grid().h() + TerminalGuiLayout.PAD, l.panel().h(), kind.toString());
+        }
+    }
+
+    @Test
+    void theStatusStripSitsUnderThePanelAndNeverWidensIt() {
+        TerminalGuiLayout l = TerminalGuiLayout.of(TerminalKind.RUBIX, 1.5f, 480, 270, 0);
+        TerminalGuiLayout.Rect panel = l.panel();
+        TerminalGuiLayout.Rect strip = l.status(200, 270);
+        assertEquals(panel.y() + panel.h() + TerminalGuiLayout.STATUS_GAP, strip.y());
+        assertTrue(strip.w() > panel.w(), "a long note is wider than this narrow panel");
+        assertTrue(Math.abs((strip.x() + strip.w() / 2) - (panel.x() + panel.w() / 2)) <= 1, "centred under it");
+        assertFalse(strip.overlaps(panel));
+        // Without room below it stays on the screen, at its bottom.
+        for (int[] screen : new int[][]{{427, 240}, {320, 180}, {200, 120}}) {
+            for (TerminalKind kind : TerminalKind.values()) {
+                TerminalGuiLayout.Rect bottom = TerminalGuiLayout.of(kind, 3.0f, screen[0], screen[1], 0).status(80, screen[1]);
+                assertTrue(bottom.y() >= 0 && bottom.y() + bottom.h() <= screen[1], kind + " on " + screen[1]);
+            }
+        }
+    }
+
+    @Test
     void theLayoutKnowsNothingOfTheSolution() {
         // Same inputs, same layout, whatever the terminal shows.
         assertEquals(TerminalGuiLayout.of(TerminalKind.NUMBERS, 1.5f, 480, 270, 200),

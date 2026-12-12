@@ -3814,6 +3814,14 @@ public class AlpakaConfigRegistry {
                 0.0f, 100.0f, val -> Math.round(val / 5.0f) * 5 + "%",
                 "terminal gui corner roundness rounded radius round square circle"));
 
+        OPTIONS.add(new ConfigOption("terminal_practice_timer", "Practice Timer",
+                "In terminal practice (/alpakaterminal), shows the time, your best time and the final time under the window. "
+                        + "Your best times are still kept when it is off.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.terminalPracticeTimer,
+                v -> { AlpakaConfig.instance.terminalPracticeTimer = v; AlpakaConfig.save(); },
+                "terminal practice timer time best record stopwatch hide show strip"));
+
         OPTIONS.add(new ConfigOption("device_solvers", "Device Solvers",
                 "Marks what to do at the F7 and M7 devices in the Goldor phase, in the Solvers colors. It only draws, "
                         + "and walls hide it like any block.",

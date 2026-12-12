@@ -351,7 +351,7 @@ public class TerminalScreen extends ContainerScreen {
         TerminalSolution solution = solution();
         List<TerminalItem> items = items();
         TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth(),
-                practice != null);
+                showsTimer());
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
@@ -412,6 +412,7 @@ public class TerminalScreen extends ContainerScreen {
         int color;
         float fade = 1.0f;
         if (practice != null) {
+            if (!showsTimer()) return;
             long best = practice.bestMs(kind);
             if (practice.solved()) {
                 text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
@@ -441,6 +442,11 @@ public class TerminalScreen extends ContainerScreen {
         }
         graphics.text(this.font, txt(text), strip.x() + (strip.w() - w) / 2, strip.y() + (strip.h() - 8) / 2,
                 TerminalGuiPalette.scaleAlpha(color, fade), false);
+    }
+
+    /** Whether this is practice with its timer under the window (Practice Timer). */
+    private boolean showsTimer() {
+        return practice != null && AlpakaConfig.instance.terminalPracticeTimer;
     }
 
     /** Text in the menu font, or in Minecraft's own for the Minecraft style. */

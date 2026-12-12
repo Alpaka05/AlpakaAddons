@@ -761,6 +761,8 @@ public class AlpakaConfig {
     public int terminalGuiTextColor = 0xFFEDEDED;
     /** Custom terminal GUI: 0 square cells .. 100 round ones, in percent of half a cell. */
     public int terminalGuiRoundness = 30;
+    /** Terminal practice: the time and best time in a strip under the window. */
+    public boolean terminalPracticeTimer = true;
     /** Terminal practice: best time per terminal in ms, keyed "PANES", or "PANES@150" with a simulated ping. */
     public Map<String, Long> terminalPracticeBestMs = new HashMap<>();
 

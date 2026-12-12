@@ -3,7 +3,7 @@ package net.alpaka.addons.mixin;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.dungeon.terminal.TerminalScreen;
 import net.alpaka.addons.features.dungeon.terminal.TerminalSession;
-import net.alpaka.addons.features.market.MarketScreen;
+import net.alpaka.addons.features.market.Markets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.network.chat.Component;
@@ -15,10 +15,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Opens the Auction House's and the Bazaar's chests in the market screen, and with the Custom
- * Terminal GUI on the F7/M7 terminals in the terminal window, instead of the vanilla chest screen.
- * The chest itself is made exactly as vanilla makes it; only the screen showing it differs. Every
- * other menu is left to vanilla.
+ * Opens the F7/M7 terminals in the terminal window with the Custom Terminal GUI, instead of the
+ * vanilla chest screen. The chest itself is made exactly as vanilla makes it; only the screen showing
+ * it differs. Every other menu is left to vanilla. Also notes whether a menu belongs to the Auction
+ * House or the Bazaar, for the sign input's searches.
  */
 @Mixin(MenuScreens.class)
 public class MenuScreensMixin {
@@ -28,10 +28,7 @@ public class MenuScreensMixin {
         boolean terminals = AlpakaConfig.instance.terminalSolversEnabled;
         // Before anything replaces it: whether an open terminal is being swapped for a new window.
         if (terminals) TerminalSession.beforeMenuOpens(minecraft);
-        if (MarketScreen.tryOpen(type, minecraft, containerId, title)) {
-            ci.cancel();
-            return;
-        }
+        Markets.menuOpening(type, minecraft, containerId, title);
         if (terminals && TerminalScreen.tryOpen(type, minecraft, containerId, title)) {
             ci.cancel();
         }

@@ -51,6 +51,8 @@
     "SubmitNodeCollectionMixin",
     "TrueTypeGlyphProviderDefinitionMixin",
     "TrueTypeGlyphProviderMixin",
+    "TrueTypeGlyphProviderAccessor",
+    "TrueTypeGlyphBoldMixin",
     "WideHealthBarMixin",
     "ZoomMouseHandlerMixin"
   ],

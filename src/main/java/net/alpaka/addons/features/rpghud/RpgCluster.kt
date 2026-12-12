@@ -272,8 +272,11 @@ object RpgCluster {
     private fun heldItem(player: Player): ItemStack =
         if (AlpakaConfig.instance.rpgHudShowHeldItem) player.mainHandItem else ItemStack.EMPTY
 
-    /** The card as a column: only where the block is tall enough, and only for a held item's card. */
-    private fun cardIsColumn(place: ClusterLayout.Result): Boolean = place.infoColumn && AlpakaConfig.instance.rpgHudShowHeldItem
+    /**
+     * The card as a column: only where the block is tall enough, and only around a held item. An
+     * empty hand's lines are the strip they are without the card.
+     */
+    private fun cardIsColumn(place: ClusterLayout.Result, held: ItemStack): Boolean = place.infoColumn && !held.isEmpty
 
     /** How many of the card's lines are shown: all of them, unless the screen is too low for that. */
     private fun cardLines(place: ClusterLayout.Result, player: Player, font: Font): Int {
@@ -281,8 +284,8 @@ object RpgCluster {
         val held = heldItem(player)
         val lines = RpgHud.lines(font, place.infoTextWidth).size
         if (lines == 0) return 0
-        val column = cardIsColumn(place)
-        val name = if (!column || held.isEmpty) 0 else nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
+        val column = cardIsColumn(place, held)
+        val name = if (column) nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size else 0
         return minOf(lines, place.infoLines(column, name, if (held.isEmpty) 0 else place.infoBase))
     }
 
@@ -292,9 +295,8 @@ object RpgCluster {
         val held = heldItem(player)
         val lines = cardLines(place, player, font)
         if (held.isEmpty && lines == 0) return 0
-        if (!cardIsColumn(place)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
-        val name = if (held.isEmpty) 0 else nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size
-        return ClusterLayout.columnHeight(name + lines)
+        if (!cardIsColumn(place, held)) return ClusterLayout.stripHeight(if (held.isEmpty) 0 else place.infoBase, lines)
+        return ClusterLayout.columnHeight(nameOf(held, font, cfg.smoothOn(cfg.rpgHudSmoothFont), place.infoTextWidth).size + lines)
     }
 
     /**
@@ -313,23 +315,19 @@ object RpgCluster {
         val held = heldItem(player)
         val lines = RpgHud.lines(font, place.infoTextWidth)
         val shown = cardLines(place, player, font)
-        val column = cardIsColumn(place)
+        val column = cardIsColumn(place, held)
         val box = place.info(height, column)
         glass(graphics, box.x0, box.y0, box.x1, box.y1, 1f, under = true)
 
         if (column) {
             val middle = (box.x0 + box.x1) / 2
             val picture = ClusterLayout.INFO_PICTURE
-            // An empty hand leaves no hole where its picture would be: the lines start at the top.
-            var y = box.y0 + ClusterLayout.INFO_PAD
-            if (!held.isEmpty) {
-                picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INFO_COLUMN_TOP, picture / 16)
-                y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
-                val name = nameOf(held, font, smooth, place.infoTextWidth)
-                for (i in name.indices) {
-                    graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
-                    y += LINE
-                }
+            picture(graphics, held, middle - picture / 2, box.y0 + ClusterLayout.INFO_COLUMN_TOP, picture / 16)
+            var y = box.y0 + ClusterLayout.columnHeight(0) - ClusterLayout.INSET + 1
+            val name = nameOf(held, font, smooth, place.infoTextWidth)
+            for (i in name.indices) {
+                graphics.text(font, name[i], middle - nameWidths[i] / 2, y, AlpakaStyle.HUD_TEXT, HudPanel.TEXT_SHADOW)
+                y += LINE
             }
             for (i in 0 until shown) {
                 val line = lines[i]

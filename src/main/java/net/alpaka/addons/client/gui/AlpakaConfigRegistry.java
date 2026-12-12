@@ -1432,7 +1432,7 @@ public class AlpakaConfigRegistry {
                 "rpg hud pet active summoned slot head"));
 
         OPTIONS.add(new ConfigOption("rpg_hud_show_held_item", "Show Held Item",
-                "Shows the item you hold on a card beside the block, with its name under it instead of over the hotbar.",
+                "Shows the item you hold on a card by the block, with its name on the card instead of over the hotbar.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.rpgHudShowHeldItem,
                 v -> { AlpakaConfig.instance.rpgHudShowHeldItem = v; AlpakaConfig.save(); },

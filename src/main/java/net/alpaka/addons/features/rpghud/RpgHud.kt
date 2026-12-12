@@ -219,8 +219,15 @@ object RpgHud {
         // With the action bar left on screen the message is already there to read.
         if (!hidesActionBar()) return
         val plain = message.string
-        // An empty message only clears the line; there is nothing in it to show.
-        if (plain.isBlank() || routing.isActionBar(message, plain)) return
+        if (routing.isActionBar(message, plain)) return
+        if (plain.isBlank()) {
+            // An empty message clears the line, and so the notice it replaces.
+            if (notice != null) {
+                notice = null
+                linesDirty = true
+            }
+            return
+        }
         notice = message
         noticeAtMs = System.currentTimeMillis()
         linesDirty = true

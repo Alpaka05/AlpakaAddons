@@ -9,11 +9,11 @@ import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.client.gui.GradientRoundedRectRenderState
 import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
+import net.alpaka.addons.client.hud.HudEditorScreen
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import org.joml.Matrix3x2f
 
@@ -65,7 +65,9 @@ object RpgHudRenderer {
         if (!RpgHud.active()) return
         val mc = Minecraft.getInstance()
         if (mc.gui.hud.isHidden()) return
-        if (mc.gui.screen() != null && mc.gui.screen() !is ChatScreen) return
+        // Under an open menu too, as the hearts and the action bar this stands in for are; only the
+        // HUD editor draws the element itself.
+        if (mc.gui.screen() is HudEditorScreen) return
         val placement = RpgHudElement.visiblePlacement(mc.window.guiScaledWidth, mc.window.guiScaledHeight)
         draw(graphics, placement.anchorX, placement.anchorY, AlpakaConfig.instance.rpgHudScale, sample = false)
     }
@@ -124,6 +126,7 @@ object RpgHudRenderer {
         if (RpgHud.healthSnap) {
             RpgHud.healthSnap = false
             healthMotion.snap(red, now)
+            shieldMotion.snap(shield, now)
         }
         healthMotion.update(red, now, motion)
         shieldMotion.update(shield, now, motion)
@@ -156,7 +159,8 @@ object RpgHudRenderer {
         pose.scale(scale, scale)
 
         if (sample) RpgHud.sampleChips(font, smooth) else RpgHud.chips(font)
-        RpgHud.overflowRows = drawChips(graphics, font, scale)
+        val rowsHeight = kotlin.math.ceil(RpgHud.overflowRows * RpgHud.CHIP_ROW * scale).toInt()
+        drawChips(graphics, font, scale, below = !RpgHud.docked() && y < rowsHeight)
 
         val pulse = if (low && !sample && motion) (0.5 - 0.5 * kotlin.math.cos(now % PULSE_MS.toLong() / PULSE_MS * 2 * PI)).toFloat()
         else if (low && !sample) 1f else 0f
@@ -296,73 +300,24 @@ object RpgHudRenderer {
     }
 
     /**
-     * Draws the chip rows and returns how many rows it needed above the first.
-     *
-     * The first row has three fixed anchors: one group from the left edge, one from the right, one
-     * centered. The center group is cut into rows of as many chips as fit; its first row stands
-     * between the other two groups when there is room for it there, and everything else goes into
-     * rows above, as does a right group that would run into the left one. No chip is ever dropped
-     * or cut.
+     * Draws the chips where [ChipLayout] put them. Rows above the first stand over the block; with
+     * [below] - a free-standing block too close to the screen's top for them - under it instead.
      */
-    private fun drawChips(graphics: GuiGraphicsExtractor, font: Font, scale: Float): Int {
-        val left = RpgHud.left
-        val center = RpgHud.center
-        val right = RpgHud.right
-        if (left.isEmpty() && center.isEmpty() && right.isEmpty()) return 0
-        val gap = RpgHud.CHIP_GAP
-        val leftWidth = widthOf(left)
-        val rightWidth = widthOf(right)
-        var row = 0
-
-        var x = 0
-        for (chip in left) {
-            drawChip(graphics, font, chip, x, 0, scale)
-            x += chip.width + gap
-        }
-        val rightFits = leftWidth == 0 || rightWidth == 0 || leftWidth + gap + rightWidth <= RpgHud.WIDTH
-        if (!rightFits) row++
-        x = RpgHud.WIDTH
-        for (chip in right) {
-            x -= chip.width
-            drawChip(graphics, font, chip, x, -row * RpgHud.CHIP_ROW, scale)
-            x -= gap
-        }
-
-        val side = if (rightFits) maxOf(leftWidth, rightWidth) else leftWidth
-        var from = 0
-        var first = true
-        while (from < center.size) {
-            var to = from
-            var width = 0
-            while (to < center.size && (to == from || width + gap + center[to].width <= RpgHud.WIDTH)) {
-                width += (if (to == from) 0 else gap) + center[to].width
-                to++
+    private fun drawChips(graphics: GuiGraphicsExtractor, font: Font, scale: Float, below: Boolean) {
+        for (group in 0..2) {
+            val chips = when (group) {
+                0 -> RpgHud.left
+                1 -> RpgHud.center
+                else -> RpgHud.right
             }
-            // Centered, the row needs the same room on both sides, so the wider side group decides.
-            val inFirstRow = first && row == 0 && (side == 0 || (RpgHud.WIDTH - width) / 2 >= side + gap)
-            if (!inFirstRow) row++
-            drawRow(graphics, font, center, from, to, width, if (inFirstRow) 0 else -row * RpgHud.CHIP_ROW, scale)
-            first = false
-            from = to
-        }
-        return row
-    }
-
-    private fun widthOf(chips: List<RpgHud.Chip>): Int {
-        if (chips.isEmpty()) return 0
-        var width = (chips.size - 1) * RpgHud.CHIP_GAP
-        for (chip in chips) width += chip.width
-        return width
-    }
-
-    private fun drawRow(
-        graphics: GuiGraphicsExtractor, font: Font, chips: List<RpgHud.Chip>, from: Int, to: Int,
-        width: Int, y: Int, scale: Float,
-    ) {
-        var x = (RpgHud.WIDTH - width) / 2
-        for (i in from until to) {
-            drawChip(graphics, font, chips[i], x, y, scale)
-            x += chips[i].width + RpgHud.CHIP_GAP
+            for (chip in chips) {
+                val y = when {
+                    chip.row == 0 -> 0
+                    below -> RpgHud.HEIGHT + RpgHud.CHIP_GAP + (chip.row - 1) * RpgHud.CHIP_ROW
+                    else -> -chip.row * RpgHud.CHIP_ROW
+                }
+                drawChip(graphics, font, chip, chip.x, y, scale)
+            }
         }
     }
 

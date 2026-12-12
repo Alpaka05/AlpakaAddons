@@ -64,8 +64,11 @@ object RpgHud {
     private const val RED = 0xFFFF8A8A.toInt()
     private const val AIR = 0xFF8FDCFF.toInt()
 
-    /** One pill over the bars. */
-    class Chip(val text: FormattedCharSequence, val width: Int, val color: Int)
+    /** One pill over the bars; [x] and [row] are where [ChipLayout] put it. */
+    class Chip(val text: FormattedCharSequence, val width: Int, val color: Int) {
+        var x = 0
+        var row = 0
+    }
 
     private val healthModel = HealthModel()
 
@@ -98,6 +101,8 @@ object RpgHud {
     private var text: ActionBarText? = null
     private var readingAtMs = 0L
     private var lastServerMessage: Component? = null
+    /** The action bar the first stage has read and the later ones have not seen yet. */
+    private var readAtAllow: Component? = null
     private var lastServerPlain: String? = null
     private var notice: Component? = null
     private var noticeAtMs = 0L
@@ -111,8 +116,9 @@ object RpgHud {
     /** Whether vanilla's overlay hook has run: the action bar is only hidden once its text reaches us. */
     private var overlayHookSeen = false
 
-    /** How many chip rows the last frame needed above the first; the item name makes room for them. */
+    /** How many chip rows the chips need above the first; the item name makes room for them. */
     @JvmStatic var overflowRows = 0
+        private set
 
     val left = ArrayList<Chip>()
     val center = ArrayList<Chip>()
@@ -125,9 +131,34 @@ object RpgHud {
 
     @JvmStatic
     fun register() {
-        ClientReceiveMessageEvents.GAME.register { message, overlay -> if (overlay) onServerBar(message) }
-        // Another mod that swallows the action bar still leaves its numbers to be read.
-        ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay -> if (overlay) onServerBar(message) }
+        // Read at the first stage, before MODIFY_GAME: Skyblocker's status bars and SkyHanni rewrite
+        // the action bar there and take health and mana out, and GAME only sees what they left.
+        ClientReceiveMessageEvents.ALLOW_GAME.register { message, overlay ->
+            if (overlay) {
+                onServerBar(message)
+                readAtAllow = message
+            }
+            true
+        }
+        // What vanilla is about to be handed, rewritten or not: the overlay hook must know it as
+        // Hypixel's, or the leftovers would come back as a notice next to their own chips.
+        ClientReceiveMessageEvents.GAME.register { message, overlay ->
+            if (overlay) {
+                if (readAtAllow == null) onServerBar(message)
+                readAtAllow = null
+                if (active()) {
+                    lastServerMessage = message
+                    lastServerPlain = message.string
+                }
+            }
+        }
+        // A mod that cancelled the message before this one's turn still leaves its numbers to read.
+        ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay ->
+            if (overlay) {
+                if (readAtAllow !== message) onServerBar(message)
+                readAtAllow = null
+            }
+        }
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
     }
 
@@ -180,7 +211,8 @@ object RpgHud {
     @JvmStatic
     fun onOverlayMessage(message: Component) {
         overlayHookSeen = true
-        if (!active()) return
+        // With the action bar left on screen the message is already there to read.
+        if (!hidesActionBar()) return
         if (message === lastServerMessage || message.string == lastServerPlain) return
         notice = message
         noticeAtMs = System.currentTimeMillis()
@@ -202,6 +234,8 @@ object RpgHud {
         val newHealth = read.health
         val newMax = read.maxHealth
         if (newHealth != null && newMax != null && newMax > 0) {
+            // The first value in a world is no gain or loss against whatever the bar stood at.
+            if (!healthModel.known) healthSnap = true
             if (healthModel.onBar(newHealth, newMax)) healthSnap = true
             healthAtMs = now
             rift = false
@@ -215,7 +249,7 @@ object RpgHud {
         val newMana = read.mana
         val newMaxMana = read.maxMana
         if (newMana != null && newMaxMana != null && newMaxMana > 0) {
-            if (maxMana > 0 && maxMana != newMaxMana) manaSnap = true
+            if (maxMana != newMaxMana) manaSnap = true
             mana = newMana
             maxMana = newMaxMana
             manaAtMs = now
@@ -259,7 +293,8 @@ object RpgHud {
             air = "Air $percent%"
             low = percent < 30
         }
-        val vehicle = player.vehicle as? LivingEntity
+        // Only what vanilla would draw hearts for: a seat built on an armor stand is no mount.
+        val vehicle = (player.vehicle as? LivingEntity)?.takeIf { it.showVehicleHealth() }
         val mount = vehicle?.let { "Mount ${ceil(it.health).toInt()}/${ceil(it.maxHealth).toInt()}" }
         if (air != airText || low != airLow || mount != mountText) {
             airText = air
@@ -354,6 +389,27 @@ object RpgHud {
         left += leftLate
         center += centerLate
         right += rightLate
+        layOut()
+    }
+
+    private fun layOut() {
+        val placed = ChipLayout.lay(
+            IntArray(left.size) { left[it].width }, IntArray(center.size) { center[it].width },
+            IntArray(right.size) { right[it].width }, WIDTH, CHIP_GAP,
+        )
+        for (i in left.indices) {
+            left[i].x = placed.leftX[i]
+            left[i].row = placed.leftRow[i]
+        }
+        for (i in center.indices) {
+            center[i].x = placed.centerX[i]
+            center[i].row = placed.centerRow[i]
+        }
+        for (i in right.indices) {
+            right[i].x = placed.rightX[i]
+            right[i].row = placed.rightRow[i]
+        }
+        overflowRows = placed.rowsAbove
     }
 
     /** Adds [text] as a chip; one too long for the row is broken into several, so no text is cut off. */
@@ -377,6 +433,7 @@ object RpgHud {
         add(center, font, Component.literal("5/7 Secrets").withColor(0xAAAAAA), TEXT, smooth)
         add(right, font, Component.literal("ⓩⓩⓩ").withColor(0x55FF55)
             .append(Component.literal("ⓄⓄ").withColor(0x00AA00)), TEXT, smooth)
+        layOut()
         // The real chips are built again as soon as the game draws them.
         chipsDirty = true
     }

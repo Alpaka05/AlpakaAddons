@@ -220,7 +220,12 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.inventoryHudVisibility = net.alpaka.addons.features.inventoryhud.InventoryHudVisibility.ALWAYS;
                 rpgBar("§c9,734/12,480❤  §6§l10ᝐ§r     §a1,039§a❈ Defense     §b2,100/2,436✎ Mana§a§lⓩⓩⓩ§2§lⓄⓄ     §75/7 Secrets");
             }, () -> true, 30),
-            new Stop("rpg-hud-13-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
+            // Under an open menu the bars stay, as vanilla's hearts would.
+            new Stop("rpg-hud-13-menu", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }, () -> true, 20),
+            new Stop("rpg-hud-14-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
             new Stop(null, () -> {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.rpghud.RpgHud.setDemo(false);
@@ -1637,13 +1642,13 @@ public final class DevScreenshotTour {
         Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null));
     }
 
-    /** A burst of lines, as a busy chat delivers them. */
-    /** Puts an item in the player's main hand, through the server as the game would. */
     /** One action bar for the RPG HUD, written with formatting codes as Hypixel sends it. */
     private static void rpgBar(String text) {
         net.alpaka.addons.features.rpghud.RpgHud.demoBar(Component.literal(text));
     }
 
+    /** A burst of lines, as a busy chat delivers them. */
+    /** Puts an item in the player's main hand, through the server as the game would. */
     private static void holdItem(net.minecraft.world.item.Item item) {
         Minecraft mc = Minecraft.getInstance();
         java.util.UUID id = mc.player.getUUID();

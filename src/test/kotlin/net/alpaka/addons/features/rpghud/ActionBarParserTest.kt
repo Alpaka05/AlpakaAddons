@@ -91,6 +91,9 @@ class ActionBarParserTest {
         assertEquals(listOf("+10.9 Combat (313,937.1/600,000)"), texts("1,250/1,250❤     +10.9 Combat (313,937.1/600,000)     200/200✎ Mana", Kind.SKILL_XP))
         assertEquals(listOf("+2 Farming (1.01%)"), texts("1,250/1,250❤     +2 Farming (1.01%)     200/200✎ Mana", Kind.SKILL_XP))
         assertEquals(listOf("+30 Runecrafting (969/1000)"), texts("1,250/1,250❤     +30 Runecrafting (969/1000)     200/200✎ Mana", Kind.SKILL_XP))
+        // Not a skill: the Skill XP chip is off by default, so this must not be taken for one.
+        assertEquals(emptyList<String>(), texts("1,250/1,250❤     +5 Gemstone Powder (1,200/5,000)     200/200✎ Mana", Kind.SKILL_XP))
+        assertEquals(listOf("+5 Gemstone Powder (1,200/5,000)"), texts("1,250/1,250❤     +5 Gemstone Powder (1,200/5,000)     200/200✎ Mana", Kind.UNKNOWN))
         assertEquals(
             listOf("+3 SkyBlock XP (Accessory Bag) (68/100)"),
             texts("1,250/1,250❤     +3 SkyBlock XP (Accessory Bag) (68/100)     200/200✎ Mana", Kind.SKYBLOCK_XP),

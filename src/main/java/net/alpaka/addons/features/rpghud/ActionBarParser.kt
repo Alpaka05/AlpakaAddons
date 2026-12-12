@@ -70,10 +70,15 @@ object ActionBarParser {
         Kind.ALIGN to Regex("\\|\\|\\|"),
     )
 
+    private const val SKILLS =
+        "Farming|Mining|Combat|Foraging|Fishing|Enchanting|Alchemy|Taming|Carpentry|Runecrafting|Social|Hunting"
+
     /** Patterns for a whole section between two gaps, for what the tokens left. */
     private val SECTIONS: List<Pair<Kind, Regex>> = listOf(
         Kind.SKYBLOCK_XP to Regex("\\+$NUM SkyBlock XP\\b.*"),
-        Kind.SKILL_XP to Regex("\\+[\\d,.]+ [A-Za-z ]+ \\(.*\\)"),
+        // By name: the chip for this is off by default, and any other "+N Something (...)" Hypixel
+        // comes up with has to fall through to UNKNOWN and be shown.
+        Kind.SKILL_XP to Regex("\\+[\\d,.]+ (?:$SKILLS) \\(.*\\)"),
         Kind.LOCATION to Regex("[⏣] .+"),
         Kind.RACE to Regex(".*\\b(?:RACE|RACING) [\\d:.]+"),
         Kind.DPS to Regex("[\\d,.]+ DPS|\\d+ seconds?"),

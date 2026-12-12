@@ -1470,7 +1470,9 @@ public final class DevScreenshotTour {
 
     private static void begin(Minecraft mc, int index) {
         // Any value other than "1" picks the stops whose picture starts with it, so a change to one
-        // screen can be looked at without the whole tour: ALPAKA_SCREENSHOT_TOUR=config.
+        // screen can be looked at without the whole tour: ALPAKA_SCREENSHOT_TOUR=config. Several
+        // starts separated by commas pick each of them in one run, as the README's pictures are
+        // taken (docs/readme/README.md).
         String only = System.getenv(ENV);
         if (only != null && !only.equals("1")) {
             // A stop without a picture sets up the ones after it, the world for instance, so it runs
@@ -1484,10 +1486,17 @@ public final class DevScreenshotTour {
 
     private static boolean picked(int index, String only) {
         String shot = STOPS.get(index).shot();
-        if (shot != null) return shot.startsWith(only);
+        if (shot != null) return startsWithAny(shot, only);
         for (int later = index + 1; later < STOPS.size(); later++) {
             String laterShot = STOPS.get(later).shot();
-            if (laterShot != null && laterShot.startsWith(only)) return true;
+            if (laterShot != null && startsWithAny(laterShot, only)) return true;
+        }
+        return false;
+    }
+
+    private static boolean startsWithAny(String shot, String starts) {
+        for (String start : starts.split(",")) {
+            if (!start.isBlank() && shot.startsWith(start.trim())) return true;
         }
         return false;
     }

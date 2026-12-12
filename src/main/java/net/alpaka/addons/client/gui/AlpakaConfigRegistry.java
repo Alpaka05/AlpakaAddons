@@ -3778,7 +3778,8 @@ public class AlpakaConfigRegistry {
                 .choices(net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.NAMES));
 
         OPTIONS.add(new ConfigOption("terminal_gui_scale", "GUI Size",
-                "How large the cells of the custom window are. It shrinks to fit the screen.",
+                "How large the cells of the custom window are. It shrinks to fit the screen. "
+                        + "The Minecraft style goes in whole steps (1x, 2x, 3x), so its items stay sharp.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalGuiScale,
                 v -> { AlpakaConfig.instance.terminalGuiScale = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
@@ -3817,7 +3818,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("terminal_practice_timer", "Practice Timer",
                 "In terminal practice (/alpakaterminal), shows the time, your best time and the final time under the window. "
-                        + "Your best times are still kept when it is off.",
+                        + "Your best times are still kept when it is off, and the next terminal opens right after a solve.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalPracticeTimer,
                 v -> { AlpakaConfig.instance.terminalPracticeTimer = v; AlpakaConfig.save(); },

@@ -350,7 +350,7 @@ public class TerminalScreen extends ContainerScreen {
         TerminalSolution solution = solution();
         List<TerminalItem> items = items();
         TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth(),
-                showsTimer());
+                showsTimer(), !style.drawsCells());
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
@@ -527,14 +527,22 @@ public class TerminalScreen extends ContainerScreen {
 
     /** A sunken vanilla slot: dark edge top and left, white bottom and right, {@code inside} within. */
     private static void drawSlot(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect r, int inside) {
+        // A chest slot scaled as a whole: its one-pixel edge grows with the slot, so the inside
+        // stays exactly the item's 16, 32 or 48 pixels.
+        int b = slotEdge(r);
         int x0 = r.x(), y0 = r.y(), x1 = r.x() + r.w(), y1 = r.y() + r.h();
-        graphics.fill(x0, y0, x1 - 1, y0 + 1, 0xFF373737);
-        graphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, 0xFF373737);
-        graphics.fill(x0 + 1, y1 - 1, x1, y1, 0xFFFFFFFF);
-        graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, 0xFFFFFFFF);
-        graphics.fill(x1 - 1, y0, x1, y0 + 1, TerminalGuiPalette.MC_SLOT);
-        graphics.fill(x0, y1 - 1, x0 + 1, y1, TerminalGuiPalette.MC_SLOT);
-        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, inside);
+        graphics.fill(x0, y0, x1 - b, y0 + b, 0xFF373737);
+        graphics.fill(x0, y0 + b, x0 + b, y1 - b, 0xFF373737);
+        graphics.fill(x0 + b, y1 - b, x1, y1, 0xFFFFFFFF);
+        graphics.fill(x1 - b, y0 + b, x1, y1 - b, 0xFFFFFFFF);
+        graphics.fill(x1 - b, y0, x1, y0 + b, TerminalGuiPalette.MC_SLOT);
+        graphics.fill(x0, y1 - b, x0 + b, y1, TerminalGuiPalette.MC_SLOT);
+        graphics.fill(x0 + b, y0 + b, x1 - b, y1 - b, inside);
+    }
+
+    /** A slot's edge: one pixel per 18 of the slot, as vanilla's 18-pixel slot has one. */
+    private static int slotEdge(TerminalGuiLayout.Rect r) {
+        return Math.max(1, r.w() / TerminalGuiLayout.SLOT_PITCH);
     }
 
     private static String seconds(long ms) {
@@ -676,7 +684,8 @@ public class TerminalScreen extends ContainerScreen {
         for (int slot : slots) {
             if (clickable(slot, items) < 0) continue;
             TerminalGuiLayout.Rect r = l.cell(slot);
-            int x0 = r.x() + 1, y0 = r.y() + 1, x1 = r.x() + r.w() - 1, y1 = r.y() + r.h() - 1;
+            int b = slotEdge(r);
+            int x0 = r.x() + b, y0 = r.y() + b, x1 = r.x() + r.w() - b, y1 = r.y() + r.h() - b;
             int fill = palette.fill(solution, slot);
             boolean hidden = hidden(fill, settings, solution, showAll);
             if (!hidden && pending(slot, now)) graphics.fill(x0, y0, x1, y1, 0xA0707070);
@@ -774,8 +783,8 @@ public class TerminalScreen extends ContainerScreen {
     /** The item centred in its cell; with {@code decorations} its count and bar as the chest draws them. */
     private void drawItem(GuiGraphicsExtractor graphics, ItemStack stack, TerminalGuiLayout.Rect r, float alpha,
                           boolean decorations) {
-        // About 78% of the cell, rounded to 16 px or a whole multiple and placed on whole pixels:
-        // any other size or offset draws some of the item's texels one pixel wide and others two.
+        // 16 px or a whole multiple, placed on whole pixels: any other size or offset draws some of
+        // the item's texels one pixel wide and others two.
         int scale = itemScale(r);
         int size = 16 * scale;
         graphics.pose().pushMatrix();
@@ -820,8 +829,12 @@ public class TerminalScreen extends ContainerScreen {
         graphics.pose().popMatrix();
     }
 
-    /** About 78% of the cell in whole multiples of 16 px; see {@link #drawItem}. */
-    private static int itemScale(TerminalGuiLayout.Rect r) {
+    /**
+     * In whole multiples of 16 px (see {@link #drawItem}): about 78% of a cell, and all of a
+     * Minecraft slot's inside, as a chest fills its slots.
+     */
+    private int itemScale(TerminalGuiLayout.Rect r) {
+        if (!style.drawsCells()) return Math.max(1, (r.w() - 2 * slotEdge(r)) / 16);
         return Math.max(1, Math.round(r.w() * 0.78f / 16.0f));
     }
 
@@ -941,7 +954,7 @@ public class TerminalScreen extends ContainerScreen {
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (practice != null) practice.nextIfDue(Util.getMillis());
+        if (practice != null) practice.nextIfDue(Util.getMillis(), showsTimer());
     }
 
     /** Practice closes only the window: vanilla's close would tell the server a container closed. */

@@ -100,6 +100,17 @@ public final class TerminalGuiLayout {
      */
     public static TerminalGuiLayout of(TerminalKind kind, float scale, int screenW, int screenH, int minPanelW,
                                        boolean keepStatus) {
+        return of(kind, scale, screenW, screenH, minPanelW, keepStatus, false);
+    }
+
+    /**
+     * As {@link #of(TerminalKind, float, int, int, int, boolean)}; with {@code itemGrid} the grid is a
+     * chest's, scaled by a whole factor: slots of 18, 36 or 54 pixels that touch, each around an
+     * item of 16, 32 or 48. The GUI Size is rounded to that factor and lowered while the grid does
+     * not fit; only where even vanilla's 18 pixels do not fit does it shrink like the cells.
+     */
+    public static TerminalGuiLayout of(TerminalKind kind, float scale, int screenW, int screenH, int minPanelW,
+                                       boolean keepStatus, boolean itemGrid) {
         int[] area = kind.playArea();
         int firstRow = area[0];
         int rows = area[1] - area[0] + 1;
@@ -109,14 +120,23 @@ public final class TerminalGuiLayout {
         int availW = screenW - 2 * MARGIN;
         int below = keepStatus ? STATUS_GAP + STATUS_H : 0;
         int availH = screenH - 2 * MARGIN - below;
-        int pitch = pitchFor(scale);
-        while (pitch > MIN_PITCH && (gridSize(columns, pitch) + 2 * PAD > availW
-                || HEADER_H + PAD + gridSize(rows, pitch) > availH)) {
-            pitch--;
+        int pitch = -1;
+        int gap = 0;
+        if (itemGrid) {
+            for (int factor = itemFactorFor(scale); factor >= 1 && pitch < 0; factor--) {
+                int p = SLOT_PITCH * factor;
+                if (fits(columns, rows, p, 0, availW, availH)) pitch = p;
+            }
         }
-        int gap = gapFor(pitch);
-        int gridW = gridSize(columns, pitch);
-        int gridH = gridSize(rows, pitch);
+        if (pitch < 0) {
+            pitch = pitchFor(scale);
+            while (pitch > MIN_PITCH && !fits(columns, rows, pitch, gapFor(pitch), availW, availH)) {
+                pitch--;
+            }
+            gap = gapFor(pitch);
+        }
+        int gridW = gridSize(columns, pitch, gap);
+        int gridH = gridSize(rows, pitch, gap);
         int panelW = Math.max(gridW + 2 * PAD, Math.min(minPanelW, availW));
         int panelH = HEADER_H + gridH + PAD;
         int panelX = (screenW - panelW) / 2;
@@ -137,8 +157,17 @@ public final class TerminalGuiLayout {
         return Math.max(2, Math.round(pitch / 9.0f));
     }
 
-    private static int gridSize(int cells, int pitch) {
-        return cells * pitch - gapFor(pitch);
+    /** The whole factor an item grid scales vanilla's slots by: the GUI Size, rounded, 1 to 3. */
+    public static int itemFactorFor(float scale) {
+        return Math.max(1, Math.min(3, Math.round(TerminalSettings.clampGuiScale(scale))));
+    }
+
+    private static boolean fits(int columns, int rows, int pitch, int gap, int availW, int availH) {
+        return gridSize(columns, pitch, gap) + 2 * PAD <= availW && HEADER_H + PAD + gridSize(rows, pitch, gap) <= availH;
+    }
+
+    private static int gridSize(int cells, int pitch, int gap) {
+        return cells * pitch - gap;
     }
 
     // ---- What a frame draws ---------------------------------------------------------------------
@@ -184,7 +213,7 @@ public final class TerminalGuiLayout {
 
     /** The whole grid, gaps included. */
     public Rect grid() {
-        return new Rect(gridX, gridY, gridSize(columns, pitch), gridSize(rows, pitch));
+        return new Rect(gridX, gridY, gridSize(columns, pitch, gap), gridSize(rows, pitch, gap));
     }
 
     /** The cell of a play slot, or null for a slot that is not one. */

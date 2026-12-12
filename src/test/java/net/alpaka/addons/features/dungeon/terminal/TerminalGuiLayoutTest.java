@@ -32,6 +32,8 @@ class TerminalGuiLayoutTest {
                 for (int[] screen : SCREENS) {
                     all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0));
                     all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 260));
+                    // The Minecraft style's grid of touching chest slots.
+                    all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true, true));
                 }
             }
         }
@@ -103,6 +105,8 @@ class TerminalGuiLayoutTest {
             assertEquals(-1, l.slotAt(grid.x() + 1, grid.y() + grid.h() + 1), "below the grid");
             TerminalGuiLayout.Rect header = l.header();
             assertEquals(-1, l.slotAt(header.x() + header.w() / 2.0, header.y() + header.h() / 2.0), "the header");
+            // Chest slots touch as in vanilla; there the cells' edges are tested above.
+            if (l.gap() == 0) continue;
             for (int slot : l.kind().playSlots()) {
                 TerminalGuiLayout.Rect r = l.cell(slot);
                 // Just right of and just below the cell lies the gap.
@@ -275,6 +279,43 @@ class TerminalGuiLayoutTest {
         for (Method method : TerminalGuiLayout.class.getDeclaredMethods()) {
             for (Class<?> type : method.getParameterTypes()) assertPure(type);
             assertPure(method.getReturnType());
+        }
+    }
+
+    @Test
+    void theItemGridIsAChestScaledByAWholeFactor() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, 1920, 1080, 0, true, true);
+                int factor = TerminalGuiLayout.itemFactorFor(scale);
+                assertEquals(18 * factor, l.pitch(), kind + " at " + scale);
+                assertEquals(0, l.gap(), "the slots touch");
+                // A one-pixel edge per 18 leaves exactly the item's 16, 32 or 48 pixels inside.
+                assertEquals(16 * factor, l.cell() - 2 * (l.cell() / 18));
+            }
+        }
+        assertEquals(1, TerminalGuiLayout.itemFactorFor(1.0f));
+        assertEquals(1, TerminalGuiLayout.itemFactorFor(1.4f));
+        assertEquals(2, TerminalGuiLayout.itemFactorFor(1.5f));
+        assertEquals(3, TerminalGuiLayout.itemFactorFor(3.0f));
+    }
+
+    @Test
+    void theItemGridStepsDownAWholeFactorWhenItDoesNotFit() {
+        // Melody's 5 rows at 3x need 270 pixels and more; on 480x270 2x is the most that fits, on 320x180 1x.
+        assertEquals(36, TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 480, 270, 0, true, true).pitch());
+        assertEquals(18, TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 320, 180, 0, true, true).pitch());
+        TerminalGuiLayout mid = TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 960, 540, 0, true, true);
+        assertEquals(54, mid.pitch());
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                for (int[] screen : SCREENS) {
+                    TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true, true);
+                    if (l.pitch() % 18 == 0 && l.gap() == 0) continue;
+                    // Only where even 1x does not fit does it fall back to the shrinking cells.
+                    assertTrue(l.pitch() < 18, kind + " at " + scale + " on " + screen[0] + "x" + screen[1]);
+                }
+            }
         }
     }
 

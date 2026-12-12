@@ -3,7 +3,6 @@ package net.alpaka.addons.mixin;
 import net.alpaka.addons.features.blaze.CleanBlazeFeature;
 import net.alpaka.addons.features.damagetags.DamageTagFeature;
 import net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight;
-import net.alpaka.addons.features.fire.FireOverlayFeature;
 import net.alpaka.addons.features.clutter.HideVisualClutterFeature;
 import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.mobdeath.HideMobDeathsFeature;
@@ -45,7 +44,6 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
     private void onExtractRenderState(T entity, S state, float partialTick, CallbackInfo ci) {
         AlpakaPerf.count(AlpakaPerf.Section.ENTITY_RULES);
         CleanBlazeFeature.shouldHideEntityFire(entity, state);
-        FireOverlayFeature.applyEntity(state);
         TeammateClassGlow.applyOutline(entity, state);
         SlayerBossHighlight.applyOutline(entity, state);
         StarredMobsHighlight.applyOutline(entity, state);

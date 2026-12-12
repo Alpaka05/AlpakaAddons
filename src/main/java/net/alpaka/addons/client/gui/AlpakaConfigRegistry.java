@@ -363,11 +363,11 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons, stuck arrows and lightning.",
+                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows lightning"));
+                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,
@@ -398,12 +398,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterAttachedArrows,
                 v -> { AlpakaConfig.instance.clutterAttachedArrows = v; AlpakaConfig.save(); },
                 "hide attached stuck arrows arrow body player ground wall block bow pincushion"));
-        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
-                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.clutterLightning,
-                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
-                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
 
         OPTIONS.add(new ConfigOption("hide_players", "Hide Players",
                 "Hides other players standing close to you on SkyBlock, or makes them see-through. Only for you; they can still be hit.",
@@ -433,38 +427,6 @@ public class AlpakaConfigRegistry {
                 HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
                 val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "hide players opacity transparency alpha strength ghost"));
-
-        OPTIONS.add(new ConfigOption("Hide Fire Overlay", ConfigCategory.VISUALS));
-
-        OPTIONS.add(new ConfigOption("hide_entity_fire", "Hide Mob Fire",
-                "Hides the flames on burning mobs and players, and on yourself in third person.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hideEntityFire,
-                v -> { AlpakaConfig.instance.hideEntityFire = v; AlpakaConfig.save(); },
-                "hide fire flame flames burning burn mob entity player overlay on fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_opacity", "First-Person Fire Opacity",
-                "How strongly the fire on your screen shows while you burn. 100% is vanilla, 0% hides it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireOpacity * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireOpacity = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                0.0f, 100.0f, val -> val == 0.0f ? "Hidden (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
-                "hide first person fire flame opacity transparency fade weaker screen overlay burning low fire"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_height", "First-Person Fire Height",
-                "How far the fire on your screen reaches up while you burn. 100% is vanilla.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireHeight * 100.0f,
-                v -> { AlpakaConfig.instance.firstPersonFireHeight = Math.round(v) / 100.0f; AlpakaConfig.save(); },
-                10.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
-                "first person fire flame height low lower fire smaller screen overlay burning"));
-
-        OPTIONS.add(new ConfigOption("first_person_fire_static", "Disable Fire Animation",
-                "Shows the fire on your screen as a still image instead of flickering. Fire in the world keeps moving.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.firstPersonFireStatic,
-                v -> { AlpakaConfig.instance.firstPersonFireStatic = v; AlpakaConfig.save(); },
-                "first person fire flame animation animated flicker still static freeze screen overlay burning"));
 
         OPTIONS.add(new ConfigOption("Camera", ConfigCategory.VISUALS));
 
@@ -794,6 +756,20 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.chatScrollbarEnabled,
                 v -> { AlpakaConfig.instance.chatScrollbarEnabled = v; AlpakaConfig.save(); },
                 "chat scrollbar scroll bar drag thumb wide rounded mouse grab"));
+
+        OPTIONS.add(new ConfigOption("chat_bubbles", "Chat Bubbles",
+                "Puts every message in a rounded bubble of its own, like a messenger, so you can see which lines belong together.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubblesEnabled,
+                v -> { AlpakaConfig.instance.chatBubblesEnabled = v; AlpakaConfig.save(); },
+                "chat bubbles bubble messenger signal whatsapp separate messages split gap rounded background"));
+
+        OPTIONS.add(new ConfigOption("chat_bubble_channel_colors", "Channel Colors",
+                "Colors each bubble by the chat it came from: Party blue, Guild green, Co-op aqua, private messages pink, NPCs yellow. Needs Chat Bubbles.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatBubbleChannelColors,
+                v -> { AlpakaConfig.instance.chatBubbleChannelColors = v; AlpakaConfig.save(); },
+                "chat bubbles channel color colour tint party guild coop co-op private pm npc green blue background"));
 
         OPTIONS.add(new ConfigOption("chat_movable", "Movable Chat",
                 "Makes the chat a HUD element, so you can move and resize it in the HUD editor.",

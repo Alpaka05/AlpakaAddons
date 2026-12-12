@@ -296,8 +296,6 @@ public class AlpakaConfig {
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
-    /** Lightning bolts and the sky flash they cause. */
-    public boolean clutterLightning = true;
     public boolean disableFrontPerspective = false;
     public boolean customSoundsEnabled = false;
     public float customSoundsVolume = 1.0f;

@@ -3,6 +3,7 @@ package net.alpaka.addons.features.skyblockinventory
 import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.playermodel.CurrentEquipment
+import net.alpaka.addons.features.playermodel.CurrentPet
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor
 import net.alpaka.addons.mixin.SlotAccessor
 import net.alpaka.addons.utils.MouseButtons
@@ -32,6 +33,8 @@ import java.util.Optional
  *   [CurrentEquipment]: what Hypixel's menus and the "You equipped" chat line last said, kept per
  *   profile, Rift and Safari. A slot nothing has shown yet says so instead of guessing; a click
  *   opens Stats & Equipment, which reads all four at once.
+ * - SkyBlock has no use for the offhand, so the pet that is out ([CurrentPet]) takes its slot. The
+ *   offhand stays while something is in it.
  * - The recipe book and its button are gone: SkyBlock crafts in its own menu. The book's state
  *   in vanilla's settings is left as it is, so nothing is sent and it is back off SkyBlock.
  * - The 2x2 crafting grid is gone while it is empty; its slots can then not be clicked either. A
@@ -62,16 +65,25 @@ object SkyblockInventory {
     private const val PLAIN_TOP = 54
     private const val PLAIN_ROWS = 7
 
+    /** The mod's slots: the four equipment slots, necklace to gloves, then the pet. */
+    private const val PET = 4
+
     private val SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot")
     private val HIGHLIGHT_BACK = Identifier.withDefaultNamespace("container/slot_highlight_back")
     private val HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front")
 
-    private val SLOT_NAMES = arrayOf("Necklace", "Cloak", "Belt", "Gloves or Bracelet")
+    /** Outlines of what goes into an empty slot, as vanilla has them for armor. */
+    private val EMPTY_ICONS = arrayOf("necklace", "cloak", "belt", "gloves", "pet")
+        .map { Identifier.fromNamespaceAndPath("alpaka", "container/slot/$it") }
+
+    private val SLOT_NAMES = arrayOf("Necklace", "Cloak", "Belt", "Gloves or Bracelet", "Pet")
+
+    private const val UNKNOWN_COLOR = 0xFF8B8B8B.toInt()
 
     /** The inventory screen the offhand slot was moved for, while it is open. */
     private var equipmentScreen: Screen? = null
 
-    /** A press on an equipment slot, so its release is kept from the screen too. */
+    /** A press on one of the mod's slots, so its release is kept from the screen too. */
     private var pressConsumed = false
 
     @JvmStatic
@@ -83,11 +95,12 @@ object SkyblockInventory {
                 extract(s as InventoryScreen, graphics, mouseX, mouseY)
             }
             ScreenMouseEvents.allowMouseClick(screen).register { s, event ->
-                if (equipmentSlotAt(s as InventoryScreen, event.x(), event.y()) < 0) return@register true
+                val slot = slotAt(s as InventoryScreen, event.x(), event.y())
+                if (slot < 0) return@register true
                 pressConsumed = true
                 if (event.button() == MouseButtons.LEFT && s.menu.carried.isEmpty) {
                     // Stats & Equipment lists all four worn pieces, in the Rift and on the Safari too.
-                    Outbound.command("stats", Outbound.Cause.MENU_CLICK)
+                    Outbound.command(if (slot == PET) "pets" else "stats", Outbound.Cause.MENU_CLICK)
                 }
                 false
             }
@@ -108,17 +121,33 @@ object SkyblockInventory {
         AlpakaConfig.instance.skyblockInventoryEnabled && (devOnSkyblock || SkyblockUtils.isOnSkyblock())
 
     /**
-     * Whether the equipment column goes on [screen]: only vanilla's own inventory screen, not a
-     * subclass another mod puts in its place (Skyblocker's, which has a column of its own).
+     * Whether the mod's own slots go on [screen]: only vanilla's own inventory screen, not a
+     * subclass another mod puts in its place (Skyblocker's, which has an equipment column of its own).
      */
+    private fun ownScreen(screen: Screen): Boolean = screen.javaClass == InventoryScreen::class.java
+
     private fun wantsEquipment(screen: Screen): Boolean =
-        active() && AlpakaConfig.instance.skyblockInventoryShowEquipment && screen.javaClass == InventoryScreen::class.java
+        active() && AlpakaConfig.instance.skyblockInventoryShowEquipment && ownScreen(screen)
+
+    /** Whether the pet takes the offhand's place: only while the offhand is empty. */
+    private fun wantsPet(screen: Screen): Boolean {
+        if (!active() || !AlpakaConfig.instance.skyblockInventoryPetSlot || !ownScreen(screen)) return false
+        val offhand = offhand(screen as InventoryScreen) ?: return false
+        return !offhand.hasItem()
+    }
 
     /** Whether the equipment is read from Hypixel's menus for this inventory. */
     @JvmStatic
     fun tracksEquipment(): Boolean {
         val cfg = AlpakaConfig.instance
         return cfg.skyblockInventoryEnabled && cfg.skyblockInventoryShowEquipment
+    }
+
+    /** Whether the pet that is out is followed for this inventory. */
+    @JvmStatic
+    fun tracksPet(): Boolean {
+        val cfg = AlpakaConfig.instance
+        return cfg.skyblockInventoryEnabled && cfg.skyblockInventoryPetSlot
     }
 
     /** Whether the recipe book of [menu] stays closed and its button away. */
@@ -140,9 +169,14 @@ object SkyblockInventory {
 
     /** Whether [slot] of [screen] is left out: drawn, hovered and clicked as if it were not there. */
     @JvmStatic
-    fun hidesSlot(screen: AbstractContainerScreen<*>, slot: Slot): Boolean =
-        slot.index < InventoryMenu.CRAFT_SLOT_END && screen is InventoryScreen && slot === screen.menu.slots.getOrNull(slot.index) &&
-            hidesCrafting(screen)
+    fun hidesSlot(screen: AbstractContainerScreen<*>, slot: Slot): Boolean {
+        if (screen !is InventoryScreen || slot !== screen.menu.slots.getOrNull(slot.index)) return false
+        return when {
+            slot.index < InventoryMenu.CRAFT_SLOT_END -> hidesCrafting(screen)
+            slot.index == InventoryMenu.SHIELD_SLOT -> wantsPet(screen)
+            else -> false
+        }
+    }
 
     // ---- Offhand --------------------------------------------------------------------------------
 
@@ -168,31 +202,93 @@ object SkyblockInventory {
         if (slot.x == OFFHAND_MOVED_X) (slot as SlotAccessor).`alpaka$setX`(OFFHAND_X)
     }
 
-    // ---- Drawing --------------------------------------------------------------------------------
+    // ---- Slots ----------------------------------------------------------------------------------
+
+    private fun showsEquipment(screen: InventoryScreen): Boolean = equipmentScreen === screen && wantsEquipment(screen)
+
+    /** Where the mod's slot [slot] sits, in the inventory's own pixels; null while it is not shown. */
+    private fun slotPos(screen: InventoryScreen, slot: Int): IntArray? {
+        if (slot == PET) {
+            if (!wantsPet(screen)) return null
+            // Wherever the offhand is: moved beside the equipment, or vanilla's place without it.
+            val offhand = offhand(screen) ?: return null
+            return intArrayOf(offhand.x, offhand.y)
+        }
+        if (!showsEquipment(screen)) return null
+        return intArrayOf(EQUIP_X, EQUIP_Y + slot * 18)
+    }
 
     private fun origin(screen: InventoryScreen): IntArray {
         val a = screen as AbstractContainerScreenAccessor
         return intArrayOf(a.`alpaka$leftPos`(), a.`alpaka$topPos`())
     }
 
-    /** The equipment slot under the mouse, 0 to 3, or -1. */
-    private fun equipmentSlotAt(screen: InventoryScreen, mouseX: Double, mouseY: Double): Int {
-        if (equipmentScreen !== screen || !wantsEquipment(screen)) return -1
-        val (left, top) = origin(screen).let { it[0] to it[1] }
-        val x = mouseX - (left + EQUIP_X)
-        if (x < -1 || x >= 17) return -1
-        for (i in 0 until 4) {
-            val y = mouseY - (top + EQUIP_Y + i * 18)
-            if (y >= -1 && y < 17) return i
+    /** The mod's slot under the mouse, 0 to [PET], or -1. */
+    private fun slotAt(screen: InventoryScreen, mouseX: Double, mouseY: Double): Int {
+        val (left, top) = origin(screen)
+        for (i in 0..PET) {
+            val pos = slotPos(screen, i) ?: continue
+            val x = mouseX - (left + pos[0])
+            val y = mouseY - (top + pos[1])
+            if (x >= -1 && x < 17 && y >= -1 && y < 17) return i
         }
         return -1
     }
 
+    // ---- Drawing --------------------------------------------------------------------------------
+
     private fun extract(screen: InventoryScreen, graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        val (left, top) = origin(screen).let { it[0] to it[1] }
+        val (left, top) = origin(screen)
         if (hidesCrafting(screen)) coverCrafting(graphics, left, top)
-        if (equipmentScreen === screen && wantsEquipment(screen)) {
-            extractEquipment(screen, graphics, left, top, mouseX, mouseY)
+        if (showsEquipment(screen)) {
+            // The column's last slot is vanilla's offhand frame; the offhand (or the pet) gets a
+            // frame where it went.
+            for (i in 0 until 3) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + EQUIP_X - 1, top + EQUIP_Y - 1 + i * 18, 18, 18)
+            }
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + OFFHAND_MOVED_X - 1, top + EQUIP_Y - 1 + 3 * 18, 18, 18)
+        }
+
+        val equipment = if (showsEquipment(screen)) CurrentEquipment.items() else null
+        val pet = if (wantsPet(screen)) CurrentPet.view() else null
+        val hovered = slotAt(screen, mouseX.toDouble(), mouseY.toDouble())
+        val font = Minecraft.getInstance().font
+        for (i in 0..PET) {
+            val pos = slotPos(screen, i) ?: continue
+            val x = left + pos[0]
+            val y = top + pos[1]
+            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
+            val known: Boolean
+            val stack: ItemStack?
+            if (i == PET) {
+                known = pet!!.known && (pet.name == null || pet.item != null)
+                stack = pet.item
+            } else {
+                stack = equipment?.getOrNull(i)
+                known = stack != null
+            }
+            when {
+                !known -> graphics.centeredText(font, "?", x + 8, y + 4, UNKNOWN_COLOR)
+                stack == null || stack.isEmpty ->
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY_ICONS[i], x, y, 16, 16)
+                else -> {
+                    graphics.item(stack, x, y)
+                    graphics.itemDecorations(font, stack, x, y)
+                }
+            }
+            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
+        }
+
+        if (hovered < 0 || !screen.menu.carried.isEmpty) return
+        if (hovered == PET) {
+            graphics.setTooltipForNextFrame(font, petTooltip(pet!!), Optional.empty(), mouseX, mouseY, null, true)
+            return
+        }
+        val stack = equipment?.getOrNull(hovered)
+        if (stack != null && !stack.isEmpty) {
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)
+        } else {
+            graphics.setTooltipForNextFrame(font, equipmentTooltip(hovered, stack), Optional.empty(), mouseX, mouseY, null, true)
         }
     }
 
@@ -209,52 +305,21 @@ object SkyblockInventory {
         }
     }
 
-    private fun extractEquipment(screen: InventoryScreen, graphics: GuiGraphicsExtractor, left: Int, top: Int, mouseX: Int, mouseY: Int) {
-        val font = Minecraft.getInstance().font
-        val items = CurrentEquipment.items()
-        val hovered = equipmentSlotAt(screen, mouseX.toDouble(), mouseY.toDouble())
-        // The column's last slot is vanilla's offhand frame; the offhand gets a frame where it went.
-        for (i in 0 until 3) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + EQUIP_X - 1, top + EQUIP_Y - 1 + i * 18, 18, 18)
-        }
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + OFFHAND_MOVED_X - 1, top + EQUIP_Y - 1 + 3 * 18, 18, 18)
+    private fun equipmentTooltip(slot: Int, stack: ItemStack?): List<Component> = listOf(
+        Component.literal(SLOT_NAMES[slot]),
+        Component.literal(if (stack == null) "Not seen yet." else "Empty").withStyle(ChatFormatting.GRAY),
+        Component.literal("Click to open Stats & Equipment.").withStyle(ChatFormatting.YELLOW),
+    )
 
-        for (i in 0 until 4) {
-            val x = left + EQUIP_X
-            val y = top + EQUIP_Y + i * 18
-            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
-            val stack = items?.getOrNull(i)
+    private fun petTooltip(pet: CurrentPet.View): List<Component> = listOf(
+        pet.name ?: Component.literal(SLOT_NAMES[PET]),
+        Component.literal(
             when {
-                stack == null -> graphics.centeredText(font, "?", x + 8, y + 4, UNKNOWN_COLOR)
-                !stack.isEmpty -> {
-                    graphics.item(stack, x, y)
-                    graphics.itemDecorations(font, stack, x, y)
-                }
+                !pet.known -> "Not seen yet: summon a pet, or turn on the Pet widget of the tab list."
+                pet.name == null -> "No pet out."
+                else -> "Your active pet."
             }
-            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
-        }
-
-        if (hovered >= 0 && screen.menu.carried.isEmpty) {
-            val stack = items?.getOrNull(hovered)
-            if (stack != null && !stack.isEmpty) {
-                graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)
-            } else {
-                graphics.setTooltipForNextFrame(font, tooltip(hovered, stack), Optional.empty(), mouseX, mouseY, null, true)
-            }
-        }
-    }
-
-    private const val UNKNOWN_COLOR = 0xFF8B8B8B.toInt()
-
-    private fun tooltip(slot: Int, stack: ItemStack?): List<Component> {
-        val lines = ArrayList<Component>()
-        lines += Component.literal(SLOT_NAMES[slot])
-        if (stack == null) {
-            lines += Component.literal("Not seen yet.").withStyle(ChatFormatting.GRAY)
-        } else {
-            lines += Component.literal("Empty").withStyle(ChatFormatting.GRAY)
-        }
-        lines += Component.literal("Click to open Stats & Equipment.").withStyle(ChatFormatting.YELLOW)
-        return lines
-    }
+        ).withStyle(ChatFormatting.GRAY),
+        Component.literal("Click to open Pets.").withStyle(ChatFormatting.YELLOW),
+    )
 }

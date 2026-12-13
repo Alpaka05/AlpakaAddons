@@ -828,15 +828,37 @@ public final class DevScreenshotTour {
                         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA),
                         net.minecraft.world.item.ItemStack.EMPTY,
                         null));
+                net.minecraft.world.item.ItemStack pet = net.alpaka.addons.features.market.ItemIcons.head(
+                        "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMmU5ZjliMWZj"
+                                + "MDE0MTY2Y2I0NmEwOTNlNTM0OWIyYmY2ZWRkMjAxYjY4MGQ2MmU0OGRiZjNhZjliMDQ1OTExNiJ9fX0=");
+                net.minecraft.network.chat.Component petName = net.alpaka.addons.features.playermodel.CurrentPet.sampleNameTag();
+                pet.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, petName);
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(true, petName, pet));
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }, () -> true, 20),
             new Stop("skyblock-inventory-hover-piece", () -> placeMouse(210.0 / 427, 71.0 / 240), () -> true, 10),
             new Stop("skyblock-inventory-hover-unknown", () -> placeMouse(210.0 / 427, 107.0 / 240), () -> true, 10),
+            new Stop("skyblock-inventory-hover-pet", () -> placeMouse(231.0 / 427, 107.0 / 240), () -> true, 10),
+            // Every empty slot's outline: no equipment, no pet, and the equipment column switched off.
+            new Stop("skyblock-inventory-empty", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.Collections.nCopies(4, net.minecraft.world.item.ItemStack.EMPTY));
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(true, null, null));
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 20),
+            new Stop("skyblock-inventory-no-equipment", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                AlpakaConfig.instance.skyblockInventoryShowEquipment = false;
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }, () -> true, 20),
             screen("skyblock-inventory-config", () -> AlpakaConfigScreen.openOnOption(null, "skyblock_inventory_equipment")),
             new Stop(null, () -> {
                 Minecraft mc = Minecraft.getInstance();
                 net.alpaka.addons.features.skyblockinventory.SkyblockInventory.devOnSkyblock = false;
                 net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(null);
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(null);
+                AlpakaConfig.instance.skyblockInventoryShowEquipment = true;
                 mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
                 mc.gui.setScreen(null);
                 setGameMode(net.minecraft.world.level.GameType.CREATIVE);

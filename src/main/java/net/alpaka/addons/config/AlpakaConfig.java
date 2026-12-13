@@ -1006,6 +1006,8 @@ public class AlpakaConfig {
     public boolean skyblockInventoryEnabled = true;
     /** The worn SkyBlock equipment in a column right of the player, as the menus last showed it. */
     public boolean skyblockInventoryShowEquipment = true;
+    /** The pet that is out in the offhand slot's place, while the offhand is empty. */
+    public boolean skyblockInventoryPetSlot = true;
     /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
     public boolean skyblockInventoryHideRecipeBook = true;
     /** No 2x2 crafting grid while it is empty. */

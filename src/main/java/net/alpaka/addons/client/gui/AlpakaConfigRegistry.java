@@ -687,7 +687,7 @@ public class AlpakaConfigRegistry {
                 "storage preview freeze hold pin lock key hotkey bind tooltip items"));
 
         OPTIONS.add(new ConfigOption("skyblock_inventory", "SkyBlock Inventory",
-                "Makes your inventory fit SkyBlock: your equipment next to your character, and no recipe book or crafting grid. Only on SkyBlock.",
+                "Makes your inventory fit SkyBlock: your equipment and pet next to your character, and no recipe book or crafting grid. Only on SkyBlock.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.skyblockInventoryEnabled,
                 v -> { AlpakaConfig.instance.skyblockInventoryEnabled = v; AlpakaConfig.save(); },
@@ -699,6 +699,13 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
                 v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
                 "equipment necklace cloak belt gloves bracelet worn column next to character skin stats loadout wardrobe"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_pet_slot", "Replace Offhand with Pet",
+                "SkyBlock has no use for the offhand, so the pet you have out takes its slot. Click it to open your pets. The offhand comes back while something is in it.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryPetSlot,
+                v -> { AlpakaConfig.instance.skyblockInventoryPetSlot = v; AlpakaConfig.save(); },
+                "pet offhand off hand shield slot replace active summoned pet head"));
 
         OPTIONS.add(new ConfigOption("skyblock_inventory_hide_recipe_book", "Hide Recipe Book",
                 "Removes the recipe book and its button. Your recipe book setting is kept for everywhere else.",

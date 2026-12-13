@@ -10,15 +10,12 @@ import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.minecraft.client.Minecraft
-import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
-import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ResolvableProfile
 
 /**
- * The pet the player has out on SkyBlock, for the Player Model HUD and SkyBlock Inventory's pet
- * slot: which one it is, and the head it wears.
+ * The pet the player has out on SkyBlock, for the Player Model HUD: which one it is, and the head
+ * it wears.
  *
  * Which pet comes from text ([PetText]): the chat lines say it the moment it changes, the tab
  * list's Pet widget says it at any time, also right after joining. The head comes from the NEU
@@ -60,7 +57,7 @@ object CurrentPet {
     private var known = false
 
     /** The pet as an item for a slot, built again only when its head or name tag changes. */
-    private var item: ItemStack? = null
+    private var item: net.minecraft.world.item.ItemStack? = null
     private var itemHead: ResolvableProfile? = null
     private var itemName: Component? = null
 
@@ -71,24 +68,28 @@ object CurrentPet {
      * What a slot shows for the pet: [known] is false while nothing has said which pet is out,
      * [name] is null for no pet, and [item] is null while its head is not known yet.
      */
-    class View(val known: Boolean, val name: Component?, val item: ItemStack?)
+    class View(val known: Boolean, val name: Component?, val item: net.minecraft.world.item.ItemStack?)
 
     @JvmStatic
     fun devPet(view: View?) {
         devPet = view
     }
 
-    /** The pet for SkyBlock Inventory's slot. */
+    /** Whether the pet is followed at all: for the HUD, or for SkyBlock Inventory's pet slot. */
+    private fun followed(): Boolean = wanted() || SkyblockInventory.tracksPet()
+
+    /** The pet for SkyBlock Inventory's slot (the HUD's own switches do not matter for it). */
     @JvmStatic
     fun view(): View {
         devPet?.let { return it }
-        if (!onSkyblock || !wanted() || !known) return View(false, null, null)
-        val name = nameTag() ?: pet?.let { PetText.nameTag(it, level) } ?: return View(true, null, null)
-        val currentHead = head() ?: return View(true, name, null)
+        if (!onSkyblock || !SkyblockInventory.tracksPet() || !known) return View(false, null, null)
+        val current = pet ?: return View(true, null, null)
+        val name = nameTag ?: PetText.nameTag(current, level).also { nameTag = it }
+        val currentHead = head ?: return View(true, name, null)
         if (item == null || itemHead !== currentHead || itemName !== name) {
-            item = ItemStack(Items.PLAYER_HEAD).apply {
-                set(DataComponents.PROFILE, currentHead)
-                set(DataComponents.CUSTOM_NAME, name)
+            item = net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD).apply {
+                set(net.minecraft.core.component.DataComponents.PROFILE, currentHead)
+                set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name)
             }
             itemHead = currentHead
             itemName = name
@@ -134,11 +135,11 @@ object CurrentPet {
 
     private fun wanted(): Boolean {
         val cfg = AlpakaConfig.instance
-        return (cfg.playerModelEnabled && cfg.playerModelShowPet) || SkyblockInventory.tracksPet()
+        return cfg.playerModelEnabled && cfg.playerModelShowPet
     }
 
     private fun onChat(message: Component) {
-        if (!wanted()) return
+        if (!followed()) return
         // All three lines hold this; the rest of the chat is not looked at any closer.
         if (!message.string.contains("ed your ")) return
         val update = PetText.parseChat(PetText.Colored.of(message)) ?: return
@@ -150,7 +151,7 @@ object CurrentPet {
     private fun tick(mc: Minecraft) {
         if (++ticks < POLL_TICKS) return
         ticks = 0
-        if (!wanted()) return
+        if (!followed()) return
         if (mc.player == null) return
         onSkyblock = SkyblockUtils.isOnSkyblock()
         if (!onSkyblock) {

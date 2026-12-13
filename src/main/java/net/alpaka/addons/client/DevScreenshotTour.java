@@ -811,6 +811,36 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.playerModelY = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_Y;
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
+            // SkyBlock Inventory: vanilla with the recipe book open first, then with the equipment
+            // column (the belt empty, the gloves not seen yet) and without book and crafting grid.
+            new Stop(null, () -> setGameMode(net.minecraft.world.level.GameType.SURVIVAL), () -> true, 10),
+            new Stop("skyblock-inventory-off", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, true);
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 20),
+            new Stop("skyblock-inventory", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.SkyblockInventory.devOnSkyblock = true;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.Arrays.asList(
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HEART_OF_THE_SEA),
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA),
+                        net.minecraft.world.item.ItemStack.EMPTY,
+                        null));
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }, () -> true, 20),
+            new Stop("skyblock-inventory-hover-piece", () -> placeMouse(210.0 / 427, 71.0 / 240), () -> true, 10),
+            new Stop("skyblock-inventory-hover-unknown", () -> placeMouse(210.0 / 427, 107.0 / 240), () -> true, 10),
+            screen("skyblock-inventory-config", () -> AlpakaConfigScreen.openOnOption(null, "skyblock_inventory_equipment")),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.SkyblockInventory.devOnSkyblock = false;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(null);
+                mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+                mc.gui.setScreen(null);
+                setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            }, () -> true, 5),
             // The inventory buttons: in the inventory, in a large chest, and in their editor.
             new Stop("inventory-buttons", () -> {
                 AlpakaConfig.instance.inventoryButtonsEnabled = true;
@@ -1550,6 +1580,20 @@ public final class DevScreenshotTour {
      * Puts the mouse at this share of the window's width and height. The tour runs without anyone at
      * the mouse, so the handler's private position is set directly; dev only.
      */
+    /**
+     * The tour player's game mode, set on the integrated server: in creative the inventory key
+     * opens the creative inventory instead of the player's own.
+     */
+    private static void setGameMode(net.minecraft.world.level.GameType mode) {
+        Minecraft mc = Minecraft.getInstance();
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayer(mc.player.getUUID());
+            if (player != null) player.setGameMode(mode);
+        });
+    }
+
     private static void placeMouse(double x, double y) {
         Minecraft mc = Minecraft.getInstance();
         try {

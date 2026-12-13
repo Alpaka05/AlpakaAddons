@@ -686,6 +686,34 @@ public class AlpakaConfigRegistry {
                 () -> net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.KEY,
                 "storage preview freeze hold pin lock key hotkey bind tooltip items"));
 
+        OPTIONS.add(new ConfigOption("skyblock_inventory", "SkyBlock Inventory",
+                "Makes your inventory fit SkyBlock: your equipment next to your character, and no recipe book or crafting grid. Only on SkyBlock.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryEnabled,
+                v -> { AlpakaConfig.instance.skyblockInventoryEnabled = v; AlpakaConfig.save(); },
+                "skyblock inventory equipment necklace cloak belt gloves bracelet recipe book crafting grid hide skin character"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_equipment", "Show Equipment",
+                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. A slot not seen yet shows a question mark; click it to open Stats & Equipment.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
+                v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
+                "equipment necklace cloak belt gloves bracelet worn column next to character skin stats loadout wardrobe"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_recipe_book", "Hide Recipe Book",
+                "Removes the recipe book and its button. Your recipe book setting is kept for everywhere else.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryHideRecipeBook,
+                v -> { AlpakaConfig.instance.skyblockInventoryHideRecipeBook = v; AlpakaConfig.save(); },
+                "recipe book button green hide remove crafting recipes"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_crafting", "Hide Crafting Grid",
+                "Removes the small 2x2 crafting grid. It stays while something is in it.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryHideCrafting,
+                v -> { AlpakaConfig.instance.skyblockInventoryHideCrafting = v; AlpakaConfig.save(); },
+                "crafting grid 2x2 small craft hide remove result slot"));
+
         OPTIONS.add(new ConfigOption("wide_health_bar", "Wide Health Bar",
                 "Hides the hunger and armor bars and joins both heart rows into one long row.",
                 ConfigCategory.VISUALS,

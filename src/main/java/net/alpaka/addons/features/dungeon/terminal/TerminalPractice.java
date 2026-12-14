@@ -168,9 +168,12 @@ public final class TerminalPractice {
         if (board.advance(nowMs)) syncAll();
     }
 
-    /** Every tick: once a solved terminal has shown its time long enough, the next one opens. */
-    void nextIfDue(long nowMs) {
-        if (solved() && nowMs - solvedAtMs >= NEXT_DELAY_MS) next();
+    /**
+     * Every tick: once a solved terminal has shown its time long enough, the next one opens. The
+     * pause is only there for the time; with {@code showsTime} off the next one opens at once.
+     */
+    void nextIfDue(long nowMs, boolean showsTime) {
+        if (solved() && nowMs - solvedAtMs >= (showsTime ? NEXT_DELAY_MS : 0L)) next();
     }
 
     /** The board takes the click, and answers it as the server would: the slot as it is now. */

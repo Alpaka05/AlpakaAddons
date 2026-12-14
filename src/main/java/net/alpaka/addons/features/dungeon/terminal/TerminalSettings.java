@@ -12,7 +12,8 @@ import net.alpaka.addons.config.AlpakaConfig;
  * @param rateGuard        refuse a click within {@link #RATE_MS} of the last accepted one
  * @param blockWrongClicks refuse wrong clicks (never for Click the Button on Time)
  * @param predictClicks    let the highlights move on before the server confirms a click
- * @param hideOtherItems   vanilla chest: do not draw items outside the solution
+ * @param hideOtherItems   vanilla chest: do not draw items outside the solution; custom window:
+ *                         leave out every cell the solution does not color
  * @param customGui        open terminals in the custom window
  * @param guiScale         the custom window's cell scale, 1..3
  */

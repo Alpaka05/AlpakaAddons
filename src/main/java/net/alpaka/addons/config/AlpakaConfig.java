@@ -280,23 +280,10 @@ public class AlpakaConfig {
     public boolean cleanBlazeLightning = true;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
     public boolean cleanBlazeNameTags = false;
-    /** Legacy, before the Message Filter took over the Blaze chat lines. Read once by {@link #migrateTo3} and then cleared. */
-    public Boolean cleanBlazeWrongDaggerChat = null;
-    public Boolean cleanBlazeDamageChat = null;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
     public int blazeFirePitColor = 0xFFFF4714;
-    /**
-     * Legacy, from when Hide Slayer Chat Spam was a feature of its own; its groups are the Message
-     * Filter's Slayer Messages now. Read once by {@link #migrateTo3} and then cleared.
-     */
-    public Boolean hideSlayerChatMessages = null;
-    public Boolean hideSlayerChatQuest = null;
-    public Boolean hideSlayerChatRadio = null;
-    public Boolean hideSlayerChatLevelUp = null;
-    public Boolean hideSlayerChatHealing = null;
-    public Boolean hideSlayerChatSunshade = null;
     public boolean stopBlazeSpinning = true;
     /** Hides the red hurt flash on mobs and players. Cosmetic only, the hit itself is untouched. */
     public boolean hideHurtOverlayEnabled = false;
@@ -725,6 +712,8 @@ public class AlpakaConfig {
     public boolean solveMelodyTerminal = true;
     /** Master of its own feature row ("Custom Terminal GUI"); only acts while the terminal solvers are on. */
     public boolean terminalCustomGui = false;
+    /** Custom terminal GUI look: 0 Flat, 1 Glass, 2 Minecraft (TerminalGuiStyle). */
+    public int terminalGuiStyle = 0;
     /** 1.0..3.0; a cell is round(18 * scale) GUI pixels, shrunk to fit the window. */
     public float terminalGuiScale = 1.5f;
     /** Vanilla chest: items that are not part of the solution are not drawn (display only). */
@@ -753,6 +742,14 @@ public class AlpakaConfig {
     public int terminalMelodyColor = 0xFFFF55FF;
     /** Background of the custom terminal GUI. */
     public int terminalGuiBackgroundColor = 0xE0101014;
+    /** Custom terminal GUI: the cells that are not part of the solution; see-through so they suit any background. */
+    public int terminalGuiCellColor = 0x1FFFFFFF;
+    /** Custom terminal GUI: the title and the numbers on plain cells. */
+    public int terminalGuiTextColor = 0xFFEDEDED;
+    /** Custom terminal GUI: 0 square cells .. 100 round ones, in percent of half a cell. */
+    public int terminalGuiRoundness = 30;
+    /** Terminal practice: the time and best time in a strip under the window. */
+    public boolean terminalPracticeTimer = true;
     /** Terminal practice: best time per terminal in ms, keyed "PANES", or "PANES@150" with a simulated ping. */
     public Map<String, Long> terminalPracticeBestMs = new HashMap<>();
 
@@ -909,48 +906,8 @@ public class AlpakaConfig {
     public boolean compactChatEnabled = false;
     /** Seconds since the last identical message within which a repeat still stacks; 0 = back-to-back only. */
     public int compactChatWindowSeconds = 30;
-    /** Hides Hypixel chat spam; which kinds is up to the switches below. */
+    /** Hides the chat messages that match the player's own filters below. */
     public boolean messageFilterEnabled = false;
-    public boolean messageFilterEmpty = true;
-    public boolean messageFilterWelcome = true;
-    public boolean messageFilterGuildExp = true;
-    public boolean messageFilterKillCombo = true;
-    public boolean messageFilterProfileJoin = true;
-    public boolean messageFilterRewardBundles = true;
-    public boolean messageFilterAutopet = true;
-    public boolean messageFilterFireSale = true;
-    public boolean messageFilterWatchdog = true;
-    public boolean messageFilterStash = true;
-    public boolean messageFilterEventRewards = true;
-    public boolean messageFilterSacks = true;
-    public boolean messageFilterSkyMall = true;
-    /** "Warping..." and "Sending to server ..." while changing servers. */
-    public boolean messageFilterServerTransfer = true;
-    /** Dungeon chatter, only hidden inside a Catacombs run; one switch per group. */
-    public boolean messageFilterDungeonPrepare = true;
-    public boolean messageFilterDungeonStart = true;
-    public boolean messageFilterDungeonAmbience = true;
-    public boolean messageFilterDungeonPickup = true;
-    public boolean messageFilterDungeonReminder = true;
-    public boolean messageFilterDungeonBlessing = true;
-    public boolean messageFilterDungeonNotPossible = true;
-    public boolean messageFilterDungeonDamage = true;
-    public boolean messageFilterDungeonAbility = true;
-    public boolean messageFilterDungeonPuzzle = true;
-    public boolean messageFilterDungeonEnd = true;
-    /**
-     * Slayer chatter; one switch per group. Hidden from the chat log only, after every listener has
-     * read it, since the slayer tracking needs the same lines (see SlayerChatFilter).
-     */
-    public boolean messageFilterSlayerQuest = true;
-    public boolean messageFilterSlayerRadio = true;
-    public boolean messageFilterSlayerLevelUp = true;
-    public boolean messageFilterSlayerHealing = true;
-    public boolean messageFilterSlayerSunshade = true;
-    /** "Strike using the ... attunement on your dagger!", only in the Blaze zones. */
-    public boolean messageFilterBlazeWrongDagger = true;
-    /** "Your hit was reduced by Hellion Shield!" and "You took ... damage from ...", only in the Blaze zones. */
-    public boolean messageFilterBlazeDamage = true;
     /** The player's own filters, made in the Message Filter's sub menu. */
     public java.util.List<net.alpaka.addons.features.chat.CustomMessageFilter> messageFilterCustom = new java.util.ArrayList<>();
     /** All / Party / Guild / PMs tabs above the chat input. */
@@ -989,6 +946,19 @@ public class AlpakaConfig {
     public boolean oldMasterStarsEnabled = false;
     /** Hovering a backpack or ender chest page in the Storage menu shows what was last seen inside. */
     public boolean storagePreviewEnabled = true;
+    /**
+     * SkyBlock Inventory: the player's own inventory made for SkyBlock. Its parts are the settings
+     * below; off SkyBlock the inventory stays vanilla.
+     */
+    public boolean skyblockInventoryEnabled = true;
+    /** The worn SkyBlock equipment in a column right of the player, as the menus last showed it. */
+    public boolean skyblockInventoryShowEquipment = true;
+    /** The pet that is out in the offhand slot's place, while the offhand is empty. */
+    public boolean skyblockInventoryPetSlot = true;
+    /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
+    public boolean skyblockInventoryHideRecipeBook = true;
+    /** No 2x2 crafting grid while it is empty. */
+    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
@@ -1795,32 +1765,11 @@ public class AlpakaConfig {
     }
 
     /**
-     * Layout 2 to 3: Hide Slayer Chat Spam and Clean Blaze's two chat switches became the Message
-     * Filter's Slayer Messages. A group that was not hidden before stays visible; one that was keeps
-     * its switch on; a field missing next to the others was on by default. A fresh install, or a file from before these fields, has none of them and keeps
-     * the defaults: Clean Blaze being off by default must not switch the Blaze lines off for it.
+     * Layout 2 to 3: once moved Hide Slayer Chat Spam and Clean Blaze's chat switches into the
+     * Message Filter. Its built-in filters are gone since, so there is nothing left to carry over;
+     * the step stays so the layout numbers keep their meaning.
      */
     private void migrateTo3() {
-        if (hideSlayerChatMessages == null && hideSlayerChatQuest == null && hideSlayerChatRadio == null
-                && hideSlayerChatLevelUp == null && hideSlayerChatHealing == null && hideSlayerChatSunshade == null
-                && cleanBlazeWrongDaggerChat == null && cleanBlazeDamageChat == null) return;
-        boolean slayerOn = !Boolean.FALSE.equals(hideSlayerChatMessages);
-        messageFilterSlayerQuest = slayerOn && !Boolean.FALSE.equals(hideSlayerChatQuest);
-        messageFilterSlayerRadio = slayerOn && !Boolean.FALSE.equals(hideSlayerChatRadio);
-        messageFilterSlayerLevelUp = slayerOn && !Boolean.FALSE.equals(hideSlayerChatLevelUp);
-        messageFilterSlayerHealing = slayerOn && !Boolean.FALSE.equals(hideSlayerChatHealing);
-        messageFilterSlayerSunshade = slayerOn && !Boolean.FALSE.equals(hideSlayerChatSunshade);
-        // Clean Blaze's chat lines only went while Clean Blaze itself was on.
-        messageFilterBlazeWrongDagger = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeWrongDaggerChat);
-        messageFilterBlazeDamage = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeDamageChat);
-        hideSlayerChatMessages = null;
-        hideSlayerChatQuest = null;
-        hideSlayerChatRadio = null;
-        hideSlayerChatLevelUp = null;
-        hideSlayerChatHealing = null;
-        hideSlayerChatSunshade = null;
-        cleanBlazeWrongDaggerChat = null;
-        cleanBlazeDamageChat = null;
     }
 
     /**
@@ -2120,6 +2069,7 @@ public class AlpakaConfig {
         this.scrollableTooltipsEnabled = false;
         this.persistentItemNameEnabled = false;
         this.storagePreviewEnabled = false;
+        this.skyblockInventoryEnabled = false;
         this.mentionNotificationEnabled = false;
         this.itemSwingTrailEnabled = false;
         this.itemEquipAnimationEnabled = false;

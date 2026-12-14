@@ -686,6 +686,41 @@ public class AlpakaConfigRegistry {
                 () -> net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.KEY,
                 "storage preview freeze hold pin lock key hotkey bind tooltip items"));
 
+        OPTIONS.add(new ConfigOption("skyblock_inventory", "SkyBlock Inventory",
+                "Makes your inventory fit SkyBlock: your equipment and pet next to your character, and no recipe book or crafting grid. Only on SkyBlock.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryEnabled,
+                v -> { AlpakaConfig.instance.skyblockInventoryEnabled = v; AlpakaConfig.save(); },
+                "skyblock inventory equipment necklace cloak belt gloves bracelet recipe book crafting grid hide skin character"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_equipment", "Show Equipment",
+                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. A slot not seen yet shows a question mark; click it to open Stats & Equipment.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
+                v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
+                "equipment necklace cloak belt gloves bracelet worn column next to character skin stats loadout wardrobe"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_pet_slot", "Replace Offhand with Pet",
+                "SkyBlock has no use for the offhand, so the pet you have out takes its slot. Click it to open your pets. The offhand comes back while something is in it.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryPetSlot,
+                v -> { AlpakaConfig.instance.skyblockInventoryPetSlot = v; AlpakaConfig.save(); },
+                "pet offhand off hand shield slot replace active summoned pet head"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_recipe_book", "Hide Recipe Book",
+                "Removes the recipe book and its button. Your recipe book setting is kept for everywhere else.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryHideRecipeBook,
+                v -> { AlpakaConfig.instance.skyblockInventoryHideRecipeBook = v; AlpakaConfig.save(); },
+                "recipe book button green hide remove crafting recipes"));
+
+        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_crafting", "Hide Crafting Grid",
+                "Removes the small 2x2 crafting grid. It stays while something is in it.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.skyblockInventoryHideCrafting,
+                v -> { AlpakaConfig.instance.skyblockInventoryHideCrafting = v; AlpakaConfig.save(); },
+                "crafting grid 2x2 small craft hide remove result slot"));
+
         OPTIONS.add(new ConfigOption("wide_health_bar", "Wide Health Bar",
                 "Hides the hunger and armor bars and joins both heart rows into one long row.",
                 ConfigCategory.VISUALS,
@@ -830,7 +865,7 @@ public class AlpakaConfigRegistry {
                 "compact chat window time seconds stack repeated between other messages delay gap"));
 
         OPTIONS.add(new ConfigOption("message_filter", "Message Filter",
-                "Hides Hypixel's chat spam. Pick below which messages.",
+                "Hides chat messages that match your own filters.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.messageFilterEnabled,
                 v -> { AlpakaConfig.instance.messageFilterEnabled = v; AlpakaConfig.save(); },
@@ -842,123 +877,6 @@ public class AlpakaConfigRegistry {
                 "Edit Filters",
                 parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.MessageFilterScreen(parent)),
                 "message filter custom own add copied message regex starts with contains equals exact hide block list"));
-
-        OPTIONS.add(new ConfigOption("message_filter_types", "Hidden Messages",
-                "Which messages the filter hides.",
-                ConfigCategory.VISUALS,
-                java.util.List.of(
-                        new ConfigOption.ToggleEntry("Empty Lines",
-                                () -> AlpakaConfig.instance.messageFilterEmpty,
-                                v -> { AlpakaConfig.instance.messageFilterEmpty = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Welcome To SkyBlock",
-                                () -> AlpakaConfig.instance.messageFilterWelcome,
-                                v -> { AlpakaConfig.instance.messageFilterWelcome = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Guild & Event EXP",
-                                () -> AlpakaConfig.instance.messageFilterGuildExp,
-                                v -> { AlpakaConfig.instance.messageFilterGuildExp = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Kill Combo",
-                                () -> AlpakaConfig.instance.messageFilterKillCombo,
-                                v -> { AlpakaConfig.instance.messageFilterKillCombo = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Profile Join",
-                                () -> AlpakaConfig.instance.messageFilterProfileJoin,
-                                v -> { AlpakaConfig.instance.messageFilterProfileJoin = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Reward Bundles",
-                                () -> AlpakaConfig.instance.messageFilterRewardBundles,
-                                v -> { AlpakaConfig.instance.messageFilterRewardBundles = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Autopet",
-                                () -> AlpakaConfig.instance.messageFilterAutopet,
-                                v -> { AlpakaConfig.instance.messageFilterAutopet = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Fire Sales",
-                                () -> AlpakaConfig.instance.messageFilterFireSale,
-                                v -> { AlpakaConfig.instance.messageFilterFireSale = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Watchdog",
-                                () -> AlpakaConfig.instance.messageFilterWatchdog,
-                                v -> { AlpakaConfig.instance.messageFilterWatchdog = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Stash Reminders",
-                                () -> AlpakaConfig.instance.messageFilterStash,
-                                v -> { AlpakaConfig.instance.messageFilterStash = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Event Rewards",
-                                () -> AlpakaConfig.instance.messageFilterEventRewards,
-                                v -> { AlpakaConfig.instance.messageFilterEventRewards = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Sacks",
-                                () -> AlpakaConfig.instance.messageFilterSacks,
-                                v -> { AlpakaConfig.instance.messageFilterSacks = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Sky Mall",
-                                () -> AlpakaConfig.instance.messageFilterSkyMall,
-                                v -> { AlpakaConfig.instance.messageFilterSkyMall = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Server Switch",
-                                () -> AlpakaConfig.instance.messageFilterServerTransfer,
-                                v -> { AlpakaConfig.instance.messageFilterServerTransfer = v; AlpakaConfig.save(); })
-                ),
-                "message filter hidden empty blank lines welcome guild gexp event exp kill combo grandma wolf profile id join reward bundle seasonal autopet pet rule fire sale community shop watchdog ban announcement stash stashed items materials pick up reminder event rewards unclaimed claim deleted sacks sack items added removed sky mall skymall buff new day hotm mining perk warping warp sending to server switch transfer mini"));
-
-        OPTIONS.add(new ConfigOption("message_filter_dungeon", "Dungeon Messages",
-                "Which dungeon messages the filter hides during a Catacombs run.",
-                ConfigCategory.VISUALS,
-                java.util.List.of(
-                        new ConfigOption.ToggleEntry("Preparation",
-                                () -> AlpakaConfig.instance.messageFilterDungeonPrepare,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonPrepare = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Class Buffs & Mort",
-                                () -> AlpakaConfig.instance.messageFilterDungeonStart,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonStart = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Ambience",
-                                () -> AlpakaConfig.instance.messageFilterDungeonAmbience,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonAmbience = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Pickups",
-                                () -> AlpakaConfig.instance.messageFilterDungeonPickup,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonPickup = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Key Reminders",
-                                () -> AlpakaConfig.instance.messageFilterDungeonReminder,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonReminder = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Blessings",
-                                () -> AlpakaConfig.instance.messageFilterDungeonBlessing,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonBlessing = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Not Possible",
-                                () -> AlpakaConfig.instance.messageFilterDungeonNotPossible,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonNotPossible = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Damage Taken",
-                                () -> AlpakaConfig.instance.messageFilterDungeonDamage,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonDamage = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Abilities & Healing",
-                                () -> AlpakaConfig.instance.messageFilterDungeonAbility,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonAbility = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Puzzles & Quiz",
-                                () -> AlpakaConfig.instance.messageFilterDungeonPuzzle,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonPuzzle = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("End Of Run",
-                                () -> AlpakaConfig.instance.messageFilterDungeonEnd,
-                                v -> { AlpakaConfig.instance.messageFilterDungeonEnd = v; AlpakaConfig.save(); })
-                ),
-                "message filter dungeon dungeons catacombs mort ready countdown class buff ambience pickup superboom revive stone wither essence orb fairy key door blessing not possible damage ability abilities heal tether cooldown mana puzzle quiz oruo end run team bonus"));
-
-        OPTIONS.add(new ConfigOption("message_filter_slayer", "Slayer Messages",
-                "Which slayer messages the filter hides. The Blaze ones only in the Blaze slayer's zones.",
-                ConfigCategory.VISUALS,
-                java.util.List.of(
-                        new ConfigOption.ToggleEntry("Quest & Boss Slain",
-                                () -> AlpakaConfig.instance.messageFilterSlayerQuest,
-                                v -> { AlpakaConfig.instance.messageFilterSlayerQuest = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Radio Signal",
-                                () -> AlpakaConfig.instance.messageFilterSlayerRadio,
-                                v -> { AlpakaConfig.instance.messageFilterSlayerRadio = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Level-Ups",
-                                () -> AlpakaConfig.instance.messageFilterSlayerLevelUp,
-                                v -> { AlpakaConfig.instance.messageFilterSlayerLevelUp = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Kill Healing",
-                                () -> AlpakaConfig.instance.messageFilterSlayerHealing,
-                                v -> { AlpakaConfig.instance.messageFilterSlayerHealing = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Sunshade Drop",
-                                () -> AlpakaConfig.instance.messageFilterSlayerSunshade,
-                                v -> { AlpakaConfig.instance.messageFilterSlayerSunshade = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Blaze Wrong Dagger",
-                                () -> AlpakaConfig.instance.messageFilterBlazeWrongDagger,
-                                v -> { AlpakaConfig.instance.messageFilterBlazeWrongDagger = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Blaze Damage",
-                                () -> AlpakaConfig.instance.messageFilterBlazeDamage,
-                                v -> { AlpakaConfig.instance.messageFilterBlazeDamage = v; AlpakaConfig.save(); })
-                ),
-                "message filter slayer chat spam quest started complete boss slain slay combat xp radio signal enjoyer level up lvl healing heal hp sunshade netherrack rare drop blaze wrong dagger attunement strike damage true damage beam hellion shield reduced hide"));
 
         OPTIONS.add(new ConfigOption("mention_notification", "Chat Mentions",
                 "Slides in a notification when somebody says your name in chat.",
@@ -3698,7 +3616,9 @@ public class AlpakaConfigRegistry {
                 "terminal terminals pick which panes rubix same color numbers order starts with select all melody button"));
 
         OPTIONS.add(new ConfigOption("terminal_hide_other_items", "Hide Other Items",
-                "In the chest window, items that are not part of the solution are not drawn. Only changes what you see.",
+                "Items that are not part of the solution are not drawn in the chest window and the Minecraft style, "
+                        + "and the Flat and Glass styles leave out every cell the solution does not color. "
+                        + "Only changes what you see.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalHideOtherItems,
                 v -> { AlpakaConfig.instance.terminalHideOtherItems = v; AlpakaConfig.save(); },
@@ -3790,7 +3710,8 @@ public class AlpakaConfigRegistry {
                 "terminal melody color button on time column"));
 
         OPTIONS.add(new ConfigOption("terminal_custom_gui", "Custom Terminal GUI",
-                "Shows terminals in a larger, cleaner window with the solution drawn in. Needs Terminal Solvers on, "
+                "Shows terminals in a compact window with the solution drawn in, in the style picked below. "
+                        + "Needs Terminal Solvers on, "
                         + "and opens only for the terminals ticked under Terminals. Only the clicks you make are sent, "
                         + "unchanged; a click the Terminal Solvers guards ignore is not sent at all. "
                         + "Practice anywhere with /alpakaterminal [terminal] [ping]; nothing is sent while you practice.",
@@ -3799,8 +3720,23 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.terminalCustomGui = v; AlpakaConfig.save(); },
                 "dungeon f7 m7 terminal custom gui window screen bigger larger clean odin grid practice simulator termsim"));
 
+        OPTIONS.add(new ConfigOption("terminal_gui_style", "Style",
+                "How the window looks. Flat: plain cells on a solid panel. Glass: the same on a see-through panel "
+                        + "that blurs the world behind it (as strongly as Blur Strength under HUD Style). Both use the "
+                        + "colors and roundness below. Minecraft: a chest-like "
+                        + "window with the real items in fixed vanilla colors: the panes to click as colored glass panes, "
+                        + "other items to click on a colored slot.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.terminalGuiStyle,
+                v -> { AlpakaConfig.instance.terminalGuiStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.NAMES.length - 1),
+                val -> net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.of(Math.round(val)).displayName(),
+                "terminal gui style look theme flat glass blur transparent see-through minecraft vanilla chest items")
+                .choices(net.alpaka.addons.features.dungeon.terminal.TerminalGuiStyle.NAMES));
+
         OPTIONS.add(new ConfigOption("terminal_gui_scale", "GUI Size",
-                "How large the cells of the custom window are. It shrinks to fit the screen.",
+                "How large the cells of the custom window are. It shrinks to fit the screen. "
+                        + "The Minecraft style goes in whole steps (1x, 2x, 3x), so its items stay sharp.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.terminalGuiScale,
                 v -> { AlpakaConfig.instance.terminalGuiScale = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
@@ -3808,11 +3744,42 @@ public class AlpakaConfigRegistry {
                 "terminal gui size scale cells bigger larger"));
 
         OPTIONS.add(ConfigOption.color("terminal_gui_background_color", "Background Color",
-                "The custom window's background.",
+                "The window's background in Flat; in Glass the tint over the blur, at about half its strength.",
                 ConfigCategory.SKYBLOCK,
                 c -> c.terminalGuiBackgroundColor,
                 v -> { AlpakaConfig.instance.terminalGuiBackgroundColor = v; AlpakaConfig.save(); },
                 "terminal gui background color panel"));
+
+        OPTIONS.add(ConfigOption.color("terminal_gui_cell_color", "Cell Color",
+                "The cells the solution does not color (done, not part of it, or not known yet), in Flat and Glass.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.terminalGuiCellColor,
+                v -> { AlpakaConfig.instance.terminalGuiCellColor = v; AlpakaConfig.save(); },
+                "terminal gui cell slot box color empty other done"));
+
+        OPTIONS.add(ConfigOption.color("terminal_gui_text_color", "Text Color",
+                "The title and the numbers on uncolored cells, in Flat and Glass. Numbers on colored cells turn dark "
+                        + "or light to stay readable.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.terminalGuiTextColor,
+                v -> { AlpakaConfig.instance.terminalGuiTextColor = v; AlpakaConfig.save(); },
+                "terminal gui text font title number color"));
+
+        OPTIONS.add(new ConfigOption("terminal_gui_roundness", "Corner Roundness",
+                "How round the cells and the window are in Flat and Glass, from square to round cells.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.terminalGuiRoundness,
+                v -> { AlpakaConfig.instance.terminalGuiRoundness = Math.round(v / 5.0f) * 5; AlpakaConfig.save(); },
+                0.0f, 100.0f, val -> Math.round(val / 5.0f) * 5 + "%",
+                "terminal gui corner roundness rounded radius round square circle"));
+
+        OPTIONS.add(new ConfigOption("terminal_practice_timer", "Practice Timer",
+                "In terminal practice (/alpakaterminal), shows the time, your best time and the final time under the window. "
+                        + "Your best times are still kept when it is off, and the next terminal opens right after a solve.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.terminalPracticeTimer,
+                v -> { AlpakaConfig.instance.terminalPracticeTimer = v; AlpakaConfig.save(); },
+                "terminal practice timer time best record stopwatch hide show strip"));
 
         OPTIONS.add(new ConfigOption("device_solvers", "Device Solvers",
                 "Marks what to do at the F7 and M7 devices in the Goldor phase, in the Solvers colors. It only draws, "

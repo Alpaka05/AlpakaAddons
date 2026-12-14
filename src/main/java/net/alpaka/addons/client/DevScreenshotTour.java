@@ -820,7 +820,35 @@ public final class DevScreenshotTour {
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
             screen("terminal-gui-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
-            // Terminal practice ("/alpakaterminal"): a dealt terminal with the timer in the header.
+            // The same windows in the Glass and the Minecraft style; the tour's config is not saved.
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 1, () -> true, 1),
+            screen("terminal-gui-glass-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
+            screen("terminal-gui-glass-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX)),
+            screen("terminal-gui-glass-numbers", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.NUMBERS)),
+            screen("terminal-gui-glass-starts-with", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.STARTS_WITH)),
+            screen("terminal-gui-glass-select-all", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
+            screen("terminal-gui-glass-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 2, () -> true, 1),
+            screen("terminal-gui-minecraft-panes", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.PANES)),
+            screen("terminal-gui-minecraft-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX)),
+            screen("terminal-gui-minecraft-numbers", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.NUMBERS)),
+            screen("terminal-gui-minecraft-starts-with", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.STARTS_WITH)),
+            screen("terminal-gui-minecraft-select-all", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.SELECT_ALL)),
+            screen("terminal-gui-minecraft-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.preview(
+                    net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
+            new Stop(null, () -> AlpakaConfig.instance.terminalGuiStyle = 0, () -> true, 1),
+            // Terminal practice ("/alpakaterminal"): a dealt terminal with the timer under it.
             new Stop("terminal-practice-rubix", () -> net.alpaka.addons.features.dungeon.terminal.TerminalPractice.open(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.RUBIX, 0), () -> true, 30),
             // The same terminals in the vanilla chest, with the Terminal Solvers overlay (the default
@@ -932,6 +960,78 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.playerModelX = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_X;
                 AlpakaConfig.instance.playerModelY = net.alpaka.addons.features.playermodel.PlayerModelRenderer.DEFAULT_Y;
                 Minecraft.getInstance().gui.setScreen(null);
+            }, () -> true, 5),
+            // SkyBlock Inventory: vanilla with the recipe book open first, then with the equipment
+            // column (the belt empty, the gloves not seen yet) and without book and crafting grid.
+            new Stop(null, () -> setGameMode(net.minecraft.world.level.GameType.SURVIVAL), () -> true, 10),
+            new Stop("skyblock-inventory-off", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, true);
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 20),
+            new Stop("skyblock-inventory", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.SkyblockInventory.devOnSkyblock = true;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.Arrays.asList(
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HEART_OF_THE_SEA),
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA),
+                        net.minecraft.world.item.ItemStack.EMPTY,
+                        null));
+                net.minecraft.world.item.ItemStack pet = net.alpaka.addons.features.market.ItemIcons.head(
+                        "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMmU5ZjliMWZj"
+                                + "MDE0MTY2Y2I0NmEwOTNlNTM0OWIyYmY2ZWRkMjAxYjY4MGQ2MmU0OGRiZjNhZjliMDQ1OTExNiJ9fX0=");
+                net.minecraft.network.chat.Component petName = net.alpaka.addons.features.playermodel.CurrentPet.sampleNameTag();
+                pet.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, petName);
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(true, petName, pet));
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }, () -> true, 20),
+            new Stop("skyblock-inventory-hover-piece", () -> placeMouse(210.0 / 427, 71.0 / 240), () -> true, 10),
+            new Stop("skyblock-inventory-hover-unknown", () -> placeMouse(210.0 / 427, 107.0 / 240), () -> true, 10),
+            new Stop("skyblock-inventory-hover-pet", () -> placeMouse(231.0 / 427, 107.0 / 240), () -> true, 10),
+            // The same pet once the Pets menu has shown it, at level 99, two hours ago.
+            new Stop("skyblock-inventory-hover-pet-seen", () -> {
+                net.minecraft.world.item.ItemStack seen = net.alpaka.addons.features.market.ItemIcons.head(
+                        "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMmU5ZjliMWZj"
+                                + "MDE0MTY2Y2I0NmEwOTNlNTM0OWIyYmY2ZWRkMjAxYjY4MGQ2MmU0OGRiZjNhZjliMDQ1OTExNiJ9fX0=");
+                seen.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal("§7[Lvl 99] §6Golden Dragon"));
+                seen.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.stream.Stream.of(
+                        "§8Combat Pet", "", "§7Strength: §c+74", "§7Bonus Attack Speed: §c+24%", "§7Magic Find: §a+9",
+                        "", "§6Gold's Power", "§7Adds §c+180 ✦ Strength §7to all", "§7golden weapons.",
+                        "", "§7Held Item: §5Dwarf Turtle Shelmet", "", "§7Progress to Level 100: §e42.5%",
+                        "", "§cClick to despawn!").map(s -> (net.minecraft.network.chat.Component) net.minecraft.network.chat.Component.literal(s)).toList()));
+                net.alpaka.addons.features.skyblockinventory.PetMenuItems.devSeen = new net.alpaka.addons.features.skyblockinventory.PetMenuItems.Seen(
+                        seen, 99, System.currentTimeMillis() - 2 * 3_600_000L);
+                net.minecraft.network.chat.Component petName = net.alpaka.addons.features.playermodel.CurrentPet.sampleNameTag();
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(
+                        true, petName, seen, "Golden Dragon|4|false", 100));
+                placeMouse(231.0 / 427, 108.0 / 240);
+            }, () -> true, 10),
+            // Every empty slot's outline: no equipment, no pet, and the equipment column switched off.
+            new Stop("skyblock-inventory-empty", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.PetMenuItems.devSeen = null;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.Collections.nCopies(4, net.minecraft.world.item.ItemStack.EMPTY));
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(true, null, null));
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 20),
+            new Stop("skyblock-inventory-no-equipment", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                AlpakaConfig.instance.skyblockInventoryShowEquipment = false;
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            }, () -> true, 20),
+            screen("skyblock-inventory-config", () -> AlpakaConfigScreen.openOnOption(null, "skyblock_inventory_equipment")),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.SkyblockInventory.devOnSkyblock = false;
+                net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(null);
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(null);
+                AlpakaConfig.instance.skyblockInventoryShowEquipment = true;
+                mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+                mc.gui.setScreen(null);
+                setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             }, () -> true, 5),
             // The inventory buttons: in the inventory, in a large chest, and in their editor.
             new Stop("inventory-buttons", () -> {
@@ -1805,6 +1905,20 @@ public final class DevScreenshotTour {
      * Puts the mouse at this share of the window's width and height. The tour runs without anyone at
      * the mouse, so the handler's private position is set directly; dev only.
      */
+    /**
+     * The tour player's game mode, set on the integrated server: in creative the inventory key
+     * opens the creative inventory instead of the player's own.
+     */
+    private static void setGameMode(net.minecraft.world.level.GameType mode) {
+        Minecraft mc = Minecraft.getInstance();
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayer(mc.player.getUUID());
+            if (player != null) player.setGameMode(mode);
+        });
+    }
+
     private static void placeMouse(double x, double y) {
         Minecraft mc = Minecraft.getInstance();
         try {

@@ -45,6 +45,7 @@ object WaypointsFeature {
 
     private var ticks = 0
     private var island = Islands.OUTSIDE
+    private var world = 0
 
     @JvmStatic
     fun register() {
@@ -91,12 +92,12 @@ object WaypointsFeature {
             WaypointRenderer.clear()
             return
         }
-        if (ticks++ % 10 == 0) {
-            Islands.refresh(mc)
-            if (Islands.current() != island) {
-                island = Islands.current()
-                Routes.reset()
-            }
+        Islands.refresh(mc, ticks++ % 10 == 0)
+        // A new lobby of the same island counts too: the player stands somewhere else in it.
+        if (Islands.current() != island || Islands.world() != world) {
+            island = Islands.current()
+            world = Islands.world()
+            Routes.reset()
         }
         if (mc.gui.screen() == null) {
             if (open) mc.gui.setScreen(WaypointsScreen(null))
@@ -326,7 +327,7 @@ object WaypointsFeature {
     private fun offHint() = if (AlpakaConfig.instance.waypointsEnabled) "" else " §8Waypoints are switched off: §7/aa waypoints"
 
     private fun unknownIslandHint() =
-        if (Islands.isKnown()) "" else " §8The tab list does not name this island (Area widget off), so it is shown everywhere."
+        if (Islands.isKnown()) "" else " §8The tab list names no island yet (just after a warp, or with its Area widget off), so it is shown on every island."
 
     private fun say(message: String) {
         val player = Minecraft.getInstance().player ?: return

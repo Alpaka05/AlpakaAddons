@@ -89,41 +89,72 @@ object Islands {
         return null
     }
 
+    /**
+     * After a world change the tab list is not read for this long: until Hypixel has rewritten it,
+     * it may still name the island just left, whose waypoints would then flash up in the new one.
+     */
+    const val SETTLE_MS = 1000L
+
     private var current = OUTSIDE
     private var known = true
     private var level: Any? = null
     private var override: String? = null
+    private var world = 0
+    private var settleUntil = 0L
 
     /** The island the player is on; [EVERYWHERE] while SkyBlock has not named it yet. */
     @JvmStatic
     fun current(): String = override ?: current
 
-    /** False on SkyBlock while the tab list names no island. */
+    /** False on SkyBlock while the tab list names no island, or just after a world change. */
     @JvmStatic
     fun isKnown(): Boolean = override != null || known
 
-    /** Read again, twice a second from the feature's tick; a new world starts from nothing. */
-    fun refresh(mc: Minecraft) {
-        if (mc.level !== level) {
-            level = mc.level
-            current = if (SkyblockUtils.isOnSkyblock()) EVERYWHERE else OUTSIDE
-            known = current == OUTSIDE
+    /**
+     * Counts world changes. A new lobby of the same island is a new world too, which the island's
+     * name alone does not tell.
+     */
+    @JvmStatic
+    fun world(): Int = world
+
+    /**
+     * Notices a world change, and with [readTab] reads the tab list again. The feature's tick looks
+     * for a new world every tick, which costs nothing, and reads the tab list twice a second.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun refresh(mc: Minecraft, readTab: Boolean = true) {
+        val changed = mc.level !== level
+        if (changed) level = mc.level
+        val onSkyblock = SkyblockUtils.isOnSkyblock()
+        update(changed, onSkyblock, if (readTab && onSkyblock) SkyblockUtils.getTabListLines() else null,
+            System.currentTimeMillis())
+    }
+
+    /** [refresh] without the game: [tabLines] null when the tab list was not read this time. */
+    @JvmStatic
+    fun update(worldChanged: Boolean, onSkyblock: Boolean, tabLines: List<String>?, now: Long) {
+        if (worldChanged) {
+            world++
+            settleUntil = now + SETTLE_MS
+            current = if (onSkyblock) EVERYWHERE else OUTSIDE
+            known = !onSkyblock
         }
-        if (!SkyblockUtils.isOnSkyblock()) {
+        if (!onSkyblock) {
             current = OUTSIDE
             known = true
             return
         }
-        val island = fromTabLines(SkyblockUtils.getTabListLines())
-        // A missing line keeps the island already read in this world: the widget can drop out of
-        // the tab list for a moment while Hypixel rewrites it.
-        if (island != null) {
-            current = island
-            known = true
-        } else if (current == OUTSIDE) {
+        if (current == OUTSIDE) {
             current = EVERYWHERE
             known = false
         }
+        if (tabLines == null || now < settleUntil) return
+        // A missing line keeps the island already read in this world: the widget can drop out of
+        // the tab list for a moment while Hypixel rewrites it.
+        val island = fromTabLines(tabLines) ?: return
+        current = island
+        known = true
     }
 
     /** For the screenshot tour, which has no tab list to read: the island to report, or null. */

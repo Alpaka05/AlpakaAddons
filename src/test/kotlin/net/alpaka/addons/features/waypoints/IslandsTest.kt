@@ -51,4 +51,49 @@ class IslandsTest {
         assertTrue("Critter Safari" in Islands.names)
         assertFalse("Galatea" in Islands.names)
     }
+
+    @Test
+    fun `just after a warp the tab list is not trusted yet`() {
+        val hollows = listOf("Area: Crystal Hollows")
+        Islands.update(true, true, hollows, 0)
+        Islands.update(false, true, hollows, Islands.SETTLE_MS)
+        assertEquals("Crystal Hollows", Islands.current())
+        assertTrue(Islands.isKnown())
+
+        // Warped to the Hub, the tab list still names the Crystal Hollows for a moment.
+        Islands.update(true, true, hollows, 10_000)
+        assertEquals(Islands.EVERYWHERE, Islands.current())
+        assertFalse(Islands.isKnown())
+        Islands.update(false, true, hollows, 10_500)
+        assertEquals(Islands.EVERYWHERE, Islands.current())
+        Islands.update(false, true, listOf("Area: Hub"), 10_000 + Islands.SETTLE_MS)
+        assertEquals("Hub", Islands.current())
+        assertTrue(Islands.isKnown())
+    }
+
+    @Test
+    fun `a new lobby of the same island is a new world`() {
+        val hollows = listOf("Area: Crystal Hollows")
+        Islands.update(true, true, hollows, 0)
+        Islands.update(false, true, hollows, Islands.SETTLE_MS)
+        val before = Islands.world()
+        Islands.update(true, true, hollows, 20_000)
+        Islands.update(false, true, hollows, 20_000 + Islands.SETTLE_MS)
+        assertEquals("Crystal Hollows", Islands.current())
+        assertEquals(before + 1, Islands.world())
+        // The tab list read again in the same world changes nothing.
+        Islands.update(false, true, hollows, 30_000)
+        assertEquals(before + 1, Islands.world())
+    }
+
+    @Test
+    fun `outside SkyBlock is its own place, and a missing line keeps the island`() {
+        Islands.update(true, false, null, 0)
+        assertEquals(Islands.OUTSIDE, Islands.current())
+        assertTrue(Islands.isKnown())
+        Islands.update(true, true, listOf("Area: Hub"), 1_000)
+        Islands.update(false, true, listOf("Area: Hub"), 1_000 + Islands.SETTLE_MS)
+        Islands.update(false, true, listOf("Players (20)"), 5_000)
+        assertEquals("Hub", Islands.current())
+    }
 }

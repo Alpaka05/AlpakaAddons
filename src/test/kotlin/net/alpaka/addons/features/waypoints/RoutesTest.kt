@@ -42,6 +42,47 @@ class RoutesTest {
     }
 
     @Test
+    fun `a route picks up at the stop nearest to the player`() {
+        // Joining a lobby next to stop 4: that is the next stop, not stop 1.
+        assertFalse(Routes.advance(route, 33.0, 65.0, 8.0, 3.0))
+        assertEquals(3, Routes.target(route))
+        // Walking on, the nearest stop is followed until one is reached.
+        assertFalse(Routes.advance(route, 18.0, 65.0, 8.0, 3.0))
+        assertEquals(2, Routes.target(route))
+        assertTrue(Routes.advance(route, 20.5, 65.0, 0.5, 3.0))
+        assertEquals(3, Routes.target(route))
+        // From then on the route is walked in order: near stop 1 again, stop 4 stays next.
+        assertFalse(Routes.advance(route, 2.0, 65.0, 8.0, 3.0))
+        assertEquals(3, Routes.target(route))
+        // A new island starts the search again.
+        Routes.reset()
+        Routes.advance(route, 2.0, 65.0, 8.0, 3.0)
+        assertEquals(0, Routes.target(route))
+    }
+
+    @Test
+    fun `a stop walked past does not hold the route up`() {
+        Routes.setTarget(route, 1)
+        // Stop 2 (x 10) left out; the player arrives at stop 3 (x 20).
+        assertTrue(Routes.advance(route, 20.5, 65.0, 0.5, 3.0))
+        assertEquals(3, Routes.target(route))
+    }
+
+    @Test
+    fun `a close stop ahead does not skip the one between`() {
+        val tight = WaypointGroup("Tight", "Crystal Hollows", true)
+        // Stops 1 and 3 lie two blocks apart, stop 2 off to the side.
+        tight.waypoints += listOf(Waypoint(0, 64, 0), Waypoint(0, 64, 20), Waypoint(2, 64, 0), Waypoint(40, 64, 0))
+        Routes.setTarget(tight, 0)
+        assertTrue(Routes.advance(tight, 0.5, 65.0, 0.5, 3.0))
+        assertEquals(1, Routes.target(tight))
+        // Still on stop 1, stop 3 is within reach but no nearer than stop 1: stop 2 stays next.
+        assertFalse(Routes.advance(tight, 0.5, 65.0, 0.5, 3.0))
+        assertFalse(Routes.advance(tight, 1.4, 65.0, 0.5, 3.0))
+        assertEquals(1, Routes.target(tight))
+    }
+
+    @Test
     fun `the route is a loop`() {
         Routes.setTarget(route, 4)
         assertTrue(Routes.advance(route, 40.5, 65.0, 0.5, 3.0))

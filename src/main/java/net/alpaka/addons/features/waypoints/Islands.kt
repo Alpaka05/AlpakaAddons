@@ -17,29 +17,46 @@ object Islands {
     /** Where waypoints set outside SkyBlock belong: another server, or a singleplayer world. */
     const val OUTSIDE = "Outside SkyBlock"
 
-    /** The islands by their tab list name, with the id Skytils' exports know them by. */
+    /**
+     * The islands by their tab list name, with the ids Skytils' exports know them by (Hypixel's
+     * own server types). Kuudra was "instanced" in older exports.
+     */
     private val KNOWN = linkedMapOf(
-        "Private Island" to "dynamic",
-        "Garden" to "garden",
-        "Hub" to "hub",
-        "The Farming Islands" to "farming_1",
-        "The Park" to "foraging_1",
-        "Galatea" to "foraging_2",
-        "Spider's Den" to "combat_1",
-        "The End" to "combat_3",
-        "Crimson Isle" to "crimson_isle",
-        "Gold Mine" to "mining_1",
-        "Deep Caverns" to "mining_2",
-        "Dwarven Mines" to "mining_3",
-        "Crystal Hollows" to "crystal_hollows",
-        "Mineshaft" to "mineshaft",
-        "Backwater Bayou" to "fishing_1",
-        "Jerry's Workshop" to "winter",
-        "Dungeon Hub" to "dungeon_hub",
-        "Catacombs" to "dungeon",
-        "Kuudra" to "instanced",
-        "The Rift" to "rift",
+        "Private Island" to listOf("dynamic"),
+        "Garden" to listOf("garden"),
+        "Hub" to listOf("hub"),
+        "Dark Auction" to listOf("dark_auction"),
+        "The Farming Islands" to listOf("farming_1"),
+        "The Park" to listOf("foraging_1"),
+        "Moonglade Marsh" to listOf("foraging_2"),
+        "Torrhus Canyon" to listOf("foraging_3"),
+        "Spider's Den" to listOf("combat_1"),
+        "The End" to listOf("combat_3"),
+        "Crimson Isle" to listOf("crimson_isle"),
+        "Gold Mine" to listOf("mining_1"),
+        "Deep Caverns" to listOf("mining_2"),
+        "Dwarven Mines" to listOf("mining_3"),
+        "Crystal Hollows" to listOf("crystal_hollows"),
+        "Mineshaft" to listOf("mineshaft"),
+        "Backwater Bayou" to listOf("fishing_1"),
+        "Lotus Atoll" to listOf("lotus_atoll"),
+        "Jerry's Workshop" to listOf("winter"),
+        "Dungeon Hub" to listOf("dungeon_hub"),
+        "Catacombs" to listOf("dungeon"),
+        "Kuudra" to listOf("kuudra", "instanced"),
+        "The Rift" to listOf("rift"),
+        "Critter Safari" to listOf("safari"),
     )
+
+    /**
+     * Islands Hypixel renamed, by their old name: Galatea is Moonglade Marsh since August 2026.
+     * Both the tab list and saved groups go through it, so either name finds the same waypoints.
+     */
+    private val RENAMED = mapOf("Galatea" to "Moonglade Marsh")
+
+    /** The island's name as the tab list gives it now, for a name saved before Hypixel renamed it. */
+    @JvmStatic
+    fun currentName(island: String): String = RENAMED[island] ?: island
 
     /** Every island a group can be put on from the menu, in the order the menu lists them. */
     @JvmStatic
@@ -49,7 +66,8 @@ object Islands {
     @JvmStatic
     fun fromSkytils(id: String?): String? {
         if (id.isNullOrBlank()) return null
-        return KNOWN.entries.firstOrNull { it.value == id.trim().lowercase() }?.key
+        val wanted = id.trim().lowercase()
+        return KNOWN.entries.firstOrNull { wanted in it.value }?.key
     }
 
     /**
@@ -66,7 +84,7 @@ object Islands {
                 line.startsWith("Dungeon: ") -> line.substring("Dungeon: ".length)
                 else -> continue
             }.trim()
-            if (name.isNotEmpty()) return name
+            if (name.isNotEmpty()) return currentName(name)
         }
         return null
     }

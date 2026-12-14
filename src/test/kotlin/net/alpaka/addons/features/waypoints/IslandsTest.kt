@@ -1,7 +1,9 @@
 package net.alpaka.addons.features.waypoints
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class IslandsTest {
@@ -29,5 +31,24 @@ class IslandsTest {
         assertEquals("Private Island", Islands.fromSkytils("dynamic"))
         assertNull(Islands.fromSkytils("somewhere_new"))
         assertNull(Islands.fromSkytils(null))
+    }
+
+    @Test
+    fun `Galatea and Moonglade Marsh are one island`() {
+        assertEquals("Moonglade Marsh", Islands.fromTabLines(listOf("Area: Galatea")))
+        assertEquals("Moonglade Marsh", Islands.fromTabLines(listOf("Area: Moonglade Marsh")))
+        assertEquals("Moonglade Marsh", Islands.fromSkytils("foraging_2"))
+        assertEquals("Moonglade Marsh", Islands.currentName("Galatea"))
+        assertEquals("Hub", Islands.currentName("Hub"))
+    }
+
+    @Test
+    fun `newer islands and Kuudra's old id are known`() {
+        assertEquals("Torrhus Canyon", Islands.fromSkytils("foraging_3"))
+        assertEquals("Lotus Atoll", Islands.fromSkytils("lotus_atoll"))
+        assertEquals("Kuudra", Islands.fromSkytils("kuudra"))
+        assertEquals("Kuudra", Islands.fromSkytils("instanced"))
+        assertTrue("Critter Safari" in Islands.names)
+        assertFalse("Galatea" in Islands.names)
     }
 }

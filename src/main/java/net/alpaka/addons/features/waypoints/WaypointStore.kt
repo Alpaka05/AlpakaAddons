@@ -96,7 +96,7 @@ object WaypointStore {
             if (group == null) continue
             @Suppress("USELESS_ELVIS") run {
                 group.name = group.name ?: ""
-                group.island = group.island ?: Islands.EVERYWHERE
+                group.island = Islands.currentName(group.island ?: Islands.EVERYWHERE)
                 group.waypoints = (group.waypoints ?: ArrayList()).filterNotNullTo(ArrayList())
                 for (waypoint in group.waypoints) waypoint.name = waypoint.name ?: ""
             }

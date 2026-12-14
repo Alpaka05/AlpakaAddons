@@ -839,9 +839,29 @@ public final class DevScreenshotTour {
             new Stop("skyblock-inventory-hover-piece", () -> placeMouse(210.0 / 427, 71.0 / 240), () -> true, 10),
             new Stop("skyblock-inventory-hover-unknown", () -> placeMouse(210.0 / 427, 107.0 / 240), () -> true, 10),
             new Stop("skyblock-inventory-hover-pet", () -> placeMouse(231.0 / 427, 107.0 / 240), () -> true, 10),
+            // The same pet once the Pets menu has shown it, at level 99, two hours ago.
+            new Stop("skyblock-inventory-hover-pet-seen", () -> {
+                net.minecraft.world.item.ItemStack seen = net.alpaka.addons.features.market.ItemIcons.head(
+                        "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMmU5ZjliMWZj"
+                                + "MDE0MTY2Y2I0NmEwOTNlNTM0OWIyYmY2ZWRkMjAxYjY4MGQ2MmU0OGRiZjNhZjliMDQ1OTExNiJ9fX0=");
+                seen.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal("§7[Lvl 99] §6Golden Dragon"));
+                seen.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.stream.Stream.of(
+                        "§8Combat Pet", "", "§7Strength: §c+74", "§7Bonus Attack Speed: §c+24%", "§7Magic Find: §a+9",
+                        "", "§6Gold's Power", "§7Adds §c+180 ✦ Strength §7to all", "§7golden weapons.",
+                        "", "§7Held Item: §5Dwarf Turtle Shelmet", "", "§7Progress to Level 100: §e42.5%",
+                        "", "§cClick to despawn!").map(s -> (net.minecraft.network.chat.Component) net.minecraft.network.chat.Component.literal(s)).toList()));
+                net.alpaka.addons.features.skyblockinventory.PetMenuItems.devSeen = new net.alpaka.addons.features.skyblockinventory.PetMenuItems.Seen(
+                        seen, 99, System.currentTimeMillis() - 2 * 3_600_000L);
+                net.minecraft.network.chat.Component petName = net.alpaka.addons.features.playermodel.CurrentPet.sampleNameTag();
+                net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(
+                        true, petName, seen, "Golden Dragon|4|false", 100));
+                placeMouse(231.0 / 427, 108.0 / 240);
+            }, () -> true, 10),
             // Every empty slot's outline: no equipment, no pet, and the equipment column switched off.
             new Stop("skyblock-inventory-empty", () -> {
                 Minecraft mc = Minecraft.getInstance();
+                net.alpaka.addons.features.skyblockinventory.PetMenuItems.devSeen = null;
                 net.alpaka.addons.features.playermodel.CurrentEquipment.devWorn(java.util.Collections.nCopies(4, net.minecraft.world.item.ItemStack.EMPTY));
                 net.alpaka.addons.features.playermodel.CurrentPet.devPet(new net.alpaka.addons.features.playermodel.CurrentPet.View(true, null, null));
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));

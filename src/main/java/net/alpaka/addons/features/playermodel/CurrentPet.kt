@@ -66,9 +66,16 @@ object CurrentPet {
 
     /**
      * What a slot shows for the pet: [known] is false while nothing has said which pet is out,
-     * [name] is null for no pet, and [item] is null while its head is not known yet.
+     * [name] is null for no pet, and [item] is null while its head is not known yet. [key] tells
+     * pets apart by name, rarity and skin ([PetText.key]), [level] is -1 while no line said it.
      */
-    class View(val known: Boolean, val name: Component?, val item: net.minecraft.world.item.ItemStack?)
+    class View @JvmOverloads constructor(
+        val known: Boolean,
+        val name: Component?,
+        val item: net.minecraft.world.item.ItemStack?,
+        val key: String? = null,
+        val level: Int = -1,
+    )
 
     @JvmStatic
     fun devPet(view: View?) {
@@ -85,7 +92,8 @@ object CurrentPet {
         if (!onSkyblock || !SkyblockInventory.tracksPet() || !known) return View(false, null, null)
         val current = pet ?: return View(true, null, null)
         val name = nameTag ?: PetText.nameTag(current, level).also { nameTag = it }
-        val currentHead = head ?: return View(true, name, null)
+        val key = PetText.key(current)
+        val currentHead = head ?: return View(true, name, null, key, level)
         if (item == null || itemHead !== currentHead || itemName !== name) {
             item = net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD).apply {
                 set(net.minecraft.core.component.DataComponents.PROFILE, currentHead)
@@ -94,7 +102,7 @@ object CurrentPet {
             itemHead = currentHead
             itemName = name
         }
-        return View(true, name, item)
+        return View(true, name, item, key, level)
     }
 
     /** One profile per head texture: the skin cache holds a skin per profile it is asked about. */

@@ -4,6 +4,7 @@ import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.playermodel.CurrentEquipment
 import net.alpaka.addons.features.playermodel.CurrentPet
+import net.alpaka.addons.features.playermodel.PetText
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor
 import net.alpaka.addons.mixin.SlotAccessor
 import net.alpaka.addons.utils.MouseButtons
@@ -34,7 +35,8 @@ import java.util.Optional
  *   profile, Rift and Safari. A slot nothing has shown yet says so instead of guessing; a click
  *   opens Stats & Equipment, which reads all four at once.
  * - SkyBlock has no use for the offhand, so the pet that is out ([CurrentPet]) takes its slot. The
- *   offhand stays while something is in it.
+ *   offhand stays while something is in it. Its tooltip is the pet's full item from the Pets menu
+ *   ([PetMenuItems]) once that has shown it, marked with when it was seen.
  * - The recipe book and its button are gone: SkyBlock crafts in its own menu. The book's state
  *   in vanilla's settings is left as it is, so nothing is sent and it is back off SkyBlock.
  * - The 2x2 crafting grid is gone while it is empty; its slots can then not be clicked either. A
@@ -88,6 +90,7 @@ object SkyblockInventory {
 
     @JvmStatic
     fun register() {
+        PetMenuItems.register()
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen !is InventoryScreen) return@register
             placeOffhand(screen)
@@ -251,6 +254,7 @@ object SkyblockInventory {
 
         val equipment = if (showsEquipment(screen)) CurrentEquipment.items() else null
         val pet = if (wantsPet(screen)) CurrentPet.view() else null
+        val petSeen = pet?.key?.let { PetMenuItems.seen(it) }
         val hovered = slotAt(screen, mouseX.toDouble(), mouseY.toDouble())
         val font = Minecraft.getInstance().font
         for (i in 0..PET) {
@@ -261,8 +265,9 @@ object SkyblockInventory {
             val known: Boolean
             val stack: ItemStack?
             if (i == PET) {
-                known = pet!!.known && (pet.name == null || pet.item != null)
-                stack = pet.item
+                // The menu's item wears the pet's own head, skin included.
+                stack = petSeen?.stack ?: pet!!.item
+                known = pet!!.known && (pet.name == null || stack != null)
             } else {
                 stack = equipment?.getOrNull(i)
                 known = stack != null
@@ -281,7 +286,7 @@ object SkyblockInventory {
 
         if (hovered < 0 || !screen.menu.carried.isEmpty) return
         if (hovered == PET) {
-            graphics.setTooltipForNextFrame(font, petTooltip(pet!!), Optional.empty(), mouseX, mouseY, null, true)
+            graphics.setTooltipForNextFrame(font, petTooltip(pet!!, petSeen), Optional.empty(), mouseX, mouseY, null, true)
             return
         }
         val stack = equipment?.getOrNull(hovered)
@@ -311,13 +316,49 @@ object SkyblockInventory {
         Component.literal("Click to open Stats & Equipment.").withStyle(ChatFormatting.YELLOW),
     )
 
-    private fun petTooltip(pet: CurrentPet.View): List<Component> = listOf(
+    private fun petTooltip(pet: CurrentPet.View, seen: PetMenuItems.Seen?): List<Component> {
+        if (seen != null && pet.name != null) return seenPetTooltip(pet, seen)
+        return shortPetTooltip(pet)
+    }
+
+    /**
+     * The item as the Pets menu showed it, without the menu's click hints, and when that was. A pet
+     * that has levelled up since keeps its current level in the title, and the stats say which
+     * level they are from.
+     */
+    private fun seenPetTooltip(pet: CurrentPet.View, seen: PetMenuItems.Seen): List<Component> {
+        val lines = Screen.getTooltipFromItem(Minecraft.getInstance(), seen.stack)
+            .filterNot { PetText.isClickHint(it.string) }
+            .toMutableList()
+        while (lines.size > 1 && lines.last().string.isBlank()) lines.removeAt(lines.size - 1)
+        val levelledUp = pet.level >= 0 && seen.level >= 0 && pet.level != seen.level
+        if (levelledUp && lines.isNotEmpty()) lines[0] = pet.name!!
+        val age = age(System.currentTimeMillis() - seen.seenAtMs)
+        lines += Component.empty()
+        lines += Component.literal(
+            if (levelledUp) "Stats as of Lvl ${seen.level}, seen in Pets $age." else "As seen in Pets $age."
+        ).withStyle(ChatFormatting.DARK_GRAY)
+        lines += Component.literal("Click to open Pets.").withStyle(ChatFormatting.YELLOW)
+        return lines
+    }
+
+    private fun age(ms: Long): String {
+        val minutes = ms / 60_000L
+        return when {
+            minutes < 1 -> "just now"
+            minutes < 60 -> "${minutes} min ago"
+            minutes < 48 * 60 -> "${minutes / 60} h ago"
+            else -> "${minutes / (24 * 60)} days ago"
+        }
+    }
+
+    private fun shortPetTooltip(pet: CurrentPet.View): List<Component> = listOf(
         pet.name ?: Component.literal(SLOT_NAMES[PET]),
         Component.literal(
             when {
                 !pet.known -> "Not seen yet: summon a pet, or turn on the Pet widget of the tab list."
                 pet.name == null -> "No pet out."
-                else -> "Your active pet."
+                else -> "Open Pets once to see its stats here."
             }
         ).withStyle(ChatFormatting.GRAY),
         Component.literal("Click to open Pets.").withStyle(ChatFormatting.YELLOW),

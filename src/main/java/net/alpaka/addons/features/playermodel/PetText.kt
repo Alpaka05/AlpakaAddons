@@ -115,6 +115,31 @@ internal object PetText {
     /** `Autopet equipped your [Lvl 100] Rabbit ✦! VIEW RULE`; chat mods add a count to repeats. */
     private val AUTOPET = Regex("""^Autopet equipped your $LEVEL$NAME! VIEW RULE(?: \(\d+\))?$""")
 
+    /**
+     * What tells two pets apart as far as chat and the tab list can: name, rarity and whether a skin
+     * is on. Two of the same pet and rarity are one to it.
+     */
+    fun key(pet: Pet): String = "${pet.name}|${pet.rarity}|${pet.skinned}"
+
+    /** The Pets menu: "Pets", paged "(1/3) Pets", or searched "Pets: \"drag\"". */
+    private val PETS_MENU = Regex("""^(?:\(\d+/\d+\) )?Pets(?:: ".*")?(?: \(\d+/\d+\))?$""")
+
+    /** Whether a menu with this plain [title] is the Pets menu. */
+    fun isPetsMenu(title: String): Boolean = PETS_MENU.matches(title.trim())
+
+    /** Whether a pet item of the Pets menu is the one that is out: only that one offers to despawn it. */
+    fun isActiveInMenu(lore: List<String>): Boolean = lore.any { it.contains("Click to despawn") }
+
+    /**
+     * Whether a lore line is one of the menu's hints on what a click does, "Click to despawn!" or
+     * "Right-click to convert to an item!", which mean nothing away from the menu.
+     */
+    fun isClickHint(line: String): Boolean {
+        val text = line.replace(Regex("§."), "").trim()
+        return text.startsWith("Click to ") || text.startsWith("Left-click to ") ||
+            text.startsWith("Right-click to ") || text.startsWith("Shift-click to ") || text.startsWith("Shift-Click to ")
+    }
+
     /** What a row of the tab list says about the pet, or null for every other row. */
     fun parseTab(row: Colored): Update? {
         val line = row.trimmed()

@@ -42,6 +42,7 @@ internal object EquipmentText {
     /** The equipment wardrobe's buttons under the nine sets of a page; the worn set's says "Slot 3: Equipped". */
     const val SET_BUTTONS = 36
     private val EQUIPPED_BUTTON = Regex("""^Slot \d+: Equipped""")
+    private val SET_BUTTON = Regex("""^Slot (\d+):""")
 
     /** "You equipped a Snowy Gillsplash Cloak!", after a right-click with the piece in hand. */
     private val CHAT_EQUIP = Regex("""^You equipped an? (.+)!$""")
@@ -115,6 +116,14 @@ internal object EquipmentText {
         if (buttons.all { it == null }) return null
         return buttons.indexOfFirst { it != null && EQUIPPED_BUTTON.containsMatchIn(it.name.trim()) }
     }
+
+    /**
+     * The number of the first set the nine [buttons] belong to ("Slot 10: Ready" on page two), so
+     * that a page turned without a new menu is not taken for the worn set being taken off; null
+     * when none is named.
+     */
+    fun firstSetNumber(buttons: List<SlotView?>): Int? =
+        buttons.firstNotNullOfOrNull { b -> b?.let { SET_BUTTON.find(it.name.trim())?.groupValues?.get(1)?.toIntOrNull() } }
 
     /** The name in a "You equipped a ...!" line, or null for every other line. */
     fun equippedName(chat: String): String? {

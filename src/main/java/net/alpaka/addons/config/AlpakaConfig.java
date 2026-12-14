@@ -1000,6 +1000,19 @@ public class AlpakaConfig {
     /** Hovering a backpack or ender chest page in the Storage menu shows what was last seen inside. */
     public boolean storagePreviewEnabled = true;
     /**
+     * SkyBlock Inventory: the player's own inventory made for SkyBlock. Its parts are the settings
+     * below; off SkyBlock the inventory stays vanilla.
+     */
+    public boolean skyblockInventoryEnabled = true;
+    /** The worn SkyBlock equipment in a column right of the player, as the menus last showed it. */
+    public boolean skyblockInventoryShowEquipment = true;
+    /** The pet that is out in the offhand slot's place, while the offhand is empty. */
+    public boolean skyblockInventoryPetSlot = true;
+    /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
+    public boolean skyblockInventoryHideRecipeBook = true;
+    /** No 2x2 crafting grid while it is empty. */
+    public boolean skyblockInventoryHideCrafting = true;
+    /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
      */
@@ -2112,6 +2125,7 @@ public class AlpakaConfig {
         this.scrollableTooltipsEnabled = false;
         this.persistentItemNameEnabled = false;
         this.storagePreviewEnabled = false;
+        this.skyblockInventoryEnabled = false;
         this.mentionNotificationEnabled = false;
         this.itemSwingTrailEnabled = false;
         this.itemEquipAnimationEnabled = false;

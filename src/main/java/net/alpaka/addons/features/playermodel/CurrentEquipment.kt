@@ -14,6 +14,7 @@ import net.alpaka.addons.features.market.ItemIcons
 import net.alpaka.addons.features.playermodel.EquipmentText.Kind
 import net.alpaka.addons.features.playermodel.EquipmentText.Menu
 import net.alpaka.addons.features.playermodel.EquipmentText.SlotView
+import net.alpaka.addons.features.skyblockinventory.SkyblockInventory
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
 import net.alpaka.addons.features.slayer.SlayerDropTracker
 import net.alpaka.addons.utils.SkyblockUtils
@@ -39,7 +40,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The SkyBlock equipment the player wears (necklace, cloak, belt, gloves or bracelet), for the
- * Player Model HUD.
+ * Player Model HUD and SkyBlock Inventory.
  *
  * Hypixel keeps it on the server and shows it only in its menus, so this is what those last showed,
  * as the other SkyBlock mods do it ([EquipmentText]):
@@ -98,7 +99,7 @@ object CurrentEquipment {
     private var devWorn: Array<ItemStack?>? = null
 
     @JvmStatic
-    fun devWorn(items: List<ItemStack>?) {
+    fun devWorn(items: List<ItemStack?>?) {
         devWorn = items?.toTypedArray()
     }
 
@@ -112,6 +113,7 @@ object CurrentEquipment {
     private var pendingTicks = 0
     private var setsColumnSeen = false
     private var setsOffTicks = 0
+    private var setsFirstNumber: Int? = null
 
     private var dirty = false
 
@@ -123,9 +125,10 @@ object CurrentEquipment {
         ClientLifecycleEvents.CLIENT_STOPPING.register { onStopping() }
     }
 
+    /** Read while something shows it: the Player Model HUD's column or SkyBlock Inventory's. */
     private fun wanted(): Boolean {
         val cfg = AlpakaConfig.instance
-        return cfg.playerModelEnabled && cfg.playerModelShowEquipment
+        return (cfg.playerModelEnabled && cfg.playerModelShowEquipment) || SkyblockInventory.tracksEquipment()
     }
 
     /**
@@ -248,6 +251,13 @@ object CurrentEquipment {
         if (menu.rowCount < 5) return null
         val buttons = (0 until 9).map { view(menu.getSlot(EquipmentText.SET_BUTTONS + it).item) }
         val column = EquipmentText.equippedColumn(buttons) ?: return null
+        // Another page in the same menu: the worn set may just be on the page left.
+        val first = EquipmentText.firstSetNumber(buttons)
+        if (first != setsFirstNumber) {
+            setsFirstNumber = first
+            setsColumnSeen = false
+            setsOffTicks = 0
+        }
         if (column >= 0) {
             setsColumnSeen = true
             setsOffTicks = 0
@@ -275,6 +285,7 @@ object CurrentEquipment {
         pendingTicks = 0
         setsColumnSeen = false
         setsOffTicks = 0
+        setsFirstNumber = null
         if (dirty) {
             dirty = false
             save()

@@ -4,6 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "net.alpaka.addons.compat.OptionalHooksPlugin",
   "client": [
+    "InventoryScreenCraftingLabelMixin",
+    "AbstractRecipeBookScreenHideMixin",
+    "RecipeBookComponentHideMixin",
     "AbstractArrowClutterMixin",
     "ArrowLayerClutterMixin",
     "AbstractContainerScreenStoragePreviewMixin",

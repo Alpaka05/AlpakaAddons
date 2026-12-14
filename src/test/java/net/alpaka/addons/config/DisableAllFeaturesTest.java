@@ -42,7 +42,7 @@ class DisableAllFeaturesTest {
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
-            "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled",
+            "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled", "skyblockInventoryEnabled",
             "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
             "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
             "playerModelEnabled", "performanceHudEnabled",

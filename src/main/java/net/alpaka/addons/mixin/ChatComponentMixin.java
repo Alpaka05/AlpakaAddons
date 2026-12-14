@@ -22,7 +22,6 @@ import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.chat.CompactChatFeature;
 import net.alpaka.addons.features.chat.SmoothChatFeature;
 import net.alpaka.addons.features.guild.GuildPrefixFormatter;
-import net.alpaka.addons.features.slayer.SlayerChatFilter;
 import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.alpaka.addons.utils.AlpakaPerf;
 import net.minecraft.client.Minecraft;
@@ -165,14 +164,10 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         cancellable = true
     )
     private void onAddMessage(Component component, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci) {
-        // Cancelling here rather than in a receive event is deliberate for both of these: this runs
-        // downstream of every listener, so the message is kept out of the visible log while the
-        // slayer tracking that reads it still sees it.
-        // The filter's own switch is read here too, so the message is not flattened to a String
-        // for every line of chat while the filter is off.
-        if (SlayerDropTracker.shouldHideDropMessage(component)
-                || (AlpakaConfig.instance.messageFilterEnabled
-                    && SlayerChatFilter.shouldCancelChatMessage(component.getString()))) {
+        // Cancelling here rather than in a receive event is deliberate: this runs downstream of
+        // every listener, so the message is kept out of the visible log while the slayer tracking
+        // that reads it still sees it.
+        if (SlayerDropTracker.shouldHideDropMessage(component)) {
             ci.cancel();
             return;
         }

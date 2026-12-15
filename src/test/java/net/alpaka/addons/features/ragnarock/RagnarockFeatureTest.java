@@ -64,19 +64,32 @@ class RagnarockFeatureTest {
     void ownCastSoundCountsWhileTheCastRuns() {
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 0.25));
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf_angry.death", 9.0));
+        // Running fast with some ping: the server places the sound a few blocks behind us.
+        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 7.0 * 7.0));
     }
 
     @Test
     void anotherPlayersCastDoesNotCount() {
         // No cast of our own running: a teammate's cast must not announce one.
         assertFalse(RagnarockFeature.isOwnCast(false, CAST_PITCH, "entity.wolf.death", 0.0));
-        // Our cast running, but the sound comes from a teammate a few blocks away.
-        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 7.0 * 7.0));
+        // Our cast running, but the sound comes from a teammate further away.
+        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 9.0 * 9.0));
     }
 
     @Test
     void otherSoundsDoNotCount() {
         assertFalse(RagnarockFeature.isOwnCast(true, 1.0f, "entity.wolf.death", 0.0));
         assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.hurt", 0.0));
+    }
+
+    @Test
+    void countRunsOnTheCastsClock() {
+        long due = 10_000L;
+        // Hypixel rounds up: 2.4 s left reads "3s", and the last second still reads "1s".
+        assertEquals(3, RagnarockFeature.secondsLeft(due, due - 2_400L));
+        assertEquals(2, RagnarockFeature.secondsLeft(due, due - 2_000L));
+        assertEquals(1, RagnarockFeature.secondsLeft(due, due - 10L));
+        // Overdue while the cast sound is awaited: it stays at 1 rather than 0 or less.
+        assertEquals(1, RagnarockFeature.secondsLeft(due, due + 500L));
     }
 }

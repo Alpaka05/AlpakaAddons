@@ -93,6 +93,8 @@ public final class Quiz extends PuzzleSolver {
         int wrong = SolverColors.wrong();
         for (AABB box : answerBoxes) draw.box(box, right);
         for (AABB box : wrongBoxes) draw.box(box, wrong);
+        for (AABB box : answerBoxes) draw.mark(box, true, right);
+        for (AABB box : wrongBoxes) draw.mark(box, false, wrong);
     }
 
     @Override

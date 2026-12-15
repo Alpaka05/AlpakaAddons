@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.dungeon.terminal;
 
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 
 import java.util.List;
 
@@ -40,8 +41,10 @@ public record TerminalGuiPalette(int solution, int next, int third, int rubixLef
     /** The colors as they are set now. */
     public static TerminalGuiPalette current() {
         AlpakaConfig c = AlpakaConfig.instance;
-        return new TerminalGuiPalette(c.terminalSolutionColor, c.terminalNextColor, c.terminalThirdColor,
-                c.terminalRubixLeftColor, c.terminalRubixRightColor, c.terminalMelodyColor, c.terminalGuiBackgroundColor,
+        return new TerminalGuiPalette(ColorblindMode.setting(k -> k.terminalSolutionColor),
+                ColorblindMode.setting(k -> k.terminalNextColor), ColorblindMode.setting(k -> k.terminalThirdColor),
+                ColorblindMode.setting(k -> k.terminalRubixLeftColor), ColorblindMode.setting(k -> k.terminalRubixRightColor),
+                ColorblindMode.setting(k -> k.terminalMelodyColor), c.terminalGuiBackgroundColor,
                 c.terminalGuiCellColor, c.terminalGuiTextColor, c.terminalGuiRoundness);
     }
 

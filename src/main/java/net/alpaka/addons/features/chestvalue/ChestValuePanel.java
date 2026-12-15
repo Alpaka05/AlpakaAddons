@@ -10,6 +10,7 @@ import com.mojang.serialization.JsonOps;
 import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.alpaka.addons.client.gui.GuiFont;
 import net.alpaka.addons.client.gui.ModernGuiUtils;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 import net.alpaka.addons.client.gui.PloppAnimation;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.chestvalue.ChestValue.Entry;
@@ -693,7 +694,7 @@ public final class ChestValuePanel {
             String change = (delta > 0 ? "+" : "−") + Coins.compact(Math.abs(delta));
             int cw = GuiFont.width(font, change);
             if (after + cw <= end) {
-                graphics.text(font, GuiFont.text(change), after, ly, delta > 0 ? GAIN : AlpakaStyle.DANGER_SOFT, false);
+                graphics.text(font, GuiFont.text(change), after, ly, ColorblindMode.signal(delta > 0 ? GAIN : AlpakaStyle.DANGER_SOFT), false);
                 if (AlpakaStyle.inside(mx, my, after - 2, ly - 2, cw + 4, 12)) {
                     tip = (delta > 0 ? "Up " : "Down ") + whole(Math.abs(delta)) + " coins since this menu opened, from items moved "
                             + (delta > 0 ? "in." : "out.") + " Price changes do not count.";

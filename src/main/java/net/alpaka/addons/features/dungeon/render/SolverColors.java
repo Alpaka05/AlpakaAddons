@@ -2,6 +2,7 @@ package net.alpaka.addons.features.dungeon.render;
 
 import net.alpaka.addons.client.gui.Hsv;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,17 +31,17 @@ public final class SolverColors {
 
     /** The thing to do now. */
     public static int solution() {
-        return AlpakaConfig.instance.dungeonSolverColor;
+        return ColorblindMode.setting(c -> c.dungeonSolverColor);
     }
 
     /** What comes after it. */
     public static int next() {
-        return AlpakaConfig.instance.dungeonSolverNextColor;
+        return ColorblindMode.setting(c -> c.dungeonSolverNextColor);
     }
 
     /** Used pads, liars, wrong answers. */
     public static int wrong() {
-        return AlpakaConfig.instance.dungeonSolverWrongColor;
+        return ColorblindMode.setting(c -> c.dungeonSolverWrongColor);
     }
 
     /** {@link #OUTLINE}, {@link #FILLED} or {@link #BOTH}. */

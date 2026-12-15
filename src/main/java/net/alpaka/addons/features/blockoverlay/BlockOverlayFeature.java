@@ -3,6 +3,7 @@ package net.alpaka.addons.features.blockoverlay;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
@@ -84,8 +85,8 @@ public class BlockOverlayFeature {
         // Resolved once and shared by both passes. A color in Chroma takes the rainbow's color of
         // the moment and keeps its own alpha.
         AlpakaConfig cfg = AlpakaConfig.instance;
-        int outlineRgb = rgbOf(cfg.blockOutlineColor, cfg.blockOutlineChroma, now);
-        int fillRgb = rgbOf(cfg.blockFillColor, cfg.blockFillChroma, now);
+        int outlineRgb = rgbOf(ColorblindMode.setting(c -> c.blockOutlineColor), cfg.blockOutlineChroma, now);
+        int fillRgb = rgbOf(ColorblindMode.setting(c -> c.blockFillColor), cfg.blockFillChroma, now);
 
         final float outlineR = ((outlineRgb >> 16) & 0xFF) / 255.0f;
         final float outlineG = ((outlineRgb >> 8) & 0xFF) / 255.0f;

@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 import net.alpaka.addons.utils.EntityCache
 import net.alpaka.addons.utils.EntityColors
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.features.dungeon.room.DungeonRooms
 import net.alpaka.addons.features.slayer.BossHighlightRenderState
 import net.alpaka.addons.utils.AlpakaPerf
@@ -140,7 +141,7 @@ object StarredMobsHighlight {
         // Shadow Assassin turns invisible on its own, and outlining it then would show what the game
         // hides. Checked here rather than in the rescan, which only runs every few ticks.
         ticks++
-        val color = cfg.starredMobsHighlightColor
+        val color = ColorblindMode.setting { it.starredMobsHighlightColor }
         val it = starredIds.iterator()
         while (it.hasNext()) {
             val id = it.nextInt()

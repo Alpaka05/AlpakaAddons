@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
@@ -139,12 +140,13 @@ object DoorHighlight {
     private fun submit(context: LevelRenderContext) {
         val shown = doors
         if (shown.isEmpty()) return
-        val cfg = AlpakaConfig.instance
+        val openable = ColorblindMode.setting { it.dungeonDoorOpenableColor }
+        val locked = ColorblindMode.setting { it.dungeonDoorLockedColor }
         val camera = context.levelState().cameraRenderState.pos
         val camX = camera.x
         val camY = camera.y
         val camZ = camera.z
-        val colors = shown.map { if (if (it.blood) bloodKey else witherKeys > 0) cfg.dungeonDoorOpenableColor else cfg.dungeonDoorLockedColor }
+        val colors = shown.map { if (if (it.blood) bloodKey else witherKeys > 0) openable else locked }
         val poseStack = context.poseStack()
         val out = context.submitNodeCollector()
         out.submitCustomGeometry(poseStack, BlockOverlayRenderTypes.noDepthQuads()) { pose, buffer ->

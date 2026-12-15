@@ -4,6 +4,7 @@ import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.alpaka.addons.client.gui.GuiFont;
 import net.alpaka.addons.client.gui.ModernGuiUtils;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 import net.alpaka.addons.features.wheel.WheelMesh;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -177,7 +178,7 @@ public final class PriceGraph {
             String text = String.format(Locale.ROOT, "%s%.1f%%", change >= 0 ? "+" : "", change);
             int tw = GuiFont.width(font, text);
             if (lx + 8 < x + w - 8 - tw) {
-                graphics.text(font, GuiFont.text(text), x + w - 8 - tw, y + 1, change >= 0 ? MarketInk.ink(UP) : MarketInk.ink(DOWN), false);
+                graphics.text(font, GuiFont.text(text), x + w - 8 - tw, y + 1, MarketInk.ink(ColorblindMode.signal(change >= 0 ? UP : DOWN)), false);
             }
         }
 

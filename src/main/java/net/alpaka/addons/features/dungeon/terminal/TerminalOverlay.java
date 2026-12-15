@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.dungeon.terminal;
 
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -154,10 +155,11 @@ public final class TerminalOverlay {
         if (session.state().isPending(slot.index)) graphics.fill(x, y, x + 16, y + 16, PENDING_VEIL);
         TerminalSession.Refusal refusal = session.lastRefusal();
         if (refusal != null && refusal.slot() == slot.index && frameNow - refusal.atMs() < REFUSED_FLASH_MS) {
-            graphics.fill(x, y, x + 16, y + 1, REFUSED_FRAME);
-            graphics.fill(x, y + 15, x + 16, y + 16, REFUSED_FRAME);
-            graphics.fill(x, y + 1, x + 1, y + 15, REFUSED_FRAME);
-            graphics.fill(x + 15, y + 1, x + 16, y + 15, REFUSED_FRAME);
+            int edge = ColorblindMode.signal(REFUSED_FRAME);
+            graphics.fill(x, y, x + 16, y + 1, edge);
+            graphics.fill(x, y + 15, x + 16, y + 16, edge);
+            graphics.fill(x, y + 1, x + 1, y + 15, edge);
+            graphics.fill(x + 15, y + 1, x + 16, y + 15, edge);
         }
     }
 

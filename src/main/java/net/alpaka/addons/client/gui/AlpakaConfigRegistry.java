@@ -197,6 +197,35 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.menuAccentColor = v; AlpakaConfig.save(); },
                 "menu accent color theme custom picker border highlight gui teal gold cyan red green blue"));
 
+        // Colorblind Mode: the kind of color vision, a before and after of the colors, and its two
+        // settings. Its colors are applied where they are drawn, through ColorblindMode.
+        OPTIONS.add(new ConfigOption("colorblind_mode", "Colorblind Mode",
+                "Recolors the mod's signal colors so they stay apart with color blindness: solver right, next and wrong, terminals, "
+                        + "dungeon doors and map rooms, class colors and highlights. Deuteranopia and Protanopia are red-green, "
+                        + "Tritanopia is blue-yellow.",
+                ConfigCategory.GENERAL,
+                () -> (float) net.alpaka.addons.features.colorblind.ColorblindMode.vision().ordinal(),
+                v -> { AlpakaConfig.instance.colorblindMode = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.colorblind.ColorblindMode.NAMES.length - 1),
+                val -> net.alpaka.addons.features.colorblind.ColorblindMode.NAMES[Math.round(val)],
+                "colorblind color blind colour vision deficiency cvd deuteranopia protanopia tritanopia daltonism red green blue yellow accessibility palette")
+                .choices(net.alpaka.addons.features.colorblind.ColorblindMode.NAMES));
+        OPTIONS.add(ConfigOption.preview("colorblind_mode_preview", "Before and After", ConfigCategory.GENERAL,
+                net.alpaka.addons.features.colorblind.ColorblindPreview::text));
+        OPTIONS.add(new ConfigOption("colorblind_adjust_own_colors", "Also Adjust My Colors",
+                "Recolors the colors you picked yourself too. Off, a signal color you changed, such as a solver color, stays as you set it.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.colorblindAdjustOwnColors,
+                v -> { AlpakaConfig.instance.colorblindAdjustOwnColors = v; AlpakaConfig.save(); },
+                "colorblind own custom picked chosen colors adjust recolor"));
+        OPTIONS.add(new ConfigOption("colorblind_marks", "Check and Cross Marks",
+                "Adds a ✔ or ✖ where only a color tells right from wrong: over the Quiz answers and Three Weirdos chests, "
+                        + "and on finished or failed rooms of the Dungeon Map.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.colorblindMarks,
+                v -> { AlpakaConfig.instance.colorblindMarks = v; AlpakaConfig.save(); },
+                "colorblind check cross mark symbol shape tick right wrong quiz weirdos map"));
+
         OPTIONS.add(new ConfigOption("custom_escape_menu", "Custom Pause Menu",
                 "Replaces the pause menu with the Alpaka one.",
                 ConfigCategory.GENERAL,

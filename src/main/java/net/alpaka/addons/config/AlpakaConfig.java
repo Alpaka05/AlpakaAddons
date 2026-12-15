@@ -346,6 +346,15 @@ public class AlpakaConfig {
     /** Set once a config still on the old default font (Inter) has been moved to the new default. */
     public boolean menuFontNunitoApplied = false;
     /**
+     * Colorblind Mode: index into {@code ColorblindMode.Vision}. 0 is off; 1 to 3 recolor the mod's
+     * signal colors for deuteranopia, protanopia or tritanopia.
+     */
+    public int colorblindMode = 0;
+    /** Colorblind Mode recolors the colors the player picked as well, not only the mod's own. */
+    public boolean colorblindAdjustOwnColors = false;
+    /** Colorblind Mode puts a ✔ or ✖ where only a color tells right from wrong. */
+    public boolean colorblindMarks = true;
+    /**
      * Whether the loaded file was written by 1.3.1 or later, told by chatHistoryLimit, which first
      * appeared in 1.3.1. Not saved; true for a config that came from no file.
      */

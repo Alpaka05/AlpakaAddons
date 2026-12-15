@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.dungeonmap
 
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.PlayerInfo
@@ -29,7 +30,10 @@ object DungeonParty {
     private val TAB_ORDER = compareBy<PlayerInfo>({ -it.tabListOrder }, { if (it.gameMode == GameType.SPECTATOR) 1 else 0 },
         { it.team?.name ?: "" }).thenComparing({ it.profile.name() }, String.CASE_INSENSITIVE_ORDER)
 
-    /** Each class in Hypixel's color, the same as the Leap Menu's; null for a class not known. */
+    /**
+     * Each class in Hypixel's color, the same as the Leap Menu's, as Colorblind Mode has it; null
+     * for a class not known.
+     */
     fun classColor(dungeonClass: String?): Int? = when (dungeonClass) {
         "Archer" -> 0xFFFFAA00.toInt()
         "Berserk" -> 0xFFD83A3A.toInt()
@@ -37,7 +41,7 @@ object DungeonParty {
         "Mage" -> 0xFF55FFFF.toInt()
         "Tank" -> 0xFF2EB82E.toInt()
         else -> null
-    }
+    }?.let { ColorblindMode.signal(it) }
 
     fun parse(line: String): PartyMember? {
         val match = LINE.matchEntire(line.trim()) ?: return null

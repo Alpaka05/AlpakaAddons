@@ -12,6 +12,7 @@ import net.alpaka.addons.client.gui.GuiFont
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatBlurFeature
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.client.Minecraft
@@ -391,13 +392,17 @@ object DungeonMapRenderer {
         val open = ModernGuiUtils.lerpColor(cfg.dungeonMapTextColor, 0xFF000000.toInt(), 0.3f)
         for (label in labels) {
             val color = when (label.state) {
-                RoomState.COMPLETE -> DungeonMapColors.COMPLETE
-                RoomState.FAILED -> DungeonMapColors.FAILED
+                RoomState.COMPLETE -> ColorblindMode.signal(DungeonMapColors.COMPLETE)
+                RoomState.FAILED -> ColorblindMode.signal(DungeonMapColors.FAILED)
                 RoomState.CLEARED -> DungeonMapColors.CLEARED
                 RoomState.NONE -> open
             }
             var y = label.y - line * label.lines.size / 2f
-            for (text in label.lines) {
+            // Colorblind Mode's marks: the label covers the checkmark, so its color alone would
+            // tell a finished room from a failed one.
+            val mark = markOf(label.state)
+            for ((i, word) in label.lines.withIndex()) {
+                val text = if (i == 0 && mark.isNotEmpty()) mark + word else word
                 g.pose().pushMatrix()
                 g.pose().translate(label.x, y)
                 g.pose().scale(scale, scale)
@@ -406,6 +411,13 @@ object DungeonMapRenderer {
                 y += line
             }
         }
+    }
+
+    private fun markOf(state: RoomState): String = when {
+        !ColorblindMode.marks() -> ""
+        state == RoomState.COMPLETE -> "✔ "
+        state == RoomState.FAILED -> "✖ "
+        else -> ""
     }
 
     /** The menu font with Smooth Font on here and under HUD Style, else Minecraft's own. */
@@ -560,7 +572,8 @@ object DungeonMapRenderer {
     private val HYPIXEL_PALETTE = IntArray(DungeonMapColors.BY_INK.size)
 
     /** The colors a map texture is drawn in; a 0 in the first slot keeps the server's colors. */
-    private fun palette(): IntArray = if (AlpakaConfig.instance.dungeonMapCustomColors) ALPAKA_PALETTE else HYPIXEL_PALETTE
+    private fun palette(): IntArray =
+        if (AlpakaConfig.instance.dungeonMapCustomColors) ColorblindMode.palette(ALPAKA_PALETTE) else HYPIXEL_PALETTE
 
     private class MapTexture(name: String, private val size: Int = 128) {
         private val id = Identifier.fromNamespaceAndPath("alpaka", name)

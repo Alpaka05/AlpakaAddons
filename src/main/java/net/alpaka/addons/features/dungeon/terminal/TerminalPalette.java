@@ -1,6 +1,6 @@
 package net.alpaka.addons.features.dungeon.terminal;
 
-import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 
 /**
  * The terminal colors, and which one a cell gets (design.md 5.1). Pure: built from the config with
@@ -16,9 +16,10 @@ import net.alpaka.addons.config.AlpakaConfig;
 public record TerminalPalette(int solution, int second, int third, int rubixLeft, int rubixRight, int melody) {
 
     public static TerminalPalette current() {
-        AlpakaConfig c = AlpakaConfig.instance;
-        return new TerminalPalette(c.terminalSolutionColor, c.terminalNextColor, c.terminalThirdColor,
-                c.terminalRubixLeftColor, c.terminalRubixRightColor, c.terminalMelodyColor);
+        return new TerminalPalette(ColorblindMode.setting(c -> c.terminalSolutionColor),
+                ColorblindMode.setting(c -> c.terminalNextColor), ColorblindMode.setting(c -> c.terminalThirdColor),
+                ColorblindMode.setting(c -> c.terminalRubixLeftColor), ColorblindMode.setting(c -> c.terminalRubixRightColor),
+                ColorblindMode.setting(c -> c.terminalMelodyColor));
     }
 
     /**

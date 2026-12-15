@@ -122,6 +122,8 @@ public final class ThreeWeirdos extends PuzzleSolver {
         int wrong = SolverColors.wrong();
         for (AABB box : rewardBoxes) draw.box(box, reward);
         for (AABB box : emptyBoxes) draw.box(box, wrong);
+        for (AABB box : rewardBoxes) draw.mark(box, true, reward);
+        for (AABB box : emptyBoxes) draw.mark(box, false, wrong);
     }
 
     @Override

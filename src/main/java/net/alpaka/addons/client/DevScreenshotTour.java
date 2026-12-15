@@ -410,6 +410,14 @@ public final class DevScreenshotTour {
                 HudEditorScreen editor = dungeonMapPreview(false, false);
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
+            }),
+            // Last, so the mode stays out of the stops above: the rooms in Colorblind Mode (Deuteranopia).
+            screen("dungeon-map-colorblind", () -> {
+                HudEditorScreen editor = dungeonMapPreview(false, false);
+                AlpakaConfig.instance.dungeonMapRoomNames = true;
+                AlpakaConfig.instance.dungeonMapScale = 1.5f;
+                AlpakaConfig.instance.colorblindMode = 1;
+                return editor;
             })
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
@@ -502,6 +510,15 @@ public final class DevScreenshotTour {
             screen("config-slayer", () -> AlpakaConfigScreen.openOn("Slayer", "Share Buttons on RNG Drops")),
             screen("config-tooltips", () -> AlpakaConfigScreen.openOn("Interface", "Scrollable Tooltips")),
             screen("config-menu-font", () -> AlpakaConfigScreen.openOn("Design", "Menu Font").withChoiceOpen()),
+            // Colorblind Mode's before and after swatches with a mode chosen, then off again (all three modes).
+            screen("config-colorblind-mode", () -> {
+                AlpakaConfig.instance.colorblindMode = 1;
+                return AlpakaConfigScreen.openOn("Design", "Colorblind Mode");
+            }),
+            screen("config-colorblind-mode-off", () -> {
+                AlpakaConfig.instance.colorblindMode = 0;
+                return AlpakaConfigScreen.openOn("Design", "Colorblind Mode");
+            }),
             screen("config-world", () -> AlpakaConfigScreen.openOn("World", "Block Overlay")),
             screen("config-world-clutter", () -> AlpakaConfigScreen.openOn("World", "Hide Visual Clutter")),
             screen("config-dungeon", () -> AlpakaConfigScreen.openOn("Dungeon", "Solvers")),

@@ -151,6 +151,11 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         Component retagged = GuildPrefixFormatter.rewrite(component);
         if (retagged != null) component = retagged;
 
+        // Player Notes: the note in the hover of a noted player's name, the names read from the
+        // message as Hypixel sent it.
+        Component noted = net.alpaka.addons.features.playernotes.PlayerNotesChat.withNotes(original, component);
+        if (noted != null) component = noted;
+
         // Last, in front of everything: the formatters above match the line's start, and the
         // sender is read from the message as Hypixel sent it.
         Component withHead = ChatHeadsFeature.withHead(original, component);

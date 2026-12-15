@@ -72,7 +72,17 @@ public final class DevScreenshotTour {
         }, () -> open[0] != null && open[0].devReady(), 30);
     }
 
-    private static final List<Stop> STOPS = "leap-menu".equals(System.getenv(ENV)) ? List.of(
+    private static final List<Stop> STOPS = "player-notes".equals(System.getenv(ENV)) ? List.of(
+            // Player Notes: where it sits in the config, the editor on one player and on a Party
+            // Finder group, the list with and without a search, and the tag list.
+            new Stop(null, net.alpaka.addons.features.playernotes.PlayerNotesTour::seed, () -> true, 5),
+            screen("player-notes-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "player_notes")),
+            screen("player-notes-01-editor", () -> net.alpaka.addons.features.playernotes.PlayerNotesTour.editor("DctrBean")),
+            screen("player-notes-02-group", () -> net.alpaka.addons.features.playernotes.PlayerNotesTour.editor("Spacy_v2", "DctrBean", "FP5DROP", "Throwpo")),
+            screen("player-notes-03-list", net.alpaka.addons.features.playernotes.PlayerNotesTour::list),
+            screen("player-notes-04-search", () -> net.alpaka.addons.features.playernotes.PlayerNotesTour.search("Alpaka")),
+            screen("player-notes-05-tags", net.alpaka.addons.features.playernotes.PlayerNotesTour::tags)
+    ) : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))

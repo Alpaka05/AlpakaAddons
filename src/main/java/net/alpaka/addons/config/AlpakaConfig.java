@@ -1102,6 +1102,17 @@ public class AlpakaConfig {
     public int waypointsRouteNextColor = 0xFFFFD54F;
     public int waypointsRoutePreviousColor = 0xFF9E9E9E;
 
+    // Player Notes; see features/playernotes. The notes themselves are in alpaka-player-notes/notes.json.
+    public boolean playerNotesEnabled = false;
+    /** The tag symbol on Party Finder groups with a noted member, and the notes in their tooltips. */
+    public boolean playerNotesPartyFinder = true;
+    /** The tag symbol after noted players in the tab list. */
+    public boolean playerNotesTabList = true;
+    /** The note in the hover text of a noted player's name in chat. */
+    public boolean playerNotesChat = true;
+    /** A notification when a noted player joins your party. */
+    public boolean playerNotesPartyNotice = true;
+
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
     /** Typed aliases: "/v Steve" goes out as "/visit Steve". */
@@ -2064,6 +2075,7 @@ public class AlpakaConfig {
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
         this.waypointsEnabled = false;
+        this.playerNotesEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;

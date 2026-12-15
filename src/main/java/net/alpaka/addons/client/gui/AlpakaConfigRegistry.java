@@ -511,6 +511,33 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.zoomReduceSensitivity = v; AlpakaConfig.save(); },
                 "zoom mouse sensitivity slow aim precise reduce"));
 
+        OPTIONS.add(new ConfigOption("photo_mode", "Photo Mode",
+                "A key hides the HUD and opens a small overlay to color grade and frame the view, then saves it at full resolution to screenshots/alpaka.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.photoModeEnabled,
+                v -> { AlpakaConfig.instance.photoModeEnabled = v; AlpakaConfig.save(); },
+                "photo mode screenshot camera picture filter look vignette grain letterbox depth of field bokeh cinematic hide hud f1 f2"));
+
+        OPTIONS.add(ConfigOption.keybind("photo_mode_key", "Key",
+                "The key that opens and closes Photo Mode. Unbound by default.",
+                ConfigCategory.VISUALS,
+                () -> net.alpaka.addons.features.photomode.PhotoModeFeature.PHOTO_KEY,
+                "photo mode screenshot camera"));
+
+        OPTIONS.add(new ConfigOption("photo_mode_shutter_sound", "Shutter Sound",
+                "Plays a soft click when a photo is taken.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.photoModeShutterSound,
+                v -> { AlpakaConfig.instance.photoModeShutterSound = v; AlpakaConfig.save(); },
+                "photo mode shutter sound click camera"));
+
+        OPTIONS.add(new ConfigOption("photo_mode_folder", "Photos Folder",
+                "Opens screenshots/alpaka, where Photo Mode saves its photos.",
+                ConfigCategory.VISUALS,
+                "Open Folder",
+                parent -> net.alpaka.addons.features.photomode.PhotoModeFeature.openPhotoFolder(),
+                "photo mode folder directory files open screenshots pictures"));
+
         OPTIONS.add(new ConfigOption("Interfaces", ConfigCategory.VISUALS));
 
         // Darkening, fade-in and picture are one feature, built from this header (ConfigTree).

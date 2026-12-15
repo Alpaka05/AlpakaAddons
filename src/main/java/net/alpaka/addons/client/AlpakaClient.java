@@ -47,6 +47,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
+        net.alpaka.addons.features.photomode.PhotoModeFeature.init();
         CustomSoundFeature.register();
         net.alpaka.addons.client.gui.TypedTextInput.register();
         SessionLifecycle.register();
@@ -98,6 +99,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();
+        net.alpaka.addons.features.photomode.PhotoModeFeature.register();
         // After the last of the mod's keys above; see AlpakaKeyBinds.
         AlpakaKeyBinds.finishRegistration();
         net.alpaka.addons.features.blaze.FirePitFeature.register();

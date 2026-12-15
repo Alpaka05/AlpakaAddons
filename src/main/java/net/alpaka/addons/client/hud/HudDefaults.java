@@ -77,4 +77,12 @@ public final class HudDefaults {
     /** Below the performance line; the map is only shown in Catacombs runs. */
     public static final int DUNGEON_MAP_X = 10;
     public static final int DUNGEON_MAP_Y = 48;
+
+    /**
+     * The death recap card's top-left corner, centered along the top where the boss timer sits: a
+     * fight that ended in a death has no boss up any more, and the card is read right after it. Its
+     * top is just below the HUD editor's bar and status line (to 59), like the timer's panel.
+     */
+    public static final int DEATH_RECAP_X = CENTERED_X;
+    public static final int DEATH_RECAP_Y = 60;
 }

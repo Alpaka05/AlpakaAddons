@@ -59,6 +59,7 @@ class DisableAllFeaturesTest {
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
             "dungeonDoorHighlight",
+            "deathRecapEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -80,6 +81,8 @@ class DisableAllFeaturesTest {
             "dungeonMapPlayerHeads", "dungeonMapRotateHeads", "dungeonMapSmoothMarkers", "dungeonMapSmoothFont",
             "dungeonMapRoomNames", "dungeonMapRoomSecrets",
             "leapMenuShowMap",
+            // Death Recap
+            "deathRecapOnDeath", "deathRecapSeconds", "deathRecapNearby", "deathRecapBlur", "deathRecapSmoothFont",
             "starredMobsHideNames", "starredMobsHighlightStyle",
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",

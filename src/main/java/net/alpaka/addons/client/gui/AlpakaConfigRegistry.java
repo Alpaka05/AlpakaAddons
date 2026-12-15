@@ -2620,6 +2620,43 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
 
+        OPTIONS.add(new ConfigOption("Death Recap", ConfigCategory.SKYBLOCK));
+
+        OPTIONS.add(new ConfigOption("death_recap", "Death Recap",
+                "When you die on SkyBlock, a card shows why: your health over the last ten seconds, the biggest hits and when they landed, what killed you and which mobs were in sight. Move it in the HUD editor.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.deathRecapEnabled,
+                v -> { AlpakaConfig.instance.deathRecapEnabled = v; AlpakaConfig.save(); },
+                "death recap died dying death killed by why cause hp health graph hits damage void fall fire lava burn mobs nearby summary card"));
+
+        OPTIONS.add(ConfigOption.keybind("death_recap_key", "Key",
+                "Shows your last death's card again. Press it again while the card is up to go back through your last five deaths. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.deathrecap.DeathRecapFeature.KEY,
+                "death recap last previous history again"));
+
+        OPTIONS.add(new ConfigOption("death_recap_on_death", "Show When You Die",
+                "Shows the card by itself after each death. Off, it only shows when you press the key.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.deathRecapOnDeath,
+                v -> { AlpakaConfig.instance.deathRecapOnDeath = v; AlpakaConfig.save(); },
+                "death recap show automatic auto popup after death die"));
+
+        OPTIONS.add(new ConfigOption("death_recap_seconds", "Duration",
+                "How long the card stays on screen.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.deathRecapSeconds,
+                v -> { AlpakaConfig.instance.deathRecapSeconds = v; AlpakaConfig.save(); },
+                3.0f, 20.0f, val -> String.format(Locale.ROOT, "%.0f s", val),
+                "death recap duration seconds time hold stay linger"));
+
+        OPTIONS.add(new ConfigOption("death_recap_nearby", "Nearby Mobs",
+                "Lists the mobs you could see when you died, by the names over them. Mobs behind walls are left out.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.deathRecapNearby,
+                v -> { AlpakaConfig.instance.deathRecapNearby = v; AlpakaConfig.save(); },
+                "death recap nearby mobs around name tags enemies visible sight"));
+
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("only_crit_damage", "Only Show Crit Damage",
@@ -3770,6 +3807,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.dungeonMapBlur, v -> AlpakaConfig.instance.dungeonMapBlur = v);
         styleToggle("dungeon_map_smooth_font", "Smooth Font", ConfigCategory.DUNGEON, false,
                 () -> AlpakaConfig.instance.dungeonMapSmoothFont, v -> AlpakaConfig.instance.dungeonMapSmoothFont = v);
+        styleToggle("death_recap_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.deathRecapBlur, v -> AlpakaConfig.instance.deathRecapBlur = v);
+        styleToggle("death_recap_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.deathRecapSmoothFont, v -> AlpakaConfig.instance.deathRecapSmoothFont = v);
 
         styleToggle("chat_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.chatBlurEnabled, v -> AlpakaConfig.instance.chatBlurEnabled = v);

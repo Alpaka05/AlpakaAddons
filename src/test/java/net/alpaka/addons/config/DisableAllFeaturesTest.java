@@ -38,13 +38,13 @@ class DisableAllFeaturesTest {
             // General
             "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
             // Visuals
-            "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
+            "fullbrightEnabled", "blazeFirePitsEnabled",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled", "skyblockInventoryEnabled",
-            "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
-            "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
+            "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "expandChatHistory",
+            "compactChatEnabled", "mentionNotificationEnabled", "chatInMenusEnabled", "chatTabsEnabled",
             "playerModelEnabled", "performanceHudEnabled",
             "inventoryHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
             "itemSizeFeatureEnabled", "itemStarlightEnabled", "itemSwingTrailEnabled", "itemEquipAnimationEnabled", "blockOverlayEnabled",
@@ -52,10 +52,10 @@ class DisableAllFeaturesTest {
             // SkyBlock
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
-            "slayerHudEnabled", "worldAgeJoinMessageEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
+            "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
             "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
-            "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
+            "marketPriceHistoryEnabled", "customSignInputEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
             "dungeonDoorHighlight",
@@ -63,7 +63,7 @@ class DisableAllFeaturesTest {
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
             // Utility and sounds
-            "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
+            "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",
@@ -84,16 +84,16 @@ class DisableAllFeaturesTest {
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",
             "blockIgnoreDepth", "blockIgnorePlants", "blockHideOnEtherwarp",
-            // Better Chat, Chat Peek, Chat Tabs
+            // Better Chat, Chat Tabs
             "smoothChatEnabled", "chatOpenAnimationEnabled", "chatSmoothScrollEnabled", "chatBlurEnabled",
-            "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
+            "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatTabsSendToChannel",
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
             "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
             "slayerHudPauseOutsideArea", "minibossAlertOthers",
-            // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
+            // Player Model, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
-            "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",
+            "playerModelShowInGuis", "playerModelShowNameTag", "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
@@ -101,9 +101,6 @@ class DisableAllFeaturesTest {
             // Wide Health Bar, Always Sprint, Price History
             "wideHealthBarCentered", "wideHealthBarAbsorption", "alwaysSprintIgnoreGarden",
             "marketPriceHistoryRange",
-            // Chest Value: whether it shows, and how
-            "chestValueShown", "chestValueIncludeInventory", "chestValueSide", "chestValueSort",
-            "chestValueX", "chestValueY",
             // Dungeon solvers: each puzzle, terminal and device has its own switch under its master
             "solveThreeWeirdos", "solveQuiz", "solveTicTacToe", "solveHigherOrLower", "solveCreeperBeams",
             "solveTeleportMaze", "solveWaterBoard", "solveBoulder", "solveIceFill", "solveIcePath",

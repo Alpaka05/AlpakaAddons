@@ -11,8 +11,8 @@ import java.util.Map;
 /**
  * What a profile is worth: its coins, and everything it holds at today's prices - every item in
  * every inventory with what was put on it, the pets, the sacks, the essence and what is in the
- * museum. Items are priced by {@link ItemValue}, the same way the Item Value breakdown and the
- * Chest Value do it, so an item is worth the same wherever the mod shows it.
+ * museum. Items are priced by {@link ItemValue}, the same way the Rare Drop Animation does it, so an
+ * item is worth the same wherever the mod shows it.
  *
  * Hypixel hands out no networth; every profile viewer works one out its own way, and they differ
  * (this one prices a pet as the cheapest of its kind and rarity, whatever its level). Free of the

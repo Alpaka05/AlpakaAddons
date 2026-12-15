@@ -5,8 +5,7 @@ import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.config.AlpakaConfig.InventoryButton
-import net.alpaka.addons.features.chestvalue.ChestValuePanel
-import net.alpaka.addons.features.itemvalue.ItemValuePopup
+import net.alpaka.addons.features.pricehistory.PriceHistoryPopup
 import net.alpaka.addons.features.storagepreview.StoragePreviewFreeze
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor
 import net.alpaka.addons.utils.SkyblockUtils
@@ -112,13 +111,13 @@ object InventoryButtonsFeature {
     }
 
     /**
-     * Whether one of the mod's own windows lies over the mouse: the Item Value popup, the Chest Value
-     * panel or a frozen Storage Preview. They are drawn over the buttons, and the buttons take their
+     * Whether one of the mod's own windows lies over the mouse: the Price History popup or a frozen
+     * Storage Preview. They are drawn over the buttons, and the buttons take their
      * clicks before those windows do, so a click on a frozen preview would otherwise run the command
      * of the button under it.
      */
     private fun overlayCovers(screen: Screen): Boolean =
-        ItemValuePopup.coversMouse(screen) || ChestValuePanel.coversMouse(screen) || StoragePreviewFreeze.coversMouse(screen)
+        PriceHistoryPopup.coversMouse(screen) || StoragePreviewFreeze.coversMouse(screen)
 
     private fun extract(screen: AbstractContainerScreen<*>, graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         if (!active()) return

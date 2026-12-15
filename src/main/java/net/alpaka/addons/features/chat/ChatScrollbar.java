@@ -14,7 +14,7 @@ import org.joml.Vector2f;
  *
  * The chat mixin draws it at the end of each chat layout, in the chat's own coordinates, and this
  * keeps where it landed on screen; the chat screen's mixin hands the mouse to it from there. It
- * only exists while the chat is drawn in the foreground - the chat screen, or Chat Peek - and only
+ * only exists while the chat is drawn in the foreground - the chat screen, or the chat over a menu - and only
  * when there is more chat than fits.
  */
 public final class ChatScrollbar {

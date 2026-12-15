@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  *
  * The head is a player object in the text itself ({@link PlayerSprite}), put in front of the copy
  * of the message that is drawn, never the stored one. So vanilla draws it with the text: it fades,
- * scrolls and wraps with the line, and the chat tabs, Copy Chat and Compact Chat still see the
+ * scrolls and wraps with the line, and the chat tabs and Compact Chat still see the
  * message as Hypixel sent it.
  *
  * Whether a player is in the lobby is read from the player list the server sends, which on Hypixel

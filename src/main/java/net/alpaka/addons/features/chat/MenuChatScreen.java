@@ -13,7 +13,7 @@ import net.minecraft.network.chat.ClickEvent;
  * that, and {@link MenuChatFeature} hands this one the keys, the mouse and a place to draw.
  *
  * It is vanilla's chat screen - input line, history, command suggestions, and the mod's own
- * additions to it (tabs, search, Copy Chat) - with the three ways out of it changed, because each
+ * additions to it (tabs, search) - with the three ways out of it changed, because each
  * of vanilla's would close the menu underneath: Enter and Escape only ask the feature to take this
  * screen away, sending goes through {@link Outbound}, and a click on a chat line does what it would
  * do in the chat screen as far as that keeps the menu open.

@@ -304,7 +304,7 @@ public final class ChatBlurFeature {
 
     /**
      * Whether the glass goes under the whole HUD. Not with a menu open: its background covers the
-     * HUD, and a chat drawn over the menu - Chat Peek - would lose its glass under it. Not into
+     * HUD, and a chat drawn over the menu - Chat in Menus - would lose its glass under it. Not into
      * Gnetum's cache either, whose image is drawn over the frame's lowest layer.
      */
     private static boolean underHud() {
@@ -317,15 +317,14 @@ public final class ChatBlurFeature {
      * wraps. Called after the panel, once the chat box's scissor is set, and still before the lines
      * are shifted by the scroll: the mouse is taken into the lines' own coordinates, so the lift
      * follows the lines while they scroll. A message reaching past the box is cut off by the
-     * scissor. Never while peeking: the chat is only held open there, and in the world the mouse
-     * position is the hidden cursor that moves with the camera.
+     * scissor.
      *
      * @param continuesBelow whether the line at a row, counted up from the box's bottom, is not
      *                       the last of its message, so the message goes on in the row below
      */
     public static void submitHoverHighlight(float chatScale, IntPredicate continuesBelow) {
         GuiGraphicsExtractor graphics = currentGraphics;
-        if (graphics == null || !isEnabled() || !foreground || ChatPeekFeature.isPeeking()) return;
+        if (graphics == null || !isEnabled() || !foreground) return;
         if (panelHeight <= 0.01f || panelAlpha <= 0.002f) return;
         if (panelLines <= 0 || panelLineHeight <= 0) return;
         if (!(graphics instanceof AlpakaGuiElementSink sink)) return;
@@ -405,9 +404,9 @@ public final class ChatBlurFeature {
         return !screenBlursWorld() && request(area);
     }
 
-    /** The chat panel: part of the HUD, unless Chat Peek draws it on top of a menu. */
+    /** The chat panel: part of the HUD. */
     private static boolean requestForChat(ScreenRectangle area) {
-        return ChatPeekFeature.isPeekingInMenu() ? request(area) : requestForHud(area);
+        return requestForHud(area);
     }
 
     /** Vanilla's menu blur is being asked for while extracting: the open screen blurs the world behind it. */

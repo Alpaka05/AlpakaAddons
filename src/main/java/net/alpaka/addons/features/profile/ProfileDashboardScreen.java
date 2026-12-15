@@ -923,7 +923,7 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
     private String sourcesTip() {
         boolean skykings = !AlpakaConfig.instance.skykingsApiKey.isBlank();
         return "Profile data from Hypixel's API, through the AlpakaAddons API (api.alpaka.yt). The networth is worked "
-                + "out here, with the Bazaar's prices from Hypixel and the lowest BINs from SkyCofl, as Item Value does it. "
+                + "out here, with the Bazaar's prices from Hypixel and the lowest BINs from SkyCofl. "
                 + "The history comes from Soopy (soopy.dev); pet heads, the Bestiary, the Museum, crop milestones and "
                 + "Hoppity's rabbits from the NEU repository; Farming Weight by Elite's formula (elitebot.dev). Soopy works "
                 + "networth out differently, so its older networth is scaled to match."

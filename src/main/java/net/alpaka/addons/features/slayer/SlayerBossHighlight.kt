@@ -24,14 +24,13 @@ import net.minecraft.world.phys.AABB
  *
  * Only mobs with this player's owner line over them count ("<player>'s SLAYER BOSS", see
  * [SlayerBossEntityTracker.ownerLine]), plus the boss [SlayerBossEntityTracker] already follows, so
- * another player's boss next to ours is never highlighted. On the Blaze slayer the highlight takes the color of the boss's current
- * Hellion Shield attunement, which is the dagger attunement it has to be hit with. When the
- * Demonlord splits into its two demons it turns immune; then it loses the highlight and only the
- * demon that can be hit right now carries one, in that demon's attunement color.
+ * another player's boss next to ours is never highlighted. When the Blaze slayer's Demonlord
+ * splits into its two demons it turns immune; then it loses the highlight and only the demon that
+ * can be hit right now carries one. Coloring them by their Hellion Shield attunement is left to
+ * SkyHanni's Hellion Shields.
  *
- * Attunements are read the way Skyblocker's `AttunementColors` reads them: Hypixel puts the word
- * (`ASHEN ♨8`, `IMMUNE`, ...) on a name tag stacked over the mob. Nothing is searched for outside
- * a boss fight of ours, and then only the name tags around the player, twice a second.
+ * Immunity is read off the name tag Hypixel stacks over the mob (`IMMUNE`). Nothing is searched
+ * for outside a boss fight of ours, and then only the name tags around the player, twice a second.
  */
 object SlayerBossHighlight {
 
@@ -55,17 +54,6 @@ object SlayerBossHighlight {
 
     /** How far beside a mob a name tag may float and still be its own. Hypixel stacks them dead on. */
     private const val TAG_SLACK = 0.3
-
-    /** The four Hellion Shield attunements and the colors Hypixel writes them in. */
-    private enum class Attunement(val rgb: Int) {
-        ASHEN(0x555555),
-        SPIRIT(0xFFFFFF),
-        CRYSTAL(0x55FFFF),
-        AURIC(0xFFFF55),
-    }
-
-    /** Marks a name tag that says the mob cannot be hit right now. */
-    private val IMMUNE = Any()
 
     /** Ids of the mobs found under this player's owner lines by the last search. */
     private val ownedMobIds = ArrayList<Int>()
@@ -95,7 +83,6 @@ object SlayerBossHighlight {
 
     private fun tick(mc: Minecraft) {
         targets.clear()
-        solverTarget = AlphaChiefSolver.targetId()
         val cfg = AlpakaConfig.instance
         if (!cfg.slayerBossHighlightEnabled || !SlayerQuestDetector.inBossFight) {
             ownedMobIds.clear()
@@ -121,17 +108,12 @@ object SlayerBossHighlight {
         }
         if (mobs.isEmpty()) return
 
-        if (SlayerQuestDetector.currentOrRecent() != SlayerType.BLAZE) {
-            // On Sven Packmaster V the solver marks the one chief to hit; the others stay plain.
-            for (mob in mobs) if (!AlphaChiefSolver.isChief(mob.id)) targets.put(mob.id, color)
-            return
-        }
+        val blaze = SlayerQuestDetector.currentOrRecent() == SlayerType.BLAZE
         for (mob in mobs) {
             // An immune Demonlord is mid-split, and of the two demons only one can be hit at a
             // time; whatever says IMMUNE is not worth looking at right now.
-            val tag = readAttunement(level, mob)
-            if (tag == IMMUNE) continue
-            targets.put(mob.id, attunementColor(tag, color, cfg))
+            if (blaze && isImmune(level, mob)) continue
+            targets.put(mob.id, color)
         }
     }
 
@@ -183,51 +165,31 @@ object SlayerBossHighlight {
     private fun isCandidate(mob: LivingEntity, player: Player): Boolean =
         mob !is ArmorStand && mob !== player && !mob.isInvisible
 
-    /**
-     * What the name tags over [mob] say about its shield: an [Attunement], [IMMUNE], or null when
-     * none of them mentions one.
-     */
-    private fun readAttunement(level: ClientLevel, mob: LivingEntity): Any? {
+    /** Whether one of the name tags over [mob] says it cannot be hit right now. */
+    private fun isImmune(level: ClientLevel, mob: LivingEntity): Boolean {
         val box = mob.boundingBox.inflate(TAG_SLACK, 0.0, TAG_SLACK).expandTowards(0.0, TAG_STACK_HEIGHT, 0.0)
         for (stand in level.getEntitiesOfClass(ArmorStand::class.java, box) { it.hasCustomName() }) {
             val name = stand.customName ?: continue
-            val said = tagSays(stand.id, name)
-            if (said !== NOTHING) return said
+            if (saysImmune(stand.id, name)) return true
         }
-        return null
+        return false
     }
 
-    /** No attunement or immunity in a tag; kept apart from null, which [tagVerdicts] uses for "not read". */
-    private val NOTHING = Any()
-
     /**
-     * What one stand's name says: [IMMUNE], an [Attunement] (the first in their order), or [NOTHING].
-     * Kept with the name object it was read from, as the tags are read every tick of a Blaze fight
-     * and a name only changes when the server sends a new one. Client thread only.
+     * Whether one stand's name says IMMUNE. Kept with the name object it was read from, as the tags
+     * are read every tick of a Blaze fight and a name only changes when the server sends a new one.
+     * Client thread only.
      */
-    private fun tagSays(id: Int, name: Component): Any {
+    private fun saysImmune(id: Int, name: Component): Boolean {
         val cached = tagVerdicts.get(id)
         if (cached != null && cached.first === name) return cached.second
-        val raw = name.string
-        val said: Any = when {
-            SkyblockUtils.containsIgnoringFormatting(raw, "IMMUNE") -> IMMUNE
-            else -> Attunement.entries.firstOrNull { SkyblockUtils.containsIgnoringFormatting(raw, it.name) } ?: NOTHING
-        }
+        val said = SkyblockUtils.containsIgnoringFormatting(name.string, "IMMUNE")
         if (tagVerdicts.size() >= 256) tagVerdicts.clear()
         tagVerdicts.put(id, name to said)
         return said
     }
 
-    private val tagVerdicts = EntityCache<Pair<Component, Any>>()
-
-    /** The attunement's color with the configured color's alpha, or the configured color itself. */
-    private fun attunementColor(tag: Any?, fallback: Int, cfg: AlpakaConfig): Int {
-        if (!cfg.slayerBossHighlightAttunement || tag !is Attunement) return fallback
-        return (fallback and 0xFF000000.toInt()) or tag.rgb
-    }
-
-    /** The wolf [AlphaChiefSolver] says to hit, by id, or -1. Always outlined, whatever the style. */
-    private var solverTarget = -1
+    private val tagVerdicts = EntityCache<Pair<Component, Boolean>>()
 
     /** Whether [entity] has a highlight color this tick; its color is then [targets]' value for it. */
     private fun highlighted(entity: Entity): Boolean = !targets.isEmpty() && targets.has(entity.id)
@@ -238,10 +200,6 @@ object SlayerBossHighlight {
      */
     @JvmStatic
     fun applyOutline(entity: Entity, state: EntityRenderState) {
-        if (solverTarget != -1 && entity.id == solverTarget) {
-            EntityHighlight.outline(state, AlpakaConfig.instance.svenAlphaChiefSolverColor)
-            return
-        }
         if (style != EntityHighlight.STYLE_OUTLINE) return
         if (!highlighted(entity)) return
         EntityHighlight.outline(state, targets.get(entity.id))

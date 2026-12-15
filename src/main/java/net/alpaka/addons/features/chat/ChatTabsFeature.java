@@ -213,7 +213,7 @@ public final class ChatTabsFeature {
         select(next);
     }
 
-    /** Whether the tab row shows while peeking and Tab cycles the tabs. */
+    /** Whether Tab cycles the tabs in the open chat. */
     public static boolean tabKeyEnabled() {
         return isEnabled() && AlpakaConfig.instance.chatTabsTabKey;
     }
@@ -223,7 +223,7 @@ public final class ChatTabsFeature {
      * Ctrl+Tab always cycles, Ctrl+Shift+Tab backwards. Plain Tab only does on an empty line: with
      * text typed it is vanilla's player-name completion, which it used to take over. A held Tab
      * repeats, and the chat screen hears every repeat as another press, so it raced through the
-     * tabs; a repeat is swallowed without cycling, as on the peek.
+     * tabs; a repeat is swallowed without cycling.
      */
     public static boolean onChatScreenKey(int key, boolean shift, boolean control, boolean repeat,
                                           boolean suggestionsVisible, String input) {
@@ -234,23 +234,12 @@ public final class ChatTabsFeature {
     }
 
     /**
-     * A key press outside the chat screen. True when it was Tab while peeking, which cycles the
-     * tabs on a press and is merely swallowed on a repeat, so a held Tab does not race through them.
-     */
-    public static boolean onPeekKey(int key, boolean shift, boolean repeat) {
-        if (!tabKeyEnabled() || key != InputConstants.KEY_TAB || !ChatPeekFeature.isPeeking()) return false;
-        if (!repeat) cycle(shift);
-        releasePlayerListKey();
-        return true;
-    }
-
-    /**
      * Whether the player list should stay hidden because Tab means "next chat tab" right now: in
-     * the chat screen, and while the chat is held open with Peek Chat.
+     * the chat screen.
      */
     public static boolean suppressesTabList() {
         if (!tabKeyEnabled()) return false;
-        return Minecraft.getInstance().gui.screen() instanceof ChatScreen || ChatPeekFeature.isPeeking();
+        return Minecraft.getInstance().gui.screen() instanceof ChatScreen;
     }
 
     /**
@@ -267,7 +256,7 @@ public final class ChatTabsFeature {
      * HUD chat is showing, so a filtered chat never looks like an empty one.
      */
     public static void renderFilterChip(GuiGraphicsExtractor graphics) {
-        if (!isEnabled() || active == ChatTab.ALL || ChatPeekFeature.isPeeking()) return;
+        if (!isEnabled() || active == ChatTab.ALL) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof ChatScreen) return;
         Font font = mc.font;
@@ -305,13 +294,6 @@ public final class ChatTabsFeature {
      */
     private static Component inChatFont(Component label) {
         return GuiFont.inChat() ? GuiFont.restyle(label) : label;
-    }
-
-    /** The tab row under the held-open chat, without hover since there is no cursor on it. */
-    public static void renderWhilePeeking(GuiGraphicsExtractor graphics) {
-        if (!tabKeyEnabled() || !ChatPeekFeature.isPeeking()) return;
-        releasePlayerListKey();
-        render(graphics, graphics.guiHeight(), -1, -1);
     }
 
     /**

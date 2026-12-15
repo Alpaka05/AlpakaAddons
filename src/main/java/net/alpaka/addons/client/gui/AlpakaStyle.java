@@ -784,7 +784,7 @@ public final class AlpakaStyle {
 
     /**
      * Cut texts, by text and width. Cutting one measures it once per character removed, and the
-     * same labels are cut to the same widths every frame (market rows, chest value lines, inventory
+     * same labels are cut to the same widths every frame (market rows, inventory
      * buttons, text fields). Texts that fit as they are land here too, so a label that fits is not
      * measured again every frame either. A width depends on the font, the menu
      * font setting and the loaded glyphs, so the map is dropped when the font or {@link

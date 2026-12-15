@@ -18,7 +18,6 @@
     "AbstractContainerScreenAccessor",
     "CustomDataAccessor",
     "FontManagerOptionsMixin",
-    "AbstractRecipeBookScreenAccessor",
     "AbstractContainerScreenMixin",
     "AbstractContainerScreenFillerPaneMixin",
     "AbstractContainerScreenItemProtectionMixin",

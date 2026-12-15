@@ -1,6 +1,7 @@
-package net.alpaka.addons.features.itemvalue;
+package net.alpaka.addons.features.pricehistory;
 
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.features.itemvalue.ItemPrices;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.component.DataComponents;
@@ -23,8 +24,8 @@ import java.util.List;
  * the breakdown reads - for the screenshot tour, so the popup can be looked at without a server.
  * Nothing here is sent anywhere: the chest is not the player's open menu.
  */
-public final class ItemValuePreview {
-    private ItemValuePreview() {}
+public final class PriceHistoryPreview {
+    private PriceHistoryPreview() {}
 
     private static ItemStack item(Item item, int count, String name, String data, String... lore) {
         ItemStack stack = new ItemStack(item, count);
@@ -36,7 +37,7 @@ public final class ItemValuePreview {
             try {
                 stack.set(DataComponents.CUSTOM_DATA, CustomData.of(TagParser.parseCompoundFully(data)));
             } catch (Exception e) {
-                AlpakaAddons.LOGGER.warn("Item Value preview: bad item data {}", data, e);
+                AlpakaAddons.LOGGER.warn("Price History preview: bad item data {}", data, e);
             }
         }
         return stack;
@@ -52,18 +53,6 @@ public final class ItemValuePreview {
         SimpleContainer c = items();
         ChestMenu menu = new ChestMenu(MenuType.GENERIC_9x3, 9_001, Minecraft.getInstance().player.getInventory(), c, 3);
         return new ContainerScreen(menu, Minecraft.getInstance().player.getInventory(), Component.literal("Chest"));
-    }
-
-    /**
-     * The same items in the player's own inventory, a few stacks more, for the Chest Value panel in
-     * the inventory. Only on this client: the tour's world never hears of them.
-     */
-    public static void fillInventory() {
-        SimpleContainer c = items();
-        net.minecraft.world.entity.player.Inventory inventory = Minecraft.getInstance().player.getInventory();
-        for (int i = 10; i <= 15; i++) inventory.setItem(i - 1, c.getItem(i).copy());
-        for (int i = 0; i < 4; i++) inventory.setItem(18 + i, c.getItem(14).copy());
-        inventory.setItem(27, item(Items.WHEAT, 64, "§fWheat", "{id:\"WHEAT\"}", "", "§f§lCOMMON"));
     }
 
     private static SimpleContainer items() {
@@ -96,7 +85,6 @@ public final class ItemValuePreview {
         c.setItem(15, item(Items.ENCHANTED_BOOK, 1, "§fEnchanted Book", "{id:\"ENCHANTED_BOOK\",enchantments:{ultimate_chimera:5}}",
                 "§d§lChimera V", "", "§f§lCOMMON"));
         c.setItem(16, item(Items.BARRIER, 1, "§cClose", null));
-        // Two more stacks of the same diamonds, which Chest Value adds into one line.
         c.setItem(19, glint(item(Items.DIAMOND, 64, "§aEnchanted Diamond", "{id:\"ENCHANTED_DIAMOND\"}", "", "§a§lUNCOMMON")));
         c.setItem(20, glint(item(Items.DIAMOND, 23, "§aEnchanted Diamond", "{id:\"ENCHANTED_DIAMOND\"}", "", "§a§lUNCOMMON")));
         c.setItem(22, item(Items.ROTTEN_FLESH, 12, "§fRevenant Flesh", "{id:\"REVENANT_FLESH\"}", "", "§f§lCOMMON"));

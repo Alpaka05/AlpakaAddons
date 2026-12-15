@@ -32,9 +32,7 @@ import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
  *       sparks and firework bursts are hidden at their client-side source instead
  *       (the attack animation packet, the local attack, crit arrows and the firework rocket's
  *       explosion event).</li>
- *   <li>Flame, smoke, lava, potion swirl, enchant, portal and dust particles, fireballs and
- *       lightning in the Blaze zones belong to Clean Blaze, and the death puff of mobs to Hide Death
- *       Smoke.</li>
+ *   <li>The death puff of mobs belongs to Hide Death Smoke.</li>
  *   <li>What SkyHanni or SkyOcean already hide is left to them, so the two never fight over the
  *       same effect: explosions, block break particles and experience orbs (SkyHanni), and
  *       lightning with its sky flash (SkyOcean).</li>

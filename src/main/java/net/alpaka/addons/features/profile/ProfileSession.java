@@ -975,7 +975,7 @@ public final class ProfileSession {
         return d == null ? 0 : d.networth;
     }
 
-    /** The prices and Hypixel's item list, as the Item Value breakdown uses them. */
+    /** The prices and Hypixel's item list, as ItemValue uses them. */
     private static final net.alpaka.addons.features.itemvalue.ItemValue.Prices PRICES =
             net.alpaka.addons.features.itemvalue.ItemPrices::quote;
     private static final net.alpaka.addons.features.itemvalue.ItemValue.Catalog CATALOG =

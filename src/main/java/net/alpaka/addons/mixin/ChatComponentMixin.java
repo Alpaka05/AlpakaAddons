@@ -10,12 +10,10 @@ import net.alpaka.addons.features.bridge.BridgeBotFormatter;
 import net.alpaka.addons.features.chat.AlpakaChatScroll;
 import net.alpaka.addons.features.chat.ChatBlurFeature;
 import net.alpaka.addons.features.chat.ChatBubbles;
-import net.alpaka.addons.features.chat.ChatCopyFeature;
 import net.alpaka.addons.features.chat.ChatHeadsFeature;
 import net.alpaka.addons.features.chat.ChatHudElement;
 import net.alpaka.addons.features.chat.ChatScrollbar;
 import net.alpaka.addons.client.hud.VisiblePlacement;
-import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.MenuChatFeature;
 import net.alpaka.addons.features.chat.ChatOpenAnimation;
 import net.alpaka.addons.features.chat.ChatScrollAnimator;
@@ -276,18 +274,6 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     }
 
     /**
-     * Vanilla keeps a scrolled-up chat still when a message arrives only while the chat screen is
-     * open. Peeking counts too, so reading history while peeking is not pushed along by new lines.
-     */
-    @WrapOperation(
-        method = "addMessageToDisplayQueue",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;isChatFocused()Z")
-    )
-    private boolean alpaka$peekCountsAsFocused(ChatComponent chat, Operation<Boolean> original) {
-        return original.call(chat) || ChatPeekFeature.isPeeking();
-    }
-
-    /**
      * The lines a re-layout produces, oldest first, while it runs; null otherwise.
      *
      * Vanilla puts every line in at the front of the display list, which shifts the whole list each
@@ -538,7 +524,6 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         GuiMessage underMouse = null;
         if (pass == 1 && clip != null) {
             underMouse = this.alpaka$messageUnderMouse(clip.alpaka$graphics(), offset, chatBottom, width, lineHeight, boxLines);
-            ChatCopyFeature.setHovered(ChatCopyFeature.isEnabled() ? underMouse : null);
         }
         if (offset > 0.01f) {
             access.updatePose(pose -> pose.translate(0.0f, offset));
@@ -567,10 +552,9 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     }
 
     /**
-     * Copy Chat: the message under the mouse, taken from the drawing pass, which is the one place
-     * the chat's pose - scale, Movable Chat, the scroll's fraction of a line - is at hand. Only
-     * while the chat screen is open: peeking holds the chat open too, but there the mouse is the
-     * hidden cursor that moves with the camera.
+     * Chat Bubbles: the message under the mouse, for its bubble's hover, taken from the drawing
+     * pass, which is the one place the chat's pose - scale, Movable Chat, the scroll's fraction of a
+     * line - is at hand. Only while the chat is open.
      */
     @Unique
     private final Matrix3x2f alpaka$scratchMatrix = new Matrix3x2f();
@@ -580,8 +564,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     @Unique
     private GuiMessage alpaka$messageUnderMouse(GuiGraphicsExtractor graphics, float offset, int chatBottom, int width,
                                                 int lineHeight, float boxLines) {
-        if (!this.alpaka$foreground || ChatPeekFeature.isPeeking()) return null;
-        if (!ChatCopyFeature.isEnabled() && !this.alpaka$bubbles) return null;
+        if (!this.alpaka$foreground || !this.alpaka$bubbles) return null;
         if (!MenuChatFeature.isChatUp() || lineHeight <= 0) return null;
         // The box stays put while the lines scroll inside it; the row is read in the lines' own place.
         // Kept scratch objects rather than new ones every frame; render thread only.
@@ -872,7 +855,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         this.alpaka$foreground = mode.foreground;
         ChatBlurFeature.resetPanel(mode.foreground);
         // Taken once per layout, so both line passes and the scrollbar agree on the height.
-        this.alpaka$openProgress = mode.foreground && !ChatPeekFeature.isPeeking() ? ChatOpenAnimation.progress() : 1.0f;
+        this.alpaka$openProgress = mode.foreground ? ChatOpenAnimation.progress() : 1.0f;
         this.alpaka$opening = this.alpaka$openProgress < 1.0f;
         this.alpaka$reveal = -1.0f;
         if (this.alpaka$opening && ChatOpenAnimation.needsStartLines()) {
@@ -990,32 +973,5 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         if (MenuChatFeature.isOpen()) {
             cir.setReturnValue(true);
         }
-    }
-
-    /**
-     * Chat peek: while the key is held the HUD chat takes the focused height, so as many lines show
-     * as the chat screen would show.
-     */
-    @Inject(method = "getHeight()I", at = @At("HEAD"), cancellable = true)
-    private void alpaka$peekHeight(CallbackInfoReturnable<Integer> cir) {
-        if (ChatPeekFeature.isPeeking()) {
-            cir.setReturnValue(ChatComponent.getHeight(this.minecraft.options.chatHeightFocused().get()));
-        }
-    }
-
-    /**
-     * Chat peek: the HUD's background draw becomes the foreground one, which is every line at full
-     * opacity plus the scrollbar - the chat screen's look, without the chat screen.
-     */
-    @ModifyVariable(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
-        at = @At("HEAD"),
-        argsOnly = true
-    )
-    private ChatComponent.DisplayMode alpaka$peekDisplayMode(ChatComponent.DisplayMode mode) {
-        if (mode == ChatComponent.DisplayMode.BACKGROUND && ChatPeekFeature.isPeeking()) {
-            return ChatComponent.DisplayMode.FOREGROUND;
-        }
-        return mode;
     }
 }

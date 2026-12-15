@@ -8,7 +8,7 @@ import org.lwjgl.sdl.SDLMouse;
  *
  * A key mapping only reports down while no screen is open: opening a screen releases every mapping,
  * and presses that arrive while a screen is up go to the screen. Features that act on a held key
- * inside menus (Peek Chat, Price Tooltip, the player list) read the device state here instead.
+ * inside menus (Price Tooltip, the player list) read the device state here instead.
  */
 public final class PhysicalInput {
     private PhysicalInput() {

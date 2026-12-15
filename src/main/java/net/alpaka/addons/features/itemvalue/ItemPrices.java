@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 
 /**
- * What items cost right now, for the Item Value breakdown: the Bazaar's instant buy and sell price of
+ * What items cost right now, for the networth, the Price Tooltip and the Rare Drop Animation: the Bazaar's instant buy and sell price of
  * every product, from Hypixel, and the lowest BIN of everything on the Auction House, from SkyCofl.
  * Rare forms of an item that share its id are priced by their own sales ({@link VariantPrices}).
  *

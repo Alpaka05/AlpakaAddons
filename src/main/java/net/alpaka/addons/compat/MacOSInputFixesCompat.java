@@ -13,9 +13,8 @@ import org.slf4j.LoggerFactory;
  *
  * That mod reads Tab and Escape from macOS itself and feeds them into KeyboardHandler.keyPress a
  * second time; the press GLFW delivered is cancelled at the head of keyPress, so the game acts on
- * its copy alone. A hook of our own at the same head sees both, and the Peek Chat tab cycling went
- * two tabs a press: past one, then back as it wrapped around. In the chat screen, which only sees
- * what keyPress lets through, Tab already stepped one tab at a time.
+ * its copy alone. A hook of our own at the same head sees both, and would act on a Tab or Escape
+ * twice: the chat open over a menu (Chat in Menus) and the market input bar read keys there.
  *
  * Mirrors that mod's own check: on a Mac, with its keyboard hook in place (it puts it there only
  * when the game runs on GLFW), a Tab or Escape arriving outside its re-send is the one to be cancelled.
@@ -58,7 +57,7 @@ public final class MacOSInputFixesCompat {
                     MethodType.methodType(boolean.class));
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOGGER.warn("MacOS Input Fixes is installed but its API was not found; Tab may cycle chat tabs twice while peeking", e);
+            LOGGER.warn("MacOS Input Fixes is installed but its API was not found; Tab and Escape may act twice over a menu", e);
             allowInput = null;
             return false;
         }

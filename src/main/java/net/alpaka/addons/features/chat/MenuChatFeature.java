@@ -23,7 +23,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  *
  * Vanilla can only have one screen, so opening its chat would close the menu - on the client, while
  * the server keeps it open. Here the menu stays the game's screen and a {@link MenuChatScreen} rides
- * along with it: drawn over the menu where Chat Peek draws the chat, and handed the keyboard before
+ * along with it: drawn over the menu, and handed the keyboard before
  * anything else sees it. Nothing about the menu changes on the server; it only hears the message.
  *
  * ### While it is open
@@ -34,7 +34,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  * closes the chat alone, Enter sends and closes it. The mouse is the chat's where the chat has
  * something under it (the input line, a suggestion, a tab, a clickable line) and the menu's
  * everywhere else, so items can still be moved while a line is half typed. The wheel scrolls the
- * chat, as it does while peeking.
+ * chat.
  *
  * When the menu goes away under it - the server closes it, or opens another menu in its place -
  * the chat moves on to the next menu, or closes and keeps what was typed as vanilla's draft.
@@ -253,7 +253,7 @@ public final class MenuChatFeature {
     }
 
     /**
-     * Draws the chat on top of the menu, from the Screen hook Chat Peek uses: after the menu's own
+     * Draws the chat on top of the menu, from the Screen hook: after the menu's own
      * content, before its tooltips, in a stratum of its own above the menu's blur and dimming.
      */
     public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {

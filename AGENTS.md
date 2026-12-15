@@ -74,8 +74,7 @@ has to be ported with these in mind:
     simulated key presses, held-slot changes, reflection, method references included), and lists
     the reviewed exceptions per method, not per class.
     The documented exceptions: `Outbound.latencyProbe()`, the Performance HUD's ping (at most every
-    5 s), `Outbound.quickJoinSkyblock()`, Quick Join's opt-in /skyblock after joining Hypixel
-    (at most every 30 s), party chat answers to a party member's "!tps"-style command when the
+    5 s), party chat answers to a party member's "!tps"-style command when the
     player switched on Auto Answer (`Cause.PARTY_CHAT_REQUEST`, off by default,
     at most every 2 s), and the resource pack answers of the pack cache in
     `mixin/DownloadedPackSourceMixin` and `mixin/ClientCommonPacketListenerPackCacheMixin`.

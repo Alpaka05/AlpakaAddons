@@ -2974,11 +2974,11 @@ public class AlpakaConfigRegistry {
                 "rare drop animation sound chime bell ding audio"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_effects", "Special Effects",
-                "The light around the item: glow, rays, sparkles and a flash when it lands. Each kind of drop has its own: gold in the slayer's color for slayer drops, a rainbow for dyes, a beam of light for dungeon rewards, a soft glow for pets and a starburst for other drops. Off shows only the item.",
+                "The light around the item: each slayer boss gets its own themed effect, dyes draw a rainbow, dungeon rewards trace a runic magic circle, pets unfurl guardian wings and other drops shower shooting stars. Off shows only the item.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationEffects,
                 v -> { AlpakaConfig.instance.rareDropAnimationEffects = v; AlpakaConfig.save(); },
-                "rare drop animation special effects glow rays sparkles light rainbow beam slayer colors off"));
+                "rare drop animation special effects glow rays sparkles light rainbow rune wings stars slayer colors off"));
 
         OPTIONS.add(new ConfigOption("Damage Tags", ConfigCategory.COSMETICS));
 

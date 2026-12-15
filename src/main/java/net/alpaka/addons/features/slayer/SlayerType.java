@@ -23,8 +23,9 @@ public enum SlayerType {
             new String[]{"Spider Mound", "Arachne's Burrow", "Arachne's Sanctuary", "Burning Desert", "Dragontail"},
             "Tarantula Broodfather", "Conjoined Brood"),
     // SkyBlock 0.28 (Tier V) added the Restless Cave in Galatea's Moonglade Marsh, and Tier V's boss
-    // is called "Packmaster Soul" over its head rather than "Sven Packmaster".
-    WOLF("Wolf", "§f", "Overflux Capacitor", new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave"},
+    // is called "Packmaster Soul" over its head rather than "Sven Packmaster", with Soul of the Omega
+    // overtaking Overflux Capacitor as Wolf Slayer's headline drop.
+    WOLF("Wolf", "§f", "Soul of the Omega", new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave"},
             new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave"},
             "Sven Packmaster", "Packmaster Soul"),
     ENDERMAN("Enderman", "§5", "Judgement Core", new String[]{"Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest"},

@@ -72,7 +72,49 @@ public final class DevScreenshotTour {
         }, () -> open[0] != null && open[0].devReady(), 30);
     }
 
-    private static final List<Stop> STOPS = "leap-menu".equals(System.getenv(ENV)) ? List.of(
+    /** Triggers one slayer boss's bespoke drop animation and shoots it once landed and settled. */
+    private static List<Stop> slayerShot(String shot, net.alpaka.addons.features.slayer.SlayerType slayer) {
+        return List.of(
+                new Stop(null, () -> {
+                    Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+                    net.alpaka.addons.features.cosmetics.RareDropAnimation.devShowSlayer(slayer);
+                }, () -> true, 1),
+                new Stop(shot, () -> {}, () -> true, 42)
+        );
+    }
+
+    private static List<Stop> slayerPerBossTour() {
+        var slayers = new net.alpaka.addons.features.slayer.SlayerType[]{
+                net.alpaka.addons.features.slayer.SlayerType.ENDERMAN,
+                net.alpaka.addons.features.slayer.SlayerType.WOLF,
+                net.alpaka.addons.features.slayer.SlayerType.BLAZE,
+                net.alpaka.addons.features.slayer.SlayerType.SPIDER,
+                net.alpaka.addons.features.slayer.SlayerType.VAMPIRE,
+                net.alpaka.addons.features.slayer.SlayerType.ZOMBIE,
+        };
+        var list = new java.util.ArrayList<Stop>();
+        list.add(new Stop(null, DevScreenshotTour::enterWorld,
+                () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80));
+        // Daytime pass for all 6 slayers.
+        list.add(new Stop(null, () -> {
+            Minecraft.getInstance().player.setXRot(-8.0f);
+            tourTime("noon");
+        }, () -> true, 6));
+        for (var slayer : slayers) {
+            String tag = "slayer-per-boss-day-" + slayer.name().toLowerCase(java.util.Locale.ROOT);
+            list.addAll(slayerShot(tag, slayer));
+        }
+        // Nighttime pass for all 6 slayers.
+        list.add(new Stop(null, () -> tourTime("midnight"), () -> true, 6));
+        for (var slayer : slayers) {
+            String tag = "slayer-per-boss-night-" + slayer.name().toLowerCase(java.util.Locale.ROOT);
+            list.addAll(slayerShot(tag, slayer));
+        }
+        return list;
+    }
+
+    private static final List<Stop> STOPS = "slayer-per-boss".equals(System.getenv(ENV)) ? slayerPerBossTour()
+            : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))

@@ -32,8 +32,6 @@ public record GlowRenderState(
      * parameter in thousandths (0 left, 1000 right); the color only tints it.
      */
     public static final int RAINBOW = 4;
-    /** Crossed slayer greatswords and a spiked boss trophy crest; {@code accentRgb} is the slayer's color. */
-    public static final int SLAYER_CREST = 5;
     /** Rotating Catacombs runic magic circle with procedural runes and hexagram seal. */
     public static final int RUNIC_CIRCLE = 6;
     /** Symmetrical layered guardian wings that unfurl and gently flap behind a pet drop. */
@@ -42,6 +40,22 @@ public record GlowRenderState(
     public static final int COMET = 8;
     /** Crisp glowing taming heart particle for pet drops. */
     public static final int HEART = 9;
+    /** Enderman slayer: 3D tilted astral gyroscope rings with racing comets (far and near halves). */
+    public static final int SLAYER_ORRERY = 10;
+    /** Wolf slayer: three jagged glowing claw tears raked diagonally behind the item. */
+    public static final int SLAYER_CLAW = 11;
+    /** Blaze slayer: 3D swirling abyssal hellfire cyclone erupting from a cracked magma crater (far + near pass). */
+    public static final int SLAYER_INFERNO = 12;
+    /** Spider slayer: shimmering crimson-silver catenary spiderweb weaving outward with venom dewdrops. */
+    public static final int SLAYER_WEB = 13;
+    /** Vampire slayer: textured crimson blood moon with lunar craters, scarlet corona and gothic mist. */
+    public static final int SLAYER_BLOODMOON = 14;
+    /** Zombie slayer: haunted emerald crypt mist & spectral soul aura behind the item. */
+    public static final int SLAYER_NECROTIC = 15;
+    /** Vampire slayer ambient particle: animated flapping gothic bat silhouette with scarlet rim glow. */
+    public static final int BAT = 16;
+    /** Zombie slayer ambient particle: rising undulating green spectral ghoul/wraith spirit. */
+    public static final int GHOUL = 17;
 
     /** A glow, ring or sparkle: a square around (cx, cy), reaching out by radius. */
     public static GlowRenderState disc(Matrix3x2fc pose, float cx, float cy, float radius, int shape, int param, int color) {

@@ -52,6 +52,17 @@ public final class DevScreenshotTour {
         return new Stop(shot, () -> Minecraft.getInstance().gui.setScreen(screen.get()), () -> true, 30);
     }
 
+    /** The miniboss alert at a GUI scale, shot while it shows. */
+    private static Stop minibossAlert(int guiScale) {
+        return new Stop("miniboss-alert-gui" + guiScale, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.guiScale().set(guiScale);
+            mc.resizeGui();
+            AlpakaConfig.instance.minibossAlertEnabled = true;
+            net.alpaka.addons.features.slayer.MinibossAlert.devShow("Sven Alpha", 0xFFFF5555);
+        }, () -> true, 10);
+    }
+
     /** The Profile Dashboard on a player and page, once what the page loads has arrived. */
     private static Stop profile(String shot, String player, String page) {
         net.alpaka.addons.features.profile.ProfileDashboardScreen[] open = new net.alpaka.addons.features.profile.ProfileDashboardScreen[1];
@@ -400,6 +411,12 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
+            // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
+            // only stays even when each of its pixels covers a whole number of screen pixels.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            minibossAlert(2), minibossAlert(3), minibossAlert(4)
     ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
             // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
             new Stop(null, DevScreenshotTour::enterWorld,

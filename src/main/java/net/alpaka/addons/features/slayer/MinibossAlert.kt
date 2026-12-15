@@ -65,7 +65,10 @@ object MinibossAlert {
     /** How far the name moves down while the Ragnarock count sits in its place. */
     private const val BELOW_RAGNAROCK = 22
 
-    /** One and a half times the normal text size: noticeable, but well below the Ragnarock count's. */
+    /**
+     * About one and a half times the normal text size: noticeable, but well below the Ragnarock
+     * count's. Rounded in [render] so each pixel of the font covers whole screen pixels.
+     */
     private const val SCALE = 1.5f
 
     /** Used when neither the chat line nor the name tag colours the name. */
@@ -171,6 +174,10 @@ object MinibossAlert {
         for (other in claims.othersDue(ticksInLevel)) show(other.name, other.color)
     }
 
+    /** Shows [name] as if its miniboss had just spawned, for the screenshot tour. */
+    @JvmStatic
+    fun devShow(name: String, color: Int) = show(name, color)
+
     private fun show(name: String, color: Int) {
         shown = Shown(name, color, System.currentTimeMillis())
     }
@@ -218,9 +225,14 @@ object MinibossAlert {
             return
         }
         val below = BELOW_CROSSHAIR + if (RagnarockFeature.isShowing()) BELOW_RAGNAROCK else 0
+        // Minecraft's pixel font at 1.5 times its size is 4.5 screen pixels a font pixel at GUI
+        // scale 3, so some came out 4 and some 5 wide. Rounded to whole screen pixels, from a
+        // whole-pixel origin, every font pixel is the same size at any GUI scale.
+        val guiScale = maxOf(1, mc.window.guiScale)
+        val scale = maxOf(1, Math.round(SCALE * guiScale)) / guiScale.toFloat()
         graphics.pose().pushMatrix()
-        graphics.pose().translate(graphics.guiWidth() / 2.0f, graphics.guiHeight() / 2.0f + below)
-        graphics.pose().scale(SCALE, SCALE)
+        graphics.pose().translate((graphics.guiWidth() / 2).toFloat(), (graphics.guiHeight() / 2 + below).toFloat())
+        graphics.pose().scale(scale, scale)
         graphics.centeredText(mc.font, current.name, 0, 0, current.color)
         graphics.pose().popMatrix()
     }

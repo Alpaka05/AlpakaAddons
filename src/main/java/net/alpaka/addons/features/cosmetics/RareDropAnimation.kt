@@ -22,12 +22,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.LevelLoadingScreen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.item.ItemStackRenderState
+import net.minecraft.client.renderer.item.MissingItemModel
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
+import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.util.ARGB
 import net.minecraft.world.item.ItemDisplayContext
@@ -48,11 +50,13 @@ import kotlin.random.Random
  * A rare drop flies onto the screen: the item alone, no text, big and in 3D. It shoots up from below
  * the screen's edge, tumbling end over end, lands in the middle with a flash and a shock wave,
  * whirls round and settles facing the player, then turns on show in its light until it spins up
- * and vanishes in a sparkle. The light is the drop's own ([Effect]): crossed greatswords and a
- * spiked crest in the slayer's color for a slayer drop, a rainbow behind the item for a dye, a
- * rotating runic magic circle for a dungeon reward, unfurling guardian wings and floating hearts
- * for a pet, and diagonal shooting stars streaking behind the item with sparkling comet tails for
- * the rest; Special Effects off leaves the item alone. Bound to the screen, not the world, so it
+ * and vanishes in a sparkle. The light is the drop's own ([Effect]): a bespoke effect for each
+ * slayer boss (astral orrery for Enderman, frost-cyan claw slashes for Wolf, abyssal hellfire
+ * cyclone for Blaze, crimson-silver spiderweb for Spider, blood moon with flapping bats for
+ * Vampire, haunted crypt mist with rising spectral ghouls for Zombie), a rainbow behind the item
+ * for a dye, a rotating runic magic circle for a dungeon reward, unfurling guardian wings and
+ * floating hearts for a pet, and diagonal shooting stars streaking behind the item with sparkling
+ * comet tails for the rest; Special Effects off leaves the item alone. Bound to the screen, not the world, so it
  * stays where it is while the player turns, and it is drawn over an open menu too.
  *
  * Which drops count is read off Hypixel's chat lines ([RareDrops]): a slayer's rarest drop, a dye
@@ -133,19 +137,31 @@ object RareDropAnimation {
 
     /** Which light a drop gets, by what it is: a dye does not look like a slayer drop. */
     private enum class Effect {
-        /** A slayer's headline drop: crossed greatswords, a spiked boss crest and rising embers in the slayer's color. */
+        /**
+         * A slayer's headline drop, with a bespoke visual per slayer boss:
+         * Enderman = Astral Orrery, Wolf = Packmaster Claw, Blaze = Abyssal Hellfire Cyclone,
+         * Spider = Arachnid Silk Web, Vampire = Blood Moon & Bats, Zombie = Haunted Crypt Ghouls.
+         */
         GOLDEN,
         /** A dye: a broad rainbow drawing itself over the item, glittering; confetti raining down. */
         PRISM,
         /** A dungeon reward: a rotating Catacombs runic magic circle with inscribed glyphs and a hexagram seal. */
         ARCANE,
-        /** A pet: layered guardian wings unfurling behind the item with floating taming hearts. */
+        /** A pet: layered seraphic guardian wings unfurling behind the item with floating taming hearts. */
         BLOOM,
-        /** Any other valuable drop: diagonal shooting stars with luminous comet tails and trailing sparks. */
+        /** Any other valuable drop: celestial star-flare and diagonal shooting stars with sparkling comet tails. */
         STARBURST,
     }
 
-    private class Drop(val kind: Kind, val name: String, val nameColor: Int, val accent: Int, val effect: Effect) {
+    private class Drop(
+        val kind: Kind,
+        val name: String,
+        val nameColor: Int,
+        val accent: Int,
+        val hot: Int,
+        val effect: Effect,
+        val slayer: SlayerType?,
+    ) {
         /** When the drop's turn came; its item is looked for from then on. */
         var queuedNanos = 0L
 
@@ -214,7 +230,7 @@ object RareDropAnimation {
 
         var boss = SlayerQuestDetector.currentOrRecent()
         if (boss != null && SlayerDropTracker.isInRift()) boss = SlayerType.VAMPIRE
-        val headline = found.kind == Kind.DROP && boss?.rngDropItem?.equals(found.name, ignoreCase = true) == true
+        val headline = found.kind == Kind.DROP && boss != null && isSlayerHeadlineDrop(boss, found.name)
 
         val wanted = when {
             headline -> cfg.rareDropAnimationSlayer
@@ -240,6 +256,7 @@ object RareDropAnimation {
         recent[key] = now
 
         val accent = if (slayer != null) accentOf(slayer) else color ?: AMBER
+        val hot = if (slayer != null) hotOf(slayer) else GOLD_PALE
         val effect = when {
             slayer != null -> Effect.GOLDEN
             kind == Kind.DYE -> Effect.PRISM
@@ -247,7 +264,7 @@ object RareDropAnimation {
             kind == Kind.PET -> Effect.BLOOM
             else -> Effect.STARBURST
         }
-        val drop = Drop(kind, name, color ?: GOLD, accent, effect)
+        val drop = Drop(kind, name, color ?: GOLD, accent, hot, effect, slayer)
         if (current == null) start(drop) else if (queue.size < QUEUE_MAX) queue.addLast(drop)
     }
 
@@ -279,6 +296,16 @@ object RareDropAnimation {
         show(sample.kind, sample.name, sample.color, sample.slayer)
     }
 
+    /** Deterministic dev helper to showcase a specific slayer's bespoke headline drop animation. */
+    @JvmStatic
+    fun devShowSlayer(slayer: SlayerType) {
+        val name = slayer.rngDropItem ?: "Judgement Core"
+        recent.remove(name.lowercase(Locale.ROOT))
+        current = null
+        queue.clear()
+        show(Kind.DROP, name, 0xFFAA00, slayer)
+    }
+
     private class Sample(val kind: Kind, val name: String, val color: Int, val slayer: SlayerType?)
 
     private val SAMPLES = listOf(
@@ -288,20 +315,37 @@ object RareDropAnimation {
         Sample(Kind.PET, "Ender Dragon", 0xFFAA00, null),
         Sample(Kind.DROP, "Smoldering VI", 0x5555FF, null),
         Sample(Kind.DROP, "High Class Archfiend Dice", 0xFFAA00, SlayerType.BLAZE),
+        Sample(Kind.DROP, "Soul of the Omega", 0xFFAA00, SlayerType.WOLF),
+        Sample(Kind.DROP, "Warden Heart", 0xFFAA00, SlayerType.ZOMBIE),
+        Sample(Kind.DROP, "Primordial Eye", 0xFFAA00, SlayerType.SPIDER),
+        Sample(Kind.DROP, "Unfanged Vampire Part", 0xFFAA00, SlayerType.VAMPIRE),
     )
 
-    /**
-     * Each slayer's own color, woven into the gold of its headline drop: the blade edges and
-     * fullers, the crest's channel and gems, the landing slash and the rising embers.
-     */
+    /** Whether [name] is one of [boss]'s headline chase drops (including Wolf T5's Plasma Nucleus). */
+    private fun isSlayerHeadlineDrop(boss: SlayerType, name: String): Boolean =
+        boss.rngDropItem?.equals(name, ignoreCase = true) == true ||
+            (boss == SlayerType.WOLF && name.equals("Plasma Nucleus", ignoreCase = true))
+
+    /** Primary signature color of each slayer's drop animation. */
     private fun accentOf(type: SlayerType): Int = when (type) {
-        SlayerType.ZOMBIE -> 0x4CE862
-        SlayerType.SPIDER -> 0xF03838
-        SlayerType.WOLF -> 0x6EC8FF
+        SlayerType.ZOMBIE -> 0x3CE85A
+        SlayerType.SPIDER -> 0xE82838
+        SlayerType.WOLF -> 0x5CC4FF
         SlayerType.ENDERMAN -> 0xB85CFF
-        SlayerType.BLAZE -> 0xFF5E1A
-        SlayerType.VAMPIRE -> 0xEB224B
+        SlayerType.BLAZE -> 0xFF4E12
+        SlayerType.VAMPIRE -> 0xDC143C
         else -> AMBER
+    }
+
+    /** Hot companion highlight color paired with each slayer's primary color. */
+    private fun hotOf(type: SlayerType): Int = when (type) {
+        SlayerType.ZOMBIE -> 0xBEFF6E
+        SlayerType.SPIDER -> 0xFF8C7A
+        SlayerType.WOLF -> 0xD8F8FF
+        SlayerType.ENDERMAN -> 0xF58CFF
+        SlayerType.BLAZE -> 0xFFD23F
+        SlayerType.VAMPIRE -> 0xFF6B8A
+        else -> GOLD_PALE
     }
 
     /**
@@ -410,13 +454,32 @@ object RareDropAnimation {
         if (drop.kind == Kind.DROP && RareDrops.bookId(drop.name) { true } != null) ItemStack(Items.ENCHANTED_BOOK)
         else ItemStack(Items.NETHER_STAR)
 
+    private val OMEGA_MODEL = Identifier.fromNamespaceAndPath("hypixel_skyblock", "item/slayer/wolf/spirit_of_the_omega")
+
     /**
      * A slayer's headline drop from the mod's own files, so it needs no network: the heads wear their
-     * SkyBlock skins, copied from the NotEnoughUpdates repository into `textures/rare_drop/`, and the
-     * Overflux Capacitor is an enchanted quartz as on SkyBlock. Null for any other item.
+     * SkyBlock skins, copied from the NotEnoughUpdates repository into `textures/rare_drop/`, Soul of
+     * the Omega uses Hypixel's custom item model when the server pack is loaded (or a glowing Heart of
+     * the Sea offline), Plasma Nucleus is purple dye, and Overflux Capacitor is enchanted quartz.
      */
     private fun bundled(name: String): ItemStack? {
         val id = name.lowercase(Locale.ROOT).replace(' ', '_')
+        if (id == "soul_of_the_omega") {
+            val packHasModel = Minecraft.getInstance().modelManager.getItemModel(OMEGA_MODEL) !is MissingItemModel
+            if (packHasModel) {
+                return stacks.getOrPut("soul_of_the_omega_pack") {
+                    ItemStack(Items.PAPER).also { it.set(DataComponents.ITEM_MODEL, OMEGA_MODEL) }
+                }
+            }
+            return stacks.getOrPut("soul_of_the_omega_offline") {
+                ItemStack(Items.HEART_OF_THE_SEA).also { it.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true) }
+            }
+        }
+        if (id == "plasma_nucleus") {
+            return stacks.getOrPut(id) {
+                ItemStack(Items.DYE.purple()).also { it.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true) }
+            }
+        }
         if (id != "overflux_capacitor" && id !in HEAD_SKINS) return null
         return stacks.getOrPut(id) {
             if (id == "overflux_capacitor") ItemStack(Items.QUARTZ).also {
@@ -566,6 +629,31 @@ object RareDropAnimation {
             sink.`alpaka$submitPicture`(RareDropItemRenderer.State(drop.itemState, spin, tilt, roll,
                 ix - x, iy - y + bob, x - half, y - half, x + half, y + half, itemScale))
         }
+
+        // Foreground 3D pass: Enderman's astral rings and Blaze's demonfire vortex whips pass in
+        // front of the item, Vampire's closest bats swoop past, and two Zombie ghouls drift in front.
+        val frontLight = landed * fade
+        if (cfg.rareDropAnimationEffects && drop.effect == Effect.GOLDEN && frontLight > 0f) {
+            when (drop.slayer) {
+                SlayerType.ENDERMAN -> {
+                    graphics.nextStratum()
+                    drawSlayerEnderman(sink, pose, drop, ix, iy, r, sinceLand, frontLight, front = true)
+                }
+                SlayerType.VAMPIRE -> {
+                    graphics.nextStratum()
+                    drawVampireBats(sink, pose, drop, ix, iy, r, sinceLand, frontLight, frontLayer = true)
+                }
+                SlayerType.ZOMBIE -> {
+                    graphics.nextStratum()
+                    drawZombieGhouls(sink, pose, drop, ix, iy, r, sinceLand, frontLight, frontLayer = true)
+                }
+                SlayerType.BLAZE -> {
+                    graphics.nextStratum()
+                    drawSlayerBlaze(sink, pose, drop, ix, iy, r, sinceLand, frontLight, front = true)
+                }
+                else -> {}
+            }
+        }
     }
 
     /**
@@ -594,7 +682,7 @@ object RareDropAnimation {
      * rarity color with paler light for the rest.
      */
     private fun tint(drop: Drop, i: Int, t: Float): Int = when (drop.effect) {
-        Effect.GOLDEN -> when (i % 3) { 0 -> GOLD_PALE; 1 -> GOLD; else -> drop.accent }
+        Effect.GOLDEN -> when (i % 3) { 0 -> AuraEffects.mix(drop.hot, 0xFFFFFF, 0.45f); 1 -> drop.accent; else -> drop.hot }
         Effect.PRISM -> hue(fract(i * 0.137f + t * 0.25f))
         Effect.ARCANE -> if (i % 2 == 0) AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f) else drop.accent
         Effect.BLOOM -> when (i % 3) { 0 -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.55f); 1 -> drop.accent; else -> 0xFFD6E8 }
@@ -693,20 +781,16 @@ object RareDropAnimation {
             return
         }
 
-        // Brief bright center flash + crisp shock ring for the landing impact.
+        // Brief bright center flash + crisp shock ring for the landing impact; each slayer boss
+        // brings its own thematic landing impact instead of the generic ring.
         sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.5f + 1.5f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * gone * 0.85f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 2.1f * k) * r, GlowRenderState.RING, 65, argb(tint(drop, 1, t), gone * gone * 0.8f)))
+        if (drop.effect != Effect.GOLDEN) {
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 2.1f * k) * r, GlowRenderState.RING, 65, argb(tint(drop, 1, t), gone * gone * 0.8f)))
+        }
 
-        // Slayer: twin diagonal slash flashes along the crossed sword axes.
-        if (drop.effect == Effect.GOLDEN && t < 0.45f) {
-            val slash = 1f - (t / 0.45f)
-            val reach = (1.6f + 0.8f * easeOutCubic(1f - slash)) * r
-            for (angle in floatArrayOf(-0.838f, -PI.toFloat() + 0.838f)) {
-                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach, 0.12f * r * slash, angle,
-                    GlowRenderState.GLOW, 0, argb(drop.accent, slash * 0.85f)))
-                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach * 0.92f, 0.045f * r * slash, angle,
-                    GlowRenderState.GLOW, 0, argb(0xFFFFFF, slash * 0.95f)))
-            }
+        // Slayer: bespoke landing burst per slayer boss.
+        if (drop.effect == Effect.GOLDEN) {
+            drawSlayerLanding(sink, pose, drop, cx, cy, r, t, k, gone)
         }
 
         // Dungeon: an arcane shaft descends briefly as the seal ignites.
@@ -729,37 +813,301 @@ object RareDropAnimation {
         }
     }
 
+    private fun ms(t: Float): Int = (t.coerceIn(0f, 30f) * 1000f).toInt()
+    private fun thousandths(x: Float): Int = (x * 1000f).toInt().coerceIn(0, 1500)
+
+    /** Bespoke landing shockwave tailored to each slayer boss. */
+    private fun drawSlayerLanding(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                  t: Float, k: Float, gone: Float) {
+        when (drop.slayer) {
+            SlayerType.ENDERMAN -> {
+                // Three tilted astral shock rings expanding outward, one per orbit.
+                val angles = floatArrayOf(-0.36f, 0.74f, -1.44f)
+                val minors = floatArrayOf(0.31f, 0.23f, 0.43f)
+                for (j in 0..2) {
+                    val kj = easeOutCubic(((t - j * 0.06f) / 0.85f).coerceIn(0f, 1f))
+                    val radius = (0.6f + 1.7f * kj) * r
+                    sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, radius, radius * minors[j], angles[j],
+                        GlowRenderState.RING, 90, argb(tint(drop, j, t), (1f - kj) * 0.9f)))
+                }
+            }
+            SlayerType.WOLF -> {
+                // Three diagonal frost-white slash flashes tearing along the claw paths.
+                val swipe = (1f - t / 0.35f).coerceIn(0f, 1f)
+                val angle = kotlin.math.atan2(0.7828f, -0.6222f)
+                val px = 0.7828f
+                val py = 0.6222f
+                if (swipe > 0f) {
+                    for (j in 0..2) {
+                        val off = (j - 1) * 0.30f * 1.75f * r
+                        val x = cx + px * off
+                        val y = cy + py * off
+                        sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, x, y, (1.4f + 0.3f * k) * r, 0.22f * r * swipe, angle,
+                            GlowRenderState.GLOW, 0, argb(drop.accent, swipe * 0.65f)))
+                        sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, x, y, (1.25f + 0.4f * k) * r, 0.07f * r * swipe, angle,
+                            GlowRenderState.GLOW, 0, argb(0xFFFFFF, swipe * 0.92f)))
+                    }
+                }
+            }
+            SlayerType.BLAZE -> {
+                // Roaring pillar of fire shooting upward as the hellfire ignites.
+                sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy + 0.45f * r, 0f, -1f, 0f, (1.4f + 1.2f * k) * r, (1.3f - 0.4f * k) * r,
+                    argb(drop.accent, gone * 0.85f)))
+                sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy + 0.45f * r, 0f, -1f, 0f, (1.15f + 1.1f * k) * r, (0.55f - 0.2f * k) * r,
+                    argb(drop.hot, gone * 0.95f)))
+            }
+            SlayerType.SPIDER -> {
+                // Eight crimson silk anchor threads shooting outward on landing.
+                val shoot = (1f - t / 0.45f).coerceIn(0f, 1f)
+                if (shoot > 0f) {
+                    for (j in 0 until 8) {
+                        val a = j * (2f * PI.toFloat() / 8f) - 0.19f
+                        sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, cos(a), -sin(a), 0.25f * r, (1.2f + 0.7f * k) * r,
+                            0.09f * r * shoot, argb(drop.hot, shoot * 0.85f)))
+                    }
+                }
+            }
+            SlayerType.VAMPIRE -> {
+                // Scarlet blood-moon flash & expanding crimson lunar ring.
+                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.75f + 1.65f * k) * r,
+                    GlowRenderState.GLOW, 0, argb(drop.accent, gone * 0.82f)))
+                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.85f + 1.85f * k) * r,
+                    GlowRenderState.RING, 40, argb(drop.hot, gone * 0.88f)))
+            }
+            else -> {
+                // Zombie (Warden Heart): double necrotic emerald shockwave rings.
+                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.55f + 2.0f * k) * r,
+                    GlowRenderState.RING, 55, argb(drop.accent, gone * 0.90f)))
+                val k2 = easeOutCubic(((t - 0.14f) / 0.70f).coerceIn(0f, 1f))
+                if (k2 > 0f) {
+                    sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.45f + 1.85f * k2) * r,
+                        GlowRenderState.RING, 45, argb(drop.hot, (1f - k2) * 0.85f)))
+                }
+            }
+        }
+    }
+
     /**
-     * A slayer's headline drop: two beveled greatswords slashing into a cross behind the item over
-     * a spiked golden boss trophy crest, glowing in the slayer's own color, with rising embers.
+     * A slayer's headline drop: dispatches each SkyBlock slayer boss to its own bespoke visual theme.
      */
     private fun drawGolden(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val reveal = easeOutBack((t / 0.52f).coerceIn(0f, 1f), 1.15f).coerceIn(0f, 1.04f)
-        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-        val param = (reveal.coerceIn(0f, 1f) * 1000f).toInt()
-        val quadR = 1.80f * r * (0.94f + 0.06f * reveal)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, quadR,
-            GlowRenderState.SLAYER_CREST, param, timeMs, 0, argb(GOLD, light), drop.accent))
+        when (drop.slayer) {
+            SlayerType.ENDERMAN -> drawSlayerEnderman(sink, pose, drop, cx, cy, r, t, light, front = false)
+            SlayerType.WOLF -> drawSlayerWolf(sink, pose, drop, cx, cy, r, t, light)
+            SlayerType.BLAZE -> drawSlayerBlaze(sink, pose, drop, cx, cy, r, t, light, front = false)
+            SlayerType.SPIDER -> drawSlayerSpider(sink, pose, drop, cx, cy, r, t, light)
+            SlayerType.VAMPIRE -> drawSlayerVampire(sink, pose, drop, cx, cy, r, t, light)
+            else -> drawSlayerZombie(sink, pose, drop, cx, cy, r, t, light)
+        }
+    }
 
-        // Rising slayer embers & forge sparks drifting upward around the crossed blades.
-        val embers = 18
-        for (i in 0 until embers) {
-            val seed = AuraEffects.hash(i * 31 + 7)
-            val period = 1.6f + 1.1f * seed
-            val life = fract(t / period + AuraEffects.hash(i * 17 + 3))
-            val spread = (AuraEffects.hash(i * 13 + 1) - 0.5f) * 2.8f * r
-            val sway = sin(life * 5.2f + i * 1.9f) * 0.16f * r
-            val x = cx + spread + sway
-            val y = cy + (1.0f - 2.25f * life) * r
-            val twinkle = sin(life * PI.toFloat())
-            val col = when (i % 3) {
-                0 -> drop.accent
-                1 -> GOLD_PALE
-                else -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f)
+    /** Enderman (Judgement Core): 3D tilted astral gyroscope rings wrapping behind and in front of the item. */
+    private fun drawSlayerEnderman(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                   t: Float, light: Float, front: Boolean) {
+        val reveal = easeOutCubic((t / 0.85f).coerceIn(0f, 1f))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.82f * r, GlowRenderState.SLAYER_ORRERY,
+            thousandths(reveal), ms(t), if (front) 1 else 0, argb(drop.accent, if (front) light * 0.92f else light), drop.hot))
+        if (front) return
+        // Void stars twinkling gently around the astral rings.
+        for (i in 0 until 14) {
+            val seed = AuraEffects.hash(i * 41 + 3)
+            val life = fract(t / (1.6f + 1.2f * seed) + AuraEffects.hash(i * 7 + 1))
+            val ang = AuraEffects.hash(i * 13 + 5) * 2f * PI.toFloat()
+            val dist = (1.30f + 0.45f * AuraEffects.hash(i * 3 + 7)) * r
+            val a = light * reveal * sin(life * PI.toFloat()).let { it * it }
+            if (a < 0.03f) continue
+            val col = when (i % 3) { 0 -> 0xFFFFFF; 1 -> drop.hot; else -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.4f) }
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(ang) * dist, cy + sin(ang) * dist * 0.82f,
+                (0.055f + 0.06f * seed) * r, GlowRenderState.SPARKLE, 0, argb(col, a)))
+        }
+    }
+
+    /** Wolf (Soul of the Omega / Plasma Nucleus): three ragged glowing frost-cyan werewolf claw slashes with dripping sparks. */
+    private fun drawSlayerWolf(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
+        val rake = (t / 0.45f).coerceIn(0f, 1f)
+        val radius = 1.66f * r
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, radius,
+            GlowRenderState.SLAYER_CLAW, thousandths(rake), ms(t), 0, argb(drop.accent, light), drop.hot))
+        val after = smooth(((t - 0.38f) / 0.30f).coerceIn(0f, 1f))
+        for (i in 0 until 16) {
+            val j = i % 3
+            val seed = AuraEffects.hash(i * 31 + 9)
+            val life = fract(t / (1.3f + 0.8f * seed) + AuraEffects.hash(i * 17 + 3))
+            val u = AuraEffects.hash(i * 13 + 1) * 1.5f - 0.75f
+            val len = floatArrayOf(0.76f, 0.90f, 0.74f)[j]
+            val sx = u * len + floatArrayOf(0.05f, -0.05f, 0.06f)[j]
+            val sy = floatArrayOf(-0.30f, 0f, 0.30f)[j] + 0.13f * (1f - u * u)
+            val qx = sx * -0.6222f + sy * 0.7828f
+            val qy = sx * -0.7828f + sy * -0.6222f
+            val x = cx + qx * radius + sin(life * 4f + i) * 0.04f * r
+            val y = cy - qy * radius + life * life * 1.05f * r
+            val a = light * after * smooth((life / 0.1f).coerceIn(0f, 1f)) * (1f - life)
+            if (a < 0.02f) continue
+            val size = (0.055f + 0.045f * seed) * r * (1f - 0.4f * life)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 2.2f, GlowRenderState.GLOW, 0, argb(drop.accent, a * 0.52f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(if (i % 2 == 0) drop.hot else 0xFFFFFF, a)))
+        }
+    }
+
+    /** Blaze (High Class Archfiend Dice): 3D swirling abyssal hellfire cyclone erupting from a cracked magma crater. */
+    private fun drawSlayerBlaze(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                t: Float, light: Float, front: Boolean) {
+        val rise = easeOutCubic((t / 0.55f).coerceIn(0f, 1f))
+        val timeMs = ms(t)
+        val settle = smooth((t / 0.30f).coerceIn(0f, 1f))
+        // Aspect 1.15 (1.84 / 1.60): front=0 draws crater & back cyclone, front=1 draws helical fire whips over dice.
+        sink.`alpaka$submitElement`(GlowRenderState.box(pose, cx, cy - 0.08f * r, 1.84f * r, 1.60f * r,
+            GlowRenderState.SLAYER_INFERNO, thousandths(rise), timeMs, if (front) 1 else 0,
+            argb(drop.accent, if (front) light * 0.95f else light), drop.hot))
+        drawBlazeEmbers(sink, pose, drop, cx, cy, r, t, light * settle, frontLayer = front)
+    }
+
+    /** Glowing demonic ash embers & crimson-gold sparks swirling upward in the Blaze demonfire updraft. */
+    private fun drawBlazeEmbers(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                t: Float, light: Float, frontLayer: Boolean) {
+        val total = 30
+        for (i in 0 until total) {
+            val isFront = (i % 5 == 0)
+            if (isFront != frontLayer) continue
+            val seed = AuraEffects.hash(i * 37 + 11)
+            val period = 1.25f + 1.05f * seed
+            val life = fract(t / period + AuraEffects.hash(i * 17 + 5))
+            val baseX = (AuraEffects.hash(i * 13 + 1) - 0.5f) * (1.85f + 0.55f * life) * r
+            val sway = sin(life * 7.0f + i * 2.1f) * (0.10f + 0.14f * life) * r
+            val x = cx + baseX + sway
+            val y = cy + (0.78f - 2.25f * life) * r
+            val a = light * smooth((life / 0.10f).coerceIn(0f, 1f)) * (1f - life).let { it * it }
+            if (a < 0.02f) continue
+            val col = when {
+                life < 0.30f -> 0xFFF2B8
+                i % 3 == 0 -> 0xE81C0C
+                i % 3 == 1 -> drop.hot
+                else -> drop.accent
             }
-            val size = (0.08f + 0.09f * seed) * r
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 1.4f, GlowRenderState.GLOW, 0, argb(col, light * twinkle * 0.55f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(col, light * twinkle)))
+            val size = (0.036f + 0.042f * seed) * r * (1f - 0.42f * life)
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 2.5f, GlowRenderState.GLOW, 0, argb(0xC81406, a * 0.62f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.GLOW, 0, argb(col, a)))
+        }
+    }
+
+    /** Spider (Primordial Eye): shimmering crimson-silver catenary spiderweb weaving outward with venom sparkles. */
+    private fun drawSlayerSpider(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
+        val reveal = easeOutCubic((t / 0.65f).coerceIn(0f, 1f))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.66f * r,
+            GlowRenderState.SLAYER_WEB, thousandths(reveal), ms(t), 0, argb(drop.accent, light), drop.hot))
+        // Subtle drifting crimson silk motes & gleaming venom droplets around the web.
+        for (i in 0 until 14) {
+            val seed = AuraEffects.hash(i * 29 + 13)
+            val life = fract(t / (2.0f + 1.1f * seed) + AuraEffects.hash(i * 19 + 5))
+            val ang = AuraEffects.hash(i * 11 + 3) * 2f * PI.toFloat() + sin(t * 0.6f + i) * 0.12f
+            val dist = (0.75f + 0.88f * seed) * r
+            val x = cx + cos(ang) * dist
+            val y = cy - sin(ang) * dist + life * 0.35f * r
+            val a = light * reveal * sin(life * PI.toFloat())
+            if (a < 0.03f) continue
+            val col = if (i % 3 == 0) 0xFFFFFF else if (i % 3 == 1) drop.hot else drop.accent
+            val size = (0.055f + 0.06f * seed) * r
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 1.7f, GlowRenderState.GLOW, 0, argb(drop.accent, a * 0.50f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(col, a)))
+        }
+    }
+
+    /** Vampire (Unfanged Vampire Part): crimson Blood Moon with lunar craters, gothic mist and a swarm of flapping bats. */
+    private fun drawSlayerVampire(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
+        val reveal = easeOutCubic((t / 0.62f).coerceIn(0f, 1f))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.68f * r,
+            GlowRenderState.SLAYER_BLOODMOON, thousandths(reveal), ms(t), 0, argb(drop.accent, light), drop.hot))
+        // Background swarm of flapping gothic bats emerging from behind the Blood Moon.
+        drawVampireBats(sink, pose, drop, cx, cy, r, t, light * reveal, frontLayer = false)
+        // Drifting blood-ruby mist sparkles.
+        for (i in 0 until 12) {
+            val seed = AuraEffects.hash(i * 43 + 7)
+            val life = fract(t / (1.9f + 1.1f * seed) + AuraEffects.hash(i * 13 + 9))
+            val x = cx + (AuraEffects.hash(i * 17 + 3) - 0.5f) * 2.5f * r + sin(life * 4.5f + i) * 0.14f * r
+            val y = cy + (0.95f - 1.95f * life) * r
+            val a = light * reveal * sin(life * PI.toFloat()) * 0.85f
+            if (a < 0.03f) continue
+            val col = if (i % 2 == 0) drop.hot else 0xFFFFFF
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.055f + 0.055f * seed) * r,
+                GlowRenderState.SPARKLE, 0, argb(col, a)))
+        }
+    }
+
+    /** Animated flapping gothic bats circling & soaring outward from the Vampire Blood Moon. */
+    private fun drawVampireBats(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                t: Float, light: Float, frontLayer: Boolean) {
+        val totalBats = 10
+        val timeMs = ms(t)
+        for (i in 0 until totalBats) {
+            // 3 bats swoop past on the foreground stratum for crisp 3D depth; 7 soar across the Blood Moon behind.
+            val isFront = (i % 3 == 0)
+            if (isFront != frontLayer) continue
+            val seed = AuraEffects.hash(i * 37 + 5)
+            val period = 2.6f + 1.3f * seed
+            val life = fract(t / period + AuraEffects.hash(i * 19 + 11))
+            val side = if (i % 2 == 0) 1f else -1f
+            // Sweeping outward & gently upward arc across the moon and night sky.
+            val startAng = (if (side > 0f) -0.45f else PI.toFloat() + 0.45f) + (AuraEffects.hash(i * 13 + 2) - 0.5f) * 1.15f
+            val sweep = startAng + side * (0.45f + 0.55f * seed) * life
+            val dist = (0.72f + 1.05f * easeOutCubic(life)) * r
+            val x = cx + cos(sweep) * dist * 1.18f
+            val y = cy - sin(sweep) * dist * 0.82f - 0.28f * life * r + sin(t * 5.2f + i * 2.1f) * 0.07f * r
+            val fade = smooth((life / 0.14f).coerceIn(0f, 1f)) * smooth(((1f - life) / 0.22f).coerceIn(0f, 1f))
+            if (fade < 0.02f) continue
+            val batSize = (if (isFront) 0.27f else 0.19f + 0.08f * seed) * r * (0.82f + 0.26f * sin(life * PI.toFloat()))
+            val phaseParam = ((AuraEffects.hash(i * 53 + 1) * 2f * PI.toFloat()) * 1000f).toInt()
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, batSize,
+                GlowRenderState.BAT, 0, timeMs, phaseParam, argb(drop.hot, light * fade), drop.accent))
+        }
+    }
+
+    /** Zombie (Warden Heart): haunted emerald crypt mist with rising green spectral ghouls & wisps. */
+    private fun drawSlayerZombie(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
+        val reveal = easeOutCubic((t / 0.58f).coerceIn(0f, 1f))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.66f * r,
+            GlowRenderState.SLAYER_NECROTIC, thousandths(reveal), ms(t), 0, argb(drop.accent, light), drop.hot))
+        // Rising spectral green ghouls swimming up from the crypt mist behind the Warden Heart.
+        drawZombieGhouls(sink, pose, drop, cx, cy, r, t, light * reveal, frontLayer = false)
+        // Drifting emerald ectoplasm soul-motes & sparkles rising around the ghouls.
+        for (i in 0 until 14) {
+            val seed = AuraEffects.hash(i * 31 + 7)
+            val life = fract(t / (1.9f + 1.1f * seed) + AuraEffects.hash(i * 17 + 3))
+            val x = cx + (AuraEffects.hash(i * 13 + 1) - 0.5f) * 2.5f * r + sin(life * 5.2f + i * 1.9f) * 0.14f * r
+            val y = cy + (0.95f - 2.10f * life) * r
+            val fade = sin(life * PI.toFloat())
+            if (fade < 0.02f) continue
+            val col = when (i % 3) { 0 -> drop.accent; 1 -> drop.hot; else -> 0xE6FFE0 }
+            val size = (0.055f + 0.06f * seed) * r
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 1.65f, GlowRenderState.GLOW, 0, argb(drop.accent, light * reveal * fade * 0.45f)))
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(col, light * reveal * fade)))
+        }
+    }
+
+    /** Rising undulating green spectral ghouls ascending from the haunted crypt mist around the Warden Heart. */
+    private fun drawZombieGhouls(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float,
+                                 t: Float, light: Float, frontLayer: Boolean) {
+        val totalGhouls = 8
+        val timeMs = ms(t)
+        // Evenly spaced horizontal lanes framing both sides of the Warden Heart so every ghoul reads clearly.
+        val lanes = floatArrayOf(-1.25f, 1.22f, -0.82f, 0.86f, -1.55f, 1.52f, -0.46f, 0.48f)
+        val phases = floatArrayOf(0.08f, 0.24f, 0.41f, 0.57f, 0.72f, 0.88f, 0.33f, 0.66f)
+        for (i in 0 until totalGhouls) {
+            // Two outer-flank ghouls drift gently past the foreground stratum for crisp 3D depth.
+            val isFront = (i == 2 || i == 3)
+            if (isFront != frontLayer) continue
+            val seed = AuraEffects.hash(i * 41 + 9)
+            val period = 2.6f + 0.9f * seed
+            val life = fract(t / period + phases[i])
+            val drift = sin(life * 5.2f + i * 2.1f) * 0.16f * r
+            val x = cx + lanes[i] * r + drift
+            // Rise smoothly from the crypt mist pool below the heart up past its crown.
+            val y = cy + (0.98f - 2.18f * life) * r
+            val fade = smooth((life / 0.16f).coerceIn(0f, 1f)) * smooth(((1f - life) / 0.24f).coerceIn(0f, 1f))
+            if (fade < 0.02f) continue
+            val ghoulSize = (if (isFront) 0.34f else 0.27f + 0.08f * seed) * r * (0.86f + 0.18f * sin(life * PI.toFloat()))
+            val wavePhase = ((AuraEffects.hash(i * 59 + 3) * 2f * PI.toFloat()) * 1000f).toInt()
+            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, ghoulSize,
+                GlowRenderState.GHOUL, 0, timeMs, wavePhase, argb(drop.accent, light * fade), drop.hot))
         }
     }
 
@@ -921,22 +1269,25 @@ object RareDropAnimation {
         val breathe = 0.5f + 0.5f * sin(t * 2.2f)
         val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
 
-        // Soft, open celestial backdrop glow cradling the item (no ring or closed outline).
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.85f + 0.16f * breathe) * r,
-            GlowRenderState.GLOW, 0, argb(GOLD, light * 0.42f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.18f + 0.10f * breathe) * r,
-            GlowRenderState.GLOW, 0, argb(accent, light * 0.34f)))
+        // Radiant celestial backdrop glow + crisp 4-point star-flare framing the valuable drop cleanly by day & night.
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.90f + 0.16f * breathe) * r,
+            GlowRenderState.GLOW, 0, argb(GOLD, light * 0.46f)))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.28f + 0.10f * breathe) * r,
+            GlowRenderState.GLOW, 0, argb(accent, light * 0.44f)))
+        val starScale = (1.35f + 0.10f * breathe) * r
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, starScale,
+            GlowRenderState.SPARKLE, 0, argb(AuraEffects.mix(accent, 0xFFFFFF, 0.55f), light * 0.55f)))
+        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, starScale * 0.72f,
+            GlowRenderState.SPARKLE, 0, argb(GOLD_PALE, light * 0.65f)))
 
         // Diagonal shooting stars sweeping upper-right -> lower-left across open lanes around the item.
-        // Perpendicular vector (px, py) = (-dy, dx) points up-left; positive lanes stay within 0.72r
-        // so tails remain cleanly below the top screen edge even on compact 480p displays.
         val baseAngle = 2.74f // ~23° below horizontal, upper-right to lower-left
-        val lanes = floatArrayOf(0.58f, -0.78f, 0.14f, -0.34f, 0.72f, -0.96f, -0.10f, 0.38f)
-        val lengths = floatArrayOf(2.45f, 2.35f, 2.20f, 1.95f, 1.65f, 1.85f, 1.75f, 1.95f)
-        val widths = floatArrayOf(0.34f, 0.32f, 0.30f, 0.28f, 0.25f, 0.28f, 0.25f, 0.27f)
-        val periods = floatArrayOf(1.75f, 1.88f, 1.68f, 1.58f, 1.50f, 1.62f, 1.46f, 1.70f)
-        val phases = floatArrayOf(0.04f, 0.17f, 0.29f, 0.42f, 0.54f, 0.67f, 0.79f, 0.91f)
-        val headScales = floatArrayOf(1.18f, 1.14f, 1.06f, 0.96f, 0.90f, 0.98f, 0.88f, 0.94f)
+        val lanes = floatArrayOf(0.58f, -0.78f, 0.14f, -0.34f, 0.72f, -0.96f, -0.10f, 0.38f, -0.56f, 0.28f)
+        val lengths = floatArrayOf(2.55f, 2.45f, 2.30f, 2.05f, 1.75f, 1.95f, 1.85f, 2.05f, 2.15f, 1.90f)
+        val widths = floatArrayOf(0.36f, 0.34f, 0.32f, 0.30f, 0.27f, 0.30f, 0.27f, 0.29f, 0.31f, 0.28f)
+        val periods = floatArrayOf(1.65f, 1.78f, 1.58f, 1.48f, 1.42f, 1.54f, 1.38f, 1.62f, 1.50f, 1.70f)
+        val phases = floatArrayOf(0.02f, 0.12f, 0.22f, 0.32f, 0.42f, 0.52f, 0.62f, 0.72f, 0.82f, 0.92f)
+        val headScales = floatArrayOf(1.22f, 1.18f, 1.10f, 1.00f, 0.94f, 1.02f, 0.92f, 0.98f, 1.06f, 0.95f)
 
         for (i in lanes.indices) {
             val seed = AuraEffects.hash(i * 37 + 13)

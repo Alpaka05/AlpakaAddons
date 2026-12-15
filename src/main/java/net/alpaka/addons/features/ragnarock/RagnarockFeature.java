@@ -38,10 +38,11 @@ import java.util.regex.Pattern;
  * (kills and skill XP in a slayer fight do) neither stops nor cancels it.
  *
  * "Cancelled" needs a reason: Hypixel's chat line ("Ragnarock was cancelled due to taking damage!"),
- * its CANCELLED in the action bar, or the Ragnarock leaving the hand. Everything else is a cast.
- * The cast shows the moment its sound arrives, like Odin: a wolf's death sound at one particular
- * pitch while the Ragnarock is in hand, our own cast is running and the sound comes from where we
- * stand (see {@link #isOwnCast}). Without the sound it shows once the cast is a moment overdue.
+ * its CANCELLED in the action bar, or the Ragnarock leaving the hand before the cast was due.
+ * Everything else is a cast. The cast shows the moment its sound arrives: a wolf sound at one
+ * particular pitch while the Ragnarock is in hand, our own cast is running and the sound comes
+ * from where we stand (see {@link #isOwnCast}). Without the sound it shows once the cast is a
+ * moment overdue, or when the Ragnarock is put away after it was due.
  * Until December 2026 a countdown that stopped without the sound counted as cancelled, and every
  * cast whose sound was missed or late, or whose countdown dropped out of the action bar early,
  * said "Cancelled" while the cast went through.
@@ -235,7 +236,7 @@ public final class RagnarockFeature {
         boolean own = isOwnCast(true, pitch, path, distanceSqr) && holdingRagnarock();
         // Wolf sounds during our own cast are rare; the log says why one did or did not count, in case
         // Hypixel changes the sound again.
-        if (path.startsWith("entity.wolf")) {
+        if (path.contains("wolf")) {
             AlpakaAddons.LOGGER.info("Ragnarock: {} at pitch {} {} blocks away {}", path, pitch,
                     String.format(java.util.Locale.ROOT, "%.1f", Math.sqrt(distanceSqr)), own ? "is the cast" : "ignored");
         }
@@ -243,16 +244,24 @@ public final class RagnarockFeature {
     }
 
     /**
-     * Whether a sound is our own Ragnarock going off: the cast sound - a wolf's death at one
-     * particular pitch - while our own cast runs or has just stopped counting, and from close by.
-     * Another player's cast plays the same sound; in a dungeon it used to end our countdown early,
-     * or announce a cast we never started.
+     * Whether a sound is our own Ragnarock going off: the cast sound at one particular pitch while
+     * our own cast runs, and from close by. Another player's cast plays the same sound; in a dungeon
+     * it used to end our countdown early, or announce a cast we never started.
+     *
+     * <p>Hypixel sends the cast as the 1.8 sound {@code mob.wolf_howl1} or {@code mob.wolf_howl2}
+     * (seen in the game log in December 2026); Odin still matches the modern wolf death sound, so
+     * both are taken. Matching only the death sound missed every cast.
      */
     static boolean isOwnCast(boolean castRunning, float pitch, String path, double distanceSqr) {
         if (!castRunning) return false;
         if (Math.abs(pitch - CAST_PITCH) > 0.0001f) return false;
-        if (!path.startsWith("entity.wolf") || !path.endsWith(".death")) return false;
+        if (!isCastSound(path)) return false;
         return distanceSqr <= OWN_SOUND_RADIUS_SQR;
+    }
+
+    private static boolean isCastSound(String path) {
+        return path.startsWith("mob.wolf_howl")
+                || (path.startsWith("entity.wolf") && (path.endsWith(".death") || path.endsWith(".howl")));
     }
 
     /** Forgets a cast in progress and its result; a new world or server starts with none. */
@@ -267,7 +276,9 @@ public final class RagnarockFeature {
             // Left the world: nothing to report.
             clearCast();
         } else if (!holdingRagnarock()) {
-            finish(Result.CANCELLED);
+            // Put away before it was due, it broke the cast. Put away after, with no cancel line,
+            // it went through: players switch item right after the sound (the log shows 0.7 s).
+            finish(System.currentTimeMillis() < dueAt ? Result.CANCELLED : Result.CAST);
         } else if (System.currentTimeMillis() - dueAt > OVERDUE_MS) {
             // No cancel came, so it went through; its sound just did not reach us.
             finish(Result.CAST);

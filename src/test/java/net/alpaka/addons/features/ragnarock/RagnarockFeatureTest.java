@@ -69,6 +69,18 @@ class RagnarockFeatureTest {
     }
 
     @Test
+    void hypixelsHowlIsTheCastSound() {
+        // What Hypixel sends for a cast, from the game log: the 1.8 wolf howl at the cast pitch.
+        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl1", 0.7 * 0.7));
+        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl2", 2.9 * 2.9));
+        // The Weirder Tuba howls too, at other pitches.
+        assertFalse(RagnarockFeature.isOwnCast(true, 1.778f, "mob.wolf_howl2", 0.25));
+        assertFalse(RagnarockFeature.isOwnCast(true, 0.698f, "mob.wolf_howl1", 0.25));
+        // Other wolf sounds at the same pitch are not the cast.
+        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_hurt1", 0.25));
+    }
+
+    @Test
     void anotherPlayersCastDoesNotCount() {
         // No cast of our own running: a teammate's cast must not announce one.
         assertFalse(RagnarockFeature.isOwnCast(false, CAST_PITCH, "entity.wolf.death", 0.0));

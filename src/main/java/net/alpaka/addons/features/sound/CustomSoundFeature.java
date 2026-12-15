@@ -34,6 +34,9 @@ public class CustomSoundFeature {
      * Indexed by the config's etherwarpSoundIndex; the order matches EtherwarpOverlayFeature.SOUND_NAMES.
      */
     public static SoundEvent[] ETHERWARP_SOUNDS = new SoundEvent[0];
+    /** The Hit Markers' hit and kill sounds, played by HitMarkerFeature under its own switch. */
+    public static SoundEvent HIT_MARKER_SOUND;
+    public static SoundEvent HIT_MARKER_KILL_SOUND;
 
     private static long lastHeartbeatTime = 0;
     private static int lastSelectedSlot = -1;
@@ -75,6 +78,8 @@ public class CustomSoundFeature {
                 registerSound("alpaka:etherwarp_chime"),
                 registerSound("alpaka:etherwarp_pop"),
         };
+        HIT_MARKER_SOUND = registerSound("alpaka:hit_marker");
+        HIT_MARKER_KILL_SOUND = registerSound("alpaka:hit_marker_kill");
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != hotbarPlayer) {
@@ -240,6 +245,18 @@ public class CustomSoundFeature {
     public static void playInsaneDropSound() {
         if (!AlpakaConfig.instance.customSoundRareDrop) return;
         playSound(INSANE_DROP_SOUND, AlpakaConfig.instance.customSoundRareDropVolume);
+    }
+
+    /**
+     * A Hit Markers sound. It belongs to the hit markers, with its own switch and volumes in their
+     * settings, so it plays while the custom sounds are off.
+     */
+    public static void playHitMarkerSound(boolean kill, float pitch, float volume) {
+        SoundEvent sound = kill ? HIT_MARKER_KILL_SOUND : HIT_MARKER_SOUND;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null && sound != null && volume > 0.0f) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+        }
     }
 
     /**

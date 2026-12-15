@@ -745,6 +745,98 @@ public class AlpakaConfigRegistry {
                 "absorption hearts gold golden yellow hide merge health row gold over health on hearts own row")
                 .choices(net.alpaka.addons.features.healthbar.WideHealthBarFeature.ABSORPTION_NAMES));
 
+        OPTIONS.add(new ConfigOption("hit_markers", "Hit Markers",
+                "A small X flashes around the crosshair when your hit lands: white for a hit, its own color for a crit, red for a kill. Counts your swings, your arrows and your damaging right-click abilities.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkersEnabled,
+                v -> { AlpakaConfig.instance.hitMarkersEnabled = v; AlpakaConfig.save(); },
+                "hit marker hitmarker crosshair x hit confirm crit critical kill confirm shooter fps combat damage feedback"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_size", "Size",
+                "How big the X is. Crits and kills are a pixel bigger.",
+                ConfigCategory.VISUALS,
+                () -> (float) AlpakaConfig.instance.hitMarkerSize,
+                v -> { AlpakaConfig.instance.hitMarkerSize = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.hitmarker.HitMarkerFeature.SIZE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.hitmarker.HitMarkerFeature.SIZE_NAMES[Math.round(val)],
+                "hit marker size small normal large huge big scale")
+                .choices(net.alpaka.addons.features.hitmarker.HitMarkerFeature.SIZE_NAMES));
+
+        OPTIONS.add(new ConfigOption("hit_marker_duration", "Duration",
+                "How long the marker stays after a hit. A kill stays half as long again.",
+                ConfigCategory.VISUALS,
+                () -> (float) AlpakaConfig.instance.hitMarkerDurationMs,
+                v -> { AlpakaConfig.instance.hitMarkerDurationMs = Math.round(v / 10.0f) * 10; AlpakaConfig.save(); },
+                (float) net.alpaka.addons.features.hitmarker.HitMarkerFeature.MIN_DURATION_MS,
+                (float) net.alpaka.addons.features.hitmarker.HitMarkerFeature.MAX_DURATION_MS,
+                val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
+                "hit marker duration time length fade stay ms short long"));
+
+        OPTIONS.add(ConfigOption.color("hit_marker_normal_color", "Hit Color",
+                "The marker's color for a plain hit.",
+                ConfigCategory.VISUALS,
+                c -> c.hitMarkerNormalColor,
+                v -> { AlpakaConfig.instance.hitMarkerNormalColor = v; AlpakaConfig.save(); },
+                "hit marker color colour normal hit white"));
+
+        OPTIONS.add(ConfigOption.color("hit_marker_crit_color", "Crit Color",
+                "The marker's color for a crit, a hit whose damage number carries the crit stars.",
+                ConfigCategory.VISUALS,
+                c -> c.hitMarkerCritColor,
+                v -> { AlpakaConfig.instance.hitMarkerCritColor = v; AlpakaConfig.save(); },
+                "hit marker color colour crit critical gold yellow"));
+
+        OPTIONS.add(ConfigOption.color("hit_marker_kill_color", "Kill Color",
+                "The marker's color for a kill, a mob that dies right after your hit.",
+                ConfigCategory.VISUALS,
+                c -> c.hitMarkerKillColor,
+                v -> { AlpakaConfig.instance.hitMarkerKillColor = v; AlpakaConfig.save(); },
+                "hit marker color colour kill death red"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_outline", "Dark Outline",
+                "A thin dark edge around the marker, so it stays visible against snow and bright sky.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkerOutline,
+                v -> { AlpakaConfig.instance.hitMarkerOutline = v; AlpakaConfig.save(); },
+                "hit marker outline border edge shadow dark contrast visible"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_abilities", "Ability Hits",
+                "Shows the marker when a right-click ability you just used deals damage, once per use. Only items whose description says the ability deals damage count.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkerAbilities,
+                v -> { AlpakaConfig.instance.hitMarkerAbilities = v; AlpakaConfig.save(); },
+                "hit marker ability abilities right click wither impact hyperion staff magic damage"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_sound", "Sound",
+                "Plays a short tick on a hit and a ding on a kill.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkerSound,
+                v -> { AlpakaConfig.instance.hitMarkerSound = v; AlpakaConfig.save(); },
+                "hit marker sound audio tick ding click kill sound hitsound"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_hit_volume", "Hit Volume",
+                "How loud the tick on a hit plays.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkerHitVolume,
+                v -> { AlpakaConfig.instance.hitMarkerHitVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "hit marker hit sound volume loudness quiet loud percent"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_kill_volume", "Kill Volume",
+                "How loud the ding on a kill plays.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitMarkerKillVolume,
+                v -> { AlpakaConfig.instance.hitMarkerKillVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "hit marker kill sound volume loudness quiet loud percent"));
+
+        OPTIONS.add(new ConfigOption("hit_marker_test_sound", "Test Sound",
+                "Plays the hit sound and then the kill sound at the volumes set above, even while Sound is off.",
+                ConfigCategory.VISUALS,
+                "Test Sound",
+                parent -> net.alpaka.addons.features.hitmarker.HitMarkerFeature.testSound(),
+                "hit marker sound test preview play listen try hear sample"));
+
         OPTIONS.add(new ConfigOption("Chat", ConfigCategory.VISUALS));
 
         // Better Chat: everything that changes how the chat looks, its parts as its settings. The

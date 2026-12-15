@@ -63,6 +63,65 @@ public final class DevScreenshotTour {
         }, () -> true, 10);
     }
 
+    /** The Hit Markers marker pinned at one moment, at a GUI scale and size. */
+    private static Stop hitMarkersPinned(String shot, int guiScale, int size, String kind, long ageMs) {
+        return new Stop(shot, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.guiScale().set(guiScale);
+            mc.resizeGui();
+            AlpakaConfig.instance.hitMarkerSize = size;
+            net.alpaka.addons.features.hitmarker.HitMarkerFeature.devPin(kind, ageMs);
+        }, () -> true, 5);
+    }
+
+    /** Runs a command on the integrated server, for the Hit Markers tour. */
+    private static void hitMarkersCommand(String command) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        if (server != null) server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+    }
+
+    /**
+     * A still pig with this much health two blocks south of the player, who looks down at it; the
+     * pigs and damage numbers of earlier stops are gone.
+     */
+    private static void hitMarkersPig(float health) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        double x = Math.floor(player.getX()) + 0.5, y = Math.floor(player.getY()), z = Math.floor(player.getZ()) + 0.5;
+        hitMarkersCommand("kill @e[type=pig]");
+        hitMarkersCommand("kill @e[type=armor_stand]");
+        hitMarkersCommand(String.format(java.util.Locale.ROOT, "tp @p %.1f %.1f %.1f 0 30", x, y, z));
+        hitMarkersCommand(String.format(java.util.Locale.ROOT,
+                "summon pig %.1f %.1f %.1f {NoAI:1b,Silent:1b,Health:%.1ff,Rotation:[90f,0f]}", x, y, z + 2.0, health));
+    }
+
+    private static net.minecraft.world.entity.animal.pig.Pig hitMarkersPigNear() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        return mc.level.getEntitiesOfClass(net.minecraft.world.entity.animal.pig.Pig.class,
+                mc.player.getBoundingBox().inflate(6), net.minecraft.world.entity.LivingEntity::isAlive)
+                .stream().findFirst().orElse(null);
+    }
+
+    /** A real left click on the pig, the way the attack key sends it. */
+    private static void hitMarkersAttack() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.animal.pig.Pig pig = hitMarkersPigNear();
+        if (pig == null || mc.gameMode == null || mc.player == null) return;
+        // The commands' feedback would cover the picture.
+        mc.gui.hud.getChat().clearMessages(false);
+        mc.gameMode.attack(mc.player, pig);
+    }
+
+    /** A crit damage number by the pig, written the way Hypixel writes one. */
+    private static void hitMarkersCritTag() {
+        net.minecraft.world.entity.animal.pig.Pig pig = hitMarkersPigNear();
+        if (pig == null) return;
+        hitMarkersCommand(String.format(java.util.Locale.ROOT,
+                "summon armor_stand %.2f %.2f %.2f {Invisible:1b,Marker:1b,NoGravity:1b,CustomNameVisible:1b,"
+                        + "CustomName:\"§f✧§f1§e,§62§c3§c4§f✧\"}",
+                pig.getX() + 0.8, pig.getY() + 0.9, pig.getZ() - 0.4));
+    }
+
     /** The Profile Dashboard on a player and page, once what the page loads has arrived. */
     private static Stop profile(String shot, String player, String page) {
         net.alpaka.addons.features.profile.ProfileDashboardScreen[] open = new net.alpaka.addons.features.profile.ProfileDashboardScreen[1];
@@ -417,6 +476,39 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
             minibossAlert(2), minibossAlert(3), minibossAlert(4)
+    ) : "hit-markers".equals(System.getenv(ENV)) ? List.of(
+            // Hit Markers: the settings, then a real hit, crit and kill on a pig in the tour world, then
+            // the marker pinned at GUI scales 2 to 4 and in every size, to check its pixels.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            screen("hit-markers-settings", () -> {
+                AlpakaConfig.instance.hitMarkersEnabled = true;
+                return AlpakaConfigScreen.openOnOption(null, "hit_markers");
+            }),
+            new Stop(null, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(null);
+                mc.options.guiScale().set(3);
+                mc.resizeGui();
+                AlpakaConfig.instance.hitMarkerDurationMs = net.alpaka.addons.features.hitmarker.HitMarkerFeature.MAX_DURATION_MS;
+                hitMarkersPig(10.0f);
+            }, () -> hitMarkersPigNear() != null, 30),
+            new Stop("hit-markers-hit", DevScreenshotTour::hitMarkersAttack, () -> true, 3),
+            new Stop(null, () -> {}, () -> true, 30),
+            new Stop("hit-markers-crit", () -> {
+                hitMarkersAttack();
+                hitMarkersCritTag();
+            }, () -> true, 3),
+            new Stop(null, () -> hitMarkersPig(1.0f), () -> hitMarkersPigNear() != null, 40),
+            new Stop("hit-markers-kill", DevScreenshotTour::hitMarkersAttack, () -> true, 3),
+            new Stop(null, () -> {}, () -> true, 40),
+            hitMarkersPinned("hit-markers-pinned-gui2-crit", 2, 1, "CRIT", 100),
+            hitMarkersPinned("hit-markers-pinned-gui3-kill-flash", 3, 1, "KILL", 30),
+            hitMarkersPinned("hit-markers-pinned-gui4-hit", 4, 1, "HIT", 100),
+            hitMarkersPinned("hit-markers-pinned-gui3-small-hit", 3, 0, "HIT", 100),
+            hitMarkersPinned("hit-markers-pinned-gui3-large-crit", 3, 2, "CRIT", 100),
+            hitMarkersPinned("hit-markers-pinned-gui3-huge-kill-pulse", 3, 3, "KILL", 145),
+            new Stop(null, () -> net.alpaka.addons.features.hitmarker.HitMarkerFeature.devPin(null, 0), () -> true, 1)
     ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
             // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
             new Stop(null, DevScreenshotTour::enterWorld,

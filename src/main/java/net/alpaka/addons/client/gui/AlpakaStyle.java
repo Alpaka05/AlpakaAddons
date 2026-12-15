@@ -608,17 +608,13 @@ public final class AlpakaStyle {
     public static void selectField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                    String value, float openProgress, float hoverProgress, float alpha) {
         if (alpha <= 0.01f) return;
-        float hp = MenuAnimations.clamp01(hoverProgress);
-        int bg = ModernGuiUtils.lerpColor(FIELD, ROW_HOVER, hp * (1.0f - MenuAnimations.clamp01(openProgress)));
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, fade(bg, alpha));
-        fieldEdge(graphics, x, y, w, h, Math.max(hp, openProgress), alpha);
-        if (openProgress > 0.01f) fieldUnderline(graphics, x, y, w, h, openProgress, alpha);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, fade(FIELD, alpha));
+        fieldEdge(graphics, x, y, w, h, 0.0f, alpha);
         int textColor = fadeText(TEXT, alpha);
         if (textColor != 0) {
             graphics.text(font, GuiFont.text(ellipsize(font, value, w - 16)), x + 4, y + (h - 8) / 2, textColor, false);
         }
-        int chevColor = fade(ModernGuiUtils.lerpColor(TEXT_SOFT, ModernGuiUtils.getAccentColor(), openProgress), alpha);
-        chevron(graphics, x + w - 6, y + h / 2, openProgress, chevColor);
+        chevron(graphics, x + w - 6, y + h / 2, openProgress, fade(TEXT_SOFT, alpha));
     }
 
     /**
@@ -1005,7 +1001,7 @@ public final class AlpakaStyle {
         sliderTrack(graphics, x, y, w, norm, hover || dragging ? 1.0f : 0.0f, dragging, 1.0f);
     }
 
-    /** Slider track with smooth sub-pixel knob positioning, hover/drag halo and transition alpha. */
+    /** Slider track with smooth sub-pixel knob positioning and transition alpha. */
     public static void sliderTrack(GuiGraphicsExtractor graphics, int x, int y, int w, double norm,
                                    float hoverProgress, boolean dragging, float alpha) {
         if (alpha <= 0.01f) return;
@@ -1021,15 +1017,14 @@ public final class AlpakaStyle {
         float topLeftX = exactX - knob / 2.0f;
         int ix = (int) Math.floor(topLeftX);
         float fracX = topLeftX - ix;
-        graphics.pose().pushMatrix();
-        if (fracX > 0.001f) graphics.pose().translate(fracX, 0.0f);
-        if (hp > 0.01f) {
-            int halo = knob + 4;
-            int haloColor = fade((accent & 0x00FFFFFF) | 0x38000000, hp * alpha);
-            ModernGuiUtils.drawRoundedRect(graphics, ix - 2, y - halo / 2, halo, halo, halo / 2, haloColor);
+        if (fracX > 0.001f) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(fracX, 0.0f);
+            ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
+            graphics.pose().popMatrix();
+        } else {
+            ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
         }
-        ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
-        graphics.pose().popMatrix();
     }
 
     /**

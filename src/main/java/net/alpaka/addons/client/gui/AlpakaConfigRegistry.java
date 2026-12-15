@@ -2426,6 +2426,42 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.itemProtectionShowLock = v; AlpakaConfig.save(); },
                 "item protection lock padlock icon mark slot show"));
 
+        OPTIONS.add(new ConfigOption("item_notes", "Item Notes",
+                "Write a short note on a single item, like \"for Kuudra\" or \"don't sell\": press the key over the item in a menu. The note shows in the item's tooltip, a small dot marks its slot, and All Notes lists every note to search, edit or delete. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemNotesEnabled,
+                v -> { AlpakaConfig.instance.itemNotesEnabled = v; AlpakaConfig.save(); },
+                "item notes note memo comment label tag remark reminder text tooltip lore write own personal gift kuudra"));
+
+        OPTIONS.add(ConfigOption.keybind("item_notes_key", "Key",
+                "The key to press over an item in a menu to write or edit its note. M by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.itemnotes.ItemNotesFeature.KEY,
+                "item notes note key hotkey edit write"));
+
+        OPTIONS.add(new ConfigOption("item_notes_list", "All Notes",
+                "Every note in one list, with the item it belongs to: search them, edit one or delete it.",
+                ConfigCategory.SKYBLOCK,
+                "Open List",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.itemnotes.ItemNotesScreen(parent)),
+                "item notes all list overview search edit delete manage"));
+
+        OPTIONS.add(new ConfigOption("item_notes_show_mark", "Show Dot",
+                "Draws a small dot in the tag's color (dark without a tag) on the corner of the slot of an item with a note.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemNotesShowMark,
+                v -> { AlpakaConfig.instance.itemNotesShowMark = v; AlpakaConfig.save(); },
+                "item notes dot mark icon corner slot show"));
+
+        OPTIONS.add(new ConfigOption("item_notes_tooltip_position", "Note Position",
+                "Where the note goes in the item's tooltip: right under the item's name, or at the bottom.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.itemNotesTooltipPosition,
+                v -> { AlpakaConfig.instance.itemNotesTooltipPosition = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.itemnotes.ItemNotesFeature.POSITIONS.length - 1),
+                val -> net.alpaka.addons.features.itemnotes.ItemNotesFeature.POSITIONS[Math.round(val)],
+                "item notes tooltip position top bottom under name lore").choices(net.alpaka.addons.features.itemnotes.ItemNotesFeature.POSITIONS));
+
         OPTIONS.add(new ConfigOption("Resource Pack", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("cache_resource_pack", "Cache Resource Pack",

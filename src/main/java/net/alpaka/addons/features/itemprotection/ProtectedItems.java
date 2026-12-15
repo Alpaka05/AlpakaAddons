@@ -9,7 +9,10 @@ import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.utils.ItemData;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -41,12 +44,18 @@ public final class ProtectedItems {
 
     private ProtectedItems() {}
 
-    /** The item's SkyBlock uuid, or "" when it has none and cannot be protected. */
+    /** The item's SkyBlock uuid, or "" when it has none and cannot be protected. Item Notes finds items by it too. */
     public static String uuidOf(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return "";
-        String uuid = ItemData.string(stack, "uuid");
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data == null ? "" : uuidOf(ItemData.view(data));
+    }
+
+    /** The same from the item's custom data, the tag Hypixel keeps its SkyBlock fields in. */
+    public static String uuidOf(CompoundTag custom) {
+        String uuid = custom.getStringOr("uuid", "");
         if (!uuid.isEmpty()) return uuid;
-        return petUuid(ItemData.string(stack, "petInfo"));
+        return petUuid(custom.getStringOr("petInfo", ""));
     }
 
     static String petUuid(String petInfo) {

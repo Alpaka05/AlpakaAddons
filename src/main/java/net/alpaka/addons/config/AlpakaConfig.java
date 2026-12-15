@@ -530,6 +530,15 @@ public class AlpakaConfig {
     /** A small padlock on a protected item's slot. */
     public boolean itemProtectionShowLock = true;
     /**
+     * Notes the player writes on single items, shown in their tooltips; see ItemNotesFeature. The
+     * notes themselves are kept in config/alpaka-item-notes/notes.json.
+     */
+    public boolean itemNotesEnabled = true;
+    /** A small dot in the corner of the slot of an item with a note. */
+    public boolean itemNotesShowMark = true;
+    /** Where a note goes in its item's tooltip: 0 under the item's name, 1 at the bottom. */
+    public int itemNotesTooltipPosition = 0;
+    /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
      */
@@ -2014,6 +2023,7 @@ public class AlpakaConfig {
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;
+        this.itemNotesEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;

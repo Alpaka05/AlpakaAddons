@@ -11,6 +11,7 @@
     "ArrowLayerClutterMixin",
     "AbstractContainerScreenStoragePreviewMixin",
     "AbstractContainerScreenProtectedLockMixin",
+    "AbstractContainerScreenItemNoteMixin",
     "AvatarRendererMixin",
     "BlazeModelMixin",
     "CameraMixin",

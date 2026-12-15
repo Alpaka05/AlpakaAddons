@@ -43,6 +43,23 @@ public class AlpakaConfigRegistry {
         return formatDuration(value);
     }
 
+    /** A minutes slider whose leftmost step is Off: where its stored 0 sits on the track. */
+    private static int offOr(int minutes, int off) {
+        return minutes <= 0 ? off : minutes;
+    }
+
+    /** The minutes a slider whose leftmost step is Off stores: whole five minutes, 0 for Off. */
+    private static int stepOrOff(float value, int off) {
+        int minutes = Math.round(value / 5.0f) * 5;
+        return minutes <= off ? 0 : minutes;
+    }
+
+    /** How such a slider reads: "Off", "45 min", "1 h 30 min". */
+    private static String minutesOrOff(float value, int off) {
+        int minutes = stepOrOff(value, off);
+        return minutes == 0 ? "Off" : net.alpaka.addons.features.breakreminder.BreakClock.formatMinutes(minutes * 60_000L);
+    }
+
     /** A slider value in seconds: "45 s", "1 min", "2 min 30 s". */
     private static String formatDuration(float value) {
         int seconds = Math.round(value);
@@ -3225,6 +3242,73 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.quickJoinOnLaunch,
                 v -> { AlpakaConfig.instance.quickJoinOnLaunch = v; AlpakaConfig.save(); },
                 "quick join launch startup start auto connect hypixel server main menu skip"));
+
+        // Break Reminder, as one block so it collides with nothing around it; ConfigTree lists it
+        // on the Main page. The intervals are minutes of play, and the leftmost step of Break
+        // Every and Drink Every is Off.
+        OPTIONS.add(new ConfigOption("break_reminder", "Break Reminder",
+                "Reminds you to take a break after a stretch of play, and if you like to rest your eyes or drink. Never during a run, a boss or a fight: a reminder waits for the next quiet moment.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.breakReminderEnabled,
+                v -> { AlpakaConfig.instance.breakReminderEnabled = v; AlpakaConfig.save(); },
+                "break reminder pause rest health healthy play time playtime session stretch snooze idle afk"));
+
+        OPTIONS.add(ConfigOption.preview("break_reminder_today", "Today", ConfigCategory.SOUND_MISC,
+                net.alpaka.addons.features.breakreminder.BreakReminderFeature::statistic));
+
+        OPTIONS.add(new ConfigOption("break_reminder_test", "Send Test Reminder",
+                "Shows the break reminder as it looks. Its buttons only close it here.",
+                ConfigCategory.SOUND_MISC,
+                "Send Test Reminder",
+                parent -> net.alpaka.addons.features.breakreminder.BreakReminderFeature.sendTest(),
+                "break reminder test preview sample try show notice"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_every", "Break Every",
+                "How long you play before a break reminder. Off leaves only the eye and drink reminders.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) offOr(AlpakaConfig.instance.breakReminderEveryMinutes, 15),
+                v -> { AlpakaConfig.instance.breakReminderEveryMinutes = stepOrOff(v, 15); AlpakaConfig.save(); },
+                15.0f, 180.0f, val -> minutesOrOff(val, 15),
+                "break reminder interval every minutes hours play time how often long"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_snooze", "Snooze Length",
+                "How much longer you play before a snoozed reminder comes back. A reminder left unanswered counts as snoozed.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.breakReminderSnoozeMinutes,
+                v -> { AlpakaConfig.instance.breakReminderSnoozeMinutes = Math.round(v); AlpakaConfig.save(); },
+                5.0f, 30.0f, val -> Math.round(val) + " min",
+                "break reminder snooze later postpone delay minutes"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_eyes", "Eye Breaks",
+                "Every 20 minutes of play, a reminder to look at something 20 feet away for 20 seconds: the 20-20-20 rule.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.breakReminderEyes,
+                v -> { AlpakaConfig.instance.breakReminderEyes = v; AlpakaConfig.save(); },
+                "break reminder eyes eye strain rest look away 20-20-20 screen"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_drink", "Drink Every",
+                "How often a reminder to drink some water comes, in minutes of play.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) offOr(AlpakaConfig.instance.breakReminderDrinkMinutes, 10),
+                v -> { AlpakaConfig.instance.breakReminderDrinkMinutes = stepOrOff(v, 10); AlpakaConfig.save(); },
+                10.0f, 120.0f, val -> minutesOrOff(val, 10),
+                "break reminder drink water hydrate hydration thirst"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_idle", "Idle After",
+                "With no key, mouse movement or click for this long, the time stops counting as play, all of it.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.breakReminderIdleMinutes,
+                v -> { AlpakaConfig.instance.breakReminderIdleMinutes = Math.round(v); AlpakaConfig.save(); },
+                1.0f, 10.0f, val -> Math.round(val) + " min",
+                "break reminder idle afk away inactive input minutes count"));
+
+        OPTIONS.add(new ConfigOption("break_reminder_shortest_break", "Shortest Break",
+                "Idle or in another window for this long counts as a break, and the count starts over.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.breakReminderShortestBreakMinutes,
+                v -> { AlpakaConfig.instance.breakReminderShortestBreakMinutes = Math.round(v); AlpakaConfig.save(); },
+                2.0f, 30.0f, val -> Math.round(val) + " min",
+                "break reminder shortest break pause away reset minutes window unfocused"));
 
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 

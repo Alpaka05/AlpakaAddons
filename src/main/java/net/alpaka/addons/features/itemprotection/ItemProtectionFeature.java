@@ -221,8 +221,7 @@ public final class ItemProtectionFeature {
     }
 
     private static void message(Component text) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) player.sendSystemMessage(AlpakaPrefix.prefix().append(text));
+        AlpakaPrefix.send(text);
     }
 
     private static void play(float pitch, net.minecraft.sounds.SoundEvent sound) {

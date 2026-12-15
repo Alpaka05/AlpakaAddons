@@ -19,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Key presses the mod answers before the game sees them: the party prompts' Y and N, the keys of
- * an NPC prompt, Tab cycling the chat tabs while the chat is held open with Peek Chat, and every
- * key while the chat is open over a menu (Chat in Menus).
+ * an NPC prompt, the letters of a notice's buttons, Tab cycling the chat tabs while the chat is
+ * held open with Peek Chat, and every key while the chat is open over a menu (Chat in Menus).
  *
  * Taken at the very front of the keyboard handler, so a consumed press never reaches a key mapping
  * or the open screen - which is what keeps Tab from also bringing up the player list, and Y or N
@@ -56,6 +56,11 @@ public class KeyboardHandlerMixin {
             return;
         }
         if (net.alpaka.addons.features.prompts.ChatPromptsFeature.onKey(event.key(), event.keycode(), repeat)) {
+            ci.cancel();
+            return;
+        }
+        // The letter keys of a notice's buttons, such as the Break Reminder's Done and Snooze.
+        if (net.alpaka.addons.features.notification.AlpakaNotifications.onKey(event.key(), event.keycode(), repeat)) {
             ci.cancel();
             return;
         }

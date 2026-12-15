@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.notification
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink
 import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.client.gui.HudPanel
@@ -9,10 +10,14 @@ import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatOverHud
 import net.alpaka.addons.features.mainmenu.MenuStyle
 import net.alpaka.addons.features.sound.CustomSoundFeature
+import net.alpaka.addons.utils.MouseButtons
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import kotlin.math.exp
@@ -36,6 +41,12 @@ import kotlin.math.roundToInt
  *
  * Everything is measured in wall-clock milliseconds rather than ticks, so the animation keeps its
  * timing while the game is paused mid-tick or running below twenty ticks a second.
+ *
+ * A notice may also carry buttons ([sendActions]): a row of small buttons under its text, each with
+ * a letter key. With no menu open the letter answers it, as Y and N answer a party invite; with a
+ * menu open, where the cursor is free, a click on the button does. Such a notice is drawn over an
+ * open menu rather than under it, so the button can be seen and clicked. Answering takes the notice
+ * away and runs the button's action, which stays on the client: a notice never sends anything.
  *
  * Where notices appear is a setting ([AlpakaConfig.notificationCorner]): one of the four corners,
  * or the top centre. From a corner a notice slides in sideways from the nearer edge and the stack
@@ -149,6 +160,35 @@ object AlpakaNotifications {
      */
     private const val SETTLE_TAU = 70.0f
 
+    /** A button's height, the room above the row of buttons, and between two of them. */
+    private const val ACTION_H = 13
+    private const val ACTION_GAP = 5
+    private const val ACTION_SPACING = 4
+    /** Inside a button: before the label, between it and the key, and after the key. */
+    private const val ACTION_PAD = 5
+    private const val KEY_GAP = 5
+    private const val KEY_END = 2
+    /** A plain button's fill, and on hover; a primary one takes the accent at these strengths. */
+    private const val ACTION_FILL = 0x1AFFFFFF
+    private const val ACTION_FILL_HOVER = 0x33FFFFFF
+    private const val PRIMARY_ALPHA = 0x38
+    private const val PRIMARY_ALPHA_HOVER = 0x60
+    /** The small key cap at a button's end. */
+    private const val KEY_CAP = 0x47000000
+    private const val KEY_TEXT = 0xFFA8A8A8.toInt()
+
+    /**
+     * A button on a notice: its letter [key] answers it while no menu is open, a click on it while
+     * one is. Either takes the notice away and then runs [onPress]. [primary] marks the answer the
+     * notice expects, drawn in the accent color.
+     */
+    class Action @JvmOverloads constructor(
+        @JvmField val key: Char,
+        @JvmField val label: String,
+        @JvmField val onPress: Runnable,
+        @JvmField val primary: Boolean = false,
+    )
+
     private class Notice(
         val id: Long,
         val title: String,
@@ -156,8 +196,9 @@ object AlpakaNotifications {
         val accent: Int,
         val bornAtMs: Long,
         val holdMs: Long,
+        val actions: List<Action> = emptyList(),
     ) {
-        val height: Int = PAD + body.size * LINE + GLYPH_HEIGHT + PAD
+        val height: Int = PAD + body.size * LINE + GLYPH_HEIGHT + (if (actions.isEmpty()) 0 else ACTION_GAP + ACTION_H) + PAD
         var settledY: Float = Float.NaN
         var retireAtMs: Long = bornAtMs + SLIDE_MS + holdMs + SLIDE_MS
         /** Already sent on its way out early; it no longer counts towards [MAX_VISIBLE]. */
@@ -197,6 +238,16 @@ object AlpakaNotifications {
     fun sendLines(title: String, lines: List<Component>, accent: Int = 0, holdMs: Long = 0L, maxLines: Int = MAX_BODY_LINES): Long =
         enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines, true)
 
+    /**
+     * Queues a notice with buttons under its text; see [Action]. The buttons answer it until it
+     * slides out, and [isShowing] tells whether it is still up. [lines] are wrapped like
+     * [sendLines]' and may be empty.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun sendActions(title: String, lines: List<Component>, actions: List<Action>, accent: Int = 0, holdMs: Long = 0L): Long =
+        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, MAX_BODY_LINES, true, actions)
+
     /** Whether the notice is on screen and not yet on its way out. */
     @JvmStatic
     fun isShowing(id: Long): Boolean {
@@ -234,7 +285,7 @@ object AlpakaNotifications {
     }
 
     private fun enqueue(title: String, lines: List<FormattedCharSequence>, accent: Int, holdMs: Long,
-                        maxLines: Int = MAX_BODY_LINES, sound: Boolean = true): Long {
+                        maxLines: Int = MAX_BODY_LINES, sound: Boolean = true, actions: List<Action> = emptyList()): Long {
         val hold = if (holdMs > 0L) holdMs else configuredHoldMs()
         synchronized(active) {
             val now = System.currentTimeMillis()
@@ -247,7 +298,7 @@ object AlpakaNotifications {
             active.removeAll { now >= it.retireAtMs }
 
             val id = nextId++
-            active.add(Notice(id, title, lines.take(maxLines.coerceIn(1, MAX_LIST_LINES)), accent, now, hold))
+            active.add(Notice(id, title, lines.take(maxLines.coerceIn(1, MAX_LIST_LINES)), accent, now, hold, actions.toList()))
 
             // Retire from the top rather than refusing the new one: the newest notice is the one
             // the player is most likely waiting for. Only notices still on screen count, and the
@@ -300,9 +351,34 @@ object AlpakaNotifications {
         // none up, which is nearly every frame, there is nothing to sweep.
         synchronized(active) { if (active.isNotEmpty()) active.removeAll { now >= it.retireAtMs } }
         // A screen that hosts notices draws them over itself instead, so they are seen above it.
-        if (mc.gui.screen() is NoticeHost) return
+        val screen = mc.gui.screen()
+        if (screen is NoticeHost) return
         if (mc.gui.hud.isHidden() || mc.level == null) return
-        draw(graphics, now)
+        // Under an open menu, a notice with buttons is left to renderActionsOverScreen, over it.
+        draw(graphics, now, if (screen == null) Pass.ALL else Pass.PLAIN)
+    }
+
+    /** Which notices a pass draws; the stack is laid out the same in every pass. */
+    private enum class Pass { ALL, PLAIN, ACTIONS }
+
+    /**
+     * Notices with buttons over an open menu, which would otherwise cover them: there the cursor
+     * is free, and the buttons are clicked rather than keyed. A [NoticeHost] draws every notice over
+     * itself already.
+     */
+    private fun renderActionsOverScreen(screen: Screen, graphics: GuiGraphicsExtractor) {
+        if (screen is NoticeHost || overScreenSuppressed) return
+        val mc = Minecraft.getInstance()
+        if (mc.gui.screen() !== screen || mc.gui.hud.isHidden() || mc.level == null) return
+        val now = System.currentTimeMillis()
+        synchronized(active) { if (active.none { it.actions.isNotEmpty() && now < it.retireAtMs }) return }
+        graphics.nextStratum()
+        drawingOverScreen = true
+        try {
+            draw(graphics, now, Pass.ACTIONS)
+        } finally {
+            drawingOverScreen = false
+        }
     }
 
     /** Set while a dialog draws the window behind it, whose notices would land under the dialog. */
@@ -327,7 +403,7 @@ object AlpakaNotifications {
         graphics.nextStratum()
         drawingOverScreen = true
         try {
-            draw(graphics, now)
+            draw(graphics, now, Pass.ALL)
         } finally {
             drawingOverScreen = false
         }
@@ -336,8 +412,13 @@ object AlpakaNotifications {
     /** Set while the notices are drawn on top of a screen, whose own blur does not cover them. */
     private var drawingOverScreen = false
 
-    private fun draw(graphics: GuiGraphicsExtractor, now: Long) {
+    private fun draw(graphics: GuiGraphicsExtractor, now: Long, pass: Pass) {
         val mc = Minecraft.getInstance()
+        // What can be clicked is what was drawn over a screen this frame, and nothing else.
+        if (drawingOverScreen) synchronized(hits) {
+            hits.clear()
+            hitsAtMs = now
+        }
 
         val font = mc.font ?: return
         val deltaMs = if (lastFrameMs == 0L) 16L else (now - lastFrameMs).coerceIn(0L, 250L)
@@ -391,7 +472,12 @@ object AlpakaNotifications {
                 if (x >= screenWidth || x + WIDTH <= 0) continue
             }
 
-            draw(graphics, font, notice, x, y, shown, now)
+            val drawn = when (pass) {
+                Pass.ALL -> true
+                Pass.PLAIN -> notice.actions.isEmpty()
+                Pass.ACTIONS -> notice.actions.isNotEmpty()
+            }
+            if (drawn) draw(graphics, font, notice, x, y, shown, now)
         }
     }
 
@@ -467,6 +553,12 @@ object AlpakaNotifications {
         for (line in notice.body.indices) {
             graphics.text(font, notice.body[line], textX, y + PAD + LINE + line * LINE, faded(BODY_TEXT, shown), shadow)
         }
+        if (notice.actions.isNotEmpty()) {
+            // Over a screen the whole box takes the clicks that land on it, so none reaches the
+            // menu underneath; the buttons are checked before it.
+            if (drawingOverScreen) synchronized(hits) { hits.add(Hit(notice.id, x, y, WIDTH, height, null)) }
+            drawActions(graphics, font, notice, x, y + PAD + notice.body.size * LINE + GLYPH_HEIGHT + ACTION_GAP, shown, accent)
+        }
 
         // The time left, as a hairline along the bottom edge that runs down from full while the
         // notice waits: full while sliding in, empty once the slide out begins. Inset on either side
@@ -490,6 +582,143 @@ object AlpakaNotifications {
                 ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, root)
             }
         }
+    }
+
+    /**
+     * The notice's buttons in a row under its text: the label, then the key in a small cap. The
+     * primary one carries the accent as the menus' primary buttons do; any of them lights up under
+     * the cursor, which is only free over a screen.
+     */
+    private fun drawActions(graphics: GuiGraphicsExtractor, font: Font, notice: Notice, x: Int, top: Int, shown: Float, accent: Int) {
+        val smooth = AlpakaConfig.instance.smoothOn(AlpakaConfig.instance.notificationSmoothFont)
+        val mc = Minecraft.getInstance()
+        val mouseX = if (drawingOverScreen) mc.mouseHandler.getScaledXPos(mc.window) else Double.NaN
+        val mouseY = if (drawingOverScreen) mc.mouseHandler.getScaledYPos(mc.window) else Double.NaN
+        val shadow = HudPanel.DENSE_PANEL_TEXT_SHADOW
+        var left = x + PAD
+        for (action in notice.actions) {
+            val label = HudPanel.text(Component.literal(action.label), smooth)
+            val key = HudPanel.text(Component.literal(action.key.uppercaseChar().toString()), smooth)
+            val labelWidth = font.width(label)
+            val keyWidth = font.width(key)
+            // A glyph's width includes the column of space after it, which the cap leaves out.
+            val capWidth = keyWidth + 3
+            val width = ACTION_PAD + labelWidth + KEY_GAP + capWidth + KEY_END
+            val hover = mouseX >= left && mouseX < left + width && mouseY >= top && mouseY < top + ACTION_H
+            val fill = when {
+                action.primary -> withAlpha(accent, if (hover) PRIMARY_ALPHA_HOVER else PRIMARY_ALPHA)
+                hover -> ACTION_FILL_HOVER
+                else -> ACTION_FILL
+            }
+            ModernGuiUtils.drawRoundedRect(graphics, left, top, width, ACTION_H, 3, faded(fill, shown))
+            val text = when {
+                hover -> AlpakaStyle.HUD_TEXT
+                action.primary -> withAlpha(accent, 0xFF)
+                else -> BODY_TEXT
+            }
+            graphics.text(font, label, left + ACTION_PAD, top + 3, faded(text, shown), shadow)
+            val capX = left + width - KEY_END - capWidth
+            ModernGuiUtils.drawRoundedRect(graphics, capX, top + 2, capWidth, ACTION_H - 4, 2, faded(KEY_CAP, shown))
+            graphics.text(font, key, capX + 2, top + 3, faded(KEY_TEXT, shown), shadow)
+            if (drawingOverScreen) synchronized(hits) { hits.add(Hit(notice.id, left, top, width, ACTION_H, action)) }
+            left += width + ACTION_SPACING
+        }
+    }
+
+    /** Where a notice drawn over a screen was, and the button there; null for the box around them. */
+    private class Hit(val noticeId: Long, val x: Int, val y: Int, val width: Int, val height: Int, val action: Action?) {
+        fun contains(mouseX: Double, mouseY: Double) = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height
+    }
+
+    private val hits = ArrayList<Hit>()
+    private var hitsAtMs = 0L
+    /** Set when a press landed on a notice, so the release that follows does not reach the menu either. */
+    private var pressTaken = false
+
+    /** Hits older than this belong to a frame that is gone: the screen closed, or the notice left. */
+    private const val HITS_FRESH_MS = 250L
+
+    /**
+     * Hooks the notices with buttons into every screen: drawn over it, and clicked there. Called
+     * once while the mod starts.
+     */
+    @JvmStatic
+    fun register() {
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            ScreenEvents.afterExtract(screen).register { s, graphics, _, _, _ -> renderActionsOverScreen(s, graphics) }
+            ScreenMouseEvents.allowMouseClick(screen).register { _, event ->
+                if (!clickAt(event.x(), event.y(), event.button())) return@register true
+                pressTaken = true
+                false
+            }
+            ScreenMouseEvents.allowMouseRelease(screen).register { _, _ ->
+                if (!pressTaken) return@register true
+                pressTaken = false
+                false
+            }
+        }
+    }
+
+    /**
+     * A click over a screen. True when it landed on a notice drawn there, which then keeps it from
+     * the screen; a left click on a button answers the notice.
+     */
+    @JvmStatic
+    fun clickAt(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        val hit: Hit
+        synchronized(hits) {
+            if (hits.isEmpty() || System.currentTimeMillis() - hitsAtMs > HITS_FRESH_MS) return false
+            hit = hits.firstOrNull { it.action != null && it.contains(mouseX, mouseY) }
+                ?: hits.firstOrNull { it.contains(mouseX, mouseY) }
+                ?: return false
+        }
+        val action = hit.action
+        if (action != null && button == MouseButtons.LEFT) {
+            AlpakaStyle.click()
+            press(hit.noticeId, action)
+        }
+        return true
+    }
+
+    /**
+     * A key press with no screen open. True when it was the letter of a button on a notice that is
+     * up - the newest one with such a button - which then answers it and goes no further.
+     */
+    @JvmStatic
+    fun onKey(key: Int, keycode: Int, repeat: Boolean): Boolean {
+        val mc = Minecraft.getInstance()
+        if (mc.gui.screen() != null || mc.player == null || !drawnOnHud()) return false
+        val letter = keyLetter(key, keycode)
+        if (letter == 0.toChar()) return false
+        val now = System.currentTimeMillis()
+        val found = synchronized(active) {
+            active.asReversed().firstNotNullOfOrNull { notice ->
+                if (notice.retiring || now >= notice.retireAtMs - SLIDE_MS) null
+                else notice.actions.firstOrNull { it.key.lowercaseChar() == letter }?.let { notice to it }
+            }
+        } ?: return false
+        // A held key's repeats are taken as well, so nothing else sees them, but act only once.
+        if (!repeat) press(found.first.id, found.second)
+        return true
+    }
+
+    /**
+     * The lower-case letter a key types on the player's layout, or 0. A layout without a Latin
+     * letter there (Cyrillic, say) falls back to the key's place on a US keyboard.
+     */
+    @JvmStatic
+    fun keyLetter(key: Int, keycode: Int): Char {
+        if (keycode >= 'a'.code && keycode <= 'z'.code) return keycode.toChar()
+        // The letters' scancodes run A to Z in a row.
+        if (key >= InputConstants.KEY_A && key <= InputConstants.KEY_Z) return 'a' + (key - InputConstants.KEY_A)
+        return 0.toChar()
+    }
+
+    /** Takes the notice away, then runs the button's action. */
+    private fun press(noticeId: Long, action: Action) {
+        dismiss(noticeId)
+        synchronized(hits) { hits.removeAll { it.noticeId == noticeId } }
+        action.onPress.run()
     }
 
     /**

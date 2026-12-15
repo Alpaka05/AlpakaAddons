@@ -498,6 +498,12 @@ public final class DevScreenshotTour {
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
                     "This is how a notification looks. It slides away after the duration you set."), () -> true, 20),
+            // Switched on, so its row shows today's statistic; then its card with the Done and Snooze buttons.
+            screen("config-break-reminder", () -> {
+                AlpakaConfig.instance.breakReminderEnabled = true;
+                return AlpakaConfigScreen.openOn("Main", "Break Reminder");
+            }),
+            new Stop("config-break-reminder-test", net.alpaka.addons.features.breakreminder.BreakReminderFeature::sendTest, () -> true, 20),
             screen("config-slayer-hud", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Session HUD")),
             screen("config-slayer", () -> AlpakaConfigScreen.openOn("Slayer", "Share Buttons on RNG Drops")),
             screen("config-tooltips", () -> AlpakaConfigScreen.openOn("Interface", "Scrollable Tooltips")),

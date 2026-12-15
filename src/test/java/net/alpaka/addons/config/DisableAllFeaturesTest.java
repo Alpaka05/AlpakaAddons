@@ -64,6 +64,7 @@ class DisableAllFeaturesTest {
             "rareDropAnimationEnabled",
             // Utility and sounds
             "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
+            "breakReminderEnabled",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",
@@ -122,6 +123,8 @@ class DisableAllFeaturesTest {
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
+            // Break Reminder: which reminders come, and when
+            "breakReminderEyes", "breakReminderEveryMinutes", "breakReminderDrinkMinutes",
             // Values
             "menuFont", "menuAccentColor", "containerBgOpacity"
     );

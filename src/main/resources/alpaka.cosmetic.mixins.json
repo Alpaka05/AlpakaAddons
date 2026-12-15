@@ -41,6 +41,7 @@
     "FirstPersonHandsAndItemsRendererMixin",
     "LeapMenuScreensMixin",
     "LevelRendererMixin",
+    "LevelRendererOverheadBubblesMixin",
     "LightmapMixin",
     "LightningBoltMixin",
     "LivingEntityMixin",

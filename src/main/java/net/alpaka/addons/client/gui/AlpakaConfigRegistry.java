@@ -983,6 +983,71 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatTabsGuildOnlyInGuildTab = v; AlpakaConfig.save(); ChatTabsFeature.onFilterChanged(); },
                 "chat tabs guild only separate hide all filter gc"));
 
+        // Overhead Chat Bubbles: a feature of its own on the Chat page (ConfigTree), its settings after it.
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles", "Overhead Chat Bubbles",
+                "Shows what nearby players say in chat as a speech bubble over their head for a few seconds. Only over players you can see.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.overheadChatBubblesEnabled,
+                v -> { AlpakaConfig.instance.overheadChatBubblesEnabled = v; AlpakaConfig.save(); },
+                "overhead chat bubbles speech bubble above head over player world message nearby talk say balloon"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_channels", "Channels",
+                "Which chats get a bubble. Guild includes officer chat.",
+                ConfigCategory.VISUALS,
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("All Chat",
+                                () -> AlpakaConfig.instance.overheadChatBubblesAll,
+                                v -> { AlpakaConfig.instance.overheadChatBubblesAll = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Party",
+                                () -> AlpakaConfig.instance.overheadChatBubblesParty,
+                                v -> { AlpakaConfig.instance.overheadChatBubblesParty = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Guild",
+                                () -> AlpakaConfig.instance.overheadChatBubblesGuild,
+                                v -> { AlpakaConfig.instance.overheadChatBubblesGuild = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Co-op",
+                                () -> AlpakaConfig.instance.overheadChatBubblesCoop,
+                                v -> { AlpakaConfig.instance.overheadChatBubblesCoop = v; AlpakaConfig.save(); })
+                ),
+                "overhead chat bubbles channels all public party guild officer coop co-op which chats"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_channel_colors", "Channel Colors",
+                "Colors each bubble by its chat, as Chat Bubbles does: Party blue, Guild green, Co-op aqua.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.overheadChatBubblesChannelColors,
+                v -> { AlpakaConfig.instance.overheadChatBubblesChannelColors = v; AlpakaConfig.save(); },
+                "overhead chat bubbles channel colors colour tint party guild coop co-op background"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_own", "Show Own Messages",
+                "Shows your own messages over your head too, when you see yourself in third person.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.overheadChatBubblesOwn,
+                v -> { AlpakaConfig.instance.overheadChatBubblesOwn = v; AlpakaConfig.save(); },
+                "overhead chat bubbles own my messages self third person f5"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_duration", "Duration",
+                "How long a bubble stays. Long messages stay longer, up to twice as long.",
+                ConfigCategory.VISUALS,
+                () -> (float) AlpakaConfig.instance.overheadChatBubblesSeconds,
+                v -> { AlpakaConfig.instance.overheadChatBubblesSeconds = Math.round(v); AlpakaConfig.save(); },
+                3.0f, 20.0f, AlpakaConfigRegistry::formatDuration,
+                "overhead chat bubbles duration time seconds how long stay visible"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_distance", "Max Distance",
+                "How far away a player may be and still get a bubble.",
+                ConfigCategory.VISUALS,
+                () -> (float) AlpakaConfig.instance.overheadChatBubblesDistance,
+                v -> { AlpakaConfig.instance.overheadChatBubblesDistance = Math.round(v); AlpakaConfig.save(); },
+                4.0f, 48.0f, val -> Math.round(val) + " blocks",
+                "overhead chat bubbles max maximum distance range blocks far"));
+
+        OPTIONS.add(new ConfigOption("overhead_chat_bubbles_size", "Size",
+                "How large the bubbles are. They keep a readable size at any distance either way.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.overheadChatBubblesScale,
+                v -> { AlpakaConfig.instance.overheadChatBubblesScale = v; AlpakaConfig.save(); },
+                0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
+                "overhead chat bubbles size scale large small big text"));
+
         // Player model and inventory HUD lived on their own Custom HUD tab; they are overlays like
         // everything else here, and one tab fewer is one fewer place to look.
 

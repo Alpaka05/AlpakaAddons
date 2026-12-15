@@ -846,6 +846,23 @@ public class AlpakaConfig {
     public boolean chatBubblesEnabled = false;
     /** Chat Bubbles in their channel's color: Guild green, Party blue, and so on; see ChatBubbles.tint. */
     public boolean chatBubbleChannelColors = true;
+    /** Chat from players nearby shows as a speech bubble over their head for a while; see OverheadChatBubbles. */
+    public boolean overheadChatBubblesEnabled = false;
+    /** Which chats Overhead Chat Bubbles shows: public chat, party, guild (officer chat included) and co-op. */
+    public boolean overheadChatBubblesAll = true;
+    public boolean overheadChatBubblesParty = true;
+    public boolean overheadChatBubblesGuild = true;
+    public boolean overheadChatBubblesCoop = true;
+    /** How long an overhead bubble stays, in seconds; long messages stay up to twice as long. */
+    public int overheadChatBubblesSeconds = 8;
+    /** How far away, in blocks, a player may be and still get a bubble. */
+    public int overheadChatBubblesDistance = 24;
+    /** The player's own messages over their own head, seen in third person. */
+    public boolean overheadChatBubblesOwn = true;
+    /** Overhead bubbles in their chat's color, as Chat Bubbles has them. */
+    public boolean overheadChatBubblesChannelColors = true;
+    /** The overhead bubbles' size, as a factor on the size that follows the distance. */
+    public float overheadChatBubblesScale = 1.0f;
     /** The chat is a HUD element: the HUD editor can move it and resize it. */
     public boolean chatMovable = false;
     /**
@@ -2024,6 +2041,7 @@ public class AlpakaConfig {
         this.chatSearchEnabled = false;
         this.chatCopyEnabled = false;
         this.chatHeadsEnabled = false;
+        this.overheadChatBubblesEnabled = false;
         this.alwaysSprintEnabled = false;
         this.keepCursorPositionEnabled = false;
         this.quickJoinEnabled = false;

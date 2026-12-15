@@ -176,6 +176,49 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.chatBubblesEnabled = true;
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 10)
+    ) : "overhead-chat-bubbles".equals(System.getenv(ENV)) ? List.of(
+            // Overhead Chat Bubbles over made-up players facing the camera at 5, 11 and 22 blocks,
+            // and one past the reach at 34, fed through Fabric's chat event as Hypixel's lines
+            // arrive: one per chat, a long one wrapped, a stack of three and a fourth pushing the
+            // oldest out, the player's own in third person, and then with Improved Transparency.
+            screen("overhead-chat-bubbles-0-config", () -> AlpakaConfigScreen.openOnOption(null, "overhead_chat_bubbles")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, DevScreenshotTour::overheadSpeakers, () -> true, 20),
+            new Stop("overhead-chat-bubbles-1-channels", () -> {
+                overheadSay("§7[§8613§7] §5⚛ §b[MVP§0+§b] Quartz_Fox§f: anyone selling a hyperion?");
+                overheadSay("§9Party §8> §6[MVP§2++§6] Clover§f: §aready§f for the boss?");
+                overheadSay("§2Guild > §a[VIP] Kingly §3[ELITE]§f: gg, that drop was insane, how much §bmagic find§f do you have? This one wraps onto a few lines.");
+                overheadSay("[300] ☘ [MVP++] Far_Away: too far away for a bubble");
+                overheadSay("§e[NPC] §fQuartz_Fox§f: an NPC by the same name gets none");
+            }, () -> true, 30),
+            new Stop("overhead-chat-bubbles-2-pop", () -> overheadSay(
+                    "§7[§8613§7] §5⚛ §b[MVP§0+§b] Quartz_Fox§f: wait, §cwhich§f one?"), () -> true, 2),
+            new Stop("overhead-chat-bubbles-3-stacked", () -> overheadSay(
+                    "§7[§8613§7] §5⚛ §b[MVP§0+§b] Quartz_Fox§f: nvm, found one"), () -> true, 30),
+            new Stop("overhead-chat-bubbles-4-fourth", () -> overheadSay(
+                    "§7[§8613§7] §5⚛ §b[MVP§0+§b] Quartz_Fox§f: §6§lSOLD"), () -> true, 30),
+            new Stop("overhead-chat-bubbles-5-own", () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                overheadSay("§9Party §8> §b[MVP§c+§b] " + mc.player.getGameProfile().name() + "§f: on my way!");
+            }, () -> true, 30),
+            new Stop("overhead-chat-bubbles-6-own-name-tag", () -> AlpakaConfig.instance.customNameTagEnabled = true, () -> true, 20),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.customNameTagEnabled = false;
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.improvedTransparency().set(true);
+            }, () -> true, 60),
+            new Stop("overhead-chat-bubbles-7-improved-transparency", () -> {
+                overheadSay("§9Party §8> §6[MVP§2++§6] Clover§f: and with Improved Transparency");
+                overheadSay("§2Guild > §a[VIP] Kingly §3[ELITE]§f: still here");
+            }, () -> true, 30),
+            new Stop("overhead-chat-bubbles-8-off", () -> {
+                Minecraft.getInstance().options.improvedTransparency().set(false);
+                AlpakaConfig.instance.overheadChatBubblesEnabled = false;
+                overheadSpeakersGone();
+            }, () -> true, 30)
     ) : "viewmodel-mouse".equals(System.getenv(ENV)) ? List.of(
             // The viewmodel's setup mode with a sword in hand and every value at its default, then
             // left open for two minutes, so the mouse controls can be tried with real input from
@@ -2467,5 +2510,52 @@ public final class DevScreenshotTour {
         cfg.nameTagChromaBorderEnabled = true;
         cfg.renderHandInThirdPerson = false;
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+    }
+
+    /** Made-up players for Overhead Chat Bubbles, removed again at the end of its tour. */
+    private static final List<net.minecraft.client.player.RemotePlayer> OVERHEAD_SPEAKERS = new java.util.ArrayList<>();
+
+    /** Overhead Chat Bubbles on, and its made-up players standing in front of the camera, facing it. */
+    private static void overheadSpeakers() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(null);
+        mc.gui.hud.getChat().clearMessages(false);
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        cfg.inventoryHudEnabled = false;
+        cfg.overheadChatBubblesEnabled = true;
+        cfg.overheadChatBubblesSeconds = 20;
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        // Looking south, along +z, where the players stand.
+        mc.player.setYRot(0.0f);
+        mc.player.setXRot(-4.0f);
+        String[] names = {"Quartz_Fox", "Clover", "Kingly", "Far_Away"};
+        double[][] places = {{-1.4, 5.0}, {2.0, 11.0}, {-3.5, 22.0}, {4.5, 34.0}};
+        net.minecraft.world.phys.Vec3 base = mc.player.position();
+        for (int i = 0; i < names.length; i++) {
+            java.util.UUID id = java.util.UUID.nameUUIDFromBytes(names[i].getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            var player = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(id, names[i]));
+            player.snapTo(base.x + places[i][0], base.y, base.z + places[i][1], 180.0f, 0.0f);
+            player.setYHeadRot(180.0f);
+            player.setYBodyRot(180.0f);
+            // Since 26.3 an entity gets its id from the server; negative ones are clear of the server's.
+            player.setId(-7000 - i);
+            mc.level.addEntity(player);
+            OVERHEAD_SPEAKERS.add(player);
+        }
+    }
+
+    private static void overheadSpeakersGone() {
+        Minecraft mc = Minecraft.getInstance();
+        for (var player : OVERHEAD_SPEAKERS) {
+            mc.level.removeEntity(player.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+        OVERHEAD_SPEAKERS.clear();
+    }
+
+    /** A chat line as the server sends it: into the chat, and through the event Overhead Chat Bubbles hears it from. */
+    private static void overheadSay(String line) {
+        Component message = Component.literal(line);
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(message);
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(message, false);
     }
 }

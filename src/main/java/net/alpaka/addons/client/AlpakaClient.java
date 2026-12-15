@@ -46,6 +46,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.chat.ChatBlurFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
+        net.alpaka.addons.features.chat.OverheadBubbleRenderer.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
         CustomSoundFeature.register();
         net.alpaka.addons.client.gui.TypedTextInput.register();
@@ -120,6 +121,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.quickjoin.QuickJoin.register();
         net.alpaka.addons.features.party.PartyCommandsFeature.register();
         net.alpaka.addons.features.chat.MessageFilterFeature.register();
+        net.alpaka.addons.features.chat.OverheadChatBubbles.register();
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();

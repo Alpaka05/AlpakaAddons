@@ -895,6 +895,19 @@ public final class DevScreenshotTour {
             new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
             new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
             new Stop("price-history-bazaar", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
+            // The mouse on the plot: the figures above it become the moment under it.
+            new Stop("price-history-hover", () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPopup.devPlotPoint(0.6f)),
+                    () -> true, 10),
+            // The same in the Alpaka theme, whose header has a tone of its own.
+            new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
+                    net.alpaka.addons.client.gui.AlpakaStyle.Theme.ALPAKA), () -> true, 1),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
+            new Stop("price-history-alpaka", () -> {}, () -> true, 10),
+            new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 3),
+            new Stop("price-history-alpaka-auction", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
+            new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
+                    net.alpaka.addons.client.gui.AlpakaStyle.Theme.DARK), () -> true, 1),
             new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
             screen("price-history-config", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),

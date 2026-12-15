@@ -55,13 +55,17 @@ public final class PriceHistoryPopup {
 
     // ---- Layout, in GUI pixels ------------------------------------------------------------------
 
-    private static final int WIDTH = 228;
+    /** Narrow enough to fit beside a chest at the usual GUI scales, so it covers none of the menu. */
+    private static final int WIDTH = 220;
     private static final int PAD = AlpakaStyle.PAD;
     private static final int HEADER_H = AlpakaStyle.HEADER_H;
-    private static final int GRAPH_H = 120;
-    private static final int GRAPH_MIN_H = 76;
+    /** The graph under the header, from the figures above its plot to the range picker below it. */
+    private static final int GRAPH_H = 168;
+    private static final int GRAPH_MIN_H = 120;
     /** Kept between the popup and the screen's edge. */
     private static final int EDGE = 4;
+    /** Between the popup and the menu it sits beside. */
+    private static final int GAP = 6;
 
     // ---- State ----------------------------------------------------------------------------------
 
@@ -258,12 +262,21 @@ public final class PriceHistoryPopup {
         int w = Math.min(WIDTH, screenW - 2 * EDGE);
         int maxH = screenH - 2 * EDGE;
         int graphH = Math.max(GRAPH_MIN_H, Math.min(GRAPH_H, maxH - HEADER_H - PAD));
-        int h = Math.min(maxH, HEADER_H + graphH + PAD);
+        int h = Math.min(maxH, HEADER_H + PAD + graphH + PAD);
 
-        int x = anchorX + 12;
-        if (x + w > screenW - EDGE) x = anchorX - 12 - w;
-        x = Math.max(EDGE, Math.min(screenW - EDGE - w, x));
-        int y = Math.max(EDGE, Math.min(screenH - EDGE - h, anchorY - 16));
+        // Beside the menu where there is room, so none of its slots are covered; else beside the item.
+        int x;
+        int y;
+        int[] beside = besideMenu(w, h, screenW, screenH);
+        if (beside != null) {
+            x = beside[0];
+            y = beside[1];
+        } else {
+            x = anchorX + 12;
+            if (x + w > screenW - EDGE) x = anchorX - 12 - w;
+            x = Math.max(EDGE, Math.min(screenW - EDGE - w, x));
+            y = Math.max(EDGE, Math.min(screenH - EDGE - h, anchorY - 16));
+        }
         if (dragging) {
             moved = true;
             movedX = mx - grabX;
@@ -291,11 +304,33 @@ public final class PriceHistoryPopup {
         // Items are never drawn under a fractional scale, where some of their texels come out one
         // pixel wide and others two: the icon fills its well once the pop-in (a fifth of a second) ends.
         AlpakaStyle.popover(graphics, x, y, w, h);
+        // The header in its own tone, as every window has it, and the edge again over the band.
+        AlpakaStyle.headerBand(graphics, x, y, w);
+        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, AlpakaStyle.PANEL_RADIUS, AlpakaStyle.LINE);
+        AlpakaStyle.headerLine(graphics, x, y, w);
         drawHeader(graphics, font, kind, x, y, w, mx, my, scaling);
-        String tip = drawGraph(graphics, font, kind, x + PAD, y + HEADER_H, w - 2 * PAD, graphH, mx, my, !scaling);
+        String tip = drawGraph(graphics, font, kind, x + PAD, y + HEADER_H + PAD, w - 2 * PAD, graphH, mx, my, !scaling);
         if (scaling) graphics.pose().popMatrix();
 
         drawTooltip(graphics, font, screenW, screenH, mx, my, tip, now);
+    }
+
+    /**
+     * Where the popup goes beside its menu: on the side of the item it was opened on, else the other
+     * side, its top level with the menu's. Null when neither side has room.
+     */
+    private static int[] besideMenu(int w, int h, int screenW, int screenH) {
+        if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> menu)) return null;
+        net.alpaka.addons.mixin.AbstractContainerScreenAccessor at = (net.alpaka.addons.mixin.AbstractContainerScreenAccessor) menu;
+        int left = at.alpaka$leftPos();
+        int right = left + at.alpaka$imageWidth();
+        int y = Math.max(EDGE, Math.min(screenH - EDGE - h, at.alpaka$topPos()));
+        boolean rightFits = right + GAP + w <= screenW - EDGE;
+        boolean leftFits = left - GAP - w >= EDGE;
+        boolean preferRight = anchorX >= (left + right) / 2;
+        if (rightFits && (preferRight || !leftFits)) return new int[] {right + GAP, y};
+        if (leftFits) return new int[] {left - GAP - w, y};
+        return null;
     }
 
     /** The item, its name and the market it trades on, and the close button. */
@@ -421,6 +456,11 @@ public final class PriceHistoryPopup {
     /** The wheel over the popup goes nowhere, so the menu under it does not scroll either. */
     static boolean mouseScrolled(Screen in, double mx, double my) {
         return screen != null && in == screen && AlpakaStyle.inside(mx, my, panelX, panelY, panelW, panelH);
+    }
+
+    /** For the dev screenshot tour: a point on the plot, a fraction of the way across it. */
+    public static int[] devPlotPoint(float across) {
+        return new int[] {panelX + PAD + Math.round((panelW - 2 * PAD - 30) * across), panelY + HEADER_H + PAD + 80};
     }
 
     // ---- Helpers --------------------------------------------------------------------------------

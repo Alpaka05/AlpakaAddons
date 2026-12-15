@@ -4,12 +4,18 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.chat.ChatOverHud;
 import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
+import net.alpaka.addons.features.hudlayouts.HudLayouts;
+import net.alpaka.addons.features.inventoryhud.InventoryHudElement;
 import net.alpaka.addons.features.inventoryhud.InventoryHudRenderer;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.alpaka.addons.features.performance.PerformanceHudElement;
 import net.alpaka.addons.features.performance.PerformanceHudRenderer;
+import net.alpaka.addons.features.playermodel.PlayerModelHudElement;
 import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.ragnarock.RagnarockFeature;
+import net.alpaka.addons.features.slayer.SlayerHudElement;
 import net.alpaka.addons.features.slayer.SlayerHudRenderer;
+import net.alpaka.addons.features.slayer.SlayerTimerHudElement;
 import net.alpaka.addons.features.tooltip.OldMasterStarsFeature;
 import net.alpaka.addons.features.slayer.SlayerTimerHudRenderer;
 import net.alpaka.addons.utils.AlpakaPerf;
@@ -54,30 +60,31 @@ public class HudMixin implements ChatOverHud.Late {
         AlpakaNotifications.renderAfterChat(graphics);
     }
 
+    /** Each HUD unless the HUD layout shown right now hides it; see HudLayouts. */
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void onExtractRenderState(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
         // Each timed in a finally, so a HUD that throws cannot leave the profiler a section deep.
         long t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_PLAYER_MODEL);
         try {
-            PlayerModelRenderer.render(graphicsExtractor, deltaTracker);
+            if (!HudLayouts.hides(PlayerModelHudElement.INSTANCE)) PlayerModelRenderer.render(graphicsExtractor, deltaTracker);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_PLAYER_MODEL, t);
         }
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_PERFORMANCE);
         try {
-            PerformanceHudRenderer.render(graphicsExtractor, deltaTracker);
+            if (!HudLayouts.hides(PerformanceHudElement.INSTANCE)) PerformanceHudRenderer.render(graphicsExtractor, deltaTracker);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_PERFORMANCE, t);
         }
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_SLAYER);
         try {
-            SlayerHudRenderer.render(graphicsExtractor, deltaTracker);
+            if (!HudLayouts.hides(SlayerHudElement.INSTANCE)) SlayerHudRenderer.render(graphicsExtractor, deltaTracker);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_SLAYER, t);
         }
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_SLAYER_TIMER);
         try {
-            SlayerTimerHudRenderer.render(graphicsExtractor, deltaTracker);
+            if (!HudLayouts.hides(SlayerTimerHudElement.INSTANCE)) SlayerTimerHudRenderer.render(graphicsExtractor, deltaTracker);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_SLAYER_TIMER, t);
         }
@@ -85,13 +92,15 @@ public class HudMixin implements ChatOverHud.Late {
         net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_INVENTORY);
         try {
-            InventoryHudRenderer.render(graphicsExtractor, deltaTracker);
+            if (!HudLayouts.hides(InventoryHudElement.INSTANCE)) InventoryHudRenderer.render(graphicsExtractor, deltaTracker);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_INVENTORY, t);
         }
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_DUNGEON_MAP);
         try {
-            net.alpaka.addons.features.dungeonmap.DungeonMapRenderer.render(graphicsExtractor);
+            if (!HudLayouts.hides(net.alpaka.addons.features.dungeonmap.DungeonMapHudElement.INSTANCE)) {
+                net.alpaka.addons.features.dungeonmap.DungeonMapRenderer.render(graphicsExtractor);
+            }
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_DUNGEON_MAP, t);
         }

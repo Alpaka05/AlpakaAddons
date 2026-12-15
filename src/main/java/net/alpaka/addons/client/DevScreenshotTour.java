@@ -220,6 +220,40 @@ public final class DevScreenshotTour {
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
             new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
             new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
+    ) : "hud-layouts".equals(System.getenv(ENV)) ? List.of(
+            // HUD Layouts: the settings row, a Garden layout taking over when the island changes
+            // (mid-glide and settled), the HUD editor with its layout list, the Layouts window, a
+            // layout's rules and island list, the delete question, and a HUD a layout hides.
+            screen("hud-layouts-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "hud_layouts")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("hud-layouts-01-hub-default", DevScreenshotTour::hudLayoutsSetup, () -> true, 40),
+            new Stop("hud-layouts-02-garden-gliding",
+                    () -> net.alpaka.addons.features.waypoints.Islands.devOverride("Garden"),
+                    () -> "Garden".equals(net.alpaka.addons.features.hudlayouts.HudLayouts.getShown().getName()), 2),
+            new Stop("hud-layouts-03-garden", () -> {}, () -> true, 30),
+            new Stop("hud-layouts-04-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 30),
+            new Stop("hud-layouts-05-editor-list",
+                    () -> click(((HudEditorScreen) screen()).devLayoutFieldPoint()), () -> true, 10),
+            screen("hud-layouts-06-window", () -> new net.alpaka.addons.features.hudlayouts.HudLayoutsScreen(null)),
+            screen("hud-layouts-07-detail", () -> new net.alpaka.addons.features.hudlayouts.HudLayoutsScreen(null)
+                    .showing(hudLayout("Garden"))),
+            screen("hud-layouts-08-island-list", () -> new net.alpaka.addons.features.hudlayouts.HudLayoutsScreen(null)
+                    .showing(hudLayout("Garden")).devOpenIslandPicker(0)),
+            screen(null, () -> new net.alpaka.addons.features.hudlayouts.HudLayoutsScreen(null).showing(hudLayout("Garden"))),
+            new Stop("hud-layouts-09-detail-bottom", () -> scroll(0.5, 0.5, -20), () -> true, 20),
+            new Stop("hud-layouts-10-delete-question", () -> click(
+                    ((net.alpaka.addons.features.hudlayouts.HudLayoutsScreen) screen()).devPoint("delete", 0, "")), () -> true, 20),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.waypoints.Islands.devOverride("Catacombs");
+            }, () -> "Dungeons".equals(net.alpaka.addons.features.hudlayouts.HudLayouts.getShown().getName()), 20),
+            new Stop("hud-layouts-11-dungeons", () -> {}, () -> true, 5),
+            new Stop("hud-layouts-12-editor-hidden", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 30),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.waypoints.Islands.devOverride(null);
+            }, () -> true, 5)
     ) : "waypoints".equals(System.getenv(ENV)) ? List.of(
             // Waypoints end to end, in a world that passes for the Crystal Hollows: the Add Waypoint
             // key and the commands as a player uses them, a waypoint behind a wall, a route built,
@@ -1777,6 +1811,54 @@ public final class DevScreenshotTour {
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false),
                 WorldPresets::createTestWorldDimensions, new CustomMainMenuScreen());
+    }
+
+    /**
+     * Two HUD layouts besides Default, kept in a file of the tour's own: Garden (the Garden island
+     * and every plot) with the HUDs moved to the right, and Dungeons (the Catacombs) without the
+     * Performance HUD. The world passes for the Hub, where Default applies.
+     */
+    private static void hudLayoutsSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        java.io.File file = new java.io.File(mc.gameDirectory, "screenshots/alpaka-hud-layouts-tour.json");
+        file.delete();
+        net.alpaka.addons.features.hudlayouts.HudLayoutStore.useFile(file);
+        net.alpaka.addons.features.hudlayouts.HudLayouts.load();
+        net.alpaka.addons.features.waypoints.Islands.devOverride("Hub");
+        AlpakaConfig.instance.performanceHudEnabled = true;
+        AlpakaConfig.instance.playerModelEnabled = true;
+        AlpakaConfig.instance.inventoryHudEnabled = false;
+        AlpakaConfig.instance.hudLayoutsAnimate = true;
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.gui.hud.getChat().clearMessages(false);
+
+        net.alpaka.addons.features.hudlayouts.HudLayoutProfile garden = net.alpaka.addons.features.hudlayouts.HudLayouts.create();
+        net.alpaka.addons.features.hudlayouts.HudLayouts.rename(garden, "Garden");
+        garden.rules.add(new net.alpaka.addons.features.hudlayouts.LayoutRule(
+                net.alpaka.addons.features.hudlayouts.LayoutRule.Kind.ISLAND, "Garden"));
+        garden.rules.add(new net.alpaka.addons.features.hudlayouts.LayoutRule(
+                net.alpaka.addons.features.hudlayouts.LayoutRule.Kind.ZONE, "Plot"));
+        int right = mc.getWindow().getGuiScaledWidth();
+        garden.values.put("performanceHudX", new com.google.gson.JsonPrimitive(right - 150));
+        garden.values.put("performanceHudY", new com.google.gson.JsonPrimitive(90));
+        garden.values.put("performanceHudScale", new com.google.gson.JsonPrimitive(1.25f));
+        garden.values.put("playerModelX", new com.google.gson.JsonPrimitive(right - 70));
+        garden.values.put("playerModelY", new com.google.gson.JsonPrimitive(130));
+
+        net.alpaka.addons.features.hudlayouts.HudLayoutProfile dungeons = net.alpaka.addons.features.hudlayouts.HudLayouts.create();
+        net.alpaka.addons.features.hudlayouts.HudLayouts.rename(dungeons, "Dungeons");
+        dungeons.rules.add(new net.alpaka.addons.features.hudlayouts.LayoutRule(
+                net.alpaka.addons.features.hudlayouts.LayoutRule.Kind.ISLAND, "Catacombs"));
+        dungeons.values.put("playerModelY", new com.google.gson.JsonPrimitive(40));
+        net.alpaka.addons.features.hudlayouts.HudLayouts.setHidden(dungeons, "performance", true);
+        net.alpaka.addons.features.hudlayouts.HudLayouts.rulesChanged();
+    }
+
+    private static net.alpaka.addons.features.hudlayouts.HudLayoutProfile hudLayout(String name) {
+        for (net.alpaka.addons.features.hudlayouts.HudLayoutProfile layout : net.alpaka.addons.features.hudlayouts.HudLayouts.all()) {
+            if (layout.getName().equals(name)) return layout;
+        }
+        throw new IllegalStateException("Screenshot tour: no HUD layout named " + name);
     }
 
     /** Where the Waypoints tour starts: the block the player's feet are in. */

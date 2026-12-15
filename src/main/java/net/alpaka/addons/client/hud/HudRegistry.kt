@@ -10,8 +10,10 @@ import net.alpaka.addons.features.slayer.SlayerTimerHudElement
 /**
  * The single list of HUDs that [HudEditorScreen] can position.
  *
- * To make a new HUD editable, implement [HudElement] next to its renderer and add it here. Order
- * matters only for overlap: later entries are treated as being on top.
+ * To make a new HUD editable, implement [HudElement] next to its renderer and add it here, and list
+ * its position and size fields in [net.alpaka.addons.features.hudlayouts.HudLayoutFields] so each
+ * HUD layout keeps its own place for it. Order matters only for overlap: later entries are treated
+ * as being on top.
  */
 object HudRegistry {
 

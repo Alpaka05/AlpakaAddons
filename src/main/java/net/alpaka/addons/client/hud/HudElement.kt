@@ -102,11 +102,14 @@ interface HudElement {
      *
      * The nudge is applied when drawing and hit-testing only; the stored position is left alone, so
      * returning to the old GUI scale puts everything exactly back where it was.
+     *
+     * While the HUD layout changes, the box also carries the HUD's [HudGlide] offset, still kept on
+     * screen, so the HUD slides to its new place instead of jumping there.
      */
     fun visibleBounds(screenWidth: Int, screenHeight: Int): HudBounds {
         val box = bounds()
-        val dx = clampShift(box.x0, box.x1, screenWidth)
-        val dy = clampShift(box.y0, box.y1, screenHeight)
+        val dx = shownShift(box.x0, box.x1, screenWidth, HudGlide.offsetX(this))
+        val dy = shownShift(box.y0, box.y1, screenHeight, HudGlide.offsetY(this))
         if (dx == 0 && dy == 0) return box
         return HudBounds(box.x0 + dx, box.y0 + dy, box.x1 + dx, box.y1 + dy)
     }
@@ -120,13 +123,13 @@ interface HudElement {
     /** Anchor X shifted by the same amount as [visibleBounds]. Never written back to the config. */
     fun visibleAnchorX(screenWidth: Int, screenHeight: Int): Int {
         val box = bounds()
-        return anchorX + clampShift(box.x0, box.x1, screenWidth)
+        return anchorX + shownShift(box.x0, box.x1, screenWidth, HudGlide.offsetX(this))
     }
 
     /** Anchor Y shifted by the same amount as [visibleBounds]. Never written back to the config. */
     fun visibleAnchorY(screenWidth: Int, screenHeight: Int): Int {
         val box = bounds()
-        return anchorY + clampShift(box.y0, box.y1, screenHeight)
+        return anchorY + shownShift(box.y0, box.y1, screenHeight, HudGlide.offsetY(this))
     }
 
     /**
@@ -138,12 +141,19 @@ interface HudElement {
      */
     fun visiblePlacement(screenWidth: Int, screenHeight: Int): VisiblePlacement {
         val box = bounds()
-        val dx = clampShift(box.x0, box.x1, screenWidth)
-        val dy = clampShift(box.y0, box.y1, screenHeight)
+        val dx = shownShift(box.x0, box.x1, screenWidth, HudGlide.offsetX(this))
+        val dy = shownShift(box.y0, box.y1, screenHeight, HudGlide.offsetY(this))
         val shown = if (dx == 0 && dy == 0) box else HudBounds(box.x0 + dx, box.y0 + dy, box.x1 + dx, box.y1 + dy)
         return VisiblePlacement(anchorX + dx, anchorY + dy, shown)
     }
 }
+
+/**
+ * How far a span is moved where it is drawn: by a layout change's [glide] (0 unless one is under
+ * way), then as far as it takes to keep it on screen. Without a glide this is [clampShift].
+ */
+internal fun shownShift(low: Int, high: Int, limit: Int, glide: Int): Int =
+    glide + clampShift(low + glide, high + glide, limit)
 
 /**
  * How far a span must move to sit inside `0..limit`.

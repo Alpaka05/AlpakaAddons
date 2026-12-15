@@ -24,6 +24,8 @@ public class AlpakaClient implements ClientModInitializer {
         // Before anything else reads them. The slayer record is loaded separately because it is keyed
         // by account and Skyblock profile rather than by instance; see AlpakaStats.
         AlpakaConfig.load();
+        // Right after the config: the HUD layouts start from the positions it holds.
+        net.alpaka.addons.features.hudlayouts.HudLayouts.register();
         // Once the game is up, settings outside their slider's range are brought back inside it;
         // see AlpakaConfigRegistry.clampStoredValues for why not here.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(

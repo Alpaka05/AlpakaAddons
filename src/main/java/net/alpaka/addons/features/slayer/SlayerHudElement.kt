@@ -105,6 +105,8 @@ object SlayerHudElement : HudElement {
      */
     fun handleChatClick(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button != MouseButtons.LEFT) return false
+        // A layout that hides the HUD skips its drawing, which leaves the last box drawn behind.
+        if (net.alpaka.addons.features.hudlayouts.HudLayouts.hides(this)) return false
         val drawn = SlayerHudRenderer.lastDrawnBounds ?: return false
         if (!drawn.contains(mouseX, mouseY)) return false
 

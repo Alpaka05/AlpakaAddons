@@ -66,8 +66,12 @@ public final class RagnarockFeature {
     /** The pitch of the cast sound; Odin matches the same value. */
     private static final float CAST_PITCH = 1.4920635f;
 
-    /** How close to the player, squared, the cast sound has to be to be our own: Hypixel plays it at the caster. */
-    private static final double OWN_SOUND_RADIUS_SQR = 16.0;
+    /**
+     * How close to the player, squared, the cast sound has to be to be our own: Hypixel plays it at
+     * the caster, where the server last saw us. Eight blocks, not four, because at high speed and
+     * with some ping that spot can lag a few blocks behind where we stand on the client.
+     */
+    private static final double OWN_SOUND_RADIUS_SQR = 8.0 * 8.0;
 
     /** How long "Ragnarock" or "Cancelled" stays up. */
     private static final long RESULT_SHOWN_MS = 2000L;

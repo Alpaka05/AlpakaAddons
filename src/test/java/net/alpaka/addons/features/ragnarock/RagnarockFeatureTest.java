@@ -64,14 +64,16 @@ class RagnarockFeatureTest {
     void ownCastSoundCountsWhileTheCastRuns() {
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 0.25));
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf_angry.death", 9.0));
+        // Running fast with some ping: the server places the sound a few blocks behind us.
+        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 7.0 * 7.0));
     }
 
     @Test
     void anotherPlayersCastDoesNotCount() {
         // No cast of our own running: a teammate's cast must not announce one.
         assertFalse(RagnarockFeature.isOwnCast(false, CAST_PITCH, "entity.wolf.death", 0.0));
-        // Our cast running, but the sound comes from a teammate a few blocks away.
-        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 7.0 * 7.0));
+        // Our cast running, but the sound comes from a teammate further away.
+        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 9.0 * 9.0));
     }
 
     @Test

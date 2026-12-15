@@ -308,7 +308,7 @@ object RareDropAnimation {
      * The color of the character at [index] of the line's plain text: the color Hypixel gave the
      * item's name, which is its rarity's. From the line's styles and any color codes inside its text.
      */
-    private fun colorAt(message: Component, index: Int): Int? {
+    internal fun colorAt(message: Component, index: Int): Int? {
         var seen = 0
         val found = message.visit(FormattedText.StyledContentConsumer<Int> { style, text ->
             var color = style.color?.value ?: -1
@@ -331,7 +331,7 @@ object RareDropAnimation {
     }
 
     /** The item's market id, for its price and look; null while Hypixel's list loads or for one it lacks. */
-    private fun idFor(kind: Kind, name: String, color: Int?): String? {
+    internal fun idFor(kind: Kind, name: String, color: Int?): String? {
         if (kind == Kind.PET) {
             val rarity = RARITY_COLORS.indexOf(color ?: return null)
             return if (rarity < 0) null else RareDrops.petId(name, rarity, nameIndex())

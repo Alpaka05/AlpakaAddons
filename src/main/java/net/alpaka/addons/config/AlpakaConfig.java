@@ -1084,6 +1084,11 @@ public class AlpakaConfig {
             "/pv"
     ));
 
+    // Session Recap; see features/sessionrecap. The sessions themselves are in alpaka-session-recap/.
+    public boolean sessionRecapEnabled = false;
+    /** Opens the recap by itself in the first menu after leaving Hypixel. */
+    public boolean sessionRecapShowAfterLeaving = true;
+
     // Waypoints; see features/waypoints. The waypoints themselves are in alpaka-waypoints.json.
     public boolean waypointsEnabled = false;
     /** A beam above every waypoint and above a route's next stop. */
@@ -2069,6 +2074,7 @@ public class AlpakaConfig {
         this.terminalSolversEnabled = false;
         this.terminalCustomGui = false;
         this.deviceSolversEnabled = false;
+        this.sessionRecapEnabled = false;
         save();
     }
 

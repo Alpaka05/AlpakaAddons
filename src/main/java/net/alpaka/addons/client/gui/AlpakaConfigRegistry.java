@@ -2578,6 +2578,33 @@ public class AlpakaConfigRegistry {
                 "sk_...",
                 "skykings api key token history graph profile dashboard").secret(64));
 
+        OPTIONS.add(new ConfigOption("session_recap", "Session Recap",
+                "A recap of every SkyBlock session when you leave Hypixel: time per island, coins made, skill XP, rare drops, slayer bosses and dungeon runs, compared with the session before. Read from the sidebar, tab list and chat; drop prices need Network Features.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.sessionRecapEnabled,
+                v -> { AlpakaConfig.instance.sessionRecapEnabled = v; AlpakaConfig.save(); },
+                "session recap summary playtime play time coins per hour profit skill xp rare drops history compare"));
+
+        OPTIONS.add(ConfigOption.keybind("session_recap_key", "Key",
+                "Opens the recap of the session so far.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.sessionrecap.SessionRecorder.OPEN_KEY,
+                "session recap key open so far"));
+
+        OPTIONS.add(new ConfigOption("session_recap_open", "Open Recap",
+                "Opens the recap of the session being played, or of the last one, with the ones before it a click away.",
+                ConfigCategory.SKYBLOCK,
+                "Open Recap",
+                parent -> net.alpaka.addons.features.sessionrecap.SessionRecorder.open(Minecraft.getInstance(), parent),
+                "session recap open history last"));
+
+        OPTIONS.add(new ConfigOption("session_recap_show_after_leaving", "Show After Leaving",
+                "Opens the recap by itself in the first menu after you leave Hypixel. Without it, the key or the button shows it.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.sessionRecapShowAfterLeaving,
+                v -> { AlpakaConfig.instance.sessionRecapShowAfterLeaving = v; AlpakaConfig.save(); },
+                "session recap show open automatically after leaving logout disconnect"));
+
         OPTIONS.add(new ConfigOption("Guild Chat", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("guild_prefix", "Custom Guild Tag",

@@ -235,6 +235,7 @@ public class SlayerDropTracker {
             boolean timed = SlayerQuestDetector.INSTANCE.getKillTimed();
             long xp = SlayerSessionTracker.INSTANCE.onBossKilled(killed, killedAtMs, timed);
             SlayerTimer.INSTANCE.onBossKilled(killed, killedAtMs, timed, SlayerQuestDetector.INSTANCE.getKillStated());
+            net.alpaka.addons.features.sessionrecap.SessionRecorder.onSlayerKill(killed, SlayerQuestDetector.INSTANCE.getLastSeenTier());
             // Last, so the timer's fight time and the session's XP for this boss are settled.
             SlayerKillLog.INSTANCE.onBossKilled(killed, killedAtMs, xp);
         }

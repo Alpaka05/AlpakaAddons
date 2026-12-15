@@ -608,6 +608,12 @@ public class AlpakaConfig {
     public boolean starredMobsHideNames = false;
     /** Color the glow Hypixel gives dungeon teammates by their class instead of their rank. */
     public boolean teammateClassGlowEnabled = false;
+    /** Record every dungeon run as a timeline under config/alpaka-dungeon-runs. */
+    public boolean dungeonRunTimelineEnabled = false;
+    /** A clickable line in chat at the end of a run that opens its timeline. */
+    public boolean dungeonRunTimelineChatHint = true;
+    /** How many of the latest runs each floor keeps, its best run aside. */
+    public int dungeonRunTimelineKeep = 20;
     public boolean dungeonMapEnabled = false;
     public int dungeonMapX = net.alpaka.addons.client.hud.HudDefaults.DUNGEON_MAP_X;
     public int dungeonMapY = net.alpaka.addons.client.hud.HudDefaults.DUNGEON_MAP_Y;
@@ -2037,6 +2043,7 @@ public class AlpakaConfig {
         this.dungeonMapEnabled = false;
         this.starredMobsHighlightEnabled = false;
         this.teammateClassGlowEnabled = false;
+        this.dungeonRunTimelineEnabled = false;
         this.leapMenuEnabled = false;
         this.dungeonDoorHighlight = false;
         this.bridgeBotFormatterEnabled = false;

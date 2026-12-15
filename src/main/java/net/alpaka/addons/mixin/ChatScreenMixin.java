@@ -208,6 +208,7 @@ public class ChatScreenMixin {
         if (clicked.getClickEvent() instanceof ClickEvent.Custom custom
                 && (UpdateInstaller.handleClick(custom)
                         || net.alpaka.addons.features.waypoints.WaypointsFeature.handleClick(custom)
+                        || net.alpaka.addons.features.dungeonrun.DungeonRunTimeline.handleClick(custom)
                         || "alpaka".equals(custom.id().getNamespace()))) {
             cir.setReturnValue(true);
         }

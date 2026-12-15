@@ -411,6 +411,43 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "dungeon-runs".equals(System.getenv(ENV)) ? List.of(
+            // Dungeon Run Timeline on made-up runs in a folder of their own: the settings, the window
+            // on the latest run, a death and a split hovered, the best run, another floor, a small
+            // screen, and the line in chat at a run's end, clicked.
+            screen("dungeon-runs-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_run_timeline")),
+            new Stop(null, () -> {
+                net.alpaka.addons.features.dungeonrun.RunSamples.install();
+                Minecraft.getInstance().options.guiScale().set(2);
+                Minecraft.getInstance().resizeGui();
+            }, () -> true, 5),
+            screen("dungeon-runs-01-latest", () -> new net.alpaka.addons.features.dungeonrun.RunTimelineScreen(null, null, null)),
+            new Stop("dungeon-runs-02-hover-death", () -> placeMouseAt(
+                    ((net.alpaka.addons.features.dungeonrun.RunTimelineScreen) Minecraft.getInstance().gui.screen()).devPoint(true)), () -> true, 10),
+            new Stop("dungeon-runs-03-hover-split", () -> placeMouseAt(
+                    ((net.alpaka.addons.features.dungeonrun.RunTimelineScreen) Minecraft.getInstance().gui.screen()).devPoint(false)), () -> true, 10),
+            screen("dungeon-runs-04-best", () -> new net.alpaka.addons.features.dungeonrun.RunTimelineScreen(null, "F7",
+                    net.alpaka.addons.features.dungeonrun.RunStore.floor("F7").best.id)),
+            screen("dungeon-runs-05-other-floor", () -> new net.alpaka.addons.features.dungeonrun.RunTimelineScreen(null, "F5", null)),
+            new Stop("dungeon-runs-06-small", () -> {
+                Minecraft.getInstance().options.guiScale().set(3);
+                Minecraft.getInstance().resizeGui();
+                Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.dungeonrun.RunTimelineScreen(null, null, null));
+            }, () -> true, 30),
+            new Stop(null, () -> {
+                Minecraft.getInstance().options.guiScale().set(2);
+                Minecraft.getInstance().resizeGui();
+            }, () -> true, 5),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.dungeonRunTimelineEnabled = true;
+                net.alpaka.addons.features.dungeonrun.DungeonRunTimeline.devFinish(net.alpaka.addons.features.dungeonrun.RunSamples.justEnded());
+            }, () -> true, 10),
+            new Stop("dungeon-runs-07-chat-hint", () -> Minecraft.getInstance().gui.setScreen(new ChatScreen("", false)), () -> true, 20),
+            new Stop("dungeon-runs-08-hint-clicked", () -> net.alpaka.addons.features.dungeonrun.DungeonRunTimeline.handleClick(
+                    (net.minecraft.network.chat.ClickEvent.Custom) net.alpaka.addons.features.dungeonrun.DungeonRunTimeline.devLastHint),
+                    () -> true, 30)
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.

@@ -95,6 +95,7 @@ public class HudMixin implements ChatOverHud.Late {
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_DUNGEON_MAP, t);
         }
+        net.alpaka.addons.features.purchasegoal.PurchaseGoalHud.render(graphicsExtractor);
         // Last, so a notice sits above every other overlay rather than under one.
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_NOTIFICATIONS);
         try {

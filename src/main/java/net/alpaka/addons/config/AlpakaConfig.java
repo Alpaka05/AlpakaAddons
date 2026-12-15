@@ -1102,6 +1102,19 @@ public class AlpakaConfig {
     public int waypointsRouteNextColor = 0xFFFFD54F;
     public int waypointsRoutePreviousColor = 0xFF9E9E9E;
 
+    // Purchase Goal; see features/purchasegoal. The goals and coins seen are in config/alpaka-purchase-goal.
+    public boolean purchaseGoalEnabled = false;
+    /** The bank's balance counts toward the goal, not only the purse. */
+    public boolean purchaseGoalCountBank = true;
+    /** A notice, once, when a goal comes in reach. */
+    public boolean purchaseGoalNotice = true;
+    public int purchaseGoalBarColor = 0xFFFFAA00;
+    public int purchaseGoalHudX = net.alpaka.addons.client.hud.HudDefaults.PURCHASE_GOAL_X;
+    public int purchaseGoalHudY = net.alpaka.addons.client.hud.HudDefaults.PURCHASE_GOAL_Y;
+    public float purchaseGoalHudScale = 1.0f;
+    public boolean purchaseGoalHudBlur = true;
+    public boolean purchaseGoalHudSmoothFont = false;
+
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
     /** Typed aliases: "/v Steve" goes out as "/visit Steve". */
@@ -2064,6 +2077,7 @@ public class AlpakaConfig {
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
         this.waypointsEnabled = false;
+        this.purchaseGoalEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;

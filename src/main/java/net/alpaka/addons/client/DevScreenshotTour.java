@@ -220,6 +220,23 @@ public final class DevScreenshotTour {
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
             new Stop("oneconfig-alpaka-chat", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Chat")), () -> true, 120),
             new Stop("oneconfig-alpaka-design", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka", "Design")), () -> true, 120)
+    ) : "purchase-goal".equals(System.getenv(ENV)) ? List.of(
+            // Purchase Goal: its settings, the HUD over a SkyBlock sidebar with a wallet of two hours'
+            // play, the menu, the search for a new goal by name and by amount, and a goal coming in reach.
+            screen("purchase-goal-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "purchase_goal")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, DevScreenshotTour::purchaseGoalSetup, () -> true, 40),
+            new Stop("purchase-goal-01-hud", () -> {}, () -> true, 10),
+            screen("purchase-goal-02-menu", () -> new net.alpaka.addons.features.purchasegoal.PurchaseGoalScreen(null)),
+            screen("purchase-goal-03-search", () -> new net.alpaka.addons.features.purchasegoal.PurchaseGoalScreen(null).devSearch("hyper")),
+            screen("purchase-goal-04-amount", () -> new net.alpaka.addons.features.purchasegoal.PurchaseGoalScreen(null).devSearch("500m")),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                net.alpaka.addons.features.purchasegoal.PurchaseGoalFeature.devReachable(600_000_000.0);
+            }, () -> true, 200),
+            new Stop("purchase-goal-05-reached", () -> {}, () -> true, 10),
+            screen("purchase-goal-06-hud-editor", () -> new net.alpaka.addons.client.hud.HudEditorScreen(null))
     ) : "waypoints".equals(System.getenv(ENV)) ? List.of(
             // Waypoints end to end, in a world that passes for the Crystal Hollows: the Add Waypoint
             // key and the commands as a player uses them, a waypoint behind a wall, a route built,
@@ -1777,6 +1794,23 @@ public final class DevScreenshotTour {
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false),
                 WorldPresets::createTestWorldDimensions, new CustomMainMenuScreen());
+    }
+
+    /**
+     * Purchase Goal on, its goals and coins in a folder of the tour's own, the SkyBlock sidebar of
+     * the font stop (Purse 38,429,113), and a wallet with a bank seen two hours ago.
+     */
+    private static void purchaseGoalSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        java.io.File folder = new java.io.File(mc.gameDirectory, "screenshots/alpaka-purchase-goal-tour");
+        java.io.File[] old = folder.listFiles();
+        if (old != null) for (java.io.File file : old) file.delete();
+        net.alpaka.addons.features.purchasegoal.PurchaseGoalFeature.devGoals(folder);
+        AlpakaConfig.instance.purchaseGoalEnabled = true;
+        AlpakaConfig.instance.inventoryHudEnabled = false;
+        fontInChatAndScoreboard();
+        mc.gui.hud.getChat().clearMessages(false);
+        net.alpaka.addons.features.purchasegoal.PurchaseGoalFeature.devWallet(38_429_113.0, 643_600_000.0, 2 * 3_600_000L, 13_400_000.0);
     }
 
     /** Where the Waypoints tour starts: the block the player's feet are in. */

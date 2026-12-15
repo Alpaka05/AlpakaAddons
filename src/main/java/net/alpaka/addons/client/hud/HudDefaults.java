@@ -77,4 +77,11 @@ public final class HudDefaults {
     /** Below the performance line; the map is only shown in Catacombs runs. */
     public static final int DUNGEON_MAP_X = 10;
     public static final int DUNGEON_MAP_Y = 48;
+
+    /**
+     * Right of the player model (48 wide, centred on its x), at the model's top, below the HUD
+     * editor's header; shown only on SkyBlock while a goal is chosen.
+     */
+    public static final int PURCHASE_GOAL_X = PLAYER_MODEL_X + 24 + PANEL_GAP + HudPanel.PAD_X;
+    public static final int PURCHASE_GOAL_Y = 60 + HudPanel.PAD_Y;
 }

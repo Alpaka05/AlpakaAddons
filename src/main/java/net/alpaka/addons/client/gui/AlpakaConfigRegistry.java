@@ -2578,6 +2578,59 @@ public class AlpakaConfigRegistry {
                 "sk_...",
                 "skykings api key token history graph profile dashboard").secret(64));
 
+        // Purchase Goal: on the Markets page through ConfigTree. Its Blur and Smooth Font come last here.
+        OPTIONS.add(new ConfigOption("purchase_goal", "Purchase Goal",
+                "Save up for an item or an amount of coins: a HUD shows how far your purse and bank are from it, what is left, and when you get there at the pace of your last hours of play. Prices need Network Features. /agoal opens your goals.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.purchaseGoalEnabled,
+                v -> { AlpakaConfig.instance.purchaseGoalEnabled = v; AlpakaConfig.save(); },
+                "purchase goal save saving savings money coins target buy afford eta progress purse bank price hyperion budget agoal alpakagoal"));
+
+        OPTIONS.add(ConfigOption.keybind("purchase_goal_key", "Key",
+                "Opens your purchase goals. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.purchasegoal.PurchaseGoalFeature.OPEN_KEY,
+                "purchase goal menu open"));
+
+        OPTIONS.add(new ConfigOption("purchase_goal_edit", "Goals",
+                "Add an item or an amount of coins, choose the one on the HUD, or delete one. Also opens with /agoal.",
+                ConfigCategory.SKYBLOCK,
+                "Edit Goals",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.purchasegoal.PurchaseGoalScreen(parent)),
+                "purchase goal goals edit add delete list manage"));
+
+        OPTIONS.add(new ConfigOption("purchase_goal_count_bank", "Count Bank",
+                "Counts your bank's balance toward the goal too, as last seen in the tab list, the bank's menus or its chat messages.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.purchaseGoalCountBank,
+                v -> { AlpakaConfig.instance.purchaseGoalCountBank = v; AlpakaConfig.save(); },
+                "purchase goal bank balance coop personal account count"));
+
+        OPTIONS.add(new ConfigOption("purchase_goal_notice", "Goal Reached Notice",
+                "A notice, once, when you have the coins for a goal.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.purchaseGoalNotice,
+                v -> { AlpakaConfig.instance.purchaseGoalNotice = v; AlpakaConfig.save(); },
+                "purchase goal reached notice notification afford done"));
+
+        OPTIONS.add(ConfigOption.color("purchase_goal_bar_color", "Bar Color",
+                "The progress bar on the HUD and in the menu.", ConfigCategory.SKYBLOCK,
+                c -> c.purchaseGoalBarColor,
+                v -> { AlpakaConfig.instance.purchaseGoalBarColor = v; AlpakaConfig.save(); },
+                "purchase goal bar progress color"));
+
+        OPTIONS.add(new ConfigOption("purchase_goal_position", "HUD Position",
+                "Move the HUD, and scroll over it to resize it.",
+                ConfigCategory.SKYBLOCK,
+                "Open HUD Editor",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.hud.HudEditorScreen(parent)),
+                "purchase goal hud position move size editor"));
+
+        styleToggle("purchase_goal_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.purchaseGoalHudBlur, v -> AlpakaConfig.instance.purchaseGoalHudBlur = v);
+        styleToggle("purchase_goal_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.purchaseGoalHudSmoothFont, v -> AlpakaConfig.instance.purchaseGoalHudSmoothFont = v);
+
         OPTIONS.add(new ConfigOption("Guild Chat", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("guild_prefix", "Custom Guild Tag",

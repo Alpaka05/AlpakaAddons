@@ -520,6 +520,31 @@ public class AlpakaConfig {
     public boolean worldAgeJoinMessageEnabled = false;
     public int worldAgeRecentThresholdSec = 60;
     public boolean onlyCritDamageEnabled = false;
+    /** The DPS meter on the HUD, from Hypixel's damage numbers; see features/dps. */
+    public boolean dpsMeterEnabled = false;
+    /** Whose numbers count, a DpsAttribution.COUNT_* index: on your targets, or everything around you. */
+    public int dpsMeterCount = 0;
+    /** How far from you a number counts in Around You, in blocks. */
+    public int dpsMeterRange = 16;
+    /** How many seconds back the current DPS looks; also the length of the peak's stretch. */
+    public int dpsMeterWindowSec = 3;
+    /** A fight ends after this many seconds without a number that counts. */
+    public int dpsMeterFightEndSec = 5;
+    /** How long the HUD shows a finished fight's summary; 0 for not at all. */
+    public int dpsMeterSummarySec = 10;
+    public boolean dpsMeterSummaryChat = false;
+    public boolean dpsMeterShowGraph = true;
+    public boolean dpsMeterShowAverage = true;
+    public boolean dpsMeterShowPeak = true;
+    public boolean dpsMeterShowTotal = true;
+    public boolean dpsMeterShowTime = true;
+    public boolean dpsMeterShowBiggestHit = false;
+    public int dpsMeterGraphColor = 0xFFFFAA00;
+    public int dpsMeterHudX = net.alpaka.addons.client.hud.HudDefaults.DPS_METER_X;
+    public int dpsMeterHudY = net.alpaka.addons.client.hud.HudDefaults.DPS_METER_Y;
+    public float dpsMeterHudScale = 1.0f;
+    public boolean dpsMeterHudBlur = true;
+    public boolean dpsMeterHudSmoothFont = true;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
     /**
@@ -2012,6 +2037,7 @@ public class AlpakaConfig {
         this.profileDashboardEnabled = false;
         this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
+        this.dpsMeterEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;
         this.customDamageTagsEnabled = false;

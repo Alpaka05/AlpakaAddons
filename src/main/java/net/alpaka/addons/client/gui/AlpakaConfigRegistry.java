@@ -2629,6 +2629,8 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.onlyCritDamageEnabled = v; AlpakaConfig.save(); },
                 "damage indicator tags numbers hide non-crit fire poison abilities crit skyblock"));
 
+        registerDpsMeterOptions();
+
 
 
         // --- 6. COSMETICS ---
@@ -3424,6 +3426,98 @@ public class AlpakaConfigRegistry {
     }
 
     /**
+     * The DPS meter, next to Only Show Crit Damage on the Tools page: one feature, its Blur and
+     * Smooth Font registered with the other HUDs' at the end. See features/dps.
+     */
+    private static void registerDpsMeterOptions() {
+        OPTIONS.add(new ConfigOption("dps_meter", "DPS Meter",
+                "Shows the damage per second on the mobs you fight, read from Hypixel's damage numbers, "
+                        + "and sums up each fight when it ends.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dpsMeterEnabled,
+                v -> { AlpakaConfig.instance.dpsMeterEnabled = v; AlpakaConfig.save(); },
+                "dps meter damage per second dealt fight combat boss slayer dungeon hud graph average peak total"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_count", "Count",
+                "Hypixel shows every player's damage numbers and none says whose it is. Your Targets counts the numbers "
+                        + "on mobs you hit or aimed at, anyone's hits on them included. Around You counts every number near you, "
+                        + "for abilities and bows when you fight alone.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dpsMeterCount,
+                v -> { AlpakaConfig.instance.dpsMeterCount = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.dps.DpsAttribution.COUNT_NAMES.length - 1),
+                val -> net.alpaka.addons.features.dps.DpsAttribution.COUNT_NAMES[Math.round(val)],
+                "dps meter count whose damage your targets around you nearby solo party others own")
+                .choices(net.alpaka.addons.features.dps.DpsAttribution.COUNT_NAMES));
+
+        OPTIONS.add(new ConfigOption("dps_meter_range", "Around You Range",
+                "How far from you a damage number counts with Around You.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dpsMeterRange,
+                v -> { AlpakaConfig.instance.dpsMeterRange = Math.round(v); AlpakaConfig.save(); },
+                4.0f, 32.0f, val -> Math.round(val) + " blocks",
+                "dps meter around you range distance radius blocks"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_values", "Shown Values",
+                "What the meter shows under the current DPS. The summary after a fight shows the same.",
+                ConfigCategory.SKYBLOCK,
+                List.of(
+                        toggle("Graph", c -> c.dpsMeterShowGraph, (c, v) -> c.dpsMeterShowGraph = v),
+                        toggle("Average", c -> c.dpsMeterShowAverage, (c, v) -> c.dpsMeterShowAverage = v),
+                        toggle("Peak", c -> c.dpsMeterShowPeak, (c, v) -> c.dpsMeterShowPeak = v),
+                        toggle("Total", c -> c.dpsMeterShowTotal, (c, v) -> c.dpsMeterShowTotal = v),
+                        toggle("Fight Time", c -> c.dpsMeterShowTime, (c, v) -> c.dpsMeterShowTime = v),
+                        toggle("Biggest Hit", c -> c.dpsMeterShowBiggestHit, (c, v) -> c.dpsMeterShowBiggestHit = v)
+                ),
+                "dps meter shown values lines rows graph sparkline average peak total fight time biggest hit"));
+
+        OPTIONS.add(ConfigOption.color("dps_meter_graph_color", "Graph Color",
+                "The color of the graph's bars.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.dpsMeterGraphColor,
+                v -> { AlpakaConfig.instance.dpsMeterGraphColor = v; AlpakaConfig.save(); },
+                "dps meter graph sparkline bars color colour"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_window", "Window",
+                "The current DPS is the damage of this many seconds back. Peak is the fight's best stretch of this length.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dpsMeterWindowSec,
+                v -> { AlpakaConfig.instance.dpsMeterWindowSec = Math.round(v); AlpakaConfig.save(); },
+                1.0f, 10.0f, val -> Math.round(val) + "s",
+                "dps meter window seconds current peak sliding rolling smoothing"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_fight_end", "Fight Ends After",
+                "A fight ends when no damage has counted for this long.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dpsMeterFightEndSec,
+                v -> { AlpakaConfig.instance.dpsMeterFightEndSec = Math.round(v); AlpakaConfig.save(); },
+                2.0f, 20.0f, val -> Math.round(val) + "s",
+                "dps meter fight end timeout idle seconds combat over"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_summary", "Summary Time",
+                "How long the meter shows a finished fight's summary.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dpsMeterSummarySec,
+                v -> { AlpakaConfig.instance.dpsMeterSummarySec = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 30.0f, val -> Math.round(val) == 0 ? "Off" : Math.round(val) + "s",
+                "dps meter summary last fight result seconds show after"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_summary_chat", "Summary in Chat",
+                "Also writes each fight of five seconds or more into your chat, only for you.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dpsMeterSummaryChat,
+                v -> { AlpakaConfig.instance.dpsMeterSummaryChat = v; AlpakaConfig.save(); },
+                "dps meter summary chat message line fight result"));
+
+        OPTIONS.add(new ConfigOption("dps_meter_position", "Edit Meter Position",
+                "Move the meter, and scroll over it to resize it.",
+                ConfigCategory.SKYBLOCK,
+                "Open HUD Editor", parent -> Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.client.hud.HudEditorScreen(parent)),
+                "dps meter hud editor move position size scale"));
+    }
+
+    /**
      * The Dungeon section: the puzzle solvers, the F7/M7 terminal solvers with their own custom
      * window, and the F7/M7 device solvers. All of it only draws or refuses the player's own click;
      * see features/dungeon/DungeonSolvers. Four masters, each a feature row of its own (ConfigTree).
@@ -3770,6 +3864,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.dungeonMapBlur, v -> AlpakaConfig.instance.dungeonMapBlur = v);
         styleToggle("dungeon_map_smooth_font", "Smooth Font", ConfigCategory.DUNGEON, false,
                 () -> AlpakaConfig.instance.dungeonMapSmoothFont, v -> AlpakaConfig.instance.dungeonMapSmoothFont = v);
+        styleToggle("dps_meter_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.dpsMeterHudBlur, v -> AlpakaConfig.instance.dpsMeterHudBlur = v);
+        styleToggle("dps_meter_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.dpsMeterHudSmoothFont, v -> AlpakaConfig.instance.dpsMeterHudSmoothFont = v);
 
         styleToggle("chat_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.chatBlurEnabled, v -> AlpakaConfig.instance.chatBlurEnabled = v);

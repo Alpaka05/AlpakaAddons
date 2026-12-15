@@ -122,7 +122,7 @@ public final class ConfigTree {
             "boss_spawn_alert", "boss_cocoon_alert", "slayer_timer", "slayer_hud_enabled",
             "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "cache_resource_pack",
-            "ignore_filler_panes",
+            "ignore_filler_panes", "item_protection",
             "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
             "profile_dashboard",
             // SkyBlock: dungeon
@@ -210,7 +210,7 @@ public final class ConfigTree {
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "only_crit_damage",
-                            "world_age_join_message_enabled", "ragnarock", "ignore_filler_panes", "cache_resource_pack",
+                            "world_age_join_message_enabled", "ragnarock", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
                     {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",

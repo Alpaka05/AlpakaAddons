@@ -88,6 +88,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Price Tooltip:** lowest BIN, Auction House average and Bazaar prices under every item's tooltip.
 - **Profile Dashboard:** `/alpakaprofile [name]` shows a profile's networth, skills, dungeons, slayers, pets, collections, museum and inventories, with graphs of its progress.
 - **Custom Sign Input:** a search, price or amount bar instead of Hypixel's sign, which shows what `1.5m` means.
+- **Drop Gallery:** takes a picture by itself of rare drops, slayer personal bests and level ups, and keeps them in a gallery you can filter by kind, island and date. `/alpakagallery` opens it.
 
 </details>
 
@@ -163,6 +164,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 | `/aa` (also `/alpaka`) | Opens the config. `/aa <term>` searches it. |
 | `/alpakahud` | Opens the HUD editor. |
 | `/alpakaprofile [name]` | Opens the Profile Dashboard on your profile or another player's. |
+| `/alpakagallery` | Opens the Drop Gallery. |
 | `/alpakaslayer [slayer]` | Shows your slayer kills and drops, or the full drop history of one slayer. |
 | `/alpakaslayer since <item>` | Shows how many bosses ago a drop last came, with buttons to share it. |
 | `/alpakastats folder <path>` | Moves your stats to another folder. `folder default` moves them back. |

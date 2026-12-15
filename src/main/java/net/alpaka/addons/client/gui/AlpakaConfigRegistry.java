@@ -2578,6 +2578,85 @@ public class AlpakaConfigRegistry {
                 "sk_...",
                 "skykings api key token history graph profile dashboard").secret(64));
 
+        OPTIONS.add(new ConfigOption("drop_gallery", "Drop Gallery",
+                "Takes a picture by itself when a rare drop comes, you beat a personal best or level up, and keeps them all in a gallery. Open it with the key, /alpakagallery or the button below.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryEnabled,
+                v -> { AlpakaConfig.instance.dropGalleryEnabled = v; AlpakaConfig.save(); },
+                "drop gallery screenshot picture photo auto automatic capture rare drop rng personal best pb record level up skill catacombs album"));
+
+        OPTIONS.add(ConfigOption.keybind("drop_gallery_key", "Key",
+                "Opens the gallery. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.gallery.DropGallery.OPEN_KEY,
+                "drop gallery open key screenshots pictures"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_open", "Gallery",
+                "Every picture taken so far, by kind, island and date. Also opens with /alpakagallery.",
+                ConfigCategory.SKYBLOCK,
+                "Open Gallery",
+                parent -> net.alpaka.addons.features.gallery.DropGallery.open(parent),
+                "drop gallery open show pictures screenshots album"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_drops", "Rare Drops",
+                "A picture of rare drops, your own dyes and the RNG meter's item. A slayer's best drop is always kept.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryDrops,
+                v -> { AlpakaConfig.instance.dropGalleryDrops = v; AlpakaConfig.save(); },
+                "drop gallery rare drop very rare crazy rare pray to rngesus rng meter slayer pet dye"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_lowest_drop", "Lowest Drop",
+                "The least rare drop that gets a picture, by Hypixel's heading: \"RARE DROP!\" and up, or only the rarer ones.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.dropGalleryLowestDrop,
+                v -> { AlpakaConfig.instance.dropGalleryLowestDrop = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.gallery.DropGallery.LOWEST_DROP_NAMES.length - 1),
+                val -> net.alpaka.addons.features.gallery.DropGallery.LOWEST_DROP_NAMES[Math.round(val)],
+                "drop gallery lowest tier rarity rare very crazy rngesus minimum").choices(net.alpaka.addons.features.gallery.DropGallery.LOWEST_DROP_NAMES));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_min_value", "Minimum Value",
+                "What a drop has to be worth for a picture, in coins. A drop without a known price still gets one. Needs Network Features for prices.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryMinValue,
+                v -> { AlpakaConfig.instance.dropGalleryMinValue = Math.round(v * 2f) / 2f; AlpakaConfig.save(); },
+                0.0f, 100.0f, val -> val < 0.25f ? "Off" : String.format(Locale.ROOT, "%.1fM", Math.round(val * 2f) / 2f),
+                "drop gallery minimum value price worth coins threshold"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_bests", "Personal Bests",
+                "A picture of a slayer boss killed faster than ever (needs the Slayer Timer) and of a dungeon floor's new record time.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryBests,
+                v -> { AlpakaConfig.instance.dropGalleryBests = v; AlpakaConfig.save(); },
+                "drop gallery personal best pb record fastest slayer boss time dungeon floor"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_skills", "Skill Level Ups",
+                "A picture when a skill levels up.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGallerySkills,
+                v -> { AlpakaConfig.instance.dropGallerySkills = v; AlpakaConfig.save(); },
+                "drop gallery skill level up combat mining farming foraging fishing enchanting alchemy taming"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_catacombs", "Catacombs Level Ups",
+                "A picture when your Catacombs level goes up.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryCatacombs,
+                v -> { AlpakaConfig.instance.dropGalleryCatacombs = v; AlpakaConfig.save(); },
+                "drop gallery catacombs dungeon level up"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_hide_hud", "Hide HUD",
+                "Takes the pictures without the HUD: the world and your hand, without chat, hotbar or the drop animation.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryHideHud,
+                v -> { AlpakaConfig.instance.dropGalleryHideHud = v; AlpakaConfig.save(); },
+                "drop gallery hide hud clean picture without interface f1"));
+
+        OPTIONS.add(new ConfigOption("drop_gallery_notify", "Notification",
+                "A notification once a picture is saved.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dropGalleryNotify,
+                v -> { AlpakaConfig.instance.dropGalleryNotify = v; AlpakaConfig.save(); },
+                "drop gallery notification notice saved toast"));
+
         OPTIONS.add(new ConfigOption("Guild Chat", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("guild_prefix", "Custom Guild Tag",

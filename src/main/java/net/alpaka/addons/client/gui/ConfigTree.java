@@ -104,6 +104,8 @@ public final class ConfigTree {
             "starred_mobs_highlight", "teammate_class_glow",
             // Waypoints, kept apart the same way
             "waypoints",
+            // Gear Compare, kept apart the same way
+            "gear_compare",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
@@ -213,6 +215,7 @@ public final class ConfigTree {
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "world_age_join_message_enabled", "ragnarock", "ignore_filler_panes", "item_protection", "cache_resource_pack",
+                            "gear_compare",
                             "profile_dashboard"},
                     {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",

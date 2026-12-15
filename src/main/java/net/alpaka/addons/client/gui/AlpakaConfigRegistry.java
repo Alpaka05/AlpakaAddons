@@ -2435,6 +2435,29 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.cacheResourcePackEnabled = v; AlpakaConfig.save(); },
                 "cache resource pack server pack texture loading screen reload join hypixel skyblock fast"));
 
+        OPTIONS.add(new ConfigOption("Gear", ConfigCategory.SKYBLOCK));
+
+        OPTIONS.add(new ConfigOption("gear_compare", "Gear Compare",
+                "Hover over armor, equipment, a weapon or a tool to see under its stats how they differ from the piece you wear in that slot or the one of the same kind you hold: green where it gives more, red where it gives less, equal stats left out. Equipment is known once Stats & Equipment, a loadout or the equipment wardrobe has shown it.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.gearCompareEnabled,
+                v -> { AlpakaConfig.instance.gearCompareEnabled = v; AlpakaConfig.save(); },
+                "gear compare comparison stats difference diff armor equipment weapon tool sword bow better worse upgrade equipped worn held tooltip necklace cloak belt gloves bracelet"));
+
+        OPTIONS.add(new ConfigOption("gear_compare_held", "Weapons and Tools",
+                "Compares weapons and tools too: swords, bows, wands, fishing rods, pickaxes, drills, axes and hoes, each with the one of the same kind in your hand, or the one you held last.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.gearCompareHeld,
+                v -> { AlpakaConfig.instance.gearCompareHeld = v; AlpakaConfig.save(); },
+                "gear compare weapons tools sword bow wand rod pickaxe drill axe hoe held hand last"));
+
+        OPTIONS.add(new ConfigOption("gear_compare_shift_only", "Only While Holding Shift",
+                "Shows the comparison only while Shift is held, so tooltips stay short otherwise.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.gearCompareShiftOnly,
+                v -> { AlpakaConfig.instance.gearCompareShiftOnly = v; AlpakaConfig.save(); },
+                "gear compare shift hold key only"));
+
         OPTIONS.add(new ConfigOption("Markets", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("market_price_history", "Price History",

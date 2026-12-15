@@ -89,6 +89,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.chat.ChatSearchFeature.register();
         net.alpaka.addons.features.itemvalue.ItemValueFeature.register();
         net.alpaka.addons.features.itemprotection.ItemProtectionFeature.register();
+        net.alpaka.addons.features.gearcompare.GearCompareFeature.register();
         net.alpaka.addons.features.itemvalue.PriceTooltipFeature.register();
         net.alpaka.addons.features.chestvalue.ChestValueFeature.register();
         CommandWheelFeature.register();

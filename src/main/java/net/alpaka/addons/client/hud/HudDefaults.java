@@ -77,4 +77,15 @@ public final class HudDefaults {
     /** Below the performance line; the map is only shown in Catacombs runs. */
     public static final int DUNGEON_MAP_X = 10;
     public static final int DUNGEON_MAP_Y = 48;
+
+    /**
+     * An x that stands for "against the right edge", {@link #RIGHT_EDGE_MARGIN} from it, worked out
+     * each frame like {@link #CENTERED_X}. Dragging it in the editor stores a real x again.
+     */
+    public static final int RIGHT_EDGE_X = Integer.MIN_VALUE + 1;
+    public static final int RIGHT_EDGE_MARGIN = 10;
+
+    /** The top-right corner, where a minimap is looked for and none of the mod's other HUDs sit. */
+    public static final int ISLAND_MINIMAP_X = RIGHT_EDGE_X;
+    public static final int ISLAND_MINIMAP_Y = 10;
 }

@@ -809,6 +809,11 @@ public class AlpakaConfig {
      */
     public boolean hudBlurAll = true;
     public boolean hudSmoothFontAll = true;
+    /**
+     * HUD Layouts: HUDs glide to their place in the new layout instead of jumping there. The layouts
+     * themselves are in their own file; see HudLayouts.
+     */
+    public boolean hudLayoutsAnimate = true;
 
     /** A HUD's own blur switch, as far as the main switch lets it through. */
     public boolean blurOn(boolean own) {
@@ -2104,7 +2109,8 @@ public class AlpakaConfig {
             return;
         }
         try {
-            AtomicJsonFile.write(store().file(), GSON.toJson(instance));
+            // While another HUD layout is shown, the file keeps the Default one; see HudLayoutSave.
+            AtomicJsonFile.write(store().file(), net.alpaka.addons.features.hudlayouts.HudLayoutSave.json(GSON, instance));
         } catch (Exception e) {
             AlpakaAddons.LOGGER.error("Failed to save config", e);
         }

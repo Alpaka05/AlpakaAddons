@@ -190,6 +190,23 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.hudSmoothFontAll = v; AlpakaConfig.save(); GuiFont.refreshChat(); },
                 "smooth font menu font typeface text nunito hud all main own settings"));
 
+        // HUD Layouts: named sets of HUD positions, sizes and hidden HUDs that switch by island or
+        // zone. The layouts themselves live in config/alpaka-hud-layouts; see HudLayouts.
+        OPTIONS.add(new ConfigOption("hud_layouts", "HUD Layouts",
+                "Keeps more than one arrangement of the HUDs, each used on the islands or zones you pick, and the Default one everywhere else. Placed in the HUD editor.",
+                ConfigCategory.GENERAL,
+                "Open Layouts",
+                parent -> Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.features.hudlayouts.HudLayoutsScreen(parent)),
+                "hud layouts layout profiles profile presets positions per island zone dungeon garden kuudra rift slayer switch automatic editor"));
+
+        OPTIONS.add(new ConfigOption("hud_layouts_animate", "Animate Switches",
+                "When another layout takes over, the HUDs glide to their new places instead of jumping.",
+                ConfigCategory.GENERAL,
+                () -> AlpakaConfig.instance.hudLayoutsAnimate,
+                v -> { AlpakaConfig.instance.hudLayoutsAnimate = v; AlpakaConfig.save(); },
+                "hud layouts animate animation glide slide smooth switch move jump"));
+
         OPTIONS.add(ConfigOption.color("menu_accent_color", "Menu Accent Color",
                 "The highlight color of every Alpaka menu.",
                 ConfigCategory.GENERAL,

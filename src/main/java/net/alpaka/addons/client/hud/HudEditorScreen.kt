@@ -9,6 +9,10 @@ import net.alpaka.addons.client.gui.AlpakaStyle.ButtonKind
 import net.alpaka.addons.client.gui.GuiFont
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.hudlayouts.HudLayoutFields
+import net.alpaka.addons.features.hudlayouts.HudLayoutProfile
+import net.alpaka.addons.features.hudlayouts.HudLayouts
+import net.alpaka.addons.features.hudlayouts.HudLayoutsScreen
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
@@ -26,14 +30,24 @@ import net.minecraft.network.chat.Style
  * Edits are applied to [AlpakaConfig.instance] immediately but only written to disk once an
  * interaction ends, so dragging does not serialize the whole config file every frame.
  *
- * The controls sit in one bar at the top, in the config menu's look: the title on the left,
- * Reset, Reset All and Done on the right, and a pill below it with the selection and where it is
- * while something is selected. HUDs show their name on a pill of their own while under the mouse
- * or selected. A right click on a HUD opens its feature's settings in the config menu.
+ * The controls sit in one bar at the top, in the config menu's look: the title and the HUD layout
+ * being edited on the left, Hide, Reset, Reset All and Done on the right, and a pill below it with
+ * the selection and where it is while something is selected. HUDs show their name on a pill of
+ * their own while under the mouse or selected. A right click on a HUD opens its feature's settings
+ * in the config menu.
+ *
+ * The editor edits one HUD layout at a time ([HudLayouts]): the one shown when it opens, which is
+ * the one for where the player is, or another picked from the layout field's list. Every change
+ * goes into that layout; Hide takes the selected HUD out of it.
  */
 class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Editor")), net.alpaka.addons.client.gui.NoticeHost {
 
     private var selected: HudElement? = null
+
+    /** Whether the list of layouts under the layout field is open. */
+    private var layoutsOpen = false
+    /** The layout the rules pick where the player is, marked in the open list; read when it opens. */
+    private var layoutHere: HudLayoutProfile? = null
 
     private var dragging: HudElement? = null
     /** Where the drag started, and whether it has moved past [DRAG_THRESHOLD] yet. */
@@ -67,20 +81,35 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         // Once only: back from the Reset All dialog the bar is simply there again.
         if (openTimeMs == 0L) openTimeMs = System.currentTimeMillis()
         fittedSource = null
+        // Back from the layouts window, whose name or rules may have changed.
+        layoutStatus = null
     }
 
     /** The bar at the top and its buttons, shared by drawing and clicking. */
-    private class Bar(val x: Int, val y: Int, val w: Int, val doneX: Int, val resetAllX: Int, val resetX: Int)
+    private class Bar(val x: Int, val y: Int, val w: Int, val doneX: Int, val resetAllX: Int, val resetX: Int,
+                      val hideX: Int, val layoutX: Int, val layoutW: Int, val showTitle: Boolean)
 
+    /**
+     * The title, the layout field and the buttons side by side. Where the screen is too narrow for
+     * all of them, the title goes first and the layout field narrows, so every control stays.
+     */
     private fun bar(): Bar {
-        val content = AlpakaStyle.PAD + 2 + GuiFont.width(this.font, "HUD Editor") + 16 + RESET_W + RESET_ALL_W + DONE_W + 12
-        val w = minOf(this.width - 16, content)
+        val titleW = 2 + GuiFont.width(this.font, "HUD Editor") + 10
+        val buttons = HIDE_W + RESET_W + RESET_ALL_W + DONE_W + 16
+        val room = this.width - 16
+        val showTitle = AlpakaStyle.PAD + titleW + LAYOUT_W + 8 + buttons <= room
+        val layoutW = if (showTitle) LAYOUT_W
+        else (room - AlpakaStyle.PAD - 8 - buttons).coerceIn(LAYOUT_MIN_W, LAYOUT_W)
+        val content = AlpakaStyle.PAD + (if (showTitle) titleW else 0) + layoutW + 8 + buttons
+        val w = minOf(room, content)
         val x = (this.width - w) / 2
         val y = BAR_Y
         val doneX = x + w - 4 - DONE_W
         val resetAllX = doneX - 4 - RESET_ALL_W
         val resetX = resetAllX - 4 - RESET_W
-        return Bar(x, y, w, doneX, resetAllX, resetX)
+        val hideX = resetX - 4 - HIDE_W
+        val layoutX = x + AlpakaStyle.PAD + (if (showTitle) titleW else 0)
+        return Bar(x, y, w, doneX, resetAllX, resetX, hideX, layoutX, layoutW, showTitle)
     }
 
     private fun buttonY(bar: Bar) = bar.y + (BAR_H - AlpakaStyle.BUTTON_H) / 2
@@ -89,6 +118,12 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
     fun devResetAllPoint(): IntArray {
         val bar = bar()
         return intArrayOf(bar.resetAllX + RESET_ALL_W / 2, buttonY(bar) + AlpakaStyle.BUTTON_H / 2)
+    }
+
+    /** For the screenshot tour: the middle of the layout field, which opens the list of layouts. */
+    fun devLayoutFieldPoint(): IntArray {
+        val bar = bar()
+        return intArrayOf(bar.layoutX + bar.layoutW / 2, buttonY(bar) + AlpakaStyle.BUTTON_H / 2)
     }
 
     private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int) = AlpakaStyle.inside(mx, my, x, y, w, h)
@@ -107,8 +142,10 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         super.extractRenderState(graphics, mouseX, mouseY, partialTick)
 
         // Only the element actually being dragged should count as hovered, so the highlight does
-        // not jump to a HUD that happens to slide under the cursor mid-drag.
-        val active = dragging ?: HudRegistry.topmostAt(mouseX.toDouble(), mouseY.toDouble(), this.width, this.height)
+        // not jump to a HUD that happens to slide under the cursor mid-drag. Nothing is under the
+        // mouse while the list of layouts covers the HUDs.
+        val active = dragging ?: if (layoutsOpen) null
+        else HudRegistry.topmostAt(mouseX.toDouble(), mouseY.toDouble(), this.width, this.height)
 
         for (element in HudRegistry.ELEMENTS) {
             drawElement(graphics, element, element === active)
@@ -117,6 +154,10 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         // Over the HUDs, so a HUD parked at the top never hides the controls.
         graphics.nextStratum()
         drawBar(graphics, mouseX.toDouble(), mouseY.toDouble())
+        if (layoutsOpen) {
+            graphics.nextStratum()
+            drawLayouts(graphics, mouseX.toDouble(), mouseY.toDouble())
+        }
         // Notices over the editor, not dimmed under its backdrop with the HUD.
         net.alpaka.addons.features.notification.AlpakaNotifications.renderOverScreen(graphics)
     }
@@ -127,9 +168,22 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         AlpakaStyle.panel(graphics, bar.x, bar.y, bar.w, BAR_H)
 
         val textY = bar.y + (BAR_H - 8) / 2
-        graphics.text(this.font, GuiFont.text("HUD Editor"), bar.x + AlpakaStyle.PAD + 2, textY, AlpakaStyle.TEXT, false)
+        if (bar.showTitle) {
+            graphics.text(this.font, GuiFont.text("HUD Editor"), bar.x + AlpakaStyle.PAD + 2, textY, AlpakaStyle.TEXT, false)
+        }
 
         val by = buttonY(bar)
+        // The layout being edited, named in the accent as what is chosen; its list opens below.
+        AlpakaStyle.selectField(graphics, this.font, bar.layoutX, by, bar.layoutW, AlpakaStyle.BUTTON_H, "", layoutsOpen)
+        val layoutName = AlpakaStyle.ellipsize(this.font, HudLayouts.shown.name, bar.layoutW - 16)
+        graphics.text(this.font, GuiFont.text(layoutName), bar.layoutX + 4, by + (AlpakaStyle.BUTTON_H - 8) / 2,
+            ModernGuiUtils.getAccentColor(), false)
+
+        val hideable = selected?.let { HudLayouts.canHide(it) } == true
+        val hidden = selected?.let { HudLayouts.hides(it) } == true
+        AlpakaStyle.button(graphics, this.font, bar.hideX, by, HIDE_W, AlpakaStyle.BUTTON_H, if (hidden) "Show" else "Hide",
+            hideable && inside(mouseX, mouseY, bar.hideX, by, HIDE_W, AlpakaStyle.BUTTON_H), ButtonKind.PLAIN, hideable)
+
         val canReset = selected != null
         val hoverReset = canReset && inside(mouseX, mouseY, bar.resetX, by, RESET_W, AlpakaStyle.BUTTON_H)
         AlpakaStyle.button(graphics, this.font, bar.resetX, by, RESET_W, AlpakaStyle.BUTTON_H, "Reset", hoverReset,
@@ -141,8 +195,9 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         AlpakaStyle.button(graphics, this.font, bar.doneX, by, DONE_W, AlpakaStyle.BUTTON_H, "Done", hoverDone, ButtonKind.PRIMARY)
 
         // Below the bar, on a pill of its own so it reads over any world: the selection and where
-        // it is. Nothing while nothing is selected.
-        if (selected != null) {
+        // it is, or with nothing selected where the layout being edited is used. Nothing at all
+        // for a player without layouts, as before there were any.
+        if (selected != null || HudLayouts.hasLayouts()) {
             val line = statusText()
             val pill = statusPill(bar)
             ModernGuiUtils.drawRoundedRect(graphics, pill[0], pill[1], pill[2], STATUS_H, STATUS_H / 2, PILL_COLOR)
@@ -150,6 +205,90 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
                 pill[1] + (STATUS_H - 8) / 2, AlpakaStyle.TEXT_SOFT)
         }
         AlpakaStyle.endOpen(graphics, pushed)
+    }
+
+    // ---------------------------------------------------------------- the list of layouts
+
+    /** What the open list holds: each layout, then the two actions under a line. */
+    private fun layoutEntries(): List<HudLayoutProfile> = HudLayouts.all()
+
+    /** The open list's box: x, y, width and height, under the layout field. */
+    private fun layoutsBox(bar: Bar): IntArray {
+        val rows = layoutEntries().size
+        val w = maxOf(bar.layoutW, LAYOUTS_MIN_W).coerceAtMost(this.width - 8)
+        val x = bar.layoutX.coerceAtMost(this.width - 4 - w)
+        val h = LIST_PAD * 2 + rows * AlpakaStyle.ROW_H + DIVIDER_GAP + 2 * AlpakaStyle.ROW_H
+        return intArrayOf(x, buttonY(bar) + AlpakaStyle.BUTTON_H + 3, w, h)
+    }
+
+    private fun drawLayouts(graphics: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
+        val box = layoutsBox(bar())
+        AlpakaStyle.popover(graphics, box[0], box[1], box[2], box[3])
+        val x = box[0] + LIST_PAD
+        val w = box[2] - 2 * LIST_PAD
+        var y = box[1] + LIST_PAD
+        for (layout in layoutEntries()) {
+            val hover = inside(mouseX, mouseY, x, y, w, AlpakaStyle.ROW_H)
+            // The layout used where the player stands carries a quiet "Here", its name cut to make room.
+            val here = layout === layoutHere
+            val hereW = if (here) GuiFont.width(this.font, "Here") + 6 else 0
+            val name = if (here) AlpakaStyle.ellipsize(this.font, layout.name, w - 24 - hereW) else layout.name
+            AlpakaStyle.choiceEntry(graphics, this.font, x, y, w, AlpakaStyle.ROW_H, name, layout === HudLayouts.shown, hover)
+            if (here) {
+                graphics.text(this.font, GuiFont.text("Here"), x + w - hereW, y + (AlpakaStyle.ROW_H - 8) / 2,
+                    AlpakaStyle.TEXT_MUTED, false)
+            }
+            y += AlpakaStyle.ROW_H
+        }
+        ModernGuiUtils.drawRect(graphics, x + 4, y + DIVIDER_GAP / 2, w - 8, 1, AlpakaStyle.LINE)
+        y += DIVIDER_GAP
+        drawLayoutAction(graphics, x, y, w, "New Layout", true, inside(mouseX, mouseY, x, y, w, AlpakaStyle.ROW_H))
+        y += AlpakaStyle.ROW_H
+        drawLayoutAction(graphics, x, y, w, "Manage Layouts", false, inside(mouseX, mouseY, x, y, w, AlpakaStyle.ROW_H))
+    }
+
+    private fun drawLayoutAction(graphics: GuiGraphicsExtractor, x: Int, y: Int, w: Int, label: String, plus: Boolean, hover: Boolean) {
+        if (hover) ModernGuiUtils.drawRoundedRect(graphics, x, y, w, AlpakaStyle.ROW_H, AlpakaStyle.ROW_RADIUS, AlpakaStyle.ROW)
+        val color = if (hover) ModernGuiUtils.getAccentColor() else AlpakaStyle.TEXT_SOFT
+        if (plus) AlpakaStyle.plus(graphics, x + 7f, y + AlpakaStyle.ROW_H / 2f, 2.5f, color)
+        else AlpakaStyle.sideChevron(graphics, x + 7, y + AlpakaStyle.ROW_H / 2, false, color)
+        graphics.text(this.font, GuiFont.text(label), x + 14, y + (AlpakaStyle.ROW_H - 8) / 2, color, false)
+    }
+
+    /** A click while the list is open: on a layout, an action, or beside the list, which closes it. */
+    private fun clickLayouts(mx: Double, my: Double) {
+        val box = layoutsBox(bar())
+        layoutsOpen = false
+        if (!inside(mx, my, box[0], box[1], box[2], box[3])) return
+        val x = box[0] + LIST_PAD
+        val w = box[2] - 2 * LIST_PAD
+        var y = box[1] + LIST_PAD
+        for (layout in layoutEntries()) {
+            if (inside(mx, my, x, y, w, AlpakaStyle.ROW_H)) {
+                AlpakaStyle.click()
+                edit(layout)
+                return
+            }
+            y += AlpakaStyle.ROW_H
+        }
+        y += DIVIDER_GAP
+        if (inside(mx, my, x, y, w, AlpakaStyle.ROW_H)) {
+            AlpakaStyle.click()
+            // A new layout is named and given its rules first; Edit Positions comes back here.
+            flush()
+            val created = HudLayouts.create()
+            minecraft.gui.setScreen(HudLayoutsScreen(this).showing(created))
+        } else if (inside(mx, my, x, y + AlpakaStyle.ROW_H, w, AlpakaStyle.ROW_H)) {
+            AlpakaStyle.click()
+            flush()
+            minecraft.gui.setScreen(HudLayoutsScreen(this))
+        }
+    }
+
+    /** Edits [layout] from now on: what was edited so far stays in its own layout. */
+    private fun edit(layout: HudLayoutProfile) {
+        flush()
+        HudLayouts.show(layout, AlpakaConfig.instance.hudLayoutsAnimate)
     }
 
     private fun fitted(text: String, maxW: Int): String {
@@ -175,13 +314,23 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
     private fun clickBar(mx: Double, my: Double): Boolean {
         val bar = bar()
         // The status pill under the bar is part of it: a click there must not grab a HUD behind it.
-        if (selected != null) {
+        if (selected != null || HudLayouts.hasLayouts()) {
             val pill = statusPill(bar)
             if (inside(mx, my, pill[0], pill[1], pill[2], STATUS_H)) return true
         }
         if (!inside(mx, my, bar.x, bar.y, bar.w, BAR_H)) return false
         val by = buttonY(bar)
         when {
+            inside(mx, my, bar.layoutX, by, bar.layoutW, AlpakaStyle.BUTTON_H) -> {
+                AlpakaStyle.click()
+                layoutsOpen = true
+                layoutHere = HudLayouts.pickedHere()
+            }
+            inside(mx, my, bar.hideX, by, HIDE_W, AlpakaStyle.BUTTON_H) -> selected?.let {
+                if (!HudLayouts.canHide(it)) return@let
+                AlpakaStyle.click()
+                HudLayouts.setHidden(HudLayouts.shown, it.id, !HudLayouts.hides(it))
+            }
             inside(mx, my, bar.doneX, by, DONE_W, AlpakaStyle.BUTTON_H) -> {
                 AlpakaStyle.click()
                 onClose()
@@ -189,8 +338,10 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
             inside(mx, my, bar.resetAllX, by, RESET_ALL_W, AlpakaStyle.BUTTON_H) -> {
                 AlpakaStyle.click()
                 // Reset All puts every HUD back, so it asks first, in the dialog every such action uses.
-                minecraft.gui.setScreen(AlpakaConfirmScreen(this, "Reset All HUDs",
-                    "Puts every HUD back to its default position and size.", "Reset All", true) {
+                val message = if (HudLayouts.hasLayouts())
+                    "Puts every HUD in the ${HudLayouts.shown.name} layout back to its default position and size."
+                else "Puts every HUD back to its default position and size."
+                minecraft.gui.setScreen(AlpakaConfirmScreen(this, "Reset All HUDs", message, "Reset All", true) {
                     HudRegistry.ELEMENTS.forEach { it.reset() }
                     selected = null
                     dirty = true
@@ -214,8 +365,9 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
 
         val box = element.outlineBounds(placement.box)
         val disabled = !element.isFeatureEnabled
+        val hidden = HudLayouts.hides(element)
 
-        if (disabled) {
+        if (disabled || hidden) {
             // Grey out the preview of a feature that is switched off. Submitted after the preview
             // and overlapping it, which is what makes GuiRenderState place it in a higher layer -
             // so this lands on top of the HUD, including the player model's 3D render.
@@ -225,7 +377,7 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         val guideColor = when {
             element === selected -> ModernGuiUtils.getAccentColor()
             isHovered -> AlpakaStyle.TEXT
-            disabled -> AlpakaStyle.DIVIDER
+            disabled || hidden -> AlpakaStyle.DIVIDER
             else -> GUIDE_COLOR
         }
         ModernGuiUtils.drawRoundedOutline(graphics, box.x0, box.y0, box.width, box.height, AlpakaStyle.ROW_RADIUS, guideColor)
@@ -233,7 +385,7 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         // The name only for the HUD under the mouse and the selected one, on a pill like the status
         // line's: names on every box ran into each other where HUDs sit close together.
         if (element !== selected && !isHovered) return
-        val label = if (disabled) "${element.name} (disabled)" else element.name
+        val label = label(element, disabled, hidden)
         val pillW = GuiFont.width(this.font, label) + 12
         val pillX = (box.x0 + (box.width - pillW) / 2).coerceIn(2, maxOf(2, this.width - pillW - 2))
         // Above the box by default, below it when that would run into the bar and its status line.
@@ -243,8 +395,39 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
             if (element === selected) ModernGuiUtils.getAccentColor() else AlpakaStyle.TEXT, false)
     }
 
+    /**
+     * The name on a HUD's pill, with why it is greyed out: its feature is off, or the layout being
+     * edited hides it. A HUD that is the same in every layout says so while another one is edited.
+     */
+    private fun label(element: HudElement, disabled: Boolean, hidden: Boolean): String {
+        val notes = ArrayList<String>(2)
+        if (disabled) notes.add("disabled")
+        if (hidden) notes.add("hidden in ${HudLayouts.shown.name}")
+        if (!HudLayouts.shown.isDefault && !HudLayoutFields.isPerLayout(element.id)) notes.add("same in every layout")
+        return if (notes.isEmpty()) element.name else "${element.name} (${notes.joinToString(", ")})"
+    }
+
+    /** With nothing selected: the layout being edited and where it is used. Kept per layout. */
+    private var layoutStatus: String? = null
+    private var layoutStatusOf: HudLayoutProfile? = null
+
+    private fun layoutLine(): String {
+        val layout = HudLayouts.shown
+        val cached = layoutStatus
+        if (cached != null && layout === layoutStatusOf) return cached
+        val where = when {
+            layout.isDefault -> "Used where no other layout applies"
+            layout.rules.none { it.value.isNotEmpty() } -> "No rules yet: used only while picked here"
+            else -> "Used on ${layout.rulesSummary()}"
+        }
+        return "Editing ${layout.name}  ·  $where".also {
+            layoutStatus = it
+            layoutStatusOf = layout
+        }
+    }
+
     private fun statusLine(): String {
-        val element = selected ?: return ""
+        val element = selected ?: return layoutLine()
 
         val placement = element.visiblePlacement(this.width, this.height)
         val x = placement.anchorX
@@ -264,10 +447,17 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
     }
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        // The open list of layouts takes any click: a pick, or one beside it that closes it.
+        if (layoutsOpen) {
+            if (event.button() == MouseButtons.LEFT) clickLayouts(event.x(), event.y()) else layoutsOpen = false
+            return true
+        }
         // The bar first: a HUD parked under it must not take its clicks.
         if (event.button() == MouseButtons.LEFT && clickBar(event.x(), event.y())) return true
 
         if (event.button() == MouseButtons.LEFT) {
+            // A HUD still sliding into its layout is grabbed where it ends up, not mid-way.
+            HudGlide.settle()
             val hit = HudRegistry.topmostAt(event.x(), event.y(), this.width, this.height)
             if (hit != null) {
                 select(hit)
@@ -334,6 +524,7 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (layoutsOpen) return true
         if (scrollY == 0.0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
 
         // Resize whatever is under the cursor; fall back to the selection so the wheel still works
@@ -350,10 +541,13 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
 
     override fun keyPressed(event: KeyEvent): Boolean {
         if (event.key() == InputConstants.KEY_ESCAPE) {
-            // A selection first, the editor after.
-            if (selected != null) selected = null else onClose()
+            // The list of layouts first, then a selection, the editor after.
+            if (layoutsOpen) layoutsOpen = false
+            else if (selected != null) selected = null
+            else onClose()
             return true
         }
+        if (layoutsOpen) return true
 
         // Pixel-precise nudging, which a mouse drag cannot do.
         val element = selected
@@ -398,6 +592,8 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
             dirty = false
             AlpakaConfig.save()
             for (element in HudRegistry.ELEMENTS) element.flushEdits()
+            // Into the layout being edited, and its file when that is not the Default layout.
+            HudLayouts.captureShown()
         }
     }
 
@@ -423,5 +619,13 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
         const val DONE_W = 44
         const val RESET_W = 40
         const val RESET_ALL_W = 52
+        const val HIDE_W = 40
+        /** The layout field: wide enough for most names, never narrower than a short one. */
+        const val LAYOUT_W = 100
+        const val LAYOUT_MIN_W = 56
+        /** The open list of layouts: at least this wide, so "Manage Layouts" fits. */
+        const val LAYOUTS_MIN_W = 132
+        const val LIST_PAD = 4
+        const val DIVIDER_GAP = 7
     }
 }

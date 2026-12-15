@@ -119,6 +119,21 @@ public final class SolverDraw {
         labels.add(new Label(at, text, argb, scale));
     }
 
+    /**
+     * A ✔ (right) or ✖ (wrong) floating over {@code box}, for a box whose color alone says which it
+     * is. Colorblind Mode adds them while its Check and Cross Marks are on, whatever Show Labels says.
+     */
+    public void mark(AABB box, boolean right, int argb) {
+        if (!net.alpaka.addons.features.colorblind.ColorblindMode.marks()) return;
+        Vec3 at = new Vec3((box.minX + box.maxX) / 2.0, box.maxY + MARK_LIFT, (box.minZ + box.maxZ) / 2.0);
+        if (!inside(at)) return;
+        labels.add(new Label(at, right ? "✔" : "✖", argb | 0xFF000000, MARK_SCALE));
+    }
+
+    /** How far above its box a mark floats, and its size against a name tag. */
+    private static final double MARK_LIFT = 0.5;
+    private static final float MARK_SCALE = 2.0f;
+
     // --- for DungeonSolvers ---
 
     /** Empties the frame. */

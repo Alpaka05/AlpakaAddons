@@ -3,6 +3,7 @@ package net.alpaka.addons.features.blaze
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.features.slayer.SlayerQuestDetector
 import net.alpaka.addons.features.slayer.SlayerType
 import net.alpaka.addons.utils.AlpakaPerf
@@ -160,7 +161,7 @@ object FirePitFeature {
         val camX = camera.x
         val camY = camera.y
         val camZ = camera.z
-        val argb = AlpakaConfig.instance.blazeFirePitColor
+        val argb = ColorblindMode.setting { it.blazeFirePitColor }
         // The same tint every frame until the color setting changes.
         val tint = lastTint?.takeIf { lastTintArgb == argb } ?: Tint(argb).also { lastTint = it; lastTintArgb = argb }
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugQuads()) { pose, buffer ->

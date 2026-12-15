@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.leapmenu
 
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.features.dungeonmap.DungeonParty
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
@@ -14,12 +15,15 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ResolvableProfile
 
 /** The five dungeon classes, in Hypixel's colors. */
-enum class DungeonClass(val label: String, val color: Int) {
+enum class DungeonClass(val label: String, private val hypixelColor: Int) {
     ARCHER("Archer", 0xFFFFAA00.toInt()),
     BERSERK("Berserk", 0xFFD83A3A.toInt()),
     HEALER("Healer", 0xFFFF55FF.toInt()),
     MAGE("Mage", 0xFF55FFFF.toInt()),
     TANK("Tank", 0xFF2EB82E.toInt());
+
+    /** The class's color as Colorblind Mode has it. */
+    val color: Int get() = ColorblindMode.signal(hypixelColor)
 
     companion object {
         fun of(name: String): DungeonClass? = entries.firstOrNull { it.label.equals(name, ignoreCase = true) }

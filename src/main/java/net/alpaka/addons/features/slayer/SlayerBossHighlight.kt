@@ -4,6 +4,7 @@ import net.minecraft.network.chat.Component
 import net.alpaka.addons.utils.EntityCache
 import net.alpaka.addons.utils.EntityColors
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.EntityHighlight
 import net.alpaka.addons.utils.SkyblockUtils
@@ -106,7 +107,7 @@ object SlayerBossHighlight {
         val player = mc.player ?: return
         if (!SkyblockUtils.isOnSkyblock()) return
         style = EntityHighlight.style(cfg.slayerBossHighlightStyle)
-        val color = cfg.slayerBossHighlightColor
+        val color = ColorblindMode.setting { it.slayerBossHighlightColor }
 
         if (--rescanIn <= 0) {
             rescanIn = RESCAN_TICKS
@@ -239,7 +240,7 @@ object SlayerBossHighlight {
     @JvmStatic
     fun applyOutline(entity: Entity, state: EntityRenderState) {
         if (solverTarget != -1 && entity.id == solverTarget) {
-            EntityHighlight.outline(state, AlpakaConfig.instance.svenAlphaChiefSolverColor)
+            EntityHighlight.outline(state, ColorblindMode.setting { it.svenAlphaChiefSolverColor })
             return
         }
         if (style != EntityHighlight.STYLE_OUTLINE) return

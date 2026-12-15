@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.alpaka.addons.features.dungeon.render.SolverDraw
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.SkyblockUtils
@@ -241,7 +242,7 @@ object AlphaChiefSolver {
         val partial = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
         val to = target.getPosition(partial).add(0.0, target.bbHeight / 2.0, 0.0)
         draw.clear()
-        draw.line(from, to, AlpakaConfig.instance.svenAlphaChiefSolverColor or 0xFF000000.toInt(), LINE_WIDTH)
+        draw.line(from, to, ColorblindMode.setting { it.svenAlphaChiefSolverColor } or 0xFF000000.toInt(), LINE_WIDTH)
         draw.submit(context)
     }
 

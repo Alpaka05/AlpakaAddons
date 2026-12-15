@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
+import net.alpaka.addons.features.colorblind.ColorblindMode
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -127,7 +128,7 @@ object WaypointRenderer {
         if (cfg.waypointsRouteShowAll) {
             // The whole route, for building it: every stop in the group's color, the next one set off.
             for (i in 0 until size) {
-                val m = mark(i, if (i == target) cfg.waypointsRouteCurrentColor else group.color, i == target && cfg.waypointsBeam)
+                val m = mark(i, if (i == target) ColorblindMode.setting { it.waypointsRouteCurrentColor } else group.color, i == target && cfg.waypointsBeam)
                 if (i == target) targets.add(m)
                 if (i + 1 < size) line(i, i + 1, group.color)
             }
@@ -137,17 +138,17 @@ object WaypointRenderer {
         val after = cfg.waypointsRouteNextCount.toInt().coerceIn(0, size - 1)
         val drawn = HashSet<Int>()
         drawn.add(target)
-        targets.add(mark(target, cfg.waypointsRouteCurrentColor, cfg.waypointsBeam))
+        targets.add(mark(target, ColorblindMode.setting { it.waypointsRouteCurrentColor }, cfg.waypointsBeam))
         var from = target
         for (n in 1..after) {
             val index = (target + n) % size
             if (!drawn.add(index)) break
-            mark(index, cfg.waypointsRouteNextColor, false)
-            line(from, index, cfg.waypointsRouteNextColor)
+            mark(index, ColorblindMode.setting { it.waypointsRouteNextColor }, false)
+            line(from, index, ColorblindMode.setting { it.waypointsRouteNextColor })
             from = index
         }
         val before = Math.floorMod(target - 1, size)
-        if (drawn.add(before)) mark(before, cfg.waypointsRoutePreviousColor, false)
+        if (drawn.add(before)) mark(before, ColorblindMode.setting { it.waypointsRoutePreviousColor }, false)
     }
 
     // ------------------------------------------------------------------------------------ drawing

@@ -2,6 +2,7 @@ package net.alpaka.addons.features.etherwarp;
 
 import net.alpaka.addons.utils.ItemData;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.colorblind.ColorblindMode;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.Minecraft;
@@ -175,7 +176,7 @@ public final class EtherwarpOverlayFeature {
         if (target == null) return;
         if (!target.valid && !cfg.etherwarpOverlayShowFail) return;
 
-        int color = target.valid ? cfg.etherwarpOverlayColor : cfg.etherwarpOverlayFailColor;
+        int color = target.valid ? ColorblindMode.setting(c -> c.etherwarpOverlayColor) : ColorblindMode.setting(c -> c.etherwarpOverlayFailColor);
         boolean onTop = cfg.etherwarpOverlayThroughWalls;
 
         GizmoStyle style = cfg.etherwarpOverlayFill

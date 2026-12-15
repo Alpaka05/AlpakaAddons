@@ -319,6 +319,14 @@ public class AlpakaConfig {
     public boolean disableFrontPerspective = false;
     public boolean customSoundsEnabled = false;
     public float customSoundsVolume = 1.0f;
+    public boolean islandSoundtrackEnabled = false;
+    public float islandSoundtrackVolume = 0.70f;
+    public float islandSoundtrackCrossfadeSeconds = 2.5f;
+    public boolean islandSoundtrackUseBuiltin = true;
+    public boolean islandSoundtrackBossMusic = true;
+    public boolean islandSoundtrackNowPlaying = true;
+    /** Track overrides: catalog slug or {@code "zone:<Name>"} -> local .ogg filename, {@code "@muted"}, or {@code "@builtin"}. */
+    public java.util.Map<String, String> islandSoundtrackOverrides = new java.util.LinkedHashMap<>();
     public boolean customSoundButtonClick = true;
     public boolean customSoundHotbarScroll = true;
     public boolean customSoundRareDrop = true;
@@ -2004,6 +2012,7 @@ public class AlpakaConfig {
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
+        this.islandSoundtrackEnabled = false;
         this.customSoundButtonClick = false;
         this.customSoundHotbarScroll = false;
         this.commandWheelHoverSound = false;

@@ -49,6 +49,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
         net.alpaka.addons.features.teleportwarp.TeleportWarpFeature.init();
         CustomSoundFeature.register();
+        net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.register();
         net.alpaka.addons.client.gui.TypedTextInput.register();
         SessionLifecycle.register();
         StartupNotices.register();
@@ -439,6 +440,67 @@ public class AlpakaClient implements ClientModInitializer {
                             return 1;
                         })
                     )
+                )
+            );
+
+            // "/alpakasoundtrack [play <slug> | stop | reload]": inspect or test any Island Soundtrack
+            // track (with crossfade) directly from chat, even outside SkyBlock.
+            dispatcher.register(ClientCommands.literal("alpakasoundtrack")
+                .executes(context -> {
+                    Minecraft.getInstance().execute(() -> {
+                        for (String line : net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.statusLines()) {
+                            SlayerDropTracker.sendModMessage(line);
+                        }
+                    });
+                    return 1;
+                })
+                .then(ClientCommands.literal("play")
+                    .then(ClientCommands.argument("track", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                        .suggests((ctx, builder) -> {
+                            String rem = builder.getRemainingLowerCase();
+                            for (var def : net.alpaka.addons.features.soundtrack.SoundtrackCatalog.all()) {
+                                if (def.slug().contains(rem) || def.displayName().toLowerCase(java.util.Locale.ROOT).contains(rem)) {
+                                    builder.suggest(def.slug());
+                                }
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(context -> {
+                            String arg = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "track").trim();
+                            Minecraft.getInstance().execute(() -> {
+                                var def = net.alpaka.addons.features.soundtrack.SoundtrackCatalog.bySlug(arg);
+                                if (def == null) def = net.alpaka.addons.features.soundtrack.SoundtrackCatalog.byIslandName(arg);
+                                String key = def != null ? def.slug() : arg;
+                                var resolved = net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.startPreview(key, false);
+                                if (resolved == null) {
+                                    SlayerDropTracker.sendModMessage("§cUnknown soundtrack track '" + arg + "'. Tab-complete a slug after §f/alpakasoundtrack play §c.");
+                                } else {
+                                    SlayerDropTracker.sendModMessage("§7Previewing soundtrack: §e" + resolved.displayTitle()
+                                            + "§7. Run §f/alpakasoundtrack stop§7 to return to automatic mode.");
+                                }
+                            });
+                            return 1;
+                        })
+                    )
+                )
+                .then(ClientCommands.literal("stop")
+                    .executes(context -> {
+                        Minecraft.getInstance().execute(() -> {
+                            net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.stopPreview();
+                            SlayerDropTracker.sendModMessage("§7Stopped soundtrack preview.");
+                        });
+                        return 1;
+                    })
+                )
+                .then(ClientCommands.literal("reload")
+                    .executes(context -> {
+                        Minecraft.getInstance().execute(() -> {
+                            int count = net.alpaka.addons.features.soundtrack.SoundtrackLibrary.rescanNow().size();
+                            net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.onConfigChanged();
+                            SlayerDropTracker.sendModMessage("§7Reloaded soundtrack folder: §f" + count + " §7local .ogg file(s).");
+                        });
+                        return 1;
+                    })
                 )
             );
 

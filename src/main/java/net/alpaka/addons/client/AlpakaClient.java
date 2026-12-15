@@ -47,7 +47,6 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
-        net.alpaka.addons.features.teleportwarp.TeleportWarpFeature.init();
         CustomSoundFeature.register();
         net.alpaka.addons.client.gui.TypedTextInput.register();
         SessionLifecycle.register();

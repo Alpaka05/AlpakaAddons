@@ -139,7 +139,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Custom Name Tag** in third person with rainbow, gradient and wave effects.
 - **Aura:** an animated aura of light around you in third person.
 - **Rare Drop Animation:** a rare drop flies onto your screen in a golden glow.
-- **Teleport Effects**, **Custom Damage Tags**, the **Sensei Hat** and **Player Scale**.
+- **Custom Damage Tags**, the **Sensei Hat** and **Player Scale**.
 
 </details>
 

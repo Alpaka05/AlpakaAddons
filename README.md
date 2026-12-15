@@ -65,6 +65,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
 - **Boss Spawn Alert**, **Miniboss Alert** and **Boss Highlight**, so your own boss stands out from the crowd.
+- **Sven Alpha Chief Solver:** marks the Alpha Chief the Tier V boss has possessed.
 - **Clean Blaze** and **Fire Pit Highlight** for the Blaze slayer.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
 
@@ -75,7 +76,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Dungeon Map:** the map during the clear and a map of the boss arena, with room names, puzzles and your teammates.
 - **Leap Menu:** the Spirit Leap menu as one big button per teammate, with head, name and class.
-- **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** and **Device Solvers** for F7 and M7. They only draw; `/alpakaterminal` lets you practice terminals anywhere.
+- **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** in three styles and **Device Solvers** for F7 and M7. They only draw; `/alpakaterminal` lets you practice terminals anywhere.
 - **Door Highlight**, **Starred Mobs Highlight** and **Teammate Class Glow**.
 
 </details>
@@ -99,9 +100,11 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
 - **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
-- **Message Filter:** hides the Hypixel spam you pick.
+- **Message Filter:** hides the messages your own filters match.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
+- **Chat Bubbles:** every message in a bubble of its own, colored by its channel.
+- **Chat Heads:** a player's head in front of their messages.
 - **Copy Chat**, **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
 
 </details>
@@ -110,14 +113,15 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 <summary><b>HUD & Interface</b></summary>
 
 - **Inventory HUD:** your 27 inventory slots on screen, as a frosted panel or a chest.
-- **Player Model HUD:** a small 3D version of yourself on screen, with your active pet.
+- **Player Model HUD:** a small 3D version of yourself on screen, with your active pet and equipment.
+- **SkyBlock Inventory:** your equipment beside the player in the inventory, and your pet in the offhand slot.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
 - **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
 - **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
 - **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
-- **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and adjustable container background opacity.
+- **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and **Container Background**, which can show your own picture behind menus.
 - **Custom Main Menu** with a live Hypixel player count, a **Custom Pause Menu**, and four menu themes.
 
 </details>
@@ -149,6 +153,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Command Wheel:** a radial menu for your favorite commands, sorted into pages.
 - **Command Shortcuts:** short aliases such as `/v` for `/visit`, and keys that run a command.
 - **Inventory Buttons:** your own buttons around the inventory and every menu.
+- **Waypoints:** your own waypoints and routes on any island, walked stop by stop. Imports Coleweight and Skytils waypoints.
 - **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
 - **Item Protection:** protect an item so it can't be dropped, sold or salvaged by accident.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
@@ -168,6 +173,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 | `/alpakastats folder <path>` | Moves your stats to another folder. `folder default` moves them back. |
 | `/alpakapreset <1-3>` | Loads a viewmodel preset. `save <1-3>` saves the current settings. |
 | `/alpakaterminal [terminal]` | Opens a practice terminal. Nothing is sent while you practice. |
+| `/awp` (also `/alpakawaypoints`) | Opens the Waypoints menu. `/awp help` lists adding, routes, import and export. |
 
 Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Item Value**, is set in the config, right under the feature it belongs to.
 

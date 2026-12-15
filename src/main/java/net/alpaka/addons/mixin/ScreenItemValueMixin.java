@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * The Price History popup over a menu and a frozen Storage Preview: drawn after the menu and
  * before the tooltips, so they sit over the slots and under the tooltip of a slot beside them. The
  * popup comes last, above the preview. Listed after ScreenMixin, so both also come out above the
- * chat typed in over a menu.
+ * chat held open there with Chat Peek.
  */
 @Mixin(Screen.class)
 public abstract class ScreenItemValueMixin {

@@ -763,6 +763,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatSearchEnabled = v; AlpakaConfig.save(); },
                 "chat search find filter ctrl f messages history lookup cmd mac macos"));
 
+        OPTIONS.add(new ConfigOption("chat_copy", "Copy Chat",
+                "Right-click a message in the open chat to copy its text, Shift+right-click to copy it with its color codes.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatCopyEnabled,
+                v -> { AlpakaConfig.instance.chatCopyEnabled = v; AlpakaConfig.save(); },
+                "chat copy clipboard message right click text paste shift color codes formatting"));
+
         OPTIONS.add(new ConfigOption("chat_heads", "Chat Heads",
                 "Shows a player's head in front of their messages while they are in your lobby.",
                 ConfigCategory.VISUALS,
@@ -828,6 +835,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.mentionIgnoreServer = v; AlpakaConfig.save(); },
                 "mention npc server hypixel skyblock boss players only real ignore filter"));
 
+        OPTIONS.add(new ConfigOption("chat_peek", "Chat Peek",
+                "Shows the full chat, scrollable, while you hold the Chat Peek key.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatPeekEnabled,
+                v -> { AlpakaConfig.instance.chatPeekEnabled = v; AlpakaConfig.save(); },
+                "chat peek hold key read scroll history keybind open bigger larger peek chat unbound controls"));
+
+        OPTIONS.add(ConfigOption.keybind("chat_peek_key", "Key",
+                "The key to hold for Chat Peek. Unbound by default.",
+                ConfigCategory.VISUALS,
+                () -> net.alpaka.addons.features.chat.ChatPeekFeature.PEEK_KEY,
+                "chat peek"));
+
+        OPTIONS.add(new ConfigOption("chat_peek_in_menus", "Chat Peek in Menus",
+                "Lets Chat Peek work while an inventory or menu is open too.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.chatPeekInMenus,
+                v -> { AlpakaConfig.instance.chatPeekInMenus = v; AlpakaConfig.save(); },
+                "chat peek menu inventory gui screen container open hold key foreground peek chat"));
+
         OPTIONS.add(new ConfigOption("chat_in_menus", "Chat in Menus",
                 "Lets you open the chat and type while an inventory or menu stays open.",
                 ConfigCategory.VISUALS,
@@ -878,12 +905,12 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatTabsSendToChannel = v; AlpakaConfig.save(); },
                 "chat tabs send channel prefix party guild coop reply pc gc cc r messages typed"));
 
-        OPTIONS.add(new ConfigOption("chat_tabs_tab_key", "Tab Key",
-                "Tab on an empty chat line, or Ctrl+Tab, cycles the tabs.",
+        OPTIONS.add(new ConfigOption("chat_tabs_tab_key", "Tabs While Peeking & Tab Key",
+                "Shows the tabs while peeking. Tab on an empty line, or Ctrl+Tab, cycles them.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.chatTabsTabKey,
                 v -> { AlpakaConfig.instance.chatTabsTabKey = v; AlpakaConfig.save(); },
-                "chat tabs tab key cycle switch next player list tablist"));
+                "chat tabs tab key cycle switch next peek player list tablist"));
 
         OPTIONS.add(new ConfigOption("chat_tabs_keep_after_close", "Keep Tab After Closing Chat",
                 "Keeps the in-game chat filtered to the chosen tab. When off, it goes back to All.",

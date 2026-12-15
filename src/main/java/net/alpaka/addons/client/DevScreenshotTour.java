@@ -479,6 +479,7 @@ public final class DevScreenshotTour {
             new Stop("main-menu-opening", () -> Minecraft.getInstance().gui.setScreen(new CustomMainMenuScreen()), () -> true, 9),
             screen("config", () -> new AlpakaConfigScreen(null, "")),
             screen("config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
+            screen("config-chat-peek-key", () -> AlpakaConfigScreen.openOn("Chat", "Chat Peek")),
             screen("config-zoom-key", () -> AlpakaConfigScreen.openOn("World", "Zoom")),
             screen("config-price-history-key", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
             screen("config-slot-highlight", () -> AlpakaConfigScreen.openOn("Tools", "Slot Highlight")),

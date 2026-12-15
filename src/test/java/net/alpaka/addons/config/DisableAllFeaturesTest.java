@@ -43,8 +43,8 @@ class DisableAllFeaturesTest {
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled", "skyblockInventoryEnabled",
-            "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "expandChatHistory",
-            "compactChatEnabled", "mentionNotificationEnabled", "chatInMenusEnabled", "chatTabsEnabled",
+            "wideHealthBarEnabled", "betterChatEnabled", "chatSearchEnabled", "chatCopyEnabled", "expandChatHistory",
+            "compactChatEnabled", "mentionNotificationEnabled", "chatPeekEnabled", "chatInMenusEnabled", "chatTabsEnabled",
             "playerModelEnabled", "performanceHudEnabled",
             "inventoryHudEnabled", "scoreboardBlurEnabled", "scoreboardAlpakaFooter",
             "itemSizeFeatureEnabled", "itemStarlightEnabled", "itemSwingTrailEnabled", "itemEquipAnimationEnabled", "blockOverlayEnabled",
@@ -84,9 +84,9 @@ class DisableAllFeaturesTest {
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",
             "blockIgnoreDepth", "blockIgnorePlants", "blockHideOnEtherwarp",
-            // Better Chat, Chat Tabs
+            // Better Chat, Chat Peek, Chat Tabs
             "smoothChatEnabled", "chatOpenAnimationEnabled", "chatSmoothScrollEnabled", "chatBlurEnabled",
-            "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatTabsSendToChannel",
+            "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
             "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",

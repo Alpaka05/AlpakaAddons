@@ -10,8 +10,8 @@ import net.minecraft.client.gui.Hud;
 
 /**
  * Better Chat keeps the chat above the rest of the HUD - the action bar, the held item's name, the
- * mod's overlays - the way the chat screen has it, whether the chat is just showing new messages
- * or open.
+ * mod's overlays - the way the chat screen has it, whether the chat is just showing new messages,
+ * peeked or open.
  *
  * Vanilla draws the HUD chat near the end of the HUD, after the action bar, and the chat screen
  * draws it after the whole HUD. With a HUD cache such as Gnetum, though, the HUD elements it caches

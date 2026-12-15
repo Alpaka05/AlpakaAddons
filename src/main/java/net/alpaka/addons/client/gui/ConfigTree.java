@@ -12,7 +12,7 @@ import java.util.Locale;
  * then feature, then the feature's own settings.
  *
  * The registry stays one flat list with headers between the sections. What it cannot say is which
- * options belong together - that "Chat Bubbles" is part of Better Chat - and that is what this
+ * options belong together - that "Chat Peek In Menus" is part of Chat Peek - and that is what this
  * adds. {@link #MASTERS} names the options that stand as features of their own; every other option
  * is a setting of the feature registered right before it in the same section, unless
  * {@link #PARENTS} says otherwise. A section that opens with a setting rather than a feature - a
@@ -110,8 +110,8 @@ public final class ConfigTree {
             "hide_inventory_effects",
             "render_hand_third_person", "disable_front_perspective", "zoom",
             "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "skyblock_inventory", "wide_health_bar",
-            "better_chat", "chat_search", "chat_heads", "expand_chat_history", "compact_chat", "message_filter",
-            "mention_notification", "chat_in_menus", "chat_tabs",
+            "better_chat", "chat_search", "chat_copy", "chat_heads", "expand_chat_history", "compact_chat", "message_filter",
+            "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
             "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
@@ -201,7 +201,7 @@ public final class ConfigTree {
                             "hide_players", "disable_front_perspective", "zoom"},
                     {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "#Container Background",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "skyblock_inventory", "wide_health_bar", "#Scoreboard"},
-                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_heads", "chat_in_menus", "compact_chat",
+                    {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_heads", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},
                     {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect",
                             "item_sword_block", "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},

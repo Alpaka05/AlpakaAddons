@@ -25,7 +25,7 @@ Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel 
 - **Slayer Tracking:** boss timers, drops and XP for every slayer, with a live session HUD.
 - **Dungeons:** a dungeon map, a leap menu, puzzle and terminal solvers, and door and mob highlights.
 - **Prices:** prices under every tooltip, a price history graph for any item, and a Profile Dashboard for any player.
-- **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats and smooth scrolling.
+- **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
 - **Fresh Menus:** a new main menu, pause menu and config, all in one consistent style.
 
@@ -95,12 +95,13 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Chat Tabs:** All, Party, Guild, Co-op, PMs and NPCs, with unread counts. Tab cycles through them.
 - **Chat Search:** Ctrl+F filters the chat to messages containing your text.
+- **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
 - **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
 - **Message Filter:** hides the Hypixel spam you pick.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
-- **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
+- **Copy Chat**, **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
 
 </details>
 
@@ -167,7 +168,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 | `/alpakapreset <1-3>` | Loads a viewmodel preset. `save <1-3>` saves the current settings. |
 | `/alpakaterminal [terminal]` | Opens a practice terminal. Nothing is sent while you practice. |
 
-Every key, such as **Zoom**, **Command Wheel** or **Price History**, is set in the config, right under the feature it belongs to.
+Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Price History**, is set in the config, right under the feature it belongs to.
 
 ## Fair Play
 

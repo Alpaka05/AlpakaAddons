@@ -1,6 +1,7 @@
 package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.MenuChatFeature;
 import net.alpaka.addons.features.snow.SnowOverlayRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -66,15 +67,16 @@ public abstract class ScreenMixin {
     }
 
     /**
-     * The chat open over a menu (Chat in Menus): the chat goes in after the menu's content and
-     * before its tooltips, so it sits above the blur and dimming while a hovered
+     * Chat peek in a menu, and the chat open over a menu (Chat in Menus): the chat goes in after the
+     * menu's content and before its tooltips, so it sits above the blur and dimming while a hovered
      * item's tooltip still comes out on top of it.
      */
     @Inject(
         method = "extractRenderStateWithTooltipAndSubtitles",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V")
     )
-    private void alpaka$menuChatOverMenu(GuiGraphicsExtractor graphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void alpaka$peekChatOverMenu(GuiGraphicsExtractor graphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+        ChatPeekFeature.renderOverMenu(graphicsExtractor, mouseX, mouseY);
         MenuChatFeature.render((Screen) (Object) this, graphicsExtractor, mouseX, mouseY, partialTick);
     }
 }

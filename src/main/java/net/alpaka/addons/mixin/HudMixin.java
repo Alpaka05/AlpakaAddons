@@ -2,6 +2,7 @@ package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.chat.ChatOverHud;
+import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.inventoryhud.InventoryHudRenderer;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
@@ -106,25 +107,27 @@ public class HudMixin implements ChatOverHud.Late {
     }
 
     /**
-     * Chat in Menus: the HUD's own chat stays away while the chat is drawn on top of the menu
-     * instead - otherwise the blurred copy would show through the translucent line backgrounds.
+     * Chat peek in a menu, and Chat in Menus: the HUD's own chat stays away while the chat is drawn
+     * on top of the menu instead - otherwise the blurred copy would show through the translucent
+     * line backgrounds.
      */
     @Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
-    private void alpaka$hideChatBehindMenuChat(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (net.alpaka.addons.features.chat.MenuChatFeature.isOpen()) {
+    private void alpaka$hideChatBehindPeekedMenu(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (ChatPeekFeature.hidesHudChat() || net.alpaka.addons.features.chat.MenuChatFeature.isOpen()) {
             ci.cancel();
         }
     }
 
-    /** Chat Tabs: a chip over the HUD chat says which tab it is filtered to. */
+    /** Chat peek in the world: the tab row goes under the held-open chat, as in the chat screen. */
     @Inject(method = "extractChat", at = @At("TAIL"))
-    private void alpaka$chatTabFilterChip(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void alpaka$chatTabsWhilePeeking(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+        ChatTabsFeature.renderWhilePeeking(graphicsExtractor);
         ChatTabsFeature.renderFilterChip(graphicsExtractor);
     }
 
     /**
-     * While Tab cycles the chat tabs, the player list it is bound to stays away in the chat screen,
-     * so the key does one thing there and not two.
+     * While Tab cycles the chat tabs, the player list it is bound to stays away - in the chat screen
+     * and while peeking - so the key does one thing there and not two.
      */
     @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
     private void alpaka$noTabListWhileTabCyclesChatTabs(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {

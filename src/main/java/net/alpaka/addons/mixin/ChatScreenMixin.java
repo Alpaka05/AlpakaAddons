@@ -1,6 +1,7 @@
 package net.alpaka.addons.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.alpaka.addons.features.chat.ChatCopyFeature;
 import net.alpaka.addons.features.chat.ChatOpenAnimation;
 import net.alpaka.addons.features.chat.ChatSearchFeature;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
@@ -26,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The mod's additions to the chat screen: the slayer HUD click, the chat tabs, the
+ * The mod's additions to the chat screen: the slayer HUD click, Copy Chat, the chat tabs, the
  * screenshot buttons and the send-to-channel redirect.
  *
  * The chat screen is the one place the HUD is drawn while a cursor exists, which is what makes the
@@ -149,8 +150,9 @@ public class ChatScreenMixin {
     }
 
     /**
-     * The slayer HUD's click, once vanilla has offered the click to the chat's own links and found
-     * none: only then does it get handed to the screen, which is where this sits. At the head of the method, as it used to be, the HUD took clicks meant for links
+     * The slayer HUD's click and Copy Chat's right-click, once vanilla has offered the click to the
+     * chat's own links and found none: only then does it get handed to the screen, which is where
+     * this sits. At the head of the method, as it used to be, the HUD took clicks meant for links
      * drawn under it.
      */
     @Inject(
@@ -162,7 +164,8 @@ public class ChatScreenMixin {
         // The slayer HUD is not drawn over a menu; its last place from the world would take clicks
         // meant for the menu.
         boolean overMenu = (Object) this instanceof MenuChatScreen;
-        if (!overMenu && SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button())) {
+        if ((!overMenu && SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button()))
+                || ChatCopyFeature.handleClick(event.button(), event.hasShiftDown())) {
             cir.setReturnValue(true);
         }
     }

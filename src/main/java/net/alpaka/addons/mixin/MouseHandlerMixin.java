@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.MenuChatFeature;
 import net.alpaka.addons.features.cursor.KeepCursorPositionFeature;
 import net.alpaka.addons.features.tooltip.ScrollableTooltipsFeature;
@@ -34,6 +35,11 @@ public class MouseHandlerMixin {
             if (yoffset != 0) {
                 ZoomFeature.onMouseScroll(yoffset);
             }
+            info.cancel();
+            return;
+        }
+        // Scrolls the held-open chat instead of the hotbar.
+        if (ChatPeekFeature.onScroll(yoffset)) {
             info.cancel();
             return;
         }

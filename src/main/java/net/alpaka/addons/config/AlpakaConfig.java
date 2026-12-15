@@ -803,6 +803,8 @@ public class AlpakaConfig {
     public boolean scoreboardAlpakaFooter = false;
     /** Ctrl+F in the chat turns the input line into a search that filters the visible messages. */
     public boolean chatSearchEnabled = true;
+    /** Right-clicking a message in the open chat copies its text; see ChatCopyFeature. */
+    public boolean chatCopyEnabled = true;
     /** A message a player in the lobby wrote starts with their head; see ChatHeadsFeature. */
     public boolean chatHeadsEnabled = false;
     /** Scrolling the chat glides the lines into place instead of jumping a line per notch. */
@@ -844,6 +846,10 @@ public class AlpakaConfig {
     public int chatHistoryLength() {
         return expandChatHistory ? Math.max(100, chatHistoryLimit) : 100;
     }
+    /** Hold the Chat Peek key to see the whole chat, scrollable, without opening it. */
+    public boolean chatPeekEnabled = true;
+    /** Chat Peek also works with an inventory or another menu open, drawn on top of it. */
+    public boolean chatPeekInMenus = true;
     /** The chat and command keys open the chat over an open menu, which stays open while typing. */
     public boolean chatInMenusEnabled = true;
     /** A message repeated right after itself becomes one line with (x2), (x3)... */
@@ -858,7 +864,7 @@ public class AlpakaConfig {
     public boolean chatTabsEnabled = false;
     /** With chat tabs: a plain message typed on a channel tab goes to that channel (/pc, /gc, /r). */
     public boolean chatTabsSendToChannel = false;
-    /** With chat tabs: Tab cycles the tabs in the open chat. */
+    /** With chat tabs: the row also shows while peeking, and Tab cycles the tabs in chat and while peeking. */
     public boolean chatTabsTabKey = true;
     /** Keep the chosen chat tab, and so the filtered HUD chat, after the chat closes. Off: back to All. */
     public boolean chatTabsKeepAfterClose = false;
@@ -1989,11 +1995,13 @@ public class AlpakaConfig {
         this.scoreboardBlurEnabled = false;
         this.scoreboardAlpakaFooter = false;
         this.chatSearchEnabled = false;
+        this.chatCopyEnabled = false;
         this.chatHeadsEnabled = false;
         this.alwaysSprintEnabled = false;
         this.keepCursorPositionEnabled = false;
         this.quickJoinEnabled = false;
         this.expandChatHistory = false;
+        this.chatPeekEnabled = false;
         this.chatInMenusEnabled = false;
         this.compactChatEnabled = false;
         this.messageFilterEnabled = false;

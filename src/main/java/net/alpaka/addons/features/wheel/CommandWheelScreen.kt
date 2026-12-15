@@ -2,6 +2,7 @@ package net.alpaka.addons.features.wheel
 
 import net.alpaka.addons.utils.MouseButtons
 import net.alpaka.addons.compliance.Outbound
+import net.alpaka.addons.features.shortcuts.CommandShortcuts
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.client.gui.AlpakaStyle
 import net.alpaka.addons.client.gui.GuiFont
@@ -211,9 +212,8 @@ class CommandWheelScreen(
      */
     private fun runSelectedAndClose() {
         if (selectedIndex in commands.indices) {
-            var command = commands[selectedIndex]
-            if (command.startsWith("/")) command = command.substring(1)
-            Outbound.command(command, Outbound.Cause.WHEEL)
+            // An alias from Command Shortcuts ("/blaze") goes out as what it stands for.
+            Outbound.command(CommandShortcuts.resolve(commands[selectedIndex]), Outbound.Cause.WHEEL)
         }
         close()
     }

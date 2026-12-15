@@ -332,6 +332,8 @@ public class AlpakaConfig {
     public int menuAccentColor = 0xFF29B6B2; // Default teal
     /** Index into {@code AlpakaStyle.Theme}: how the Alpaka menus look. 0 is the dark default. */
     public int menuTheme = 0;
+    /** Index into {@code MenuAnimations.Mode}: Off (0), Smooth (1) or Fast (2). */
+    public int menuAnimations = 1;
     /** The player's own presets in the color picker, ARGB, oldest first; shared by every color option. */
     public java.util.List<Integer> customColorPresets = new java.util.ArrayList<>();
     /** The player's own gradient presets, shown in pickers set to Gradient; oldest first. */

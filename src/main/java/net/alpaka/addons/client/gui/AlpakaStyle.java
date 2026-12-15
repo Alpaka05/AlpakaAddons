@@ -200,9 +200,13 @@ public final class AlpakaStyle {
      * which {@link #endOpen} needs to know.
      */
     public static boolean beginOpen(GuiGraphicsExtractor graphics, long openTimeMs, int width, int height) {
-        float scale = PloppAnimation.getOpenScale(openTimeMs);
-        if (scale >= 0.999f) return false;
+        long now = System.currentTimeMillis();
+        MenuAnimations.Mode mode = MenuAnimations.current();
+        if (!mode.enabled() || MenuAnimations.openRawProgress(openTimeMs, now, mode) >= 1.0f) return false;
+        float scale = MenuAnimations.openScale(openTimeMs, now, mode);
+        float offsetY = MenuAnimations.openOffsetY(openTimeMs, now, mode);
         graphics.pose().pushMatrix();
+        if (offsetY != 0.0f) graphics.pose().translate(0.0f, offsetY);
         graphics.pose().scaleAround(scale, scale, width / 2.0f, height / 2.0f);
         return true;
     }
@@ -248,7 +252,13 @@ public final class AlpakaStyle {
 
     /** A window's title, centred in the height of the header whose top is {@code headerY}. */
     public static void title(GuiGraphicsExtractor graphics, Font font, String title, int x, int headerY) {
-        graphics.text(font, GuiFont.text(title), x, headerY + (HEADER_H - 8) / 2, TEXT, false);
+        title(graphics, font, title, x, headerY, 1.0f);
+    }
+
+    /** A window's title at a given alpha, for fading between features. */
+    public static void title(GuiGraphicsExtractor graphics, Font font, String title, int x, int headerY, float alpha) {
+        int color = fadeText(TEXT, alpha);
+        if (color != 0) graphics.text(font, GuiFont.text(title), x, headerY + (HEADER_H - 8) / 2, color, false);
     }
 
     /**
@@ -284,30 +294,42 @@ public final class AlpakaStyle {
     /** A button that may be switched off: then it keeps its place, dimmed, and ignores the mouse. */
     public static void button(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                               String label, boolean hover, ButtonKind kind, boolean enabled) {
+        button(graphics, font, x, y, w, h, label, hover ? 1.0f : 0.0f, kind, enabled, 1.0f);
+    }
+
+    /** A button with smooth hover blending (0..1) and optional panel-transition alpha. */
+    public static void button(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                              String label, float hoverProgress, ButtonKind kind, boolean enabled, float alpha) {
+        if (alpha <= 0.01f) return;
         if (!enabled) {
-            ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, ROW);
-            ModernGuiUtils.centeredText(graphics, font, GuiFont.text(label), x + w / 2, y + (h - 8) / 2, TEXT_MUTED);
+            ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(ROW, alpha));
+            int muted = fadeText(TEXT_MUTED, alpha);
+            if (muted != 0) ModernGuiUtils.centeredText(graphics, font, GuiFont.text(label), x + w / 2, y + (h - 8) / 2, muted);
             return;
         }
+        float hp = MenuAnimations.clamp01(hoverProgress);
         int accent = ModernGuiUtils.getAccentColor();
         int background;
         int text;
         switch (kind) {
             case PRIMARY -> {
-                background = (accent & 0x00FFFFFF) | (hover ? 0x59000000 : 0x33000000);
-                text = hover ? TEXT : accent;
+                background = ModernGuiUtils.lerpColor(
+                        (accent & 0x00FFFFFF) | 0x33000000,
+                        (accent & 0x00FFFFFF) | 0x59000000, hp);
+                text = ModernGuiUtils.lerpColor(accent, TEXT, hp);
             }
             case DANGER -> {
-                background = hover ? (DANGER & 0x00FFFFFF) | 0x40000000 : ROW;
-                text = hover ? DANGER : DANGER_SOFT;
+                background = ModernGuiUtils.lerpColor(ROW, (DANGER & 0x00FFFFFF) | 0x40000000, hp);
+                text = ModernGuiUtils.lerpColor(DANGER_SOFT, DANGER, hp);
             }
             default -> {
-                background = hover ? ROW_SELECTED : ROW;
-                text = hover ? TEXT : TEXT_SOFT;
+                background = ModernGuiUtils.lerpColor(ROW, ROW_SELECTED, hp);
+                text = ModernGuiUtils.lerpColor(TEXT_SOFT, TEXT, hp);
             }
         }
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, background);
-        ModernGuiUtils.centeredText(graphics, font, GuiFont.text(label), x + w / 2, y + (h - 8) / 2, text);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(background, alpha));
+        int textColor = fadeText(text, alpha);
+        if (textColor != 0) ModernGuiUtils.centeredText(graphics, font, GuiFont.text(label), x + w / 2, y + (h - 8) / 2, textColor);
     }
 
     /** A glyph that acts as a button, with a soft square behind it on hover. */
@@ -329,10 +351,17 @@ public final class AlpakaStyle {
      * rectangles rather than a glyph, since the menu fonts have no bin.
      */
     public static void trashButton(GuiGraphicsExtractor graphics, int x, int y, int size, boolean hover) {
-        if (hover) {
-            ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, (DANGER & 0x00FFFFFF) | 0x33000000);
+        trashButton(graphics, x, y, size, hover ? 1.0f : 0.0f, 1.0f);
+    }
+
+    public static void trashButton(GuiGraphicsExtractor graphics, int x, int y, int size, float hoverProgress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        if (hp > 0.01f) {
+            ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS,
+                    fade((DANGER & 0x00FFFFFF) | 0x33000000, hp * alpha));
         }
-        int color = hover ? DANGER : TEXT_MUTED;
+        int color = fade(ModernGuiUtils.lerpColor(TEXT_MUTED, DANGER, hp), alpha);
         int cx = x + size / 2;
         int cy = y + size / 2;
         // Lid with its handle, then the can with two ribs.
@@ -350,6 +379,15 @@ public final class AlpakaStyle {
         if (alpha >= 1.0f) return color;
         int a = Math.round((color >>> 24) * Math.max(0.0f, alpha));
         return (a << 24) | (color & 0x00FFFFFF);
+    }
+
+    /**
+     * Like {@link #fade}, for text: returns 0 once the alpha falls below 4 so callers can skip
+     * queueing invisible glyphs (and avoid vanilla font renderers treating tiny alpha as opaque).
+     */
+    public static int fadeText(int color, float alpha) {
+        int faded = fade(color, alpha);
+        return (faded >>> 24) < 4 ? 0 : faded;
     }
 
     /**
@@ -377,8 +415,14 @@ public final class AlpakaStyle {
     /** An arrow that acts as a button, drawn with the menu's chevron rather than a glyph. */
     public static void chevronButton(GuiGraphicsExtractor graphics, int x, int y, int size, boolean left,
                                      boolean hover, boolean enabled) {
-        if (hover && enabled) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, ROW_SELECTED);
-        int color = !enabled ? DIVIDER : hover ? ModernGuiUtils.getAccentColor() : TEXT_MUTED;
+        chevronButton(graphics, x, y, size, left, hover ? 1.0f : 0.0f, enabled);
+    }
+
+    public static void chevronButton(GuiGraphicsExtractor graphics, int x, int y, int size, boolean left,
+                                     float hoverProgress, boolean enabled) {
+        float hp = enabled ? MenuAnimations.clamp01(hoverProgress) : 0.0f;
+        if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, fade(ROW_SELECTED, hp));
+        int color = !enabled ? DIVIDER : ModernGuiUtils.lerpColor(TEXT_MUTED, ModernGuiUtils.getAccentColor(), hp);
         sideChevron(graphics, x + size / 2, y + size / 2, left, color);
     }
 
@@ -388,18 +432,28 @@ public final class AlpakaStyle {
      */
     public static void textField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                  String text, String placeholder, boolean focused, boolean hover, long caretFrom) {
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, hover && !focused ? ROW_HOVER : FIELD);
-        fieldEdge(graphics, x, y, w, h, hover && !focused);
-        fieldUnderline(graphics, x, y, w, h, focused);
+        textField(graphics, font, x, y, w, h, text, placeholder, focused ? 1.0f : 0.0f, hover ? 1.0f : 0.0f, caretFrom, 1.0f);
+    }
+
+    public static void textField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                                 String text, String placeholder, float focusProgress, float hoverProgress, long caretFrom, float alpha) {
+        if (alpha <= 0.01f) return;
+        boolean focused = focusProgress > 0.5f;
+        float hp = MenuAnimations.clamp01(hoverProgress) * (1.0f - MenuAnimations.clamp01(focusProgress));
+        int bg = ModernGuiUtils.lerpColor(FIELD, ROW_HOVER, hp);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, fade(bg, alpha));
+        fieldEdge(graphics, x, y, w, h, hp, alpha);
+        fieldUnderline(graphics, x, y, w, h, focusProgress, alpha);
         int ty = y + (h - 8) / 2;
         boolean empty = text.isEmpty();
         String shown = empty && !focused ? placeholder : text;
         // While typing, the end stays in view; at rest the start does, cut with an ellipsis.
         String clipped = focused ? clipLeft(font, shown, w - 10) : ellipsize(font, shown, w - 10);
-        graphics.text(font, GuiFont.text(clipped), x + 5, ty, empty && !focused ? TEXT_MUTED : TEXT, false);
+        int textColor = fadeText(empty && !focused ? TEXT_MUTED : TEXT, alpha);
+        if (textColor != 0) graphics.text(font, GuiFont.text(clipped), x + 5, ty, textColor, false);
         if (focused && (System.currentTimeMillis() - caretFrom) / 500 % 2 == 0) {
             int caretX = x + 5 + GuiFont.width(font, clipped);
-            ModernGuiUtils.drawRect(graphics, caretX, ty - 1, 1, 10, TEXT);
+            ModernGuiUtils.drawRect(graphics, caretX, ty - 1, 1, 10, fade(TEXT, alpha));
         }
     }
 
@@ -413,14 +467,21 @@ public final class AlpakaStyle {
     public static void textField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                  EditableText edit, String shown, String placeholder, boolean focused, boolean hover,
                                  long caretFrom) {
+        textField(graphics, font, x, y, w, h, edit, shown, placeholder, focused, focused ? 1.0f : 0.0f, hover ? 1.0f : 0.0f, caretFrom, 1.0f);
+    }
+
+    public static void textField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                                 EditableText edit, String shown, String placeholder, boolean focused,
+                                 float focusProgress, float hoverProgress, long caretFrom, float alpha) {
+        if (alpha <= 0.01f) return;
         String text = shownText(edit, shown);
         if (!focused) {
-            textField(graphics, font, x, y, w, h, text, placeholder, false, hover, caretFrom);
+            textField(graphics, font, x, y, w, h, text, placeholder, focusProgress, hoverProgress, caretFrom, alpha);
             return;
         }
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, FIELD);
-        fieldEdge(graphics, x, y, w, h, false);
-        fieldUnderline(graphics, x, y, w, h, true);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, fade(FIELD, alpha));
+        fieldEdge(graphics, x, y, w, h, 0.0f, alpha);
+        fieldUnderline(graphics, x, y, w, h, focusProgress, alpha);
         int ty = y + (h - 8) / 2;
         int tx = x + 5;
         int room = w - 10;
@@ -429,11 +490,12 @@ public final class AlpakaStyle {
         if (edit.hasSelection()) {
             int from = ox + GuiFont.width(font, text.substring(0, edit.getSelectionStart()));
             int to = ox + GuiFont.width(font, text.substring(0, edit.getSelectionEnd()));
-            ModernGuiUtils.drawRect(graphics, from, ty - 1, to - from, 10, accentDim());
+            ModernGuiUtils.drawRect(graphics, from, ty - 1, to - from, 10, fade(accentDim(), alpha));
         }
-        graphics.text(font, GuiFont.text(text), ox, ty, TEXT, false);
+        int textColor = fadeText(TEXT, alpha);
+        if (textColor != 0) graphics.text(font, GuiFont.text(text), ox, ty, textColor, false);
         if ((System.currentTimeMillis() - caretFrom) / 500 % 2 == 0) {
-            ModernGuiUtils.drawRect(graphics, ox + GuiFont.width(font, text.substring(0, edit.getCaret())), ty - 1, 1, 10, TEXT);
+            ModernGuiUtils.drawRect(graphics, ox + GuiFont.width(font, text.substring(0, edit.getCaret())), ty - 1, 1, 10, fade(TEXT, alpha));
         }
         graphics.disableScissor();
     }
@@ -466,16 +528,32 @@ public final class AlpakaStyle {
      * accent color when on.
      */
     public static void toggle(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float progress) {
+        toggle(graphics, x, y, w, h, progress, 1.0f);
+    }
+
+    public static void toggle(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float progress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float p = MenuAnimations.clamp01(progress);
         int accent = ModernGuiUtils.getAccentColor();
-        int outline = ModernGuiUtils.lerpColor(TOGGLE_OFF, accent, progress);
-        int knob = ModernGuiUtils.lerpColor(TOGGLE_KNOB_OFF, accent, progress);
+        int outline = fade(ModernGuiUtils.lerpColor(TOGGLE_OFF, accent, p), alpha);
+        int knob = fade(ModernGuiUtils.lerpColor(TOGGLE_KNOB_OFF, accent, p), alpha);
         ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, h / 2,
-                ModernGuiUtils.lerpColor(0x00000000, (accent & 0x00FFFFFF) | 0x26000000, progress));
+                fade(ModernGuiUtils.lerpColor(0x00000000, (accent & 0x00FFFFFF) | 0x26000000, p), alpha));
         ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, h / 2, outline);
         int size = h - 4;
         int travel = w - 4 - size;
-        int kx = x + 2 + Math.round(travel * progress);
-        ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, size, size, size / 2, knob);
+        // Sub-pixel knob glide so the dot moves smoothly across screen pixels on any GUI scale.
+        float exactX = x + 2 + travel * p;
+        int kx = (int) Math.floor(exactX);
+        float fracX = exactX - kx;
+        if (fracX > 0.001f) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(fracX, 0.0f);
+            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, size, size, size / 2, knob);
+            graphics.pose().popMatrix();
+        } else {
+            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, size, size, size / 2, knob);
+        }
     }
 
     /**
@@ -484,7 +562,14 @@ public final class AlpakaStyle {
      * edge lights up, as the search field's outline does.
      */
     public static void fieldEdge(GuiGraphicsExtractor graphics, int x, int y, int w, int h, boolean hover) {
-        if (HEADER != PANEL) ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, FIELD_RADIUS, hover ? DIVIDER : LINE);
+        fieldEdge(graphics, x, y, w, h, hover ? 1.0f : 0.0f, 1.0f);
+    }
+
+    public static void fieldEdge(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float hoverProgress, float alpha) {
+        if (HEADER != PANEL && alpha > 0.01f) {
+            int color = ModernGuiUtils.lerpColor(LINE, DIVIDER, MenuAnimations.clamp01(hoverProgress));
+            ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, FIELD_RADIUS, fade(color, alpha));
+        }
     }
 
     /**
@@ -493,8 +578,22 @@ public final class AlpakaStyle {
      * out at rest rather than doubled.
      */
     public static void fieldUnderline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, boolean active) {
-        if (!active && HEADER != PANEL) return;
-        ModernGuiUtils.drawRect(graphics, x + 3, y + h - 1, w - 6, 1, active ? ModernGuiUtils.getAccentColor() : LINE);
+        fieldUnderline(graphics, x, y, w, h, active ? 1.0f : 0.0f, 1.0f);
+    }
+
+    public static void fieldUnderline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float activeProgress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float ap = MenuAnimations.clamp01(activeProgress);
+        if (HEADER == PANEL) {
+            ModernGuiUtils.drawRect(graphics, x + 3, y + h - 1, w - 6, 1, fade(LINE, alpha));
+        }
+        if (ap > 0.01f) {
+            int fullW = w - 6;
+            int activeW = Math.max(2, Math.round(fullW * MenuAnimations.easeOutCubic(ap)));
+            int ax = x + 3 + (fullW - activeW) / 2;
+            ModernGuiUtils.drawRect(graphics, ax, y + h - 1, activeW, 1,
+                    fade(ModernGuiUtils.getAccentColor(), alpha * Math.min(1.0f, ap * 1.4f)));
+        }
     }
 
     /**
@@ -503,10 +602,23 @@ public final class AlpakaStyle {
      */
     public static void selectField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                    String value, boolean open) {
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, FIELD);
-        fieldEdge(graphics, x, y, w, h, false);
-        graphics.text(font, GuiFont.text(ellipsize(font, value, w - 16)), x + 4, y + (h - 8) / 2, TEXT, false);
-        chevron(graphics, x + w - 6, y + h / 2, open, TEXT_SOFT);
+        selectField(graphics, font, x, y, w, h, value, open ? 1.0f : 0.0f, 0.0f, 1.0f);
+    }
+
+    public static void selectField(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                                   String value, float openProgress, float hoverProgress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        int bg = ModernGuiUtils.lerpColor(FIELD, ROW_HOVER, hp * (1.0f - MenuAnimations.clamp01(openProgress)));
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, FIELD_RADIUS, fade(bg, alpha));
+        fieldEdge(graphics, x, y, w, h, Math.max(hp, openProgress), alpha);
+        if (openProgress > 0.01f) fieldUnderline(graphics, x, y, w, h, openProgress, alpha);
+        int textColor = fadeText(TEXT, alpha);
+        if (textColor != 0) {
+            graphics.text(font, GuiFont.text(ellipsize(font, value, w - 16)), x + 4, y + (h - 8) / 2, textColor, false);
+        }
+        int chevColor = fade(ModernGuiUtils.lerpColor(TEXT_SOFT, ModernGuiUtils.getAccentColor(), openProgress), alpha);
+        chevron(graphics, x + w - 6, y + h / 2, openProgress, chevColor);
     }
 
     /**
@@ -515,11 +627,21 @@ public final class AlpakaStyle {
      */
     public static void choiceEntry(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                    String name, boolean current, boolean hover) {
-        if (hover) ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, ROW);
-        ModernGuiUtils.drawRect(graphics, x + 6, y, 1, h, LINE);
-        if (current) ModernGuiUtils.drawRect(graphics, x + 6, y + 2, 1, h - 4, ModernGuiUtils.getAccentColor());
-        int color = current ? ModernGuiUtils.getAccentColor() : hover ? TEXT : TEXT_SOFT;
-        graphics.text(font, GuiFont.text(ellipsize(font, name, w - 24)), x + 14, y + (h - 8) / 2, color, false);
+        choiceEntry(graphics, font, x, y, w, h, name, current, hover ? 1.0f : 0.0f, 1.0f);
+    }
+
+    public static void choiceEntry(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                                   String name, boolean current, float hoverProgress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(ROW, hp * alpha));
+        ModernGuiUtils.drawRect(graphics, x + 6, y, 1, h, fade(LINE, alpha));
+        if (current) ModernGuiUtils.drawRect(graphics, x + 6, y + 2, 1, h - 4, fade(ModernGuiUtils.getAccentColor(), alpha));
+        int baseColor = current ? ModernGuiUtils.getAccentColor() : ModernGuiUtils.lerpColor(TEXT_SOFT, TEXT, hp);
+        int textColor = fadeText(baseColor, alpha);
+        if (textColor != 0) {
+            graphics.text(font, GuiFont.text(ellipsize(font, name, w - 24)), x + 14, y + (h - 8) / 2, textColor, false);
+        }
     }
 
     /**
@@ -527,16 +649,31 @@ public final class AlpakaStyle {
      * so the diagonals stay clean at every GUI scale instead of stepping pixel by pixel.
      */
     public static void chevron(GuiGraphicsExtractor graphics, int cx, int cy, boolean open, int color) {
+        chevron(graphics, cx, cy, open ? 1.0f : 0.0f, color);
+    }
+
+    /**
+     * A chevron smoothly rotated from closed (0, pointing right) to open (1, pointing down).
+     */
+    public static void chevron(GuiGraphicsExtractor graphics, int cx, int cy, float openProgress, int color) {
+        if ((color >>> 24) == 0) return;
         net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         float s = 2.5f;
         float t = 1.1f;
-        if (open) {
-            stroke(mesh, cx - s, cy - s / 2, cx, cy + s / 2, t, color);
-            stroke(mesh, cx, cy + s / 2, cx + s, cy - s / 2, t, color);
-        } else {
-            stroke(mesh, cx - s / 2, cy - s, cx + s / 2, cy, t, color);
-            stroke(mesh, cx + s / 2, cy, cx - s / 2, cy + s, t, color);
-        }
+        float p = MenuAnimations.clamp01(openProgress);
+        double angle = p * (Math.PI / 2.0);
+        float cos = (float) Math.cos(angle);
+        float sin = (float) Math.sin(angle);
+        // Closed vertices in local space: (-s/2, -s) -> (+s/2, 0) -> (-s/2, +s); rotating by +90 deg
+        // yields (+s, -s/2) -> (0, +s/2) -> (-s, -s/2), matching the open shape exactly.
+        float ax = -s / 2.0f, ay = -s;
+        float bx = s / 2.0f, by = 0.0f;
+        float dx = -s / 2.0f, dy = s;
+        float rax = cx + ax * cos - ay * sin, ray = cy + ax * sin + ay * cos;
+        float rbx = cx + bx * cos - by * sin, rby = cy + bx * sin + by * cos;
+        float rdx = cx + dx * cos - dy * sin, rdy = cy + dx * sin + dy * cos;
+        stroke(mesh, rax, ray, rbx, rby, t, color);
+        stroke(mesh, rbx, rby, rdx, rdy, t, color);
         mesh.submit(graphics);
     }
 
@@ -578,8 +715,14 @@ public final class AlpakaStyle {
      * square. Drawn as a mesh rather than a glyph, since the menu fonts have no such arrow.
      */
     public static void resetButton(GuiGraphicsExtractor graphics, int x, int y, int size, boolean hover) {
-        if (hover) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, ROW_SELECTED);
-        int color = hover ? ModernGuiUtils.getAccentColor() : TEXT_MUTED;
+        resetButton(graphics, x, y, size, hover ? 1.0f : 0.0f, 1.0f);
+    }
+
+    public static void resetButton(GuiGraphicsExtractor graphics, int x, int y, int size, float hoverProgress, float alpha) {
+        if (alpha <= 0.01f) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, fade(ROW_SELECTED, hp * alpha));
+        int color = fade(ModernGuiUtils.lerpColor(TEXT_MUTED, ModernGuiUtils.getAccentColor(), hp), alpha);
         int scale = guiScale();
         net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(scale);
         float cx = x + size / 2.0f;
@@ -671,7 +814,14 @@ public final class AlpakaStyle {
      */
     public static void tooltip(GuiGraphicsExtractor graphics, Font font, int screenW, int screenH,
                                int mouseX, int mouseY, String text) {
-        if (text == null || text.isBlank()) return;
+        tooltip(graphics, font, screenW, screenH, mouseX, mouseY, text, 1.0f);
+    }
+
+    /** A tooltip fading in with a gentle upward glide (alpha 0..1). */
+    public static void tooltip(GuiGraphicsExtractor graphics, Font font, int screenW, int screenH,
+                               int mouseX, int mouseY, String text, float alpha) {
+        if (text == null || text.isBlank() || alpha <= 0.01f) return;
+        float a = MenuAnimations.clamp01(alpha);
         // Over everything drawn so far, its text included.
         graphics.nextStratum();
         int maxW = 170;
@@ -682,13 +832,16 @@ public final class AlpakaStyle {
         int h = lines.size() * lineH + 6;
         w += 10;
         int x = Math.min(mouseX + 10, screenW - w - 4);
-        int y = Math.min(mouseY + 10, screenH - h - 4);
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, TOOLTIP);
-        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, ROW_RADIUS, DIVIDER);
-        int ly = y + 4;
-        for (net.minecraft.network.chat.FormattedText line : lines) {
-            graphics.text(font, net.minecraft.locale.Language.getInstance().getVisualOrder(line), x + 5, ly, TEXT_SOFT, false);
-            ly += lineH;
+        int y = Math.min(mouseY + 10, screenH - h - 4) + Math.round((1.0f - a) * 3.0f);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(TOOLTIP, a));
+        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, ROW_RADIUS, fade(DIVIDER, a));
+        int textColor = fadeText(TEXT_SOFT, a);
+        if (textColor != 0) {
+            int ly = y + 4;
+            for (net.minecraft.network.chat.FormattedText line : lines) {
+                graphics.text(font, net.minecraft.locale.Language.getInstance().getVisualOrder(line), x + 5, ly, textColor, false);
+                ly += lineH;
+            }
         }
     }
 
@@ -697,10 +850,16 @@ public final class AlpakaStyle {
      * dark color still shows its shape on the dark window.
      */
     public static void swatch(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        swatch(graphics, x, y, w, h, color, 1.0f);
+    }
+
+    public static void swatch(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color, float alpha) {
+        if (alpha <= 0.01f) return;
         int radius = 2;
         if ((color >>> 24) < 0xFF) {
-            ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, FIELD);
+            ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, fade(FIELD, alpha));
             int cell = Math.max(2, h / 3);
+            int track = fade(TRACK, alpha);
             for (int cy = 0; cy * cell < h; cy++) {
                 for (int cx = 0; cx * cell < w; cx++) {
                     if ((cx + cy) % 2 != 0) continue;
@@ -713,24 +872,29 @@ public final class AlpakaStyle {
                         // A square cell would poke out of the swatch's rounded corner, so draw the
                         // whole rounded swatch shape clipped to the cell instead.
                         graphics.enableScissor(cellX, cellY, cellX + cellW, cellY + cellH);
-                        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, TRACK);
+                        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, track);
                         graphics.disableScissor();
                     } else {
-                        ModernGuiUtils.drawRect(graphics, cellX, cellY, cellW, cellH, TRACK);
+                        ModernGuiUtils.drawRect(graphics, cellX, cellY, cellW, cellH, track);
                     }
                 }
             }
         }
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, color);
-        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, radius, DIVIDER);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, radius, fade(color, alpha));
+        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, radius, fade(DIVIDER, alpha));
     }
 
     /** A swatch for a gradient: the start color on the left running into the end color on the right. */
     public static void gradientSwatch(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int from, int to) {
-        swatch(graphics, x, y, w, h, from);
+        gradientSwatch(graphics, x, y, w, h, from, to, 1.0f);
+    }
+
+    public static void gradientSwatch(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int from, int to, float alpha) {
+        if (alpha <= 0.01f) return;
+        swatch(graphics, x, y, w, h, from, alpha);
         // Inset by the hairline, so the square quad stays inside the swatch's rounded corners.
-        int c0 = from | 0xFF000000;
-        int c1 = to | 0xFF000000;
+        int c0 = fade(from | 0xFF000000, alpha);
+        int c1 = fade(to | 0xFF000000, alpha);
         net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
         mesh.quad(x + 1, y + 1, c0, x + 1, y + h - 1, c0, x + w - 1, y + h - 1, c1, x + w - 1, y + 1, c1);
         mesh.submit(graphics);
@@ -743,16 +907,26 @@ public final class AlpakaStyle {
      */
     public static void scrollFades(GuiGraphicsExtractor graphics, int x, int y, int w, int h,
                                    boolean above, boolean below) {
-        scrollFades(graphics, x, y, w, h, above, below, PANEL);
+        scrollFades(graphics, x, y, w, h, above ? 1.0f : 0.0f, below ? 1.0f : 0.0f, PANEL);
     }
 
     /** The scroll fades over a part of a window that has a background of its own, like the sidebar. */
     public static void scrollFades(GuiGraphicsExtractor graphics, int x, int y, int w, int h,
                                    boolean above, boolean below, int background) {
-        int fade = 6;
+        scrollFades(graphics, x, y, w, h, above ? 1.0f : 0.0f, below ? 1.0f : 0.0f, background);
+    }
+
+    /** Scroll fades whose top and bottom strengths ease in and out (0..1). */
+    public static void scrollFades(GuiGraphicsExtractor graphics, int x, int y, int w, int h,
+                                   float aboveAlpha, float belowAlpha, int background) {
+        int fadePx = 6;
         int clear = background & 0x00FFFFFF;
-        if (above) graphics.fillGradient(x, y, x + w, y + fade, background, clear);
-        if (below) graphics.fillGradient(x, y + h - fade, x + w, y + h, clear, background);
+        if (aboveAlpha > 0.01f) {
+            graphics.fillGradient(x, y, x + w, y + fadePx, fade(background, aboveAlpha), clear);
+        }
+        if (belowAlpha > 0.01f) {
+            graphics.fillGradient(x, y + h - fadePx, x + w, y + h, clear, fade(background, belowAlpha));
+        }
     }
 
     /** The text cut to fit the width, with an ellipsis where it was cut. */
@@ -828,12 +1002,34 @@ public final class AlpakaStyle {
 
     /** The config's slider track: a hairline, the accent up to the knob, and a round knob. */
     public static void sliderTrack(GuiGraphicsExtractor graphics, int x, int y, int w, double norm, boolean hover, boolean dragging) {
+        sliderTrack(graphics, x, y, w, norm, hover || dragging ? 1.0f : 0.0f, dragging, 1.0f);
+    }
+
+    /** Slider track with smooth sub-pixel knob positioning, hover/drag halo and transition alpha. */
+    public static void sliderTrack(GuiGraphicsExtractor graphics, int x, int y, int w, double norm,
+                                   float hoverProgress, boolean dragging, float alpha) {
+        if (alpha <= 0.01f) return;
+        float hp = MenuAnimations.clamp01(dragging ? 1.0f : hoverProgress);
+        double clamped = Math.max(0.0, Math.min(1.0, norm));
         int accent = ModernGuiUtils.getAccentColor();
-        int knobX = x + (int) Math.round(Math.max(0.0, Math.min(1.0, norm)) * w);
-        ModernGuiUtils.drawRect(graphics, x, y, w, 1, TRACK);
-        ModernGuiUtils.drawRect(graphics, x, y, knobX - x, 1, accent);
-        int knob = hover || dragging ? 7 : 6;
-        ModernGuiUtils.drawRoundedRect(graphics, knobX - knob / 2, y - knob / 2, knob, knob, knob / 2, accent);
+        float exactX = x + (float) (clamped * w);
+        int fillW = Math.max(0, Math.round(exactX - x));
+        ModernGuiUtils.drawRect(graphics, x, y, w, 1, fade(TRACK, alpha));
+        if (fillW > 0) ModernGuiUtils.drawRect(graphics, x, y, fillW, 1, fade(accent, alpha));
+
+        int knob = hp > 0.5f ? 7 : 6;
+        float topLeftX = exactX - knob / 2.0f;
+        int ix = (int) Math.floor(topLeftX);
+        float fracX = topLeftX - ix;
+        graphics.pose().pushMatrix();
+        if (fracX > 0.001f) graphics.pose().translate(fracX, 0.0f);
+        if (hp > 0.01f) {
+            int halo = knob + 4;
+            int haloColor = fade((accent & 0x00FFFFFF) | 0x38000000, hp * alpha);
+            ModernGuiUtils.drawRoundedRect(graphics, ix - 2, y - halo / 2, halo, halo, halo / 2, haloColor);
+        }
+        ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
+        graphics.pose().popMatrix();
     }
 
     /**

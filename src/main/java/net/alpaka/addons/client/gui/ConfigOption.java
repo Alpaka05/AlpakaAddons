@@ -38,6 +38,7 @@ public class ConfigOption {
         private final String label;
         private final Supplier<Boolean> getter;
         private final Consumer<Boolean> setter;
+        private float toggleProgress = -1.0f;
 
         public ToggleEntry(String label, Supplier<Boolean> getter, Consumer<Boolean> setter) {
             this.label = label;
@@ -49,6 +50,16 @@ public class ConfigOption {
         public boolean get() { return getter != null && getter.get(); }
         public void toggle() {
             if (setter != null) setter.accept(!get());
+        }
+
+        /** Where this entry's toggle knob is drawn, 0 (off) to 1 (on); the real state until first updated. */
+        public float getToggleProgress() {
+            return toggleProgress < 0.0f ? (get() ? 1.0f : 0.0f) : toggleProgress;
+        }
+
+        public void updateToggleProgress(float deltaSec) {
+            float target = get() ? 1.0f : 0.0f;
+            toggleProgress = toggleProgress < 0.0f ? target : MenuAnimations.damp(toggleProgress, target, deltaSec, 15.0f);
         }
     }
 
@@ -623,7 +634,7 @@ public class ConfigOption {
 
     public void updateToggleProgress(float deltaSec) {
         float target = getBool() ? 1.0f : 0.0f;
-        toggleProgress = toggleProgress < 0.0f ? target : PloppAnimation.interpolate(toggleProgress, target, deltaSec, 12.0f);
+        toggleProgress = toggleProgress < 0.0f ? target : MenuAnimations.damp(toggleProgress, target, deltaSec, 15.0f);
     }
 
 

@@ -123,7 +123,7 @@ class DisableAllFeaturesTest {
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Values
-            "menuFont", "menuAccentColor", "containerBgOpacity"
+            "menuFont", "menuAnimations", "menuAccentColor", "containerBgOpacity"
     );
 
     /** Field name to the value disableAllFeatures assigns it, in source order. */

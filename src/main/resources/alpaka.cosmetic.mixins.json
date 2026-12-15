@@ -23,6 +23,7 @@
     "ClientLevelMobDeathMixin",
     "ClientPacketListenerClutterMixin",
     "ClientPacketListenerMobDeathMixin",
+    "ClientPacketListenerSoundLogMixin",
     "EnderDragonClutterMixin",
     "EntityRenderDispatcherMixin",
     "EffectsInInventoryMixin",

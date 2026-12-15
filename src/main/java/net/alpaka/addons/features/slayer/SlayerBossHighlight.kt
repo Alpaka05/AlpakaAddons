@@ -95,6 +95,7 @@ object SlayerBossHighlight {
 
     private fun tick(mc: Minecraft) {
         targets.clear()
+        solverTarget = AlphaChiefSolver.targetId()
         val cfg = AlpakaConfig.instance
         if (!cfg.slayerBossHighlightEnabled || !SlayerQuestDetector.inBossFight) {
             ownedMobIds.clear()
@@ -121,7 +122,8 @@ object SlayerBossHighlight {
         if (mobs.isEmpty()) return
 
         if (SlayerQuestDetector.currentOrRecent() != SlayerType.BLAZE) {
-            for (mob in mobs) targets.put(mob.id, color)
+            // On Sven Packmaster V the solver marks the one chief to hit; the others stay plain.
+            for (mob in mobs) if (!AlphaChiefSolver.isChief(mob.id)) targets.put(mob.id, color)
             return
         }
         for (mob in mobs) {
@@ -224,6 +226,9 @@ object SlayerBossHighlight {
         return (fallback and 0xFF000000.toInt()) or tag.rgb
     }
 
+    /** The wolf [AlphaChiefSolver] says to hit, by id, or -1. Always outlined, whatever the style. */
+    private var solverTarget = -1
+
     /** Whether [entity] has a highlight color this tick; its color is then [targets]' value for it. */
     private fun highlighted(entity: Entity): Boolean = !targets.isEmpty() && targets.has(entity.id)
 
@@ -233,6 +238,10 @@ object SlayerBossHighlight {
      */
     @JvmStatic
     fun applyOutline(entity: Entity, state: EntityRenderState) {
+        if (solverTarget != -1 && entity.id == solverTarget) {
+            EntityHighlight.outline(state, AlpakaConfig.instance.svenAlphaChiefSolverColor)
+            return
+        }
         if (style != EntityHighlight.STYLE_OUTLINE) return
         if (!highlighted(entity)) return
         EntityHighlight.outline(state, targets.get(entity.id))

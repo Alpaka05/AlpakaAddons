@@ -1,11 +1,14 @@
 package net.alpaka.addons.features.dungeon.terminal;
 
+import net.alpaka.addons.client.gui.AlpakaGuiElementSink;
 import net.alpaka.addons.client.gui.AlpakaStyle;
+import net.alpaka.addons.client.gui.BlurRectRenderState;
 import net.alpaka.addons.client.gui.GuiFont;
 import net.alpaka.addons.client.gui.GuiItemFade;
 import net.alpaka.addons.client.gui.ModernGuiUtils;
 import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.chat.ChatBlurFeature;
 import net.alpaka.addons.features.market.MarketIcons;
 import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
@@ -14,6 +17,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -25,6 +29,8 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.joml.Matrix3x2f;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,14 +38,29 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * The custom terminal window (design.md 5.2): the F7/M7 terminals in a larger, cleaner window in
- * the config menu's design, with the solution drawn into it.
+ * The custom terminal window (design.md 5.2): the F7/M7 terminals in a compact window in one of
+ * three styles, the solution drawn into it.
+ *
+ * <h2>Look</h2>
+ *
+ * Three styles ({@link TerminalGuiStyle}); the panel is in each only as wide as the grid or the
+ * short header needs. Flat and Glass draw cells instead of items, Glass on a see-through panel
+ * over the blurred world; Minecraft draws a chest-like window with sunken slots and the real
+ * items, the solution behind them as the overlay on the vanilla chest does. In Flat and Glass each
+ * play slot is a rounded cell: a cell the solution gives a color is filled with it (with its number, where it has one),
+ * every other one gets the plain cell color, and with Hide Other Items those are left out. Empty
+ * slots and Hypixel's filler draw nothing. Background, cell and text colors and the corners'
+ * roundness are settings ({@link TerminalGuiPalette}). The window shows the items themselves only
+ * where the cells alone would leave the player stuck, so the terminal stays playable: when the
+ * solution marks nothing in a full terminal ({@link TerminalGuiPalette#marksNothing}), and when it
+ * calls the terminal solved but the terminal stays open with no click pending for
+ * {@link #STUCK_MS} (the solver missed an item). A refused click's note and the practice timer sit
+ * in a strip under the panel.
  *
  * <h2>Only the look changes</h2>
  *
- * This is still Hypixel's chest, the MarketScreen pattern: a vanilla chest screen whose drawing was
- * replaced, on the menu vanilla itself made from the server's packet; closing it is vanilla's own
- * close (compliance.md C2). The play area is drawn as a fixed grid, each cell exactly one chest slot
+ * This is still Hypixel's chest: a vanilla chest screen whose drawing was replaced, on the menu
+ * vanilla itself made from the server's packet; closing it is vanilla's own close (compliance.md C2). The play area is drawn as a fixed grid, each cell exactly one chest slot
  * at a place that follows from the slot index alone ({@link TerminalGuiLayout}). A press on a cell
  * is the click vanilla sends for that press on that slot - left or right, a quick move with Shift -
  * through {@link Outbound#menuClick}, at most one per press and in that press's own handler, or its
@@ -67,7 +88,7 @@ public class TerminalScreen extends ContainerScreen {
     /** Terminals the player switched to the vanilla chest, for the rest of the session. */
     private static final EnumSet<TerminalKind> CLASSIC = EnumSet.noneOf(TerminalKind.class);
 
-    private static final int BUTTON = 16;
+    private static final int BUTTON = 14;
     /** How long a refused cell flashes red. */
     private static final long FLASH_MS = 320L;
     /** How long the header explains a refused click. */
@@ -75,6 +96,12 @@ public class TerminalScreen extends ContainerScreen {
     /** The refusal sound at most this often, so a burst of refused clicks is one sound, not a rattle. */
     private static final long SOUND_GAP_MS = 150L;
     private static final long TIP_DELAY_MS = 300L;
+    /**
+     * How long a terminal may stay open, solved as far as the solver knows and no click pending,
+     * before the items come back. Hypixel closes a solved terminal well within this, so only a
+     * missed item waits that long.
+     */
+    private static final long STUCK_MS = 1000L;
 
     private final TerminalKind kind;
     private final String plainTitle;
@@ -97,6 +124,9 @@ public class TerminalScreen extends ContainerScreen {
     private TerminalSolution previewSolution;
     private long previewSignature = Long.MIN_VALUE;
 
+    /** This frame's style, read once per frame. */
+    private TerminalGuiStyle style = TerminalGuiStyle.FLAT;
+
     /** The last frame's layout, which the mouse is tested against. */
     private TerminalGuiLayout layout;
 
@@ -110,6 +140,9 @@ public class TerminalScreen extends ContainerScreen {
 
     private Object tipKey = null;
     private long tipSince = 0L;
+
+    /** Since when the solution has called the terminal solved with no click pending; -1 while not. */
+    private long solvedIdleSinceMs = -1L;
 
     private TerminalScreen(ChestMenu menu, Inventory inventory, Component title, TerminalKind kind, String plainTitle,
                            TerminalSession session, TerminalPractice practice) {
@@ -263,57 +296,68 @@ public class TerminalScreen extends ContainerScreen {
 
     // ---- Geometry of the header -----------------------------------------------------------------
 
-    /** How wide the header's content needs the panel: name, argument, room for a refusal note, buttons. */
+    /** How wide the header's content needs the panel: the short name, the argument, the buttons. */
     private int minPanelWidth() {
-        int width = TerminalGuiLayout.PAD + 2 + GuiFont.width(this.font, kind.displayName());
-        if (argument != null) width += 6 + GuiFont.width(this.font, argument);
-        int note = 0;
-        for (TerminalClicks.Verdict verdict : TerminalClicks.Verdict.values()) {
-            String text = TerminalGuiText.refusal(verdict);
-            if (text != null) note = Math.max(note, GuiFont.width(this.font, text));
-        }
-        if (practice != null) note = Math.max(note, GuiFont.width(this.font, "Solved in 99.99 s  New Best!"));
-        return width + 10 + note + 8 + BUTTON + 4 + BUTTON + TerminalGuiLayout.PAD;
+        int width = TerminalGuiLayout.PAD + 1 + txtWidth(TerminalGuiText.title(kind));
+        if (argument != null) width += 4 + txtWidth(argument);
+        int buttons = practice == null ? BUTTON + 2 + BUTTON : BUTTON;
+        return width + 8 + buttons + BUTTON_INSET;
     }
+
+    /** The buttons' distance from the panel's right edge. */
+    private static final int BUTTON_INSET = 3;
 
     private static TerminalGuiLayout.Rect closeButton(TerminalGuiLayout l) {
         TerminalGuiLayout.Rect panel = l.panel();
-        return new TerminalGuiLayout.Rect(panel.x() + panel.w() - TerminalGuiLayout.PAD - BUTTON,
+        return new TerminalGuiLayout.Rect(panel.x() + panel.w() - BUTTON_INSET - BUTTON,
                 panel.y() + (TerminalGuiLayout.HEADER_H - BUTTON) / 2, BUTTON, BUTTON);
     }
 
     private static TerminalGuiLayout.Rect classicButton(TerminalGuiLayout l) {
         TerminalGuiLayout.Rect close = closeButton(l);
-        return new TerminalGuiLayout.Rect(close.x() - 4 - BUTTON, close.y(), BUTTON, BUTTON);
+        return new TerminalGuiLayout.Rect(close.x() - 2 - BUTTON, close.y(), BUTTON, BUTTON);
     }
 
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        AlpakaStyle.backdrop(graphics, this.width, this.height);
+        // Glass lets more of the world through, which is what its panel shows blurred.
+        AlpakaStyle.backdrop(graphics, this.width, this.height, TerminalGuiStyle.current() == TerminalGuiStyle.GLASS ? 0.5f : 1.0f);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
+        // One refresh of the session for the whole frame instead of one per slot read.
+        TerminalSession held = session;
+        if (held != null) held.holdForFrame(now);
+        try {
+            extractFrame(graphics, mouseX, mouseY, now);
+        } finally {
+            if (held != null) held.releaseFrame();
+        }
+    }
+
+    private void extractFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY, long now) {
         if (practice != null) practice.update(now);
         TerminalSettings settings = TerminalSettings.current();
-        TerminalGuiPalette palette = TerminalGuiPalette.current();
+        style = TerminalGuiStyle.current();
+        TerminalGuiPalette palette = style == TerminalGuiStyle.MINECRAFT
+                ? TerminalGuiPalette.minecraft() : TerminalGuiPalette.current();
         TerminalSolution solution = solution();
         List<TerminalItem> items = items();
-        TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth());
+        TerminalGuiLayout l = TerminalGuiLayout.of(kind, settings.guiScale(), this.width, this.height, minPanelWidth(),
+                showsTimer(), !style.drawsCells());
         layout = l;
 
         TerminalGuiLayout.Rect panel = l.panel();
-        ModernGuiUtils.drawPanelShadow(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS, 1.0f);
-        ModernGuiUtils.drawRoundedRect(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS,
-                palette.background());
-        ModernGuiUtils.drawRoundedOutline(graphics, panel.x(), panel.y(), panel.w(), panel.h(), AlpakaStyle.PANEL_RADIUS,
-                palette.neutral(0x1C));
+        int panelRadius = palette.panelRadius(palette.cellRadius(l.cell()), TerminalGuiLayout.PAD);
+        drawPanel(graphics, panel, panelRadius, palette, 1.0f);
 
-        String tip = drawHeader(graphics, l, palette, mouseX, mouseY, now);
+        String tip = drawHeader(graphics, l, palette, mouseX, mouseY);
         drawGrid(graphics, l, palette, settings, solution, items, mouseX, mouseY, now);
+        drawStatus(graphics, l, palette, panelRadius, now);
 
         if (tip == null) {
             tipKey = null;
@@ -328,16 +372,19 @@ public class TerminalScreen extends ContainerScreen {
         }
     }
 
-    /** The header: the terminal's name and what it asks for, a refusal note, Classic and close. Returns a tooltip or null. */
+    /** The header: the terminal's short name and what it asks for, Classic and close. Returns a tooltip or null. */
     private String drawHeader(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
-                              int mouseX, int mouseY, long now) {
+                              int mouseX, int mouseY) {
         TerminalGuiLayout.Rect panel = l.panel();
         int textY = panel.y() + (TerminalGuiLayout.HEADER_H - 8) / 2;
-        int x = panel.x() + TerminalGuiLayout.PAD + 2;
-        graphics.text(this.font, GuiFont.text(kind.displayName()), x, textY, palette.text(), false);
-        x += GuiFont.width(this.font, kind.displayName());
+        int x = panel.x() + TerminalGuiLayout.PAD + 1;
+        String title = TerminalGuiText.title(kind);
+        // With an argument that is what matters ("Starts With 'S'"), so the name steps back; a
+        // chest's title is one grey, as vanilla's.
+        int titleColor = argument != null && style.drawsCells() ? palette.mutedText() : palette.text();
+        graphics.text(this.font, txt(title), x, textY, titleColor, false);
         if (argument != null) {
-            graphics.text(this.font, GuiFont.text(argument), x + 6, textY, AlpakaStyle.accent(), false);
+            graphics.text(this.font, txt(argument), x + txtWidth(title) + 4, textY, palette.text(), false);
         }
 
         TerminalGuiLayout.Rect close = closeButton(l);
@@ -346,48 +393,154 @@ public class TerminalScreen extends ContainerScreen {
         boolean hoverClassic = practice == null && classic.contains(mouseX, mouseY);
         if (practice == null) glyphButton(graphics, classic, MarketIcons.Glyph.CLASSIC, hoverClassic, palette, false);
         glyphButton(graphics, close, MarketIcons.Glyph.CLOSE, hoverClose, palette, true);
-        if (practice != null) {
-            drawPracticeStatus(graphics, close, textY, palette, now);
-            ModernGuiUtils.drawRect(graphics, panel.x() + TerminalGuiLayout.PAD, panel.y() + TerminalGuiLayout.HEADER_H - 1,
-                    panel.w() - 2 * TerminalGuiLayout.PAD, 1, palette.neutral(0x24));
-            if (hoverClose) return "Close";
-            return null;
-        }
-
-        // A refused click explains itself for a moment, after the fact.
-        String note = TerminalGuiText.refusal(refusedVerdict);
-        long since = now - refusedAtMs;
-        if (note != null && since >= 0 && since < HINT_MS) {
-            float fade = since < HINT_MS - 300 ? 1.0f : (HINT_MS - since) / 300.0f;
-            int w = GuiFont.width(this.font, note);
-            graphics.text(this.font, GuiFont.text(note), classic.x() - 8 - w, textY,
-                    TerminalGuiPalette.scaleAlpha(AlpakaStyle.DANGER, fade), false);
-        }
-
-        ModernGuiUtils.drawRect(graphics, panel.x() + TerminalGuiLayout.PAD, panel.y() + TerminalGuiLayout.HEADER_H - 1,
-                panel.w() - 2 * TerminalGuiLayout.PAD, 1, palette.neutral(0x24));
 
         if (hoverClose) return "Close";
         if (hoverClassic) return "Classic View: show Hypixel's own chest for this terminal instead, until you restart the game.";
         return null;
     }
 
-    /** Practice: the time so far and the best, or once solved the final time, right of the title. */
-    private void drawPracticeStatus(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect close, int textY,
-                                    TerminalGuiPalette palette, long now) {
-        long best = practice.bestMs(kind);
+    /**
+     * The strip under the panel: a refused click's note for a moment after the fact, or in
+     * practice the time so far and the best, then the final time.
+     */
+    private void drawStatus(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
+                            int panelRadius, long now) {
         String text;
         int color;
-        if (practice.solved()) {
-            text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
-            color = AlpakaStyle.accent();
+        float fade = 1.0f;
+        if (practice != null) {
+            if (!showsTimer()) return;
+            long best = practice.bestMs(kind);
+            if (practice.solved()) {
+                text = "Solved in " + seconds(practice.elapsedMs(now)) + (practice.newBest() ? "  New Best!" : "");
+                // On the chest's grey the bright colors would not read; vanilla's darker green does.
+                color = style == TerminalGuiStyle.MINECRAFT ? 0xFF00AA00 : palette.solution();
+            } else {
+                text = seconds(practice.elapsedMs(now)) + (best >= 0 ? "  Best " + seconds(best) : "");
+                color = palette.text();
+            }
+            if (practice.pingMs() > 0) text = practice.pingMs() + " ms  " + text;
         } else {
-            text = seconds(practice.elapsedMs(now)) + (best >= 0 ? "  Best " + seconds(best) : "");
-            color = palette.mutedText();
+            text = TerminalGuiText.refusal(refusedVerdict);
+            long since = now - refusedAtMs;
+            if (text == null || since < 0 || since >= HINT_MS) return;
+            if (since >= HINT_MS - 300) fade = (HINT_MS - since) / 300.0f;
+            color = style == TerminalGuiStyle.MINECRAFT ? 0xFFAA0000 : AlpakaStyle.DANGER;
         }
-        if (practice.pingMs() > 0) text = practice.pingMs() + " ms  " + text;
-        int w = GuiFont.width(this.font, text);
-        graphics.text(this.font, GuiFont.text(text), close.x() - 8 - w, textY, color, false);
+        int w = txtWidth(text);
+        TerminalGuiLayout.Rect strip = l.status(w, this.height);
+        int stripRadius = Math.min(panelRadius, strip.h() / 2);
+        if (style == TerminalGuiStyle.FLAT) {
+            // A plain strip, without the window's shadow and edge.
+            ModernGuiUtils.drawRoundedRect(graphics, strip.x(), strip.y(), strip.w(), strip.h(), stripRadius,
+                    TerminalGuiPalette.scaleAlpha(palette.background(), fade));
+        } else {
+            drawPanel(graphics, strip, stripRadius, palette, fade);
+        }
+        graphics.text(this.font, txt(text), strip.x() + (strip.w() - w) / 2, strip.y() + (strip.h() - 8) / 2,
+                TerminalGuiPalette.scaleAlpha(color, fade), false);
+    }
+
+    /** Whether this is practice with its timer under the window (Practice Timer). */
+    private boolean showsTimer() {
+        return practice != null && AlpakaConfig.instance.terminalPracticeTimer;
+    }
+
+    /** Text in the menu font, or in Minecraft's own for the Minecraft style. */
+    private Component txt(String text) {
+        return style.drawsCells() ? GuiFont.text(text) : Component.literal(text);
+    }
+
+    private int txtWidth(String text) {
+        return this.font.width(txt(text));
+    }
+
+    /**
+     * A panel in this frame's style: the window, and the status strip under it. Flat: solid with a
+     * soft shadow. Glass: the blurred world behind it under the background color at about half its
+     * strength, and a light edge. Minecraft: vanilla's grey window with its light and dark bevel.
+     */
+    private void drawPanel(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect r, int radius,
+                           TerminalGuiPalette palette, float fade) {
+        if (fade <= 0.0f) return;
+        switch (style) {
+            case FLAT -> {
+                ModernGuiUtils.drawPanelShadow(graphics, r.x(), r.y(), r.w(), r.h(), radius, fade);
+                ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
+                        TerminalGuiPalette.scaleAlpha(palette.background(), fade));
+                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius,
+                        TerminalGuiPalette.scaleAlpha(palette.neutral(0x14), fade));
+            }
+            case GLASS -> {
+                // Enough of the tint that faded text still reads over a bright sky.
+                int tint = TerminalGuiPalette.scaleAlpha(palette.background(), 0.6f);
+                boolean blurred = false;
+                if (graphics instanceof AlpakaGuiElementSink sink) {
+                    float toScreen = (float) Minecraft.getInstance().getWindow().getGuiScale();
+                    Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+                    BlurRectRenderState glass = new BlurRectRenderState(pose, r.x(), r.y(), r.x() + r.w(), r.y() + r.h(),
+                            Math.round(radius * toScreen), tint, toScreen, fade, Math.round(10 * toScreen),
+                            sink.alpaka$currentScissor());
+                    if (ChatBlurFeature.request(glass.bounds())) {
+                        sink.alpaka$submitElement(glass);
+                        blurred = true;
+                    }
+                }
+                if (!blurred) {
+                    // No blur (Blur Strength at 0): the full background, or the text would sit on the bare world.
+                    ModernGuiUtils.drawPanelShadow(graphics, r.x(), r.y(), r.w(), r.h(), radius, fade);
+                    ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
+                            TerminalGuiPalette.scaleAlpha(palette.background(), fade));
+                }
+                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius,
+                        TerminalGuiPalette.scaleAlpha(palette.neutral(0x30), fade));
+            }
+            case MINECRAFT -> drawBevel(graphics, r, fade);
+        }
+    }
+
+    /**
+     * Vanilla's window: a black outline with its corners cut, a white bevel top and left, a dark
+     * one bottom and right, and the grey in between.
+     */
+    private static void drawBevel(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect r, float fade) {
+        int x0 = r.x(), y0 = r.y(), x1 = r.x() + r.w(), y1 = r.y() + r.h();
+        int black = TerminalGuiPalette.scaleAlpha(0xFF000000, fade);
+        int light = TerminalGuiPalette.scaleAlpha(0xFFFFFFFF, fade);
+        int dark = TerminalGuiPalette.scaleAlpha(0xFF555555, fade);
+        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, TerminalGuiPalette.scaleAlpha(TerminalGuiPalette.MC_PANEL, fade));
+        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, black);
+        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, black);
+        graphics.fill(x0, y0 + 2, x0 + 1, y1 - 2, black);
+        graphics.fill(x1 - 1, y0 + 2, x1, y1 - 2, black);
+        graphics.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, black);
+        graphics.fill(x1 - 2, y0 + 1, x1 - 1, y0 + 2, black);
+        graphics.fill(x0 + 1, y1 - 2, x0 + 2, y1 - 1, black);
+        graphics.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, black);
+        graphics.fill(x0 + 2, y0 + 1, x1 - 3, y0 + 3, light);
+        graphics.fill(x0 + 1, y0 + 2, x0 + 3, y1 - 3, light);
+        graphics.fill(x0 + 3, y1 - 3, x1 - 2, y1 - 1, dark);
+        graphics.fill(x1 - 3, y0 + 3, x1 - 1, y1 - 2, dark);
+    }
+
+    /** A sunken vanilla slot: dark edge top and left, white bottom and right, {@code inside} within. */
+    private static void drawSlot(GuiGraphicsExtractor graphics, TerminalGuiLayout.Rect r, int inside) {
+        // A chest slot scaled as a whole: its one-pixel edge grows with the slot, so the inside
+        // stays exactly the item's 16, 32 or 48 pixels.
+        int b = slotEdge(r);
+        int x0 = r.x(), y0 = r.y(), x1 = r.x() + r.w(), y1 = r.y() + r.h();
+        graphics.fill(x0, y0, x1 - b, y0 + b, 0xFF373737);
+        graphics.fill(x0, y0 + b, x0 + b, y1 - b, 0xFF373737);
+        graphics.fill(x0 + b, y1 - b, x1, y1, 0xFFFFFFFF);
+        graphics.fill(x1 - b, y0 + b, x1, y1 - b, 0xFFFFFFFF);
+        graphics.fill(x1 - b, y0, x1, y0 + b, TerminalGuiPalette.MC_SLOT);
+        graphics.fill(x0, y1 - b, x0 + b, y1, TerminalGuiPalette.MC_SLOT);
+        graphics.fill(x0 + b, y0 + b, x1 - b, y1 - b, inside);
+    }
+
+    /** A slot's edge: one pixel per 18 of the slot, as vanilla's 18-pixel slot has one. */
+    private static int slotEdge(TerminalGuiLayout.Rect r) {
+        return Math.max(1, r.w() / TerminalGuiLayout.SLOT_PITCH);
     }
 
     private static String seconds(long ms) {
@@ -398,7 +551,8 @@ public class TerminalScreen extends ContainerScreen {
                              boolean hover, TerminalGuiPalette palette, boolean danger) {
         if (hover) {
             int back = danger ? TerminalGuiPalette.withAlpha(AlpakaStyle.DANGER, 0x40) : palette.neutral(0x22);
-            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), AlpakaStyle.FIELD_RADIUS, back);
+            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(),
+                    style.drawsCells() ? AlpakaStyle.FIELD_RADIUS : 0, back);
         }
         float size = r.w() * 0.5f;
         int color = hover ? (danger ? AlpakaStyle.DANGER : palette.text()) : palette.mutedText();
@@ -406,66 +560,51 @@ public class TerminalScreen extends ContainerScreen {
     }
 
     /**
-     * The cells. First every cell's ground and item, then - over the items - what goes on top: the
-     * pending mark, the hover ring, a refusal's flash and the labels.
+     * The cells. First every cell's fill (or, as the fallback, its item), then over them what goes
+     * on top: the pending mark, the hover ring, a refusal's flash and the numbers.
      */
     private void drawGrid(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
                           TerminalSettings settings, TerminalSolution solution, List<TerminalItem> items,
                           int mouseX, int mouseY, long now) {
-        int radius = Math.max(2, l.cell() / 7);
+        if (style == TerminalGuiStyle.MINECRAFT) {
+            drawMinecraftGrid(graphics, l, palette, settings, solution, items, mouseX, mouseY, now);
+            return;
+        }
+        int radius = palette.cellRadius(l.cell());
         int hovered = clickable(l.slotAt(mouseX, mouseY), items);
+        int[] slots = kind.playSlots();
+        // First and every frame, so its timer never keeps a start from an earlier stretch.
+        boolean stuck = stuckSolved(solution, slots, now);
+        boolean showItems = stuck || palette.marksNothing(solution, items);
         if (kind.isMelody()) drawMelodyBands(graphics, l, palette, solution, radius);
 
-        int[] slots = kind.playSlots();
         for (int slot : slots) {
+            if (clickable(slot, items) < 0) continue;
             TerminalGuiLayout.Rect r = l.cell(slot);
-            boolean real = clickable(slot, items) >= 0;
-            int fill = real ? palette.fill(solution, slot) : 0;
-            TerminalSolution.Mark mark = solution.mark(slot);
-            int ground;
-            if (!real) ground = palette.neutral(0x0A);
-            else if (fill != 0) ground = fill;
-            else if (mark == TerminalSolution.Mark.DONE) ground = palette.neutral(0x30);
-            else ground = palette.neutral(0x16);
-            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, ground);
-            if (fill != 0) {
-                // A ring in the color around a dark centre only tinted with it: glass panes and the
-                // other see-through items would otherwise take on the solution's color, and a red
-                // pane on a green cell reads as a green one.
-                int ring = Math.max(2, l.cell() / 12);
-                int innerRadius = Math.max(1, radius - ring);
-                int x = r.x() + ring, y = r.y() + ring, w = r.w() - 2 * ring, h = r.h() - 2 * ring;
-                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, innerRadius,
-                        TerminalGuiPalette.withAlpha(palette.background(), 0xFF));
-                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, innerRadius, TerminalGuiPalette.withAlpha(fill, 0x48));
+            int fill = palette.fill(solution, slot);
+            if (hidden(fill, settings, solution, showItems)) continue;
+            ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, fill != 0 ? fill : palette.cell());
+            if (showItems) {
+                ItemStack stack = stackToDraw(slot, now);
+                if (!stack.isEmpty()) drawItem(graphics, stack, r, pending(slot, now) ? 0.5f : 1.0f, false);
             }
-
-            if (!real) continue;
-            // Hide Other Items leaves out what the solution does not use, once it knows what that is.
-            boolean other = fill == 0 && mark == TerminalSolution.Mark.OTHER;
-            if (other && settings.hideOtherItems() && solution.loaded()) continue;
-            float alpha = fill != 0 ? 1.0f
-                    : mark == TerminalSolution.Mark.DONE ? 0.5f
-                    : solution.loaded() ? 0.45f : 1.0f;
-            if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
-            ItemStack stack = stackToDraw(slot, now);
-            if (!stack.isEmpty()) drawItem(graphics, stack, r, alpha);
         }
 
         graphics.nextStratum();
         for (int slot : slots) {
-            TerminalGuiLayout.Rect r = l.cell(slot);
             if (clickable(slot, items) < 0) continue;
+            TerminalGuiLayout.Rect r = l.cell(slot);
             int fill = palette.fill(solution, slot);
-            if (pending(slot, now)) {
+            boolean hidden = hidden(fill, settings, solution, showItems);
+            if (!hidden && pending(slot, now)) {
                 // Neutral, and the same for a right or a wrong click: only "the server has not answered yet".
                 ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius,
-                        TerminalGuiPalette.withAlpha(palette.background(), 0x70));
+                        TerminalGuiPalette.withAlpha(palette.background(), 0x90));
                 ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xB0));
             }
-            if (slot == hovered) {
-                ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x18));
-                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x90));
+            if (slot == hovered && !hidden) {
+                ModernGuiUtils.drawRoundedRect(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0x20));
+                ModernGuiUtils.drawRoundedOutline(graphics, r.x(), r.y(), r.w(), r.h(), radius, palette.neutral(0xA0));
             }
             if (slot == refusedSlot) {
                 long since = now - refusedAtMs;
@@ -477,16 +616,145 @@ public class TerminalScreen extends ContainerScreen {
                             TerminalGuiPalette.scaleAlpha(AlpakaStyle.DANGER, t));
                 }
             }
+            if (hidden) continue;
+            if (showItems) {
+                ItemStack stack = stackToDraw(slot, now);
+                String count = TerminalGuiText.itemCount(kind, stack.getCount());
+                if (count != null) drawCount(graphics, count, r, palette.text());
+                continue;
+            }
             String label = solution.label(slot);
             if (label != null && !label.isEmpty()) {
-                drawLabel(graphics, label, r, fill != 0 ? 0xFFFFFFFF : palette.text());
+                drawLabel(graphics, label, r, fill != 0 ? TerminalGuiPalette.labelOn(fill) : palette.text());
             } else if (kind == TerminalKind.NUMBERS && fill == 0 && solution.mark(slot) != TerminalSolution.Mark.DONE) {
-                // A pane of Click in Order the solution gives no label: its number as the stack
-                // says it, so nothing the vanilla chest shows goes missing.
+                // A pane of Click in Order further down the line: its number, quieter, so the
+                // whole order can be read ahead as in the chest.
                 ItemStack stack = stackToDraw(slot, now);
-                if (!stack.isEmpty()) drawCount(graphics, stack.getCount(), r, palette.mutedText());
+                if (!stack.isEmpty()) drawLabel(graphics, Integer.toString(stack.getCount()), r, palette.mutedText());
             }
         }
+    }
+
+    /**
+     * The Minecraft style's grid: a sunken slot per play slot with the real item in it (faded where
+     * the solution does not ask for it), and on top the pending veil, vanilla's hover highlight, a
+     * refusal's flash and the numbers. The colors are fixed ({@link TerminalGuiPalette#minecraft}):
+     * a glass pane the solution colors is drawn as the vanilla pane of that color instead
+     * ({@link #solutionPane}); any other item it colors gets the color inside its slot, behind it. Empty slots and filler are empty slots, as in the chest; Hide Other Items leaves
+     * the items the solution does not color out.
+     */
+    private void drawMinecraftGrid(GuiGraphicsExtractor graphics, TerminalGuiLayout l, TerminalGuiPalette palette,
+                                   TerminalSettings settings, TerminalSolution solution, List<TerminalItem> items,
+                                   int mouseX, int mouseY, long now) {
+        int hovered = clickable(l.slotAt(mouseX, mouseY), items);
+        int[] slots = kind.playSlots();
+        // Where the solution leaves the player stuck, Hide Other Items must not hide the items
+        // either: the same fallback as the cell styles.
+        boolean stuck = stuckSolved(solution, slots, now);
+        boolean showAll = stuck || palette.marksNothing(solution, items);
+        for (int slot : slots) {
+            boolean real = clickable(slot, items) >= 0;
+            int fill = real ? palette.fill(solution, slot) : 0;
+            boolean inSlot = fill != 0 && solutionPane(stackToDraw(slot, now), fill) == null;
+            drawSlot(graphics, l.cell(slot), inSlot ? fill : TerminalGuiPalette.MC_SLOT);
+        }
+        // Over the slots, under the items: the items draw above every fill of their stratum.
+        if (kind.isMelody()) drawMelodyBands(graphics, l, palette, solution, 0);
+        for (int slot : slots) {
+            if (clickable(slot, items) < 0) continue;
+            int fill = palette.fill(solution, slot);
+            if (hidden(fill, settings, solution, showAll)) continue;
+            ItemStack stack = stackToDraw(slot, now);
+            if (stack.isEmpty()) continue;
+            TerminalSolution.Mark mark = solution.mark(slot);
+            // Faded where the solution does not want them, unless they are all the player has to go by.
+            float alpha = fill != 0 || showAll ? 1.0f
+                    : mark == TerminalSolution.Mark.DONE ? 0.5f
+                    : solution.loaded() ? 0.45f : 1.0f;
+            if (pending(slot, now)) alpha = Math.min(alpha, 0.5f);
+            ItemStack pane = fill != 0 ? solutionPane(stack, fill) : null;
+            if (pane != null) stack = pane;
+            // Click in Order's numbers are drawn as labels below, 1 included, which the count is not.
+            drawItem(graphics, stack, l.cell(slot), alpha, kind != TerminalKind.NUMBERS);
+        }
+
+        graphics.nextStratum();
+        for (int slot : slots) {
+            if (clickable(slot, items) < 0) continue;
+            TerminalGuiLayout.Rect r = l.cell(slot);
+            int b = slotEdge(r);
+            int x0 = r.x() + b, y0 = r.y() + b, x1 = r.x() + r.w() - b, y1 = r.y() + r.h() - b;
+            int fill = palette.fill(solution, slot);
+            boolean hidden = hidden(fill, settings, solution, showAll);
+            if (!hidden && pending(slot, now)) graphics.fill(x0, y0, x1, y1, 0xA0707070);
+            if (slot == hovered) graphics.fill(x0, y0, x1, y1, 0x80FFFFFF);
+            if (slot == refusedSlot) {
+                long since = now - refusedAtMs;
+                if (since >= 0 && since < FLASH_MS) {
+                    float t = 1.0f - since / (float) FLASH_MS;
+                    graphics.fill(x0, y0, x1, y1, TerminalGuiPalette.withAlpha(AlpakaStyle.DANGER, Math.round(0x90 * t)));
+                }
+            }
+            if (hidden) continue;
+            String label = solution.label(slot);
+            if (label != null && !label.isEmpty()) {
+                drawLabel(graphics, label, r, 0xFFFFFFFF);
+            } else if (kind == TerminalKind.NUMBERS && solution.mark(slot) != TerminalSolution.Mark.DONE) {
+                ItemStack stack = stackToDraw(slot, now);
+                if (!stack.isEmpty()) drawLabel(graphics, Integer.toString(stack.getCount()), r, 0xFFE0E0E0);
+            }
+        }
+    }
+
+    /**
+     * The vanilla stained glass panes the Minecraft style draws solution panes as, by dye name;
+     * made on first use, as an ItemStack cannot be made before the game's components are bound.
+     */
+    private static java.util.Map<String, ItemStack> panes;
+
+    private static java.util.Map<String, ItemStack> panes() {
+        if (panes == null) {
+            panes = java.util.Map.of(
+                    "lime", new ItemStack(Items.STAINED_GLASS_PANE.lime()),
+                    "light_blue", new ItemStack(Items.STAINED_GLASS_PANE.lightBlue()),
+                    "purple", new ItemStack(Items.STAINED_GLASS_PANE.purple()),
+                    "orange", new ItemStack(Items.STAINED_GLASS_PANE.orange()),
+                    "magenta", new ItemStack(Items.STAINED_GLASS_PANE.magenta()));
+        }
+        return panes;
+    }
+
+    /**
+     * The vanilla pane a glass pane the solution colors {@code fill} is drawn as, or null for an
+     * item that is no glass pane, which keeps the color in its slot instead. Only the drawing
+     * changes; the slot still holds, and a click still goes to, the server's item.
+     */
+    private static ItemStack solutionPane(ItemStack stack, int fill) {
+        if (stack.isEmpty() || !BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane")) return null;
+        String color = TerminalGuiPalette.paneColor(fill);
+        return color != null ? panes().get(color) : null;
+    }
+
+    /** Hide Other Items leaves out every cell the solution gives no color, once it knows the terminal. */
+    private static boolean hidden(int fill, TerminalSettings settings, TerminalSolution solution, boolean showItems) {
+        return fill == 0 && !showItems && settings.hideOtherItems() && solution.loaded();
+    }
+
+    /**
+     * Whether the solution has called the terminal solved, with no click pending, for
+     * {@link #STUCK_MS} while it is still open: then the solver missed something, and the items
+     * show what is left.
+     */
+    private boolean stuckSolved(TerminalSolution solution, int[] slots, long now) {
+        // Practice stays open on purpose once solved, to show the time.
+        boolean idle = practice == null && solution.solved();
+        for (int i = 0; idle && i < slots.length; i++) idle = !pending(slots[i], now);
+        if (!idle) {
+            solvedIdleSinceMs = -1L;
+            return false;
+        }
+        if (solvedIdleSinceMs < 0) solvedIdleSinceMs = now;
+        return now - solvedIdleSinceMs >= STUCK_MS;
     }
 
     /**
@@ -510,31 +778,62 @@ public class TerminalScreen extends ContainerScreen {
         }
     }
 
-    private void drawItem(GuiGraphicsExtractor graphics, ItemStack stack, TerminalGuiLayout.Rect r, float alpha) {
-        float size = Math.max(8.0f, r.w() * 0.78f);
-        float scale = size / 16.0f;
+    /** The item centred in its cell; with {@code decorations} its count and bar as the chest draws them. */
+    private void drawItem(GuiGraphicsExtractor graphics, ItemStack stack, TerminalGuiLayout.Rect r, float alpha,
+                          boolean decorations) {
+        // 16 px or a whole multiple, placed on whole pixels: any other size or offset draws some of
+        // the item's texels one pixel wide and others two.
+        int scale = itemScale(r);
+        int size = 16 * scale;
         graphics.pose().pushMatrix();
-        graphics.pose().translate(r.x() + (r.w() - size) / 2.0f, r.y() + (r.h() - size) / 2.0f);
-        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(r.x() + (r.w() - size) / 2, r.y() + (r.h() - size) / 2);
+        if (scale != 1) graphics.pose().scale(scale, scale);
         if (alpha < 1.0f) GuiItemFade.begin(alpha);
         graphics.item(stack, 0, 0);
+        if (decorations) graphics.itemDecorations(this.font, stack, 0, 0);
         GuiItemFade.end();
         graphics.pose().popMatrix();
     }
 
     private void drawLabel(GuiGraphicsExtractor graphics, String label, TerminalGuiLayout.Rect r, int color) {
-        Component text = GuiFont.text(label);
+        Component text = txt(label);
         float scale = Math.max(1.0f, Math.min(2.5f, r.h() / 18.0f));
+        if (!style.drawsCells()) {
+            // Minecraft's bitmap font on whole screen pixels, or some of its pixels come out wider.
+            int guiScale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+            scale = Math.max(1, Math.round(scale * guiScale)) / (float) guiScale;
+        }
         graphics.pose().pushMatrix();
-        graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
+        // The bitmap font also needs its origin on a whole pixel; the smooth font is centred exactly.
+        if (style.drawsCells()) graphics.pose().translate(r.x() + r.w() / 2.0f, r.y() + r.h() / 2.0f);
+        else graphics.pose().translate(r.x() + r.w() / 2, r.y() + r.h() / 2);
         graphics.pose().scale(scale, scale);
-        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, true);
+        // A shadow only under light text; under dark text on a light cell it would smudge it.
+        graphics.text(this.font, text, -this.font.width(text) / 2, -4, color, TerminalGuiPalette.light(color));
         graphics.pose().popMatrix();
     }
 
-    private void drawCount(GuiGraphicsExtractor graphics, int count, TerminalGuiLayout.Rect r, int color) {
-        Component text = GuiFont.text(Integer.toString(count));
-        graphics.text(this.font, text, r.x() + r.w() - 2 - this.font.width(text), r.y() + r.h() - 9, color, true);
+    /**
+     * An item's count in the fallback, in the cell's bottom right corner as the chest draws it, and
+     * as large as the item is drawn, so Click in Order's numbers stay readable in big cells.
+     */
+    private void drawCount(GuiGraphicsExtractor graphics, String count, TerminalGuiLayout.Rect r, int color) {
+        Component text = txt(count);
+        int scale = itemScale(r);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(r.x() + r.w() - 1, r.y() + r.h() - 1);
+        if (scale != 1) graphics.pose().scale(scale, scale);
+        graphics.text(this.font, text, -1 - this.font.width(text), -8, color, true);
+        graphics.pose().popMatrix();
+    }
+
+    /**
+     * In whole multiples of 16 px (see {@link #drawItem}): about 78% of a cell, and all of a
+     * Minecraft slot's inside, as a chest fills its slots.
+     */
+    private int itemScale(TerminalGuiLayout.Rect r) {
+        if (!style.drawsCells()) return Math.max(1, (r.w() - 2 * slotEdge(r)) / 16);
+        return Math.max(1, Math.round(r.w() * 0.78f / 16.0f));
     }
 
     // ---- Input ----------------------------------------------------------------------------------
@@ -652,7 +951,7 @@ public class TerminalScreen extends ContainerScreen {
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (practice != null) practice.nextIfDue(Util.getMillis());
+        if (practice != null) practice.nextIfDue(Util.getMillis(), showsTimer());
     }
 
     /** Practice closes only the window: vanilla's close would tell the server a container closed. */

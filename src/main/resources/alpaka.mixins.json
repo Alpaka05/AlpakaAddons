@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "alpaka.refmap.json",
   "client": [
+    "SlotAccessor",
+    "AbstractContainerScreenCraftingGridMixin",
     "ClientPacketListenerTimeMixin",
     "MouseHandlerMixin",
     "ScreenMixin",
@@ -19,6 +21,8 @@
     "AbstractRecipeBookScreenAccessor",
     "AbstractContainerScreenMixin",
     "AbstractContainerScreenFillerPaneMixin",
+    "AbstractContainerScreenItemProtectionMixin",
+    "LocalPlayerItemProtectionMixin",
     "ScreenItemValueMixin",
     "KeyboardHandlerItemValueMixin",
     "GuiMixin",

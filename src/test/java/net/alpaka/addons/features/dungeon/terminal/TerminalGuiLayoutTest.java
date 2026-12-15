@@ -32,6 +32,8 @@ class TerminalGuiLayoutTest {
                 for (int[] screen : SCREENS) {
                     all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0));
                     all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 260));
+                    // The Minecraft style's grid of touching chest slots.
+                    all.add(TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true, true));
                 }
             }
         }
@@ -103,6 +105,8 @@ class TerminalGuiLayoutTest {
             assertEquals(-1, l.slotAt(grid.x() + 1, grid.y() + grid.h() + 1), "below the grid");
             TerminalGuiLayout.Rect header = l.header();
             assertEquals(-1, l.slotAt(header.x() + header.w() / 2.0, header.y() + header.h() / 2.0), "the header");
+            // Chest slots touch as in vanilla; there the cells' edges are tested above.
+            if (l.gap() == 0) continue;
             for (int slot : l.kind().playSlots()) {
                 TerminalGuiLayout.Rect r = l.cell(slot);
                 // Just right of and just below the cell lies the gap.
@@ -217,6 +221,53 @@ class TerminalGuiLayoutTest {
     }
 
     @Test
+    void thePanelIsOnlyAsWideAsItsContent() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            TerminalGuiLayout l = TerminalGuiLayout.of(kind, 1.5f, 960, 540, 0);
+            assertEquals(l.grid().w() + 2 * TerminalGuiLayout.PAD, l.panel().w(), kind + ": the grid and its padding");
+            assertEquals(TerminalGuiLayout.HEADER_H + l.grid().h() + TerminalGuiLayout.PAD, l.panel().h(), kind.toString());
+        }
+        // Where the header is wider than the grid, exactly the header's width.
+        TerminalGuiLayout rubix = TerminalGuiLayout.of(TerminalKind.RUBIX, 1.5f, 960, 540, 120);
+        assertTrue(rubix.grid().w() + 2 * TerminalGuiLayout.PAD < 120);
+        assertEquals(120, rubix.panel().w());
+    }
+
+    @Test
+    void anAlwaysShownStatusNeverCoversTheGrid() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                for (int[] screen : SCREENS) {
+                    if (screen[1] < 180) continue;
+                    TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true);
+                    TerminalGuiLayout.Rect strip = l.status(80, screen[1]);
+                    String where = kind + " at " + scale + " on " + screen[0] + "x" + screen[1];
+                    assertFalse(strip.overlaps(l.panel()), where);
+                    assertTrue(strip.y() + strip.h() <= screen[1], where);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theStatusStripSitsUnderThePanelAndNeverWidensIt() {
+        TerminalGuiLayout l = TerminalGuiLayout.of(TerminalKind.RUBIX, 1.5f, 480, 270, 0);
+        TerminalGuiLayout.Rect panel = l.panel();
+        TerminalGuiLayout.Rect strip = l.status(200, 270);
+        assertEquals(panel.y() + panel.h() + TerminalGuiLayout.STATUS_GAP, strip.y());
+        assertTrue(strip.w() > panel.w(), "a long note is wider than this narrow panel");
+        assertTrue(Math.abs((strip.x() + strip.w() / 2) - (panel.x() + panel.w() / 2)) <= 1, "centred under it");
+        assertFalse(strip.overlaps(panel));
+        // Without room below it stays on the screen, at its bottom.
+        for (int[] screen : new int[][]{{427, 240}, {320, 180}, {200, 120}}) {
+            for (TerminalKind kind : TerminalKind.values()) {
+                TerminalGuiLayout.Rect bottom = TerminalGuiLayout.of(kind, 3.0f, screen[0], screen[1], 0).status(80, screen[1]);
+                assertTrue(bottom.y() >= 0 && bottom.y() + bottom.h() <= screen[1], kind + " on " + screen[1]);
+            }
+        }
+    }
+
+    @Test
     void theLayoutKnowsNothingOfTheSolution() {
         // Same inputs, same layout, whatever the terminal shows.
         assertEquals(TerminalGuiLayout.of(TerminalKind.NUMBERS, 1.5f, 480, 270, 200),
@@ -228,6 +279,43 @@ class TerminalGuiLayoutTest {
         for (Method method : TerminalGuiLayout.class.getDeclaredMethods()) {
             for (Class<?> type : method.getParameterTypes()) assertPure(type);
             assertPure(method.getReturnType());
+        }
+    }
+
+    @Test
+    void theItemGridIsAChestScaledByAWholeFactor() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, 1920, 1080, 0, true, true);
+                int factor = TerminalGuiLayout.itemFactorFor(scale);
+                assertEquals(18 * factor, l.pitch(), kind + " at " + scale);
+                assertEquals(0, l.gap(), "the slots touch");
+                // A one-pixel edge per 18 leaves exactly the item's 16, 32 or 48 pixels inside.
+                assertEquals(16 * factor, l.cell() - 2 * (l.cell() / 18));
+            }
+        }
+        assertEquals(1, TerminalGuiLayout.itemFactorFor(1.0f));
+        assertEquals(1, TerminalGuiLayout.itemFactorFor(1.4f));
+        assertEquals(2, TerminalGuiLayout.itemFactorFor(1.5f));
+        assertEquals(3, TerminalGuiLayout.itemFactorFor(3.0f));
+    }
+
+    @Test
+    void theItemGridStepsDownAWholeFactorWhenItDoesNotFit() {
+        // Melody's 5 rows at 3x need 270 pixels and more; on 480x270 2x is the most that fits, on 320x180 1x.
+        assertEquals(36, TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 480, 270, 0, true, true).pitch());
+        assertEquals(18, TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 320, 180, 0, true, true).pitch());
+        TerminalGuiLayout mid = TerminalGuiLayout.of(TerminalKind.MELODY, 3.0f, 960, 540, 0, true, true);
+        assertEquals(54, mid.pitch());
+        for (TerminalKind kind : TerminalKind.values()) {
+            for (float scale : SCALES) {
+                for (int[] screen : SCREENS) {
+                    TerminalGuiLayout l = TerminalGuiLayout.of(kind, scale, screen[0], screen[1], 0, true, true);
+                    if (l.pitch() % 18 == 0 && l.gap() == 0) continue;
+                    // Only where even 1x does not fit does it fall back to the shrinking cells.
+                    assertTrue(l.pitch() < 18, kind + " at " + scale + " on " + screen[0] + "x" + screen[1]);
+                }
+            }
         }
     }
 

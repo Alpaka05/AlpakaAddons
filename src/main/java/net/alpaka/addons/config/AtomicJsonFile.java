@@ -6,9 +6,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Reading and writing the mod's JSON files without ever leaving a half-written one behind.
@@ -25,8 +28,36 @@ public final class AtomicJsonFile {
 
     /** The file's text, or null when it does not exist. */
     public static String read(File file) throws IOException {
+        removeStrayTemps(file);
         if (!file.exists()) return null;
         return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Deletes temporary files {@link #write} left beside the file when the game was killed in the
+     * middle of a write ({@code finally} never ran). Only ones older than a minute, so a write going
+     * on in another thread keeps its own.
+     */
+    private static void removeStrayTemps(File file) {
+        File dir = file.getAbsoluteFile().getParentFile();
+        if (dir == null || !dir.isDirectory()) return;
+        long cutoff = System.currentTimeMillis() - 60_000L;
+        String prefix = file.getName() + ".";
+        try (DirectoryStream<Path> temps = Files.newDirectoryStream(dir.toPath(), glob(prefix) + "*.tmp")) {
+            for (Path temp : temps) {
+                String middle = temp.getFileName().toString();
+                middle = middle.substring(prefix.length(), middle.length() - ".tmp".length());
+                if (!middle.matches("-?[0-9a-f]{1,16}")) continue;
+                if (Files.getLastModifiedTime(temp).toMillis() < cutoff) Files.deleteIfExists(temp);
+            }
+        } catch (IOException | RuntimeException e) {
+            AlpakaAddons.LOGGER.debug("Could not clean up temporary files beside {}", file, e);
+        }
+    }
+
+    /** The name with the characters a glob treats specially escaped. */
+    private static String glob(String name) {
+        return name.replaceAll("([\\\\*?\\[\\]{}])", "\\\\$1");
     }
 
     /**
@@ -35,24 +66,34 @@ public final class AtomicJsonFile {
      * An atomic move where the filesystem offers one, a plain replace where it does not. A drive a
      * cloud client provides may refuse both, and then the text is written in place; that gives up the
      * atomicity rather than the save, and callers that care keep a backup for that window.
+     *
+     * Each write has a temporary file of its own, so two threads saving the same file at once never
+     * write into each other's, and the temporary file is gone afterwards however the write ends.
      */
     public static void write(File file, String json) throws IOException {
         File dir = file.getAbsoluteFile().getParentFile();
         if (dir != null && !dir.isDirectory()) Files.createDirectories(dir.toPath());
 
         Path target = file.toPath();
-        Path temp = new File(dir, file.getName() + ".tmp").toPath();
-        Files.writeString(temp, json, StandardCharsets.UTF_8);
+        Path temp = new File(dir, file.getName() + "." + Long.toHexString(ThreadLocalRandom.current().nextLong()) + ".tmp").toPath();
         try {
+            Files.writeString(temp, json, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             try {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException notAtomic) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException notAtomic) {
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException moveFailed) {
+                AlpakaAddons.LOGGER.warn("Could not move {} into place; writing it in place", file.getAbsolutePath());
+                Files.writeString(target, json, StandardCharsets.UTF_8);
             }
-        } catch (IOException moveFailed) {
-            AlpakaAddons.LOGGER.warn("Could not move {} into place; writing it in place", file.getAbsolutePath());
-            Files.writeString(target, json, StandardCharsets.UTF_8);
-            Files.deleteIfExists(temp);
+        } finally {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException e) {
+                AlpakaAddons.LOGGER.warn("Could not delete the temporary file {}", temp, e);
+            }
         }
     }
 

@@ -170,7 +170,9 @@ object SlayerTimer {
      * entity is new, so it is timed and can set a best like any other.
      */
     fun onBossCocooned(type: SlayerType?) {
-        if (!AlpakaConfig.instance.bossCocoonAlertEnabled) return
+        // A setting of Boss Spawn Alert, so it stays quiet while that is off.
+        val config = AlpakaConfig.instance
+        if (!config.bossSpawnAlertEnabled || !config.bossCocoonAlertEnabled) return
         val who = type?.let { it.display + " slayer boss" } ?: "Slayer boss"
         AlpakaNotifications.send("Boss Cocooned", "$who is hatching")
     }

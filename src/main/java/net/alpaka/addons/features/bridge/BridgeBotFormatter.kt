@@ -45,6 +45,13 @@ object BridgeBotFormatter {
     /** What replaces the bot's own name and rank. The channel marker in front of it is kept. */
     private const val TAG = "[Discord] "
 
+    /** A rank block, "[MVP+]" or the guild rank "[Member]". */
+    private val RANK = Regex("""\[[^\]]*]""")
+
+    /** Whether the sender block ("[VIP] Name [Helper]") is the bot's: its name, ranks aside, is [botName]. */
+    internal fun isBot(sender: String, botName: String): Boolean =
+        sender.replace(RANK, " ").split(' ').any { it.equals(botName, ignoreCase = true) }
+
     /**
      * The reformatted line, or null when this message is not a bridge relay and should be left
      * exactly as it arrived.
@@ -74,8 +81,9 @@ object BridgeBotFormatter {
 
         val sender = raw.substring(prefix.length, split)
         // Match on the sender block only. Checking the whole line would also fire when somebody
-        // merely mentions the bot's name in a message.
-        if (!sender.contains(botName, ignoreCase = true)) return null
+        // merely mentions the bot's name in a message. And on the name itself, its ranks taken off:
+        // a substring would take a bot named "Bot" for every "Botanist" in the guild.
+        if (!isBot(sender, botName)) return null
 
         // The same colon again, this time located in the colored string, so any formatting the bot
         // put in its own message survives instead of being flattened away.

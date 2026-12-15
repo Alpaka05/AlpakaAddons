@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TerminalGuiPaletteTest {
 
     private static final TerminalGuiPalette PALETTE = new TerminalGuiPalette(
-            0xFF00FF00, 0xFF0000FF, 0xFF8800FF, 0xFF11FF11, 0xFFFF7711, 0xFFFF00FF, 0xE0101014);
+            0xFF00FF00, 0xFF0000FF, 0xFF8800FF, 0xFF11FF11, 0xFFFF7711, 0xFFFF00FF, 0xE0101014, 0x1FFFFFFF,
+            0xFFEDEDED, 30);
 
     @Test
     void clickInOrderByItsMarks() {
@@ -69,14 +70,106 @@ class TerminalGuiPaletteTest {
     }
 
     @Test
-    void textStaysReadableOnTheBackground() {
-        assertTrue(TerminalGuiPalette.dark(0xE0101014), "the default");
+    void numbersStayReadableOnTheirCell() {
+        assertTrue(TerminalGuiPalette.dark(0xE0101014), "the default background");
         assertTrue(TerminalGuiPalette.dark(0xFF000000));
         assertFalse(TerminalGuiPalette.dark(0xFFF2F2F2));
         assertTrue(TerminalGuiPalette.dark(0x10FFFFFF), "almost see-through: the dimmed game shows");
-        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, PALETTE.text());
-        assertEquals(TerminalGuiPalette.TEXT_ON_LIGHT,
-                new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0xFFF2F2F2).text());
+        // Dark numbers on the default bright green, light ones on the default blue, purple and orange.
+        assertEquals(TerminalGuiPalette.TEXT_ON_LIGHT, TerminalGuiPalette.labelOn(0xFF55FF55));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFF3FA8FF));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFF8E6BFF));
+        assertEquals(TerminalGuiPalette.TEXT_ON_DARK, TerminalGuiPalette.labelOn(0xFFFF7A55));
+        // The title and plain cells' numbers are the set text color.
+        assertEquals(0xFFEDEDED, PALETTE.text());
+        assertEquals(0x8CEDEDED, PALETTE.mutedText());
+    }
+
+    @Test
+    void roundnessGoesFromSquareToRound() {
+        TerminalGuiPalette square = new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        TerminalGuiPalette round = new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 100);
+        assertEquals(0, square.cellRadius(24));
+        assertEquals(0, square.panelRadius(0, TerminalGuiLayout.PAD), "a square window around square cells");
+        assertEquals(12, round.cellRadius(24), "a circle");
+        assertEquals(4, PALETTE.cellRadius(24));
+        // Out of range from a hand-edited config.
+        assertEquals(100, new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, 400).roundness());
+        assertEquals(0, new TerminalGuiPalette(0, 0, 0, 0, 0, 0, 0, 0, 0, -3).roundness());
+    }
+
+    /** A full Click in Order: red panes 1..10 in its play slots (rows 1-2, columns 2-6). */
+    private static java.util.List<TerminalItem> fullNumbers() {
+        java.util.List<TerminalItem> items = new java.util.ArrayList<>();
+        for (int slot = 0; slot < 36; slot++) items.add(TerminalItem.empty(slot));
+        int n = 1;
+        for (int slot : TerminalKind.NUMBERS.playSlots()) {
+            items.set(slot, TerminalItem.of(slot, "red_stained_glass_pane", "" + n, n, false));
+            n++;
+        }
+        return items;
+    }
+
+    @Test
+    void theItemsComeBackOnlyWhereTheCellsWouldLeaveThePlayerStuck() {
+        java.util.List<TerminalItem> full = fullNumbers();
+        // The solver off (practice) or unable to read the terminal: nothing marked, so items.
+        assertTrue(PALETTE.marksNothing(TerminalSolution.empty(TerminalKind.NUMBERS), full));
+        // Solved normally: the window is about to close, no items.
+        TerminalSolution solved = TerminalSolution.builder(TerminalKind.NUMBERS).loaded(true).solved(true).build();
+        assertFalse(PALETTE.marksNothing(solved, full));
+        // Anything marked, even only done: the cells tell the player enough.
+        TerminalSolution marked = TerminalSolution.builder(TerminalKind.NUMBERS).mark(11, Mark.CLICK).loaded(true).build();
+        assertFalse(PALETTE.marksNothing(marked, full));
+        TerminalSolution done = TerminalSolution.builder(TerminalKind.NUMBERS).mark(11, Mark.DONE).loaded(true).build();
+        assertFalse(PALETTE.marksNothing(done, full));
+        // Still filling: wait for the solver rather than flash items.
+        java.util.List<TerminalItem> filling = new java.util.ArrayList<>(full);
+        filling.set(11, TerminalItem.empty(11));
+        assertFalse(PALETTE.marksNothing(TerminalSolution.empty(TerminalKind.NUMBERS), filling));
+    }
+
+    @Test
+    void theFallbackKeepsClickInOrdersNumbers() {
+        // Every number of Click in Order, 1 included, since the order is all there is to see.
+        assertEquals("1", TerminalGuiText.itemCount(TerminalKind.NUMBERS, 1));
+        assertEquals("14", TerminalGuiText.itemCount(TerminalKind.NUMBERS, 14));
+        // Elsewhere as the chest draws counts: only above one.
+        assertNull(TerminalGuiText.itemCount(TerminalKind.SELECT_ALL, 1));
+        assertEquals("3", TerminalGuiText.itemCount(TerminalKind.SELECT_ALL, 3));
+        assertNull(TerminalGuiText.itemCount(TerminalKind.NUMBERS, 0));
+    }
+
+    @Test
+    void lightTextGetsAShadowDarkTextNone() {
+        assertTrue(TerminalGuiPalette.light(0xFFEDEDED));
+        assertTrue(TerminalGuiPalette.light(0x8CEDEDED), "muted text: the color decides, not its alpha");
+        assertFalse(TerminalGuiPalette.light(TerminalGuiPalette.TEXT_ON_LIGHT));
+    }
+
+    @Test
+    void theMinecraftStyleUsesFixedVanillaColors() {
+        TerminalGuiPalette mc = TerminalGuiPalette.minecraft();
+        // Whatever the settings say, every color the solution can give is a dye with its own glass pane.
+        for (int color : new int[]{mc.solution(), mc.next(), mc.third(), mc.rubixLeft(), mc.rubixRight(), mc.melody()}) {
+            assertNotNull(TerminalGuiPalette.paneColor(color), Integer.toHexString(color));
+        }
+        assertEquals("lime", TerminalGuiPalette.paneColor(mc.solution()));
+        assertEquals("light_blue", TerminalGuiPalette.paneColor(mc.next()));
+        assertEquals("purple", TerminalGuiPalette.paneColor(mc.third()));
+        assertEquals("orange", TerminalGuiPalette.paneColor(mc.rubixRight()));
+        assertEquals("magenta", TerminalGuiPalette.paneColor(mc.melody()));
+        assertNull(TerminalGuiPalette.paneColor(PALETTE.solution()), "a color of the player's own has no pane");
+        assertEquals(0, mc.roundness());
+    }
+
+    @Test
+    void theHeaderNamesAreShort() {
+        for (TerminalKind kind : TerminalKind.values()) {
+            String title = TerminalGuiText.title(kind);
+            assertNotNull(title);
+            assertTrue(title.length() <= 14, kind + ": " + title);
+        }
     }
 
     @Test

@@ -229,6 +229,18 @@ class HypixelProfileTest {
     }
 
     @Test
+    void anOddMedalEntryIsSkippedNotTheWholeProfile() throws IOException {
+        JsonElement answer = answer();
+        com.google.gson.JsonArray gold = Json.at(answer, "profile.member.jacobs_contest.unique_brackets.gold").getAsJsonArray();
+        gold.add(com.google.gson.JsonNull.INSTANCE);
+        gold.add(new JsonObject());
+        JsonObject model = HypixelProfile.model(answer, HypixelProfile.inventories(answer, (name, e) -> {
+            throw new AssertionError(name, e);
+        }));
+        assertEquals(2, Json.num(model, "jacob.uniqueGoldMedals", 0));
+    }
+
+    @Test
     void theGarden() throws IOException {
         JsonObject model = model();
         // 70 XP for level 2, 70 more for level 3, and 10 of the 140 towards level 4.

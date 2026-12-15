@@ -67,6 +67,9 @@ class EquipmentTextTest {
         val none = (1..9).map { SlotView("Slot $it: Ready", emptyList(), false) }
         assertEquals(-1, EquipmentText.equippedColumn(none))
         assertNull(EquipmentText.equippedColumn(List(9) { null }))
+        assertEquals(1, EquipmentText.firstSetNumber(buttons))
+        assertEquals(10, EquipmentText.firstSetNumber((10..18).map { SlotView("Slot $it: Empty", emptyList(), false) }))
+        assertNull(EquipmentText.firstSetNumber(List(9) { null }))
     }
 
     @Test

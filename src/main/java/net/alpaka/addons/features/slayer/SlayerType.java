@@ -22,9 +22,11 @@ public enum SlayerType {
     SPIDER("Spider", "§4", "Primordial Eye", new String[]{"Spider Mound", "Arachne's Burrow", "Arachne's Sanctuary", "Burning Desert", "Dragontail"},
             new String[]{"Spider Mound", "Arachne's Burrow", "Arachne's Sanctuary", "Burning Desert", "Dragontail"},
             "Tarantula Broodfather", "Conjoined Brood"),
-    WOLF("Wolf", "§f", "Overflux Capacitor", new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave"},
-            new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave"},
-            "Sven Packmaster"),
+    // SkyBlock 0.28 (Tier V) added the Restless Cave in Galatea's Moonglade Marsh, and Tier V's boss
+    // is called "Packmaster Soul" over its head rather than "Sven Packmaster".
+    WOLF("Wolf", "§f", "Overflux Capacitor", new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave"},
+            new String[]{"Ruins", "Howling Cave", "Soul Cave", "Spirit Cave", "Restless Cave"},
+            "Sven Packmaster", "Packmaster Soul"),
     ENDERMAN("Enderman", "§5", "Judgement Core", new String[]{"Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest"},
             new String[]{"Void Sepulture", "Zealot Bruiser Hideout", "Dragon's Nest"},
             "Voidgloom Seraph"),
@@ -91,6 +93,12 @@ public enum SlayerType {
 
     public final String[] bossNames;
 
+    /**
+     * Boss names that only a Tier V boss carries, so a line naming one without a numeral still
+     * reads as Tier V.
+     */
+    private static final String[] TIER_FIVE_NAMES = {"Atoned Horror", "Packmaster Soul"};
+
     SlayerType(String display, String colorCode, String rngDropItem, String[] trackerAreas, String[] slayerAreas, String... bossNames) {
         this.trackerAreas = trackerAreas;
         this.trackerAreasLower = new String[trackerAreas.length];
@@ -148,6 +156,15 @@ public enum SlayerType {
             }
         }
         return null;
+    }
+
+    /** Whether the line names a boss that only exists as Tier V, like "Packmaster Soul". */
+    public static boolean namesTierFiveBoss(String line) {
+        if (line == null || line.isEmpty()) return false;
+        for (String name : TIER_FIVE_NAMES) {
+            if (line.contains(name)) return true;
+        }
+        return false;
     }
 
     /**

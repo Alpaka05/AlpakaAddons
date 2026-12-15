@@ -171,26 +171,6 @@ public class AlpakaConfig {
      */
     public boolean rareDropAnimationEffects = true;
 
-    /**
-     * The picture warps for a moment after the player teleports with an item (Aspect of the End,
-     * Aspect of the Void, ...). Drawn by this client only; the teleport itself is untouched.
-     */
-    public boolean teleportWarpEnabled = false;
-    /** Whether the picture warps (the Style below); Smooth Teleport is switched on its own. */
-    public boolean teleportWarpScreenEffect = true;
-    /** Which look: 0 Warp (lens pull and ring), 1 Hyperspace (zoom and light streaks). */
-    public int teleportWarpStyle = 0;
-    /** How strong the warp is, as a factor. */
-    public float teleportWarpStrength = 1.0f;
-    /** How long the warp takes to fade, in seconds. */
-    public float teleportWarpDuration = 0.45f;
-    /** The camera glides to the destination instead of jumping there; only the picture moves. */
-    public boolean teleportWarpSmooth = true;
-    /** How long the camera's glide takes, in milliseconds. */
-    public float teleportWarpSmoothTime = 150.0f;
-    /** Whether an Etherwarp (sneak + right-click) warps the picture too. */
-    public boolean teleportWarpEtherwarp = true;
-
     // Player scale. The model is drawn stretched or shrunk per axis, in the world only; the hitbox,
     // eye height, camera and reach are untouched, and nothing is sent, so nobody else sees it.
     public boolean playerScaleEnabled = false;
@@ -237,12 +217,17 @@ public class AlpakaConfig {
      */
     public boolean bossSpawnAlertEnabled = false;
     /**
-     * Whether a notice slides in when the slayer boss spawns inside a cocoon.
+     * Whether Boss Spawn Alert also slides in a notice when the slayer boss spawns inside a cocoon.
+     * A setting of that feature, so it only acts while the spawn alert is on.
      *
      * The cocoon takes a few seconds to hatch, so this comes first and the spawn alert follows once
      * the boss is actually up.
      */
     public boolean bossCocoonAlertEnabled = false;
+    /** Whether a slayer miniboss's name shows under the crosshair when it spawns. */
+    public boolean minibossAlertEnabled = false;
+    /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
+    public boolean minibossAlertOthers = false;
     /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
@@ -275,23 +260,10 @@ public class AlpakaConfig {
     public boolean cleanBlazeLightning = true;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
     public boolean cleanBlazeNameTags = false;
-    /** Legacy, before the Message Filter took over the Blaze chat lines. Read once by {@link #migrateTo3} and then cleared. */
-    public Boolean cleanBlazeWrongDaggerChat = null;
-    public Boolean cleanBlazeDamageChat = null;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
     public int blazeFirePitColor = 0xFFFF4714;
-    /**
-     * Legacy, from when Hide Slayer Chat Spam was a feature of its own; its groups are the Message
-     * Filter's Slayer Messages now. Read once by {@link #migrateTo3} and then cleared.
-     */
-    public Boolean hideSlayerChatMessages = null;
-    public Boolean hideSlayerChatQuest = null;
-    public Boolean hideSlayerChatRadio = null;
-    public Boolean hideSlayerChatLevelUp = null;
-    public Boolean hideSlayerChatHealing = null;
-    public Boolean hideSlayerChatSunshade = null;
     public boolean stopBlazeSpinning = true;
     /** Hides the red hurt flash on mobs and players. Cosmetic only, the hit itself is untouched. */
     public boolean hideHurtOverlayEnabled = false;
@@ -316,16 +288,14 @@ public class AlpakaConfig {
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
-    /** Lightning bolts and the sky flash they cause. */
-    public boolean clutterLightning = true;
-    /** Hides the flames on burning mobs, players and yourself in third person. Cosmetic only. */
-    public boolean hideEntityFire = false;
-    /** Opacity of the fire covering the screen while you burn in first person, 0..1; 1 is vanilla, 0 hides it. */
-    public float firstPersonFireOpacity = 1.0f;
-    /** How high that fire reaches up the screen, 0..1 of vanilla's height; 1 is vanilla. */
-    public float firstPersonFireHeight = 1.0f;
-    /** Draws that fire as one still frame instead of the flickering animation. */
-    public boolean firstPersonFireStatic = false;
+    /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
+    public boolean hidePlayersEnabled = false;
+    /** How close, in blocks, another player has to be to be hidden. */
+    public float hidePlayersDistance = 3.0f;
+    /** Draw those players see-through instead of hiding them. */
+    public boolean hidePlayersTransparent = false;
+    /** Opacity of a see-through player, 0..1. */
+    public float hidePlayersOpacity = 0.25f;
     public boolean disableFrontPerspective = false;
     public boolean customSoundsEnabled = false;
     public float customSoundsVolume = 1.0f;
@@ -534,18 +504,16 @@ public class AlpakaConfig {
     public int slayerBossHighlightColor = 0xFFFF5555;
     /** On the Blaze slayer, color the boss and its demons by their current attunement. */
     public boolean slayerBossHighlightAttunement = true;
+    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    public boolean svenAlphaChiefSolver = true;
+    /** Draw a line from the crosshair to that wolf. */
+    public boolean svenAlphaChiefSolverLine = true;
+    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
 
-    // Deployable timer: the strongest deployable of each family in range, with its time left.
-    public boolean deployableTimerEnabled = false;
-    public int deployableTimerHudX = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_X;
-    public int deployableTimerHudY = net.alpaka.addons.client.hud.HudDefaults.DEPLOYABLE_TIMER_Y;
-    public float deployableTimerHudScale = 1.0f;
-    public boolean deployableTimerHudBlur = true;
-    public boolean deployableTimerHudSmoothFont = true;
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
@@ -554,6 +522,13 @@ public class AlpakaConfig {
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
+    /**
+     * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
+     * ItemProtectionFeature. The protected items themselves are kept in alpaka-protected-items.json.
+     */
+    public boolean itemProtectionEnabled = true;
+    /** A small padlock on a protected item's slot. */
+    public boolean itemProtectionShowLock = true;
     /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
@@ -717,6 +692,8 @@ public class AlpakaConfig {
     public boolean solveMelodyTerminal = true;
     /** Master of its own feature row ("Custom Terminal GUI"); only acts while the terminal solvers are on. */
     public boolean terminalCustomGui = false;
+    /** Custom terminal GUI look: 0 Flat, 1 Glass, 2 Minecraft (TerminalGuiStyle). */
+    public int terminalGuiStyle = 0;
     /** 1.0..3.0; a cell is round(18 * scale) GUI pixels, shrunk to fit the window. */
     public float terminalGuiScale = 1.5f;
     /** Vanilla chest: items that are not part of the solution are not drawn (display only). */
@@ -745,6 +722,14 @@ public class AlpakaConfig {
     public int terminalMelodyColor = 0xFFFF55FF;
     /** Background of the custom terminal GUI. */
     public int terminalGuiBackgroundColor = 0xE0101014;
+    /** Custom terminal GUI: the cells that are not part of the solution; see-through so they suit any background. */
+    public int terminalGuiCellColor = 0x1FFFFFFF;
+    /** Custom terminal GUI: the title and the numbers on plain cells. */
+    public int terminalGuiTextColor = 0xFFEDEDED;
+    /** Custom terminal GUI: 0 square cells .. 100 round ones, in percent of half a cell. */
+    public int terminalGuiRoundness = 30;
+    /** Terminal practice: the time and best time in a strip under the window. */
+    public boolean terminalPracticeTimer = true;
     /** Terminal practice: best time per terminal in ms, keyed "PANES", or "PANES@150" with a simulated ping. */
     public Map<String, Long> terminalPracticeBestMs = new HashMap<>();
 
@@ -851,10 +836,16 @@ public class AlpakaConfig {
     public boolean chatSearchEnabled = true;
     /** Right-clicking a message in the open chat copies its text; see ChatCopyFeature. */
     public boolean chatCopyEnabled = true;
+    /** A message a player in the lobby wrote starts with their head; see ChatHeadsFeature. */
+    public boolean chatHeadsEnabled = false;
     /** Scrolling the chat glides the lines into place instead of jumping a line per notch. */
     public boolean chatSmoothScrollEnabled = true;
     /** The open chat's scrollbar is a wider, rounded bar that can be dragged with the mouse. */
     public boolean chatScrollbarEnabled = true;
+    /** Every message in a rounded bubble of its own, with a little room between messages; see ChatBubbles. */
+    public boolean chatBubblesEnabled = false;
+    /** Chat Bubbles in their channel's color: Guild green, Party blue, and so on; see ChatBubbles.tint. */
+    public boolean chatBubbleChannelColors = true;
     /** The chat is a HUD element: the HUD editor can move it and resize it. */
     public boolean chatMovable = false;
     /**
@@ -895,48 +886,8 @@ public class AlpakaConfig {
     public boolean compactChatEnabled = false;
     /** Seconds since the last identical message within which a repeat still stacks; 0 = back-to-back only. */
     public int compactChatWindowSeconds = 30;
-    /** Hides Hypixel chat spam; which kinds is up to the switches below. */
+    /** Hides the chat messages that match the player's own filters below. */
     public boolean messageFilterEnabled = false;
-    public boolean messageFilterEmpty = true;
-    public boolean messageFilterWelcome = true;
-    public boolean messageFilterGuildExp = true;
-    public boolean messageFilterKillCombo = true;
-    public boolean messageFilterProfileJoin = true;
-    public boolean messageFilterRewardBundles = true;
-    public boolean messageFilterAutopet = true;
-    public boolean messageFilterFireSale = true;
-    public boolean messageFilterWatchdog = true;
-    public boolean messageFilterStash = true;
-    public boolean messageFilterEventRewards = true;
-    public boolean messageFilterSacks = true;
-    public boolean messageFilterSkyMall = true;
-    /** "Warping..." and "Sending to server ..." while changing servers. */
-    public boolean messageFilterServerTransfer = true;
-    /** Dungeon chatter, only hidden inside a Catacombs run; one switch per group. */
-    public boolean messageFilterDungeonPrepare = true;
-    public boolean messageFilterDungeonStart = true;
-    public boolean messageFilterDungeonAmbience = true;
-    public boolean messageFilterDungeonPickup = true;
-    public boolean messageFilterDungeonReminder = true;
-    public boolean messageFilterDungeonBlessing = true;
-    public boolean messageFilterDungeonNotPossible = true;
-    public boolean messageFilterDungeonDamage = true;
-    public boolean messageFilterDungeonAbility = true;
-    public boolean messageFilterDungeonPuzzle = true;
-    public boolean messageFilterDungeonEnd = true;
-    /**
-     * Slayer chatter; one switch per group. Hidden from the chat log only, after every listener has
-     * read it, since the slayer tracking needs the same lines (see SlayerChatFilter).
-     */
-    public boolean messageFilterSlayerQuest = true;
-    public boolean messageFilterSlayerRadio = true;
-    public boolean messageFilterSlayerLevelUp = true;
-    public boolean messageFilterSlayerHealing = true;
-    public boolean messageFilterSlayerSunshade = true;
-    /** "Strike using the ... attunement on your dagger!", only in the Blaze zones. */
-    public boolean messageFilterBlazeWrongDagger = true;
-    /** "Your hit was reduced by Hellion Shield!" and "You took ... damage from ...", only in the Blaze zones. */
-    public boolean messageFilterBlazeDamage = true;
     /** The player's own filters, made in the Message Filter's sub menu. */
     public java.util.List<net.alpaka.addons.features.chat.CustomMessageFilter> messageFilterCustom = new java.util.ArrayList<>();
     /** All / Party / Guild / PMs tabs above the chat input. */
@@ -975,6 +926,19 @@ public class AlpakaConfig {
     public boolean oldMasterStarsEnabled = false;
     /** Hovering a backpack or ender chest page in the Storage menu shows what was last seen inside. */
     public boolean storagePreviewEnabled = true;
+    /**
+     * SkyBlock Inventory: the player's own inventory made for SkyBlock. Its parts are the settings
+     * below; off SkyBlock the inventory stays vanilla.
+     */
+    public boolean skyblockInventoryEnabled = true;
+    /** The worn SkyBlock equipment in a column right of the player, as the menus last showed it. */
+    public boolean skyblockInventoryShowEquipment = true;
+    /** The pet that is out in the offhand slot's place, while the offhand is empty. */
+    public boolean skyblockInventoryPetSlot = true;
+    /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
+    public boolean skyblockInventoryHideRecipeBook = true;
+    /** No 2x2 crafting grid while it is empty. */
+    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
@@ -1017,21 +981,9 @@ public class AlpakaConfig {
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
 
-    /**
-     * The Auction House and the Bazaar in the mod's own screen. It only redraws Hypixel's menus:
-     * every click on it is one click on the slot it stands for, see MarketScreen.
-     */
-    public boolean customAuctionHouseEnabled = false;
-    public boolean customBazaarEnabled = false;
-    /**
-     * Number keys, arrows and the like press the market screen's buttons, one click per press; see
-     * MarketScreen.keyPressed. One switch for each market.
-     */
-    public boolean auctionHouseHotkeysEnabled = true;
-    public boolean bazaarHotkeysEnabled = true;
     /** Hypixel's sign prompts - a search, a price, an amount - as an input bar; see MarketInputScreen. */
     public boolean customSignInputEnabled = false;
-    /** SkyCofl's price history on a product's or an auction's page; see PriceGraph. Needs allowApiCalls. */
+    /** SkyCofl's price history in the Item Value popup; see PriceGraph. Needs allowApiCalls. */
     public boolean marketPriceHistoryEnabled = false;
     /** How far back it goes, an index into PriceHistory.Range: day, week, month, all time. */
     public int marketPriceHistoryRange = 1;
@@ -1131,6 +1083,24 @@ public class AlpakaConfig {
             "/pets",
             "/pv"
     ));
+
+    // Waypoints; see features/waypoints. The waypoints themselves are in alpaka-waypoints.json.
+    public boolean waypointsEnabled = false;
+    /** A beam above every waypoint and above a route's next stop. */
+    public boolean waypointsBeam = true;
+    public boolean waypointsShowDistance = true;
+    public float waypointsLabelScale = 1.0f;
+    /** A line from the crosshair to the route's next stop. */
+    public boolean waypointsLineToTarget = true;
+    /** Every stop of a route at once, for building one. */
+    public boolean waypointsRouteShowAll = false;
+    /** How many stops after the next one are shown. */
+    public float waypointsRouteNextCount = 2.0f;
+    /** How close, in blocks, counts as having reached a stop. */
+    public float waypointsRouteRange = 3.0f;
+    public int waypointsRouteCurrentColor = 0xFF55FF55;
+    public int waypointsRouteNextColor = 0xFFFFD54F;
+    public int waypointsRoutePreviousColor = 0xFF9E9E9E;
 
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
@@ -1775,32 +1745,11 @@ public class AlpakaConfig {
     }
 
     /**
-     * Layout 2 to 3: Hide Slayer Chat Spam and Clean Blaze's two chat switches became the Message
-     * Filter's Slayer Messages. A group that was not hidden before stays visible; one that was keeps
-     * its switch on; a field missing next to the others was on by default. A fresh install, or a file from before these fields, has none of them and keeps
-     * the defaults: Clean Blaze being off by default must not switch the Blaze lines off for it.
+     * Layout 2 to 3: once moved Hide Slayer Chat Spam and Clean Blaze's chat switches into the
+     * Message Filter. Its built-in filters are gone since, so there is nothing left to carry over;
+     * the step stays so the layout numbers keep their meaning.
      */
     private void migrateTo3() {
-        if (hideSlayerChatMessages == null && hideSlayerChatQuest == null && hideSlayerChatRadio == null
-                && hideSlayerChatLevelUp == null && hideSlayerChatHealing == null && hideSlayerChatSunshade == null
-                && cleanBlazeWrongDaggerChat == null && cleanBlazeDamageChat == null) return;
-        boolean slayerOn = !Boolean.FALSE.equals(hideSlayerChatMessages);
-        messageFilterSlayerQuest = slayerOn && !Boolean.FALSE.equals(hideSlayerChatQuest);
-        messageFilterSlayerRadio = slayerOn && !Boolean.FALSE.equals(hideSlayerChatRadio);
-        messageFilterSlayerLevelUp = slayerOn && !Boolean.FALSE.equals(hideSlayerChatLevelUp);
-        messageFilterSlayerHealing = slayerOn && !Boolean.FALSE.equals(hideSlayerChatHealing);
-        messageFilterSlayerSunshade = slayerOn && !Boolean.FALSE.equals(hideSlayerChatSunshade);
-        // Clean Blaze's chat lines only went while Clean Blaze itself was on.
-        messageFilterBlazeWrongDagger = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeWrongDaggerChat);
-        messageFilterBlazeDamage = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeDamageChat);
-        hideSlayerChatMessages = null;
-        hideSlayerChatQuest = null;
-        hideSlayerChatRadio = null;
-        hideSlayerChatLevelUp = null;
-        hideSlayerChatHealing = null;
-        hideSlayerChatSunshade = null;
-        cleanBlazeWrongDaggerChat = null;
-        cleanBlazeDamageChat = null;
     }
 
     /**
@@ -1819,20 +1768,12 @@ public class AlpakaConfig {
 
     /** The keys that had a default before every key of the mod started unbound, with that default. */
     private static final Map<String, String> FORMER_DEFAULT_KEYS = Map.of(
-            "key.alpaka.zoom", "key.keyboard.c",
-            "key.alpaka.ah_previous_page", "key.keyboard.left",
-            "key.alpaka.ah_next_page", "key.keyboard.right",
-            "key.alpaka.ah_back", "key.keyboard.backspace",
-            "key.alpaka.ah_create_auction", "key.keyboard.c",
-            "key.alpaka.ah_reset_settings", "key.keyboard.r",
-            "key.alpaka.bz_previous_page", "key.keyboard.left",
-            "key.alpaka.bz_next_page", "key.keyboard.right",
-            "key.alpaka.bz_back", "key.keyboard.backspace"
+            "key.alpaka.zoom", "key.keyboard.c"
     );
 
     /**
      * Layout 4 to 5: every key of the mod starts unbound. A key on its default is saved as no entry,
-     * so an existing file would lose Zoom on C and the market keys; it gets the old default written
+     * so an existing file would lose Zoom on C; it gets the old default written
      * down instead. A fresh install has nothing to keep, and a file whose keys were never taken over
      * from options.txt gets them from there.
      */
@@ -2026,7 +1967,6 @@ public class AlpakaConfig {
         this.chromaHatEnabled = false;
         this.auraEnabled = false;
         this.rareDropAnimationEnabled = false;
-        this.teleportWarpEnabled = false;
         this.playerScaleEnabled = false;
         this.fullbrightEnabled = false;
         this.inventorySnowEnabled = false;
@@ -2040,8 +1980,6 @@ public class AlpakaConfig {
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
-        this.hideEntityFire = false;
-        this.firstPersonFireStatic = false;
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
@@ -2066,9 +2004,6 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
-        this.deployableTimerEnabled = false;
-        this.customAuctionHouseEnabled = false;
-        this.customBazaarEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;
@@ -2078,6 +2013,7 @@ public class AlpakaConfig {
         this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
+        this.itemProtectionEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;
@@ -2087,6 +2023,7 @@ public class AlpakaConfig {
         this.scoreboardAlpakaFooter = false;
         this.chatSearchEnabled = false;
         this.chatCopyEnabled = false;
+        this.chatHeadsEnabled = false;
         this.alwaysSprintEnabled = false;
         this.keepCursorPositionEnabled = false;
         this.quickJoinEnabled = false;
@@ -2111,13 +2048,14 @@ public class AlpakaConfig {
         this.scrollableTooltipsEnabled = false;
         this.persistentItemNameEnabled = false;
         this.storagePreviewEnabled = false;
+        this.skyblockInventoryEnabled = false;
         this.mentionNotificationEnabled = false;
         this.itemSwingTrailEnabled = false;
         this.itemEquipAnimationEnabled = false;
         this.itemInspectEnabled = false;
         this.swordBlockEnabled = false;
         this.bossSpawnAlertEnabled = false;
-        this.bossCocoonAlertEnabled = false;
+        this.minibossAlertEnabled = false;
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
@@ -2125,6 +2063,7 @@ public class AlpakaConfig {
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
+        this.waypointsEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;
@@ -2158,7 +2097,8 @@ public class AlpakaConfig {
         }
     }
 
-    public static void save() {
+    /** Synchronized: a save from another thread must not interleave with the render thread's. */
+    public static synchronized void save() {
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

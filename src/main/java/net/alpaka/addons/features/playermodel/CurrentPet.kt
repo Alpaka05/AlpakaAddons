@@ -4,6 +4,7 @@ import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.market.ItemIcons
 import net.alpaka.addons.features.profile.KeptPets
 import net.alpaka.addons.features.profile.PetIcons
+import net.alpaka.addons.features.skyblockinventory.SkyblockInventory
 import net.alpaka.addons.mixin.PlayerTabOverlayAccessor
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -52,6 +53,58 @@ object CurrentPet {
 
     private var head: ResolvableProfile? = null
 
+    /** Whether a chat line or the tab list has said which pet is out, or that none is, since joining SkyBlock. */
+    private var known = false
+
+    /** The pet as an item for a slot, built again only when its head or name tag changes. */
+    private var item: net.minecraft.world.item.ItemStack? = null
+    private var itemHead: ResolvableProfile? = null
+    private var itemName: Component? = null
+
+    /** For the screenshot tour, which is not on SkyBlock: what to show instead. */
+    private var devPet: View? = null
+
+    /**
+     * What a slot shows for the pet: [known] is false while nothing has said which pet is out,
+     * [name] is null for no pet, and [item] is null while its head is not known yet. [key] tells
+     * pets apart by name, rarity and skin ([PetText.key]), [level] is -1 while no line said it.
+     */
+    class View @JvmOverloads constructor(
+        val known: Boolean,
+        val name: Component?,
+        val item: net.minecraft.world.item.ItemStack?,
+        val key: String? = null,
+        val level: Int = -1,
+    )
+
+    @JvmStatic
+    fun devPet(view: View?) {
+        devPet = view
+    }
+
+    /** Whether the pet is followed at all: for the HUD, or for SkyBlock Inventory's pet slot. */
+    private fun followed(): Boolean = wanted() || SkyblockInventory.tracksPet()
+
+    /** The pet for SkyBlock Inventory's slot (the HUD's own switches do not matter for it). */
+    @JvmStatic
+    fun view(): View {
+        devPet?.let { return it }
+        if (!onSkyblock || !SkyblockInventory.tracksPet() || !known) return View(false, null, null)
+        val current = pet ?: return View(true, null, null)
+        val name = nameTag ?: PetText.nameTag(current, level).also { nameTag = it }
+        val key = PetText.key(current)
+        val currentHead = head ?: return View(true, name, null, key, level)
+        if (item == null || itemHead !== currentHead || itemName !== name) {
+            item = net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD).apply {
+                set(net.minecraft.core.component.DataComponents.PROFILE, currentHead)
+                set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name)
+            }
+            itemHead = currentHead
+            itemName = name
+        }
+        return View(true, name, item, key, level)
+    }
+
     /** One profile per head texture: the skin cache holds a skin per profile it is asked about. */
     private val heads = HashMap<String, ResolvableProfile>()
 
@@ -94,7 +147,7 @@ object CurrentPet {
     }
 
     private fun onChat(message: Component) {
-        if (!wanted()) return
+        if (!followed()) return
         // All three lines hold this; the rest of the chat is not looked at any closer.
         if (!message.string.contains("ed your ")) return
         val update = PetText.parseChat(PetText.Colored.of(message)) ?: return
@@ -106,10 +159,14 @@ object CurrentPet {
     private fun tick(mc: Minecraft) {
         if (++ticks < POLL_TICKS) return
         ticks = 0
-        if (!wanted()) return
+        if (!followed()) return
         if (mc.player == null) return
         onSkyblock = SkyblockUtils.isOnSkyblock()
-        if (!onSkyblock) return
+        if (!onSkyblock) {
+            // Another profile may have another pet out; it is not known again until a line says so.
+            known = false
+            return
+        }
 
         if (System.currentTimeMillis() - chatAtMs >= CHAT_WINS_MS) {
             readTab(mc)?.let { setPet(it.pet, it.level) }
@@ -136,6 +193,7 @@ object CurrentPet {
     }
 
     private fun setPet(next: PetText.Pet?, nextLevel: Int) {
+        known = true
         val now = pet
         val samePet = next != null && now != null && next.name == now.name && next.skinned == now.skinned &&
             (next.rarity == now.rarity || next.rarity < 0)

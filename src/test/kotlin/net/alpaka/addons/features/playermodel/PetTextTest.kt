@@ -3,8 +3,10 @@ package net.alpaka.addons.features.playermodel
 import net.alpaka.addons.features.playermodel.PetText.Colored
 import net.alpaka.addons.features.playermodel.PetText.Pet
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** The lines are Hypixel's own, as SkyHanni's pattern tests record them. */
@@ -141,5 +143,23 @@ class PetTextTest {
         val trimmed = Colored.ofLegacy("  §6x ").trimmed()
         assertEquals("x", trimmed.plain)
         assertEquals(0xFFAA00, trimmed.colorAt(0))
+    }
+
+    @Test
+    fun petsMenuAndItsActivePet() {
+        assertTrue(PetText.isPetsMenu("Pets"))
+        assertTrue(PetText.isPetsMenu("(2/3) Pets"))
+        assertTrue(PetText.isPetsMenu("Pets: \"dragon\""))
+        assertFalse(PetText.isPetsMenu("Pet Care"))
+        assertFalse(PetText.isPetsMenu("Pets Settings"))
+        assertTrue(PetText.isActiveInMenu(listOf("§7Speed: §a+100", "", "§cClick to despawn!")))
+        assertFalse(PetText.isActiveInMenu(listOf("§7Speed: §a+100", "", "§eClick to summon!")))
+        assertTrue(PetText.isClickHint("Right-click to convert to an item!"))
+        assertTrue(PetText.isClickHint("§cClick to despawn!"))
+        assertFalse(PetText.isClickHint("Held Item: Dwarf Turtle Shelmet"))
+        // The menu names a pet as the tab list does.
+        val menuPet = PetText.parseTab(Colored.ofLegacy("§7[Lvl 100] §6Golden Dragon"))!!
+        assertEquals("Golden Dragon", menuPet.pet!!.name)
+        assertEquals(100, menuPet.level)
     }
 }

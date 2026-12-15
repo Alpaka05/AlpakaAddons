@@ -4,13 +4,17 @@
 
 # Alpaka Addons
 
-**A client-side Fabric mod for Hypixel SkyBlock: slayer tracking, a better chat and a cleaner look.**
+**A client-side Fabric mod for Hypixel SkyBlock: slayer and dungeon helpers, prices, a better chat and a cleaner look.**
 
 [![Latest release](https://img.shields.io/github/v/release/Alpaka05/AlpakaAddons?label=release&color=29B6B2)](https://github.com/Alpaka05/AlpakaAddons/releases/latest)
 [![Build](https://github.com/Alpaka05/AlpakaAddons/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Alpaka05/AlpakaAddons/actions/workflows/build.yml)
 ![Minecraft 26.2](https://img.shields.io/badge/Minecraft-26.2-8A6FDF)
 ![Fabric](https://img.shields.io/badge/loader-Fabric-DBB47E)
 ![Client-side](https://img.shields.io/badge/client--side-only-4C9A2A)
+
+<img src="docs/readme/demo.gif" alt="Opening the config with /aa, browsing its pages, switching a feature on and searching" width="100%">
+
+**[Download](https://github.com/Alpaka05/AlpakaAddons/releases/latest)** · [Screenshots](#screenshots) · [Features](#features) · [Fair Play](#fair-play)
 
 </div>
 
@@ -19,18 +23,38 @@
 Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel SkyBlock, and makes the game a little nicer to look at along the way. It includes:
 
 - **Slayer Tracking:** boss timers, drops and XP for every slayer, with a live session HUD.
+- **Dungeons:** a dungeon map, a leap menu, puzzle and terminal solvers, and door and mob highlights.
+- **Prices:** what an item or a whole chest is worth, with price history, and a Profile Dashboard for any player.
 - **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
-- **Visual Tweaks:** item viewmodel, block overlay, Etherwarp target, fullbright and less clutter on mobs.
-- **Fresh Menus:** a new main menu, pause menu and config, all in one consistent glass style.
+- **Fresh Menus:** a new main menu, pause menu and config, all in one consistent style.
 
-Alpaka Addons is most useful for **Slayers**, but a lot of it helps anywhere in SkyBlock, and some of it everywhere in Minecraft.
+Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it helps anywhere in SkyBlock, and some of it everywhere in Minecraft.
 
 ## Getting Started
 
 1. **Install:** you need [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api), [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) and Java 25. Download the latest `alpaka-<version>-mc26.2.jar` from [Releases](https://github.com/Alpaka05/AlpakaAddons/releases/latest) and put it in your `mods` folder. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
-2. **Set up:** type `/aa` in-game to open the config. Every feature has its own toggle and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in.
+2. **Set up:** type `/aa` in-game to open the config. Every feature has its own switch and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in.
 3. **Arrange your HUD:** `/alpakahud` opens the HUD editor, where you can move and resize every overlay.
+
+## Screenshots
+
+<!-- The pictures live in docs/readme/; docs/readme/README.md says how to take them again. -->
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/config.png" alt="The config menu"><br><b>Config:</b> every feature sorted into pages, with a description and its settings next to it.</td>
+<td width="50%"><img src="docs/readme/dungeon-map.png" alt="The dungeon map and the slayer HUD in the HUD editor"><br><b>Dungeon Map:</b> rooms, puzzles and your teammates during the clear, next to the Slayer Session HUD.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/hud-editor.jpg" alt="The HUD editor"><br><b>HUD Editor:</b> drag and resize every overlay, right in the world.</td>
+<td><img src="docs/readme/command-wheel.jpg" alt="The command wheel"><br><b>Command Wheel:</b> your favorite commands on one key, sorted into pages.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/rare-drop.jpg" alt="A rare drop flying onto the screen"><br><b>Rare Drop Animation:</b> a rare drop flies onto your screen in a golden glow. Only you see it.</td>
+<td><img src="docs/readme/main-menu.jpg" alt="The main menu"><br><b>Main Menu:</b> one click to Hypixel, with its live player count and what's new in the mod.</td>
+</tr>
+</table>
 
 ## Features
 
@@ -40,21 +64,45 @@ Alpaka Addons is most useful for **Slayers**, but a lot of it helps anywhere in 
 - **Slayer Drop Tracker:** counts kills and rare drops per slayer, with a sound on rare drops and optional share buttons for the rarest one. `/alpakaslayer since <item>` tells you how many bosses ago a drop last came.
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
-- **Boss Spawn Alert** and an option to hide Hypixel's slayer chat spam.
+- **Boss Spawn Alert**, **Miniboss Alert** and **Boss Highlight**, so your own boss stands out from the crowd.
+- **Clean Blaze** and **Fire Pit Highlight** for the Blaze slayer.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
+
+</details>
+
+<details>
+<summary><b>Dungeons</b></summary>
+
+- **Dungeon Map:** the map during the clear and a map of the boss arena, with room names, puzzles and your teammates.
+- **Leap Menu:** the Spirit Leap menu as one big button per teammate, with head, name and class.
+- **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** and **Device Solvers** for F7 and M7. They only draw; `/alpakaterminal` lets you practice terminals anywhere.
+- **Door Highlight**, **Starred Mobs Highlight** and **Teammate Class Glow**.
+
+</details>
+
+<details>
+<summary><b>Prices & Profiles</b></summary>
+
+- **Item Value:** press a key over an item to see what it is worth, split into enchantments, stars, gemstones and upgrades at current prices, with its price history.
+- **Chest Value:** press a key in a chest, backpack or your inventory to see what everything in it is worth.
+- **Price Tooltip:** lowest BIN, Auction House average and Bazaar prices under every item's tooltip.
+- **Profile Dashboard:** `/alpakaprofile [name]` shows a profile's networth, skills, dungeons, slayers, pets, collections, museum and inventories, with graphs of its progress.
+- **Custom Sign Input:** a search, price or amount bar instead of Hypixel's sign, which shows what `1.5m` means.
 
 </details>
 
 <details>
 <summary><b>Chat</b></summary>
 
-- **Chat Tabs:** All, Party, Guild and PMs, with unread counts. Tab cycles through them.
+- **Chat Tabs:** All, Party, Guild, Co-op, PMs and NPCs, with unread counts. Tab cycles through them.
 - **Chat Search:** Ctrl+F filters the chat to messages containing your text.
 - **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
+- **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
+- **Message Filter:** hides the Hypixel spam you pick.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
-- **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
+- **Copy Chat**, **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
 
 </details>
 
@@ -62,25 +110,25 @@ Alpaka Addons is most useful for **Slayers**, but a lot of it helps anywhere in 
 <summary><b>HUD & Interface</b></summary>
 
 - **Inventory HUD:** your 27 inventory slots on screen, as a frosted panel or a chest.
-- **Player Model HUD:** a small 3D version of yourself on screen.
+- **Player Model HUD:** a small 3D version of yourself on screen, with your active pet.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
 - **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
-- **World Age on Join:** a chat message with the server's age and when you last visited.
-- **Notifications** for mentions, boss spawns and party invites, in any corner or at the top centre.
+- **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
-- **Scrollable Tooltips**, **Keep Item Name Visible** and adjustable container background opacity.
-- **Custom Main Menu** with a live Hypixel player count, and a **Custom Pause Menu**.
+- **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
+- **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and adjustable container background opacity.
+- **Custom Main Menu** with a live Hypixel player count, a **Custom Pause Menu**, and four menu themes.
 
 </details>
 
 <details>
 <summary><b>Visuals</b></summary>
 
-- **Item Viewmodel:** position, size, rotation and swing of the held item, with three presets.
+- **Viewmodel:** position, size, rotation and swing of the held item, with presets, an inspect animation, 1.8 sword blocking and a swing trail.
 - **Block Overlay:** custom outline and fill for the targeted block, with chroma and fade-in.
 - **Etherwarp Overlay:** shows where you will land, with a line to the target and optional custom warp sounds.
-- **Hide Mob Deaths**, **Hide Damage Flash**, **Clean Blaze** and **Only Show Crit Damage**.
+- **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
 
 </details>
@@ -89,16 +137,21 @@ Alpaka Addons is most useful for **Slayers**, but a lot of it helps anywhere in 
 <summary><b>Cosmetics</b> (only you can see them)</summary>
 
 - **Custom Name Tag** in third person with rainbow, gradient and wave effects.
-- **Sensei Hat**, a straw hat with optional chroma colors.
-- **Player Scale** per axis, for yourself and optionally other players.
+- **Aura:** an animated aura of light around you in third person.
+- **Rare Drop Animation:** a rare drop flies onto your screen in a golden glow.
+- **Custom Damage Tags**, the **Sensei Hat** and **Player Scale**.
 
 </details>
 
 <details>
-<summary><b>Sound & Utility</b></summary>
+<summary><b>Social & Utility</b></summary>
 
-- **Quick Command Wheel:** a radial menu for your favourite commands, sorted into pages.
-- **Always Sprint**.
+- **Command Wheel:** a radial menu for your favorite commands, sorted into pages.
+- **Command Shortcuts:** short aliases such as `/v` for `/visit`, and keys that run a command.
+- **Inventory Buttons:** your own buttons around the inventory and every menu.
+- **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
+- **Item Protection:** protect an item so it can't be dropped, sold or salvaged by accident.
+- **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
 - **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns and a low-HP heartbeat.
 
 </details>
@@ -109,12 +162,14 @@ Alpaka Addons is most useful for **Slayers**, but a lot of it helps anywhere in 
 | --- | --- |
 | `/aa` (also `/alpaka`) | Opens the config. `/aa <term>` searches it. |
 | `/alpakahud` | Opens the HUD editor. |
+| `/alpakaprofile [name]` | Opens the Profile Dashboard on your profile or another player's. |
 | `/alpakaslayer [slayer]` | Shows your slayer kills and drops, or the full drop history of one slayer. |
 | `/alpakaslayer since <item>` | Shows how many bosses ago a drop last came, with buttons to share it. |
 | `/alpakastats folder <path>` | Moves your stats to another folder. `folder default` moves them back. |
 | `/alpakapreset <1-3>` | Loads a viewmodel preset. `save <1-3>` saves the current settings. |
+| `/alpakaterminal [terminal]` | Opens a practice terminal. Nothing is sent while you practice. |
 
-Keybinds for **Zoom**, **Peek Chat**, **Command Wheel** and **Inventory HUD** are under Options > Controls.
+Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Item Value**, is set in the config, right under the feature it belongs to.
 
 ## Fair Play
 
@@ -140,7 +195,7 @@ When a server offers a resource pack, the mod's pack cache answers it the way Mi
 
 - **Hypixel's public API** (api.hypixel.net): the current mayor, for slayer XP; the list of SkyBlock items, collections, skills and Bingo dates, for icons and the Profile Dashboard; Bazaar prices when the AlpakaAddons API can't be reached. These need no key and send nothing about you.
 - **The Hypixel server's status**, for the player count on the main menu.
-- **SkyCofl** (sky.coflnet.com): auction prices and price history, for Item Value, the Auction House price suggestions and the market graphs. Requests name the item, never you.
+- **SkyCofl** (sky.coflnet.com): auction prices and price history, for Item Value, its price graph and the Auction House price suggestions. Requests name the item, never you.
 - **The NotEnoughUpdates repository** on GitHub: item looks, pet heads and the lists behind the Bestiary, Museum, skill trees and rabbits.
 - **The AlpakaAddons API** (api.alpaka.yt), the mod's own server (its code is in `backend/`). For prices it hands out the Bazaar's, Hypixel's public list cut down to what the mod reads, without a login. When you open the Profile Dashboard on a player, it asks Hypixel's API for that player's profile with a key that stays on that server, and answers only with what the dashboard shows of the player you look up, by name or UUID. To log in, the API hands out a one-time id, the game tells Mojang's session server that you join a server with that id, the way joining any server works, and the API asks Mojang whether you did. Your access token only goes to Mojang, never to the API. The login lasts 12 hours and is kept in `config/alpaka-api-login.json`; once you have used the dashboard, the mod renews it in the background when the game starts, so the dashboard opens without waiting for it. The API keeps its answers for an hour (your own profile for 10 minutes) and nothing about who asked for what; it is reached through Cloudflare, which sees your address and the request like any website's host. Your own profile's last look is kept in `config/alpaka-profile-cache/` and shown at once the next time you open the dashboard, while the new one loads.
 - **For the Profile Dashboard's graphs**, only when you open it on a player: **Soopy** (api.soopy.dev) for the profile's history, and **SkyKings** (api.skykings.net) only if you entered your own SkyKings key. They are asked for the player you look up, by UUID.

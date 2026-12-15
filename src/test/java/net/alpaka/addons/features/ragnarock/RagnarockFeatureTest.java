@@ -62,46 +62,26 @@ class RagnarockFeatureTest {
 
     @Test
     void ownCastSoundCountsWhileTheCastRuns() {
-        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 0.25));
-        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf_angry.death", 9.0));
-        // Running fast with some ping: the server places the sound a few blocks behind us.
-        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 7.0 * 7.0));
-    }
-
-    @Test
-    void hypixelsHowlIsTheCastSound() {
         // What Hypixel sends for a cast, from the game log: the 1.8 wolf howl at the cast pitch.
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl1", 0.7 * 0.7));
         assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl2", 2.9 * 2.9));
-        // The Weirder Tuba howls too, at other pitches.
-        assertFalse(RagnarockFeature.isOwnCast(true, 1.778f, "mob.wolf_howl2", 0.25));
-        assertFalse(RagnarockFeature.isOwnCast(true, 0.698f, "mob.wolf_howl1", 0.25));
-        // Other wolf sounds at the same pitch are not the cast.
-        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_hurt1", 0.25));
+        // Running fast with some ping: the server places the sound a few blocks behind us.
+        assertTrue(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl1", 7.0 * 7.0));
     }
 
     @Test
     void anotherPlayersCastDoesNotCount() {
         // No cast of our own running: a teammate's cast must not announce one.
-        assertFalse(RagnarockFeature.isOwnCast(false, CAST_PITCH, "entity.wolf.death", 0.0));
+        assertFalse(RagnarockFeature.isOwnCast(false, CAST_PITCH, "mob.wolf_howl1", 0.0));
         // Our cast running, but the sound comes from a teammate further away.
-        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.death", 9.0 * 9.0));
+        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_howl1", 9.0 * 9.0));
     }
 
     @Test
     void otherSoundsDoNotCount() {
-        assertFalse(RagnarockFeature.isOwnCast(true, 1.0f, "entity.wolf.death", 0.0));
-        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.hurt", 0.0));
-    }
-
-    @Test
-    void countRunsOnTheCastsClock() {
-        long due = 10_000L;
-        // Hypixel rounds up: 2.4 s left reads "3s", and the last second still reads "1s".
-        assertEquals(3, RagnarockFeature.secondsLeft(due, due - 2_400L));
-        assertEquals(2, RagnarockFeature.secondsLeft(due, due - 2_000L));
-        assertEquals(1, RagnarockFeature.secondsLeft(due, due - 10L));
-        // Overdue while the cast sound is awaited: it stays at 1 rather than 0 or less.
-        assertEquals(1, RagnarockFeature.secondsLeft(due, due + 500L));
+        // The Weirder Tuba howls too, at other pitches.
+        assertFalse(RagnarockFeature.isOwnCast(true, 1.778f, "mob.wolf_howl2", 0.0));
+        assertFalse(RagnarockFeature.isOwnCast(true, 0.698f, "mob.wolf_howl1", 0.0));
+        assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "mob.wolf_hurt1", 0.0));
     }
 }

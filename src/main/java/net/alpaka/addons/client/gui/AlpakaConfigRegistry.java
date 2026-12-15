@@ -659,6 +659,42 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.scrollableTooltipsInvert = v; AlpakaConfig.save(); },
                 "tooltip scroll invert reverse direction natural"));
 
+        OPTIONS.add(new ConfigOption("tooltip_image", "Tooltip & Menu Images",
+                "Saves the tooltip of the item under the mouse as a picture, or with Shift the whole menu, ready to paste into Discord.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.tooltipImageEnabled,
+                v -> { AlpakaConfig.instance.tooltipImageEnabled = v; AlpakaConfig.save(); },
+                "tooltip menu image picture screenshot png export share discord copy clipboard save item lore render"));
+
+        OPTIONS.add(ConfigOption.keybind("tooltip_image_key", "Key",
+                "The key to press over an item in a menu; hold Shift for the whole menu. Unbound by default.",
+                ConfigCategory.VISUALS,
+                () -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.KEY,
+                "tooltip menu image picture screenshot"));
+
+        OPTIONS.add(new ConfigOption("tooltip_image_scale", "Picture Scale",
+                "How many pixels each pixel of the menu becomes in the picture. Higher is sharper and larger.",
+                ConfigCategory.VISUALS,
+                () -> (float) AlpakaConfig.instance.tooltipImageScale,
+                v -> { AlpakaConfig.instance.tooltipImageScale = Math.round(v); AlpakaConfig.save(); },
+                1.0f, 6.0f, val -> Math.round(val) + "x",
+                "tooltip image picture scale size resolution sharp large small pixels"));
+
+        OPTIONS.add(new ConfigOption("tooltip_image_clipboard", "Copy to Clipboard",
+                "Also puts the picture on the clipboard, so it can be pasted straight into Discord. "
+                        + "It is always saved as a file too.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.tooltipImageClipboard,
+                v -> { AlpakaConfig.instance.tooltipImageClipboard = v; AlpakaConfig.save(); },
+                "tooltip image picture clipboard copy paste discord"));
+
+        OPTIONS.add(new ConfigOption("tooltip_image_inventory", "Include Your Inventory",
+                "Shows your own inventory under the menu in a menu's picture.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.tooltipImageInventory,
+                v -> { AlpakaConfig.instance.tooltipImageInventory = v; AlpakaConfig.save(); },
+                "tooltip image picture menu inventory hotbar player items"));
+
         OPTIONS.add(new ConfigOption("persistent_item_name", "Keep Item Name Visible",
                 "Keeps the held item's name above the hotbar from fading out.",
                 ConfigCategory.VISUALS,

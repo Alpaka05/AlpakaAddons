@@ -215,6 +215,54 @@ public final class DevScreenshotTour {
             new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "tooltip-image".equals(System.getenv(ENV)) ? List.of(
+            // Tooltip & Menu Images: the key through the keyboard handler over a chest of SkyBlock
+            // items (held down, so the repeats must not take more), a tooltip built from the item when
+            // none was noted, the chest menu without and with the inventory, a six-row menu, a tooltip
+            // at the largest scale, and the chat lines. The pictures land in screenshots/alpaka.
+            screen("tooltip-image-0-config", () -> AlpakaConfigScreen.openOnOption(null, "tooltip_image")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                tooltipImageKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F9));
+                net.alpaka.addons.features.itemvalue.ItemValuePreview.fillInventory();
+                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.itemvalue.ItemValuePreview.chest());
+                placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(10));
+            }, () -> true, 20),
+            new Stop("tooltip-image-1-hover", () -> {}, () -> true, 5),
+            tooltipImageTaken(() -> {
+                rawKey(InputConstants.KEY_F9, InputConstants.PRESS);
+                rawKey(InputConstants.KEY_F9, InputConstants.REPEAT);
+                rawKey(InputConstants.KEY_F9, InputConstants.REPEAT);
+            }),
+            new Stop(null, () -> rawKey(InputConstants.KEY_F9, InputConstants.RELEASE), () -> true, 2),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(12)), () -> true, 10),
+            tooltipImageTaken(() -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(false)),
+            // Unbound, the drawn tooltips are not noted: the picture is built from the drill itself.
+            new Stop(null, () -> {
+                tooltipImageKey(InputConstants.UNKNOWN);
+                placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(13));
+            }, () -> true, 15),
+            tooltipImageTaken(() -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(false)),
+            new Stop(null, () -> tooltipImageKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F9)), () -> true, 2),
+            tooltipImageTaken(() -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(true)),
+            tooltipImageTaken(() -> {
+                AlpakaConfig.instance.tooltipImageInventory = true;
+                net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(true);
+            }),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.tooltipImageInventory = false;
+                AlpakaConfig.instance.tooltipImageScale = 6;
+                placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(11));
+            }, () -> true, 10),
+            tooltipImageTaken(() -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(false)),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.tooltipImageScale = 3;
+                Minecraft.getInstance().gui.setScreen(storageMenu());
+                placeMouse(0.5, 0.02);
+            }, () -> true, 10),
+            tooltipImageTaken(() -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.devCapture(true)),
+            new Stop("tooltip-image-2-chat", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
@@ -1650,6 +1698,21 @@ public final class DevScreenshotTour {
         }
         AlpakaAddons.LOGGER.info("Screenshot tour: storage freeze pinned={}",
                 net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devPinned());
+    }
+
+    /** Tooltip & Menu Images' key bound to {@code key} (or unbound); dev only. */
+    private static void tooltipImageKey(InputConstants.Key key) {
+        net.alpaka.addons.features.tooltipimage.TooltipImageFeature.KEY.setKey(key);
+        net.minecraft.client.KeyMapping.resetMapping();
+    }
+
+    /** Tooltip & Menu Images: {@code take} run, and the tour waits until its picture is saved. */
+    private static Stop tooltipImageTaken(Runnable take) {
+        java.nio.file.Path[] before = {null};
+        return new Stop(null, () -> {
+            before[0] = net.alpaka.addons.features.tooltipimage.TooltipImageFeature.lastSaved();
+            take.run();
+        }, () -> net.alpaka.addons.features.tooltipimage.TooltipImageFeature.lastSaved() != before[0], 5);
     }
 
     /** A Spirit Leap chest with four teammates, one of them dead, as Hypixel sends it. */

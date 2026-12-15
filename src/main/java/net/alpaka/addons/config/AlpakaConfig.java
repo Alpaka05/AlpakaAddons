@@ -920,6 +920,14 @@ public class AlpakaConfig {
     public boolean scrollableTooltipsSmooth = true;
     /** Wheel down moves the tooltip down instead of reading further down it. */
     public boolean scrollableTooltipsInvert = false;
+    /** A key saves the hovered item's tooltip, or with Shift the whole menu, as a picture. */
+    public boolean tooltipImageEnabled = true;
+    /** Picture pixels per GUI pixel, 1 to 6. */
+    public int tooltipImageScale = 3;
+    /** The picture also goes onto the clipboard, ready to paste. */
+    public boolean tooltipImageClipboard = true;
+    /** A menu's picture shows the player's inventory under it too. */
+    public boolean tooltipImageInventory = false;
     /** The held item's name above the hotbar stays up instead of fading out. */
     public boolean persistentItemNameEnabled = false;
     /** Master stars show as red stars, as they used to, instead of a number behind the gold ones. */
@@ -2046,6 +2054,7 @@ public class AlpakaConfig {
         // Features added after the list above was written; the dialog promises every feature.
         this.updateNotificationsEnabled = false;
         this.scrollableTooltipsEnabled = false;
+        this.tooltipImageEnabled = false;
         this.persistentItemNameEnabled = false;
         this.storagePreviewEnabled = false;
         this.skyblockInventoryEnabled = false;

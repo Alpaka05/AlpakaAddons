@@ -82,6 +82,7 @@ public class HudMixin implements ChatOverHud.Late {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_SLAYER_TIMER, t);
         }
         RagnarockFeature.render(graphicsExtractor);
+        net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_INVENTORY);
         try {
             InventoryHudRenderer.render(graphicsExtractor, deltaTracker);

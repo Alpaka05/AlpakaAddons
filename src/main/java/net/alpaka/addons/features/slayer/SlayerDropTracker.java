@@ -293,11 +293,7 @@ public class SlayerDropTracker {
     }
 
     public static void sendModMessage(Component message) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            MutableComponent prefix = AlpakaPrefix.prefix().append(message);
-            mc.player.sendSystemMessage(prefix);
-        }
+        AlpakaPrefix.send(message);
     }
 
     public static void sendModMessage(String message) {

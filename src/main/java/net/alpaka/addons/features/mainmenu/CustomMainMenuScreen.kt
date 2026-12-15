@@ -815,7 +815,7 @@ class CustomMainMenuScreen : Screen(Component.literal("Custom Main Menu")) {
             val textX = left + font.width(bullet)
             for (item in items) {
                 graphics.text(font, bullet, left, lineY, fade(MUTED, appear), false)
-                graphics.text(font, GuiFont.text(fit(font, item, right - textX)), textX, lineY, fade(MenuStyle.TEXT_SOFT, appear), false)
+                graphics.text(font, fitted(font, item, right - textX), textX, lineY, fade(MenuStyle.TEXT_SOFT, appear), false)
                 lineY += CARD_LINE
             }
 
@@ -825,6 +825,32 @@ class CustomMainMenuScreen : Screen(Component.literal("Custom Main Menu")) {
             graphics.text(font, more, left, moreY, fade(MenuStyle.accent(), appear), false)
             graphics.text(font, MenuStyle.icon(MenuStyle.ICON_CHEVRON), left + font.width(more) + 4 + Math.round(2 * hover),
                 moreY, fade(MenuStyle.accent(), appear), false)
+        }
+
+        /** The lines [fitted] has shortened, by their text, and what they were shortened for. */
+        private val fittedLines = HashMap<String, net.minecraft.network.chat.Component>()
+        private var fittedWidth = -1
+        private var fittedFont: net.minecraft.client.gui.Font? = null
+        private var fittedStyle: net.minecraft.network.chat.Style? = null
+        private var fittedGeneration = -1
+
+        /**
+         * [fit] in the menu font, kept per line: shortening measures the text once per character
+         * it drops, and the card is drawn every frame. Another width, font, GUI scale (the font's
+         * variant) or resource reload shortens the lines anew.
+         */
+        private fun fitted(font: net.minecraft.client.gui.Font, text: String, width: Int): net.minecraft.network.chat.Component {
+            val style = GuiFont.style()
+            val generation = net.alpaka.addons.client.gui.AlpakaStyle.fontGeneration
+            if (width != fittedWidth || font !== fittedFont || style !== fittedStyle || generation != fittedGeneration
+                || fittedLines.size > 64) {
+                fittedLines.clear()
+                fittedWidth = width
+                fittedFont = font
+                fittedStyle = style
+                fittedGeneration = generation
+            }
+            return fittedLines.getOrPut(text) { GuiFont.text(fit(font, text, width)) }
         }
 
         /** The text, shortened with an ellipsis to fit [width]. */

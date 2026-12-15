@@ -51,29 +51,56 @@ object SlayerMenuXpReader {
     /** Lore lines to dump per item when a Slayer menu yields nothing recognisable. */
     private const val MAX_LOGGED_LORE_LINES = 12
 
-    /** The screen last examined, so each opened menu is only walked once. */
-    private var lastScannedScreen: AbstractContainerScreen<*>? = null
+    /** A Slayer menu whose contents keep changing without rows is not read more often than this. */
+    private const val MAX_SCANS = 20
+
+    /** The screen last looked at; any other menu is only looked at once, by its title. */
+    private var lastScreen: AbstractContainerScreen<*>? = null
+    private var lastTitle = ""
+    /** Whether that screen is a Slayer menu whose rows have not been read yet. */
+    private var watching = false
+    private var scans = 0
+    /** The menu's contents at the last scan, by the stacks' identities. */
+    private var lastSignature = 0L
+    private var dumped = false
 
     /** Called once per client tick. */
     fun tick() {
         val screen = Minecraft.getInstance().gui.screen()
 
         if (screen !is AbstractContainerScreen<*>) {
-            lastScannedScreen = null
+            lastScreen = null
+            watching = false
             return
         }
-        if (screen === lastScannedScreen) return
+        if (screen !== lastScreen) {
+            // A menu's title never changes, so any other menu is only looked at once.
+            lastScreen = screen
+            lastTitle = SkyblockUtils.cleanColor(screen.title.string)
+            watching = MENU_TITLE_MARKERS.any { lastTitle.contains(it, ignoreCase = true) }
+            scans = 0
+            dumped = false
+        }
+        if (!watching) return
 
-        // Marked before the title check as well as before the work: a menu's title never changes,
-        // so any other menu is only looked at once, and a menu whose slots never resolve cannot make
-        // this run every tick for as long as it stays open.
-        lastScannedScreen = screen
-        val title = SkyblockUtils.cleanColor(screen.title.string)
-        if (MENU_TITLE_MARKERS.none { title.contains(it, ignoreCase = true) }) return
-        scan(screen, title)
+        // Hypixel often opens the menu first and sends its items or their lore a moment later, so
+        // the menu is read again whenever its contents change, until its rows were found. Every
+        // update from the server is a new ItemStack, so the stacks' identities show a change.
+        val signature = signature(screen)
+        if (scans > 0 && signature == lastSignature) return
+        lastSignature = signature
+        scans++
+        if (scan(screen, lastTitle) || scans >= MAX_SCANS) watching = false
     }
 
-    private fun scan(screen: AbstractContainerScreen<*>, title: String) {
+    private fun signature(screen: AbstractContainerScreen<*>): Long {
+        var h = 17L
+        for (slot in screen.menu.slots) h = h * 31 + System.identityHashCode(slot.item)
+        return h
+    }
+
+    /** Reads the menu's leaderboard rows; true when it found any. */
+    private fun scan(screen: AbstractContainerScreen<*>, title: String): Boolean {
         var found = 0
         val unrecognised = StringBuilder()
 
@@ -107,12 +134,15 @@ object SlayerMenuXpReader {
 
         if (found > 0) {
             AlpakaAddons.LOGGER.info("Read lifetime slayer XP for {} slayer(s) from the Slayer menu", found)
-        } else if (unrecognised.isNotEmpty()) {
+        } else if (unrecognised.isNotEmpty() && !dumped) {
             // Dumped rather than guessed at: the menu's wording is documented nowhere and no other
-            // mod parses it, so a real sample is the only way to correct the pattern.
+            // mod parses it, so a real sample is the only way to correct the pattern. Once per menu,
+            // though it is read again as its contents change.
+            dumped = true
             AlpakaAddons.LOGGER.info(
                 "No slayer XP rows recognised in menu '{}'. Lore seen:{}", title, unrecognised
             )
         }
+        return found > 0
     }
 }

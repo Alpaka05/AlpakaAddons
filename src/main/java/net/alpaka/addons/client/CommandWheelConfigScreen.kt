@@ -51,6 +51,8 @@ class CommandWheelConfigScreen(private val parent: Screen) : Screen(GuiFont.text
     /** Whether the list of pages to add to is open above its field, and how far it is scrolled. */
     private var pagePickerOpen = false
     private var pickerScroll = 0
+    /** Scroll gathered for the page picker that has not made a whole row yet; see mouseScrolled. */
+    private var pickerScrollRemainder = 0.0
 
     private var scrollY: Double = 0.0
     private var targetScrollY: Double = 0.0
@@ -714,7 +716,12 @@ class CommandWheelConfigScreen(private val parent: Screen) : Screen(GuiFont.text
             val f = frame()
             val count = CommandWheelPages.pages(wheel).size
             val most = maxOf(0, pickerTargets(count).size - pickerRows(f, count))
-            pickerScroll = (pickerScroll - scrollY.toInt().coerceIn(-1, 1)).coerceIn(0, most)
+            // A Mac trackpad sends many fractional deltas, each of which truncated to no row at all;
+            // they are gathered until they make a whole one. Still at most one row per event.
+            pickerScrollRemainder -= scrollY
+            val whole = pickerScrollRemainder.toInt()
+            pickerScrollRemainder -= whole
+            pickerScroll = (pickerScroll + whole.coerceIn(-1, 1)).coerceIn(0, most)
             return true
         }
         if (scrollY != 0.0) {

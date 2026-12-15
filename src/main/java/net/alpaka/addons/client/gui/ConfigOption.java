@@ -447,9 +447,9 @@ public class ConfigOption {
         setFloat(val);
     }
 
-    /** The last value {@link #getFormattedValue} formatted without a formatter, and its text. */
-    private float defaultFormattedFor = Float.NaN;
-    private String defaultFormatted;
+    /** The last value {@link #getFormattedValue} formatted, and its text. */
+    private float formattedFor = Float.NaN;
+    private String formatted;
 
     /** How the slider words a value that is not (yet) its own, for a menu that draws the slider itself. */
     public String format(float value) {
@@ -458,14 +458,17 @@ public class ConfigOption {
 
     public String getFormattedValue() {
         float value = getFloat();
-        if (formatter != null) return formatter.apply(value);
-        // Asked for every frame the slider is on screen; the text only changes with the value.
-        // Compared by bits, so -0.0 and 0.0 keep their own texts.
-        if (defaultFormatted == null || Float.floatToRawIntBits(value) != Float.floatToRawIntBits(defaultFormattedFor)) {
-            defaultFormatted = String.format(Locale.ROOT, "%.1f", value);
-            defaultFormattedFor = value;
+        // A list that changes while the game runs names an index differently from one moment to
+        // the next, so its text is not kept.
+        if (choiceSource != null) return format(value);
+        // Asked for every frame the slider is on screen; the text only changes with the value, as
+        // every other formatter is a plain function of it. Compared by bits, so -0.0 and 0.0 keep
+        // their own texts.
+        if (formatted == null || Float.floatToRawIntBits(value) != Float.floatToRawIntBits(formattedFor)) {
+            formatted = format(value);
+            formattedFor = value;
         }
-        return defaultFormatted;
+        return formatted;
     }
 
     // Action

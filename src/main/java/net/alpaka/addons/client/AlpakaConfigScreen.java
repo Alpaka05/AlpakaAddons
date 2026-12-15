@@ -1704,7 +1704,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             return true;
         }
         if (searchFocused) {
-            if (search.insert((char) event.codepoint())) onSearchChanged();
+            if (search.insert(event.codepoint())) onSearchChanged();
             caretBlinkFrom = System.currentTimeMillis();
             return true;
         }

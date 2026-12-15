@@ -329,6 +329,17 @@ public class TerminalScreen extends ContainerScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
+        // One refresh of the session for the whole frame instead of one per slot read.
+        TerminalSession held = session;
+        if (held != null) held.holdForFrame(now);
+        try {
+            extractFrame(graphics, mouseX, mouseY, now);
+        } finally {
+            if (held != null) held.releaseFrame();
+        }
+    }
+
+    private void extractFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY, long now) {
         if (practice != null) practice.update(now);
         TerminalSettings settings = TerminalSettings.current();
         style = TerminalGuiStyle.current();

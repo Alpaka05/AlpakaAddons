@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.ragnarock;
 
+import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.utils.ItemData;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -9,7 +10,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -30,13 +33,18 @@ import java.util.regex.Pattern;
  * the crosshair, where the eyes already are. Then "Ragnarock" shows there if the cast went through,
  * or "Cancelled" if it did not.
  *
- * The count is Hypixel's own: each action bar carries the current number, so it ticks exactly like
- * the original. Whether the cast went through is not read off the count running out, since a cast
- * broken on its last beat looks the same there. Like Odin, it is the sound Hypixel plays when the
- * cast goes off - a wolf's death sound at one particular pitch - while the Ragnarock is in hand,
- * our own cast is running and the sound comes from where we stand (see {@link #isOwnCast}). A cast
- * ends early on a hit, which Hypixel says in chat ("Ragnarock was cancelled due to ..."), or when
- * the Ragnarock leaves the hand; a countdown that just stops with no cast sound after it is cancelled too.
+ * The count follows Hypixel's: each change of the number in the action bar sets when the cast is
+ * due, and the count runs on that clock, so an action bar that leaves the cast part out for a moment
+ * (kills and skill XP in a slayer fight do) neither stops nor cancels it.
+ *
+ * "Cancelled" needs a reason: Hypixel's chat line ("Ragnarock was cancelled due to taking damage!"),
+ * its CANCELLED in the action bar, or the Ragnarock leaving the hand. Everything else is a cast.
+ * The cast shows the moment its sound arrives, like Odin: a wolf's death sound at one particular
+ * pitch while the Ragnarock is in hand, our own cast is running and the sound comes from where we
+ * stand (see {@link #isOwnCast}). Without the sound it shows once the cast is a moment overdue.
+ * Until December 2026 a countdown that stopped without the sound counted as cancelled, and every
+ * cast whose sound was missed or late, or whose countdown dropped out of the action bar early,
+ * said "Cancelled" while the cast went through.
  */
 public final class RagnarockFeature {
 
@@ -48,6 +56,9 @@ public final class RagnarockFeature {
             "(?:§.)*CASTING(?:(?:§.)* IN (?:§.)*(\\d+)(?:\\.\\d+)?(?:§.)*s)?(?:§.)*");
 
     private static final String CANCELLED = "Ragnarock was cancelled";
+
+    /** Hypixel's own word for a broken cast in the action bar. */
+    private static final String CANCELLED_ACTION_BAR = "CANCELLED";
 
     /** Hypixel's id for the Ragnarock, in the item's custom data; it kept "axe" when the item became a sword. */
     private static final String ITEM_ID = "RAGNAROCK_AXE";
@@ -61,17 +72,17 @@ public final class RagnarockFeature {
     /** How long "Ragnarock" or "Cancelled" stays up. */
     private static final long RESULT_SHOWN_MS = 2000L;
 
-    /** After the countdown stops, how long the cast sound may take before the cast counts as cancelled. */
-    private static final long SOUND_GRACE_MS = 1500L;
+    /**
+     * How long after it is due a cast with neither its sound nor a cancel counts as gone through.
+     * The due time can be up to a second late until the count first changes, which the grace covers.
+     */
+    private static final long OVERDUE_MS = 1200L;
 
     /**
      * Right after a cast or a cancel, countdown numbers that still arrive are the old cast's tail,
      * not a new cast: the sound or chat line and the last action bar can come in either order.
      */
     private static final long AFTER_RESULT_MS = 1000L;
-
-    /** A countdown with no action bar for this long is dropped; Hypixel sends one several times a second. */
-    private static final long STALE_MS = 2500L;
 
     /** Gap below the screen's middle, clear of the crosshair's lower arm. */
     private static final int BELOW_CROSSHAIR = 10;
@@ -85,11 +96,10 @@ public final class RagnarockFeature {
 
     private enum Result { NONE, CAST, CANCELLED }
 
-    /** Seconds left in the running cast, or -1 when none is running. */
-    private static int seconds = -1;
-    private static long lastCountdownAt;
-    /** When the countdown stopped without the cast sound yet, or 0. */
-    private static long countdownEndedAt;
+    /** When the running cast goes off, from Hypixel's count; 0 when none is running. */
+    private static long dueAt;
+    /** The last number Hypixel's count showed, to see it change; -1 when none is running. */
+    private static int lastSeconds = -1;
     private static Result result = Result.NONE;
     private static long resultAt;
 
@@ -140,14 +150,15 @@ public final class RagnarockFeature {
 
     private static Component onActionBar(Component message) {
         if (!AlpakaConfig.instance.ragnarockEnabled) {
-            seconds = -1;
+            clearCast();
             return message;
         }
         // Action bars come several times a second everywhere; one without the word cannot match,
-        // so it takes the no-match path below without splitting the message into pieces.
-        if (!message.getString().contains("CASTING")) {
-            if (seconds > 0) countdownEndedAt = System.currentTimeMillis();
-            seconds = -1;
+        // so it leaves without splitting the message into pieces. The running cast is not touched:
+        // its clock goes on, and only a reason ends it.
+        String plain = message.getString();
+        if (!plain.contains("CASTING")) {
+            if (dueAt != 0 && plain.contains(CANCELLED_ACTION_BAR)) finish(Result.CANCELLED);
             return message;
         }
         List<Piece> pieces = new ArrayList<>();
@@ -160,19 +171,25 @@ public final class RagnarockFeature {
 
         long now = System.currentTimeMillis();
         Match match = find(full.toString());
-        if (match == null) {
-            if (seconds > 0) countdownEndedAt = now;
-            seconds = -1;
-            return message;
-        }
+        if (match == null) return message;
         boolean tail = result != Result.NONE && now - resultAt <= AFTER_RESULT_MS;
-        if (match.seconds() > 0 && !tail) {
-            if (seconds < 0) result = Result.NONE;
-            seconds = match.seconds();
-            lastCountdownAt = now;
-            countdownEndedAt = 0;
-        }
+        if (match.seconds() > 0 && !tail) count(match.seconds(), now);
         return cut(pieces, match.start(), match.end());
+    }
+
+    /**
+     * Hypixel's count showed {@code secs}. The first number starts a cast due that many seconds from
+     * now, at most a second late; each change of the number sets the due time exactly, as the count
+     * just stepped down.
+     */
+    private static void count(int secs, long now) {
+        if (dueAt == 0 || secs > lastSeconds) {
+            result = Result.NONE;
+            dueAt = now + secs * 1000L;
+        } else if (secs < lastSeconds) {
+            dueAt = now + secs * 1000L;
+        }
+        lastSeconds = secs;
     }
 
     private static void onChat(Component message) {
@@ -182,18 +199,43 @@ public final class RagnarockFeature {
 
     /** Every sound the server plays, on the client thread; see ClientPacketListenerMixin. */
     public static void onSound(ClientboundSoundPacket packet) {
-        if (!AlpakaConfig.instance.ragnarockEnabled) return;
-        boolean castRunning = seconds >= 0 || countdownEndedAt != 0;
-        if (!castRunning) return;
+        if (!AlpakaConfig.instance.ragnarockEnabled || dueAt == 0) return;
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
         double dx = player.getX() - packet.getX();
         double dy = player.getY() - packet.getY();
         double dz = player.getZ() - packet.getZ();
-        String path = packet.getSound().value().location().getPath();
-        if (!isOwnCast(castRunning, packet.getPitch(), path, dx * dx + dy * dy + dz * dz)) return;
-        if (!holdingRagnarock()) return;
-        finish(Result.CAST);
+        heard(packet.getSound().value().location().getPath(), packet.getPitch(), dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * Every sound the server attaches to an entity; see ClientPacketListenerMixin. Hypixel plays the
+     * cast sound at a position, but one played on the player counts just as well.
+     */
+    public static void onEntitySound(ClientboundSoundEntityPacket packet) {
+        if (!AlpakaConfig.instance.ragnarockEnabled || dueAt == 0) return;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return;
+        double distanceSqr;
+        if (packet.getId() == player.getId()) {
+            distanceSqr = 0;
+        } else {
+            Entity source = player.level().getEntity(packet.getId());
+            if (source == null) return;
+            distanceSqr = source.distanceToSqr(player);
+        }
+        heard(packet.getSound().value().location().getPath(), packet.getPitch(), distanceSqr);
+    }
+
+    private static void heard(String path, float pitch, double distanceSqr) {
+        boolean own = isOwnCast(true, pitch, path, distanceSqr) && holdingRagnarock();
+        // Wolf sounds during our own cast are rare; the log says why one did or did not count, in case
+        // Hypixel changes the sound again.
+        if (path.startsWith("entity.wolf")) {
+            AlpakaAddons.LOGGER.info("Ragnarock: {} at pitch {} {} blocks away {}", path, pitch,
+                    String.format(java.util.Locale.ROOT, "%.1f", Math.sqrt(distanceSqr)), own ? "is the cast" : "ignored");
+        }
+        if (own) finish(Result.CAST);
     }
 
     /**
@@ -211,28 +253,34 @@ public final class RagnarockFeature {
 
     /** Forgets a cast in progress and its result; a new world or server starts with none. */
     public static void reset() {
-        seconds = -1;
-        countdownEndedAt = 0;
+        clearCast();
         result = Result.NONE;
     }
 
     private static void tick(Minecraft mc) {
-        if (seconds < 0 && countdownEndedAt == 0) return;
-        long now = System.currentTimeMillis();
-        if (mc.player == null || (seconds > 0 && now - lastCountdownAt > STALE_MS)) {
-            // Left the world or the server stopped sending: nothing to report.
-            seconds = -1;
-            countdownEndedAt = 0;
+        if (dueAt == 0) return;
+        if (mc.player == null) {
+            // Left the world: nothing to report.
+            clearCast();
         } else if (!holdingRagnarock()) {
             finish(Result.CANCELLED);
-        } else if (countdownEndedAt != 0 && now - countdownEndedAt > SOUND_GRACE_MS) {
-            finish(Result.CANCELLED);
+        } else if (System.currentTimeMillis() - dueAt > OVERDUE_MS) {
+            // No cancel came, so it went through; its sound just did not reach us.
+            finish(Result.CAST);
         }
     }
 
+    private static void clearCast() {
+        dueAt = 0;
+        lastSeconds = -1;
+    }
+
+    /**
+     * Ends the running cast with {@code how}. Hypixel's cancel line is shown even with no cast running,
+     * so one that comes just after an overdue cast was shown as gone through still turns it round.
+     */
     private static void finish(Result how) {
-        seconds = -1;
-        countdownEndedAt = 0;
+        clearCast();
         result = how;
         resultAt = System.currentTimeMillis();
     }
@@ -267,7 +315,16 @@ public final class RagnarockFeature {
     /** Whether the count or its result is under the crosshair now, so other text there can make room. */
     public static boolean isShowing() {
         if (!AlpakaConfig.instance.ragnarockEnabled) return false;
-        return seconds > 0 || (result != Result.NONE && System.currentTimeMillis() - resultAt <= RESULT_SHOWN_MS);
+        return dueAt != 0 || (result != Result.NONE && System.currentTimeMillis() - resultAt <= RESULT_SHOWN_MS);
+    }
+
+    /** The count on the cast's clock, as Hypixel shows it: whole seconds rounded up, never below 1. */
+    static int secondsLeft(long dueAt, long now) {
+        return (int) Math.max(1L, (dueAt - now + 999L) / 1000L);
+    }
+
+    private static int secondsLeft(long now) {
+        return secondsLeft(dueAt, now);
     }
 
     public static void render(GuiGraphicsExtractor graphics) {
@@ -279,8 +336,8 @@ public final class RagnarockFeature {
         long now = System.currentTimeMillis();
         String text;
         int color;
-        if (seconds > 0) {
-            text = seconds + "s";
+        if (dueAt != 0) {
+            text = secondsLeft(now) + "s";
             color = COUNTDOWN_COLOR;
         } else if (result != Result.NONE && now - resultAt <= RESULT_SHOWN_MS) {
             text = result == Result.CAST ? "Ragnarock" : "Cancelled";

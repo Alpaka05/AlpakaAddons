@@ -79,4 +79,15 @@ class RagnarockFeatureTest {
         assertFalse(RagnarockFeature.isOwnCast(true, 1.0f, "entity.wolf.death", 0.0));
         assertFalse(RagnarockFeature.isOwnCast(true, CAST_PITCH, "entity.wolf.hurt", 0.0));
     }
+
+    @Test
+    void countRunsOnTheCastsClock() {
+        long due = 10_000L;
+        // Hypixel rounds up: 2.4 s left reads "3s", and the last second still reads "1s".
+        assertEquals(3, RagnarockFeature.secondsLeft(due, due - 2_400L));
+        assertEquals(2, RagnarockFeature.secondsLeft(due, due - 2_000L));
+        assertEquals(1, RagnarockFeature.secondsLeft(due, due - 10L));
+        // Overdue while the cast sound is awaited: it stays at 1 rather than 0 or less.
+        assertEquals(1, RagnarockFeature.secondsLeft(due, due + 500L));
+    }
 }

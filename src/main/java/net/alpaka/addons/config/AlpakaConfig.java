@@ -949,6 +949,18 @@ public class AlpakaConfig {
     /** Absorption hearts: 0 a row of their own, 1 gold over the first hearts, 2 hidden. */
     public int wideHealthBarAbsorption = 0;
 
+    // Hit Direction: an arc on a ring around the crosshair points to where a hit came from.
+    // Ranged values are clamped where they are read.
+    public boolean hitDirectionEnabled = false;
+    /** The arcs' color; its alpha is how strong the hardest hits show. */
+    public int hitDirectionColor = 0xF0FF4136;
+    /** How far the ring is from the crosshair, in GUI pixels. */
+    public float hitDirectionRadius = 42.0f;
+    /** How long an arc lasts until it has faded, in seconds. */
+    public float hitDirectionDuration = 1.0f;
+    /** The share of the maximum health, in percent, a hit has to take to show; 0 shows every hit. */
+    public float hitDirectionMinDamage = 0.0f;
+
     /**
      * A party invite or a trade, friend, guild or duel request raises a notification: Y accepts,
      * N dismisses. Was the Party Invite Prompt's switch before the other requests joined it.
@@ -1981,6 +1993,7 @@ public class AlpakaConfig {
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
         this.wideHealthBarEnabled = false;
+        this.hitDirectionEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
         this.customSoundButtonClick = false;

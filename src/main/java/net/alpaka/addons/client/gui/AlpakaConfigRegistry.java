@@ -745,6 +745,44 @@ public class AlpakaConfigRegistry {
                 "absorption hearts gold golden yellow hide merge health row gold over health on hearts own row")
                 .choices(net.alpaka.addons.features.healthbar.WideHealthBarFeature.ABSORPTION_NAMES));
 
+        OPTIONS.add(new ConfigOption("hit_direction", "Hit Direction",
+                "When you take a hit, an arc around the crosshair points to where it came from, like in a shooter, and fades again. It turns with your view and shows harder hits stronger. Falls, fire and other damage without a direction show nothing.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitDirectionEnabled,
+                v -> { AlpakaConfig.instance.hitDirectionEnabled = v; AlpakaConfig.save(); },
+                "hit direction damage indicator incoming attack attacker arrow arc ring crosshair hurt where from shooter behind"));
+
+        OPTIONS.add(ConfigOption.color("hit_direction_color", "Color",
+                "Color of the arcs. Lighter hits show fainter; the alpha sets how strong the hardest ones are.",
+                ConfigCategory.VISUALS,
+                c -> c.hitDirectionColor,
+                v -> { AlpakaConfig.instance.hitDirectionColor = v; AlpakaConfig.save(); },
+                "hit direction color colour arc red opacity alpha"));
+
+        OPTIONS.add(new ConfigOption("hit_direction_radius", "Radius",
+                "How far from the crosshair the arcs sit.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitDirectionRadius,
+                v -> { AlpakaConfig.instance.hitDirectionRadius = Math.round(v); AlpakaConfig.save(); },
+                24.0f, 96.0f, val -> Math.round(val) + " px",
+                "hit direction radius size distance ring crosshair big small"));
+
+        OPTIONS.add(new ConfigOption("hit_direction_duration", "Duration",
+                "How long an arc stays until it has faded out.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitDirectionDuration,
+                v -> { AlpakaConfig.instance.hitDirectionDuration = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
+                0.4f, 3.0f, val -> String.format(Locale.ROOT, "%.1f s", Math.round(val * 10.0f) / 10.0f),
+                "hit direction duration time fade seconds long short stay"));
+
+        OPTIONS.add(new ConfigOption("hit_direction_min_damage", "Minimum Damage",
+                "Only hits that take at least this share of your maximum health show an arc.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.hitDirectionMinDamage,
+                v -> { AlpakaConfig.instance.hitDirectionMinDamage = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 50.0f, val -> Math.round(val) == 0 ? "Every Hit" : Math.round(val) + "% of Health",
+                "hit direction minimum damage threshold health percent small hits filter"));
+
         OPTIONS.add(new ConfigOption("Chat", ConfigCategory.VISUALS));
 
         // Better Chat: everything that changes how the chat looks, its parts as its settings. The

@@ -104,6 +104,8 @@ public final class ConfigTree {
             "starred_mobs_highlight", "teammate_class_glow",
             // Waypoints, kept apart the same way
             "waypoints",
+            // Hit Direction, kept apart the same way
+            "hit_direction",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
@@ -199,7 +201,7 @@ public final class ConfigTree {
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
                             "hide_players", "disable_front_perspective", "zoom"},
-                    {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "#Container Background",
+                    {"Interface", "inventory_hud_enabled", "player_model_enabled", "performance_hud_enabled", "hit_direction", "#Container Background",
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "skyblock_inventory", "wide_health_bar", "#Scoreboard"},
                     {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_heads", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},

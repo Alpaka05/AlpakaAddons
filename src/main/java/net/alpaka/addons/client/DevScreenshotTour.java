@@ -192,6 +192,32 @@ public final class DevScreenshotTour {
             }, () -> true, 20),
             screen("viewmodel-mouse-0-start", () -> AlpakaConfigScreen.openOn("Viewmodel", "Viewmodel Modifiers").inSetupMode()),
             new Stop("viewmodel-mouse-1-end", () -> {}, () -> true, 2400)
+    ) : "hit-direction".equals(System.getenv(ENV)) ? List.of(
+            // Hit Direction: its settings, three sample arcs, then real hits from the integrated
+            // server: a pig's blow named by its source (the arc on the left), one without a source
+            // left to the guess (the pig again), the view turned while that arc shows (it moves
+            // behind), an arrow from behind on the right, and a fall, which shows nothing.
+            screen("hit-direction-0-config", () -> AlpakaConfigScreen.openOnOption(null, "hit_direction")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, DevScreenshotTour::hitDirectionSetup, () -> true, 40),
+            new Stop("hit-direction-1-samples",
+                    net.alpaka.addons.features.hitdirection.HitDirectionFeature::devShowSamples, () -> true, 8),
+            new Stop(null, () -> {}, () -> true, 50),
+            new Stop("hit-direction-2-source",
+                    () -> hitDirectionCommand("damage @p 4 minecraft:mob_attack by @e[type=pig,limit=1]"), () -> true, 5),
+            // The blow knocked the player back out of the pig's reach; put them beside it again.
+            new Stop(null, () -> hitDirectionCommand("execute as @p at @e[type=pig,limit=1] run tp @s ~-3 ~ ~ 0 0"),
+                    () -> true, 50),
+            new Stop("hit-direction-3-guess", () -> hitDirectionCommand("damage @p 2 minecraft:generic"), () -> true, 5),
+            new Stop("hit-direction-4-turned",
+                    () -> hitDirectionCommand("execute as @p at @s run tp @s ~ ~ ~ 90 0"), () -> true, 3),
+            new Stop(null, () -> {}, () -> true, 50),
+            new Stop("hit-direction-5-arrow",
+                    () -> hitDirectionCommand("execute at @p run summon arrow ~4 ~1.5 ~-4 {Motion:[-0.9d,0.1d,0.9d]}"),
+                    () -> true, 10),
+            new Stop(null, () -> {}, () -> true, 50),
+            new Stop("hit-direction-6-fall", () -> hitDirectionCommand("damage @p 3 minecraft:fall"), () -> true, 5)
     ) : "storage-freeze".equals(System.getenv(ENV)) ? List.of(
             // Storage Preview's freeze key, pressed through the keyboard handler as a real key is:
             // a backpack's preview, pinned, another page's icon hovered (its tooltip stays hidden),
@@ -1650,6 +1676,29 @@ public final class DevScreenshotTour {
         }
         AlpakaAddons.LOGGER.info("Screenshot tour: storage freeze pinned={}",
                 net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.devPinned());
+    }
+
+    /**
+     * Hit Direction on, its arcs kept up for two seconds, the player in survival on easy (peaceful
+     * takes a mob's damage away), facing south, and a pig standing still three blocks east of them,
+     * which is on their left.
+     */
+    private static void hitDirectionSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        AlpakaConfig.instance.hitDirectionEnabled = true;
+        AlpakaConfig.instance.hitDirectionDuration = 2.0f;
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        hitDirectionCommand("difficulty easy");
+        hitDirectionCommand("gamemode survival @p");
+        hitDirectionCommand("execute as @p at @s run tp @s ~ ~ ~ 0 0");
+        hitDirectionCommand("execute at @p run summon pig ~3 ~ ~ {NoAI:1b,Rotation:[90f,0f]}");
+    }
+
+    /** A command run by the integrated server, as the server. */
+    private static void hitDirectionCommand(String command) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
 
     /** A Spirit Leap chest with four teammates, one of them dead, as Hypixel sends it. */

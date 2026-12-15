@@ -67,7 +67,8 @@ class DisableAllFeaturesTest {
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",
-            "customSoundSuccessfulHit", "customSoundLowHpHeartbeat"
+            "customSoundSuccessfulHit", "customSoundLowHpHeartbeat",
+            "islandSoundtrackEnabled"
     );
 
     /**
@@ -122,6 +123,9 @@ class DisableAllFeaturesTest {
             "notificationBlur", "notificationSmoothFont", "menuFontInChat", "menuFontInScoreboard",
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
+            // Island Soundtrack settings (kept when Disable All flips the master switch off)
+            "islandSoundtrackVolume", "islandSoundtrackCrossfadeSeconds", "islandSoundtrackUseBuiltin",
+            "islandSoundtrackBossMusic", "islandSoundtrackNowPlaying",
             // Values
             "menuFont", "menuAccentColor", "containerBgOpacity"
     );

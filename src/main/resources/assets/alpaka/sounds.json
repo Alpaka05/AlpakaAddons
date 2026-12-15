@@ -118,5 +118,86 @@
     "sounds": [
       "alpaka:notification_drop"
     ]
+  },
+  "soundtrack_private_island": {
+    "sounds": [{ "name": "alpaka:soundtrack/private_island", "stream": true }]
+  },
+  "soundtrack_garden": {
+    "sounds": [{ "name": "alpaka:soundtrack/garden", "stream": true }]
+  },
+  "soundtrack_hub": {
+    "sounds": [{ "name": "alpaka:soundtrack/hub", "stream": true }]
+  },
+  "soundtrack_dark_auction": {
+    "sounds": [{ "name": "alpaka:soundtrack/dark_auction", "stream": true }]
+  },
+  "soundtrack_the_farming_islands": {
+    "sounds": [{ "name": "alpaka:soundtrack/the_farming_islands", "stream": true }]
+  },
+  "soundtrack_the_park": {
+    "sounds": [{ "name": "alpaka:soundtrack/the_park", "stream": true }]
+  },
+  "soundtrack_moonglade_marsh": {
+    "sounds": [{ "name": "alpaka:soundtrack/moonglade_marsh", "stream": true }]
+  },
+  "soundtrack_torrhus_canyon": {
+    "sounds": [{ "name": "alpaka:soundtrack/torrhus_canyon", "stream": true }]
+  },
+  "soundtrack_spiders_den": {
+    "sounds": [{ "name": "alpaka:soundtrack/spiders_den", "stream": true }]
+  },
+  "soundtrack_the_end": {
+    "sounds": [{ "name": "alpaka:soundtrack/the_end", "stream": true }]
+  },
+  "soundtrack_crimson_isle": {
+    "sounds": [{ "name": "alpaka:soundtrack/crimson_isle", "stream": true }]
+  },
+  "soundtrack_gold_mine": {
+    "sounds": [{ "name": "alpaka:soundtrack/gold_mine", "stream": true }]
+  },
+  "soundtrack_deep_caverns": {
+    "sounds": [{ "name": "alpaka:soundtrack/deep_caverns", "stream": true }]
+  },
+  "soundtrack_dwarven_mines": {
+    "sounds": [{ "name": "alpaka:soundtrack/dwarven_mines", "stream": true }]
+  },
+  "soundtrack_crystal_hollows": {
+    "sounds": [{ "name": "alpaka:soundtrack/crystal_hollows", "stream": true }]
+  },
+  "soundtrack_mineshaft": {
+    "sounds": [{ "name": "alpaka:soundtrack/mineshaft", "stream": true }]
+  },
+  "soundtrack_backwater_bayou": {
+    "sounds": [{ "name": "alpaka:soundtrack/backwater_bayou", "stream": true }]
+  },
+  "soundtrack_lotus_atoll": {
+    "sounds": [{ "name": "alpaka:soundtrack/lotus_atoll", "stream": true }]
+  },
+  "soundtrack_jerrys_workshop": {
+    "sounds": [{ "name": "alpaka:soundtrack/jerrys_workshop", "stream": true }]
+  },
+  "soundtrack_dungeon_hub": {
+    "sounds": [{ "name": "alpaka:soundtrack/dungeon_hub", "stream": true }]
+  },
+  "soundtrack_catacombs": {
+    "sounds": [{ "name": "alpaka:soundtrack/catacombs", "stream": true }]
+  },
+  "soundtrack_kuudra": {
+    "sounds": [{ "name": "alpaka:soundtrack/kuudra", "stream": true }]
+  },
+  "soundtrack_the_rift": {
+    "sounds": [{ "name": "alpaka:soundtrack/the_rift", "stream": true }]
+  },
+  "soundtrack_critter_safari": {
+    "sounds": [{ "name": "alpaka:soundtrack/critter_safari", "stream": true }]
+  },
+  "soundtrack_boss_slayer": {
+    "sounds": [{ "name": "alpaka:soundtrack/boss_slayer", "stream": true }]
+  },
+  "soundtrack_boss_dungeon": {
+    "sounds": [{ "name": "alpaka:soundtrack/boss_dungeon", "stream": true }]
+  },
+  "soundtrack_boss_world": {
+    "sounds": [{ "name": "alpaka:soundtrack/boss_world", "stream": true }]
   }
 }

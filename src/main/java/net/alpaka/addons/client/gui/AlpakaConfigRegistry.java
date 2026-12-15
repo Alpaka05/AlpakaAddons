@@ -229,7 +229,10 @@ public class AlpakaConfigRegistry {
                 "Turns off every feature of the mod, after asking first.",
                 ConfigCategory.GENERAL,
                 "Disable All Features",
-                parent -> AlpakaConfig.instance.disableAllFeatures(),
+                parent -> {
+                    AlpakaConfig.instance.disableAllFeatures();
+                    net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.stopAll();
+                },
                 "disable all features turn off reset everywhere confirm prompt disables confirmation")
                 .confirm("Disable All Features",
                         "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
@@ -242,6 +245,7 @@ public class AlpakaConfigRegistry {
                 "Reset All Settings",
                 parent -> {
                     AlpakaConfig.resetToDefaults();
+                    net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.stopAll();
                     net.alpaka.addons.client.AlpakaKeyBinds.applyAll();
                     GuiFont.refreshChat();
                 },
@@ -3225,6 +3229,79 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.quickJoinOnLaunch,
                 v -> { AlpakaConfig.instance.quickJoinOnLaunch = v; AlpakaConfig.save(); },
                 "quick join launch startup start auto connect hypixel server main menu skip"));
+
+        OPTIONS.add(new ConfigOption("Island Soundtrack", ConfigCategory.SOUND_MISC));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack", "Island Soundtrack",
+                "Plays dedicated music for every SkyBlock island, custom zones, and boss fights with smooth crossfading. Ships with 27 composed tracks and supports local .ogg overrides.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackEnabled,
+                v -> {
+                    AlpakaConfig.instance.islandSoundtrackEnabled = v;
+                    AlpakaConfig.save();
+                    net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.onConfigChanged();
+                },
+                "island soundtrack music ogg custom bgm crossfade zone boss ost audio"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_volume", "Volume",
+                "How loud the Island Soundtrack plays (scaled by Minecraft's Master and Music sliders).",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackVolume,
+                v -> { AlpakaConfig.instance.islandSoundtrackVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "island soundtrack music volume loudness gain percent"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_crossfade", "Crossfade",
+                "How long it takes to blend between tracks when changing islands, zones, or entering a boss fight.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackCrossfadeSeconds,
+                v -> { AlpakaConfig.instance.islandSoundtrackCrossfadeSeconds = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
+                0.5f, 8.0f, val -> String.format(Locale.ROOT, "%.1fs", Math.round(val * 2.0f) / 2.0f),
+                "island soundtrack crossfade fade blend transition seconds"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_builtin", "Built-in Soundtrack",
+                "Use the mod's 27 composed SkyBlock island and boss tracks whenever no local .ogg file is set.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackUseBuiltin,
+                v -> {
+                    AlpakaConfig.instance.islandSoundtrackUseBuiltin = v;
+                    AlpakaConfig.save();
+                    net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.onConfigChanged();
+                },
+                "island soundtrack builtin default composed ost music"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_boss_music", "Boss Fight Music",
+                "Switch to dedicated battle music during Slayer bosses, Catacombs boss rooms, Dragons, and world bosses.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackBossMusic,
+                v -> {
+                    AlpakaConfig.instance.islandSoundtrackBossMusic = v;
+                    AlpakaConfig.save();
+                    net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.onConfigChanged();
+                },
+                "island soundtrack boss fight slayer dungeon dragon music"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_now_playing", "Now Playing Notice",
+                "Shows a short notice with the track title whenever the soundtrack switches.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.islandSoundtrackNowPlaying,
+                v -> { AlpakaConfig.instance.islandSoundtrackNowPlaying = v; AlpakaConfig.save(); },
+                "island soundtrack now playing notification toast title"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_manage", "Manage Tracks",
+                "Preview all 24 islands and boss themes, pick local .ogg overrides, mute specific islands, or add custom zone rules.",
+                ConfigCategory.SOUND_MISC,
+                "Manage…",
+                parent -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.client.IslandSoundtrackScreen(parent)),
+                "island soundtrack manage tracks preview ogg local zone override editor"));
+
+        OPTIONS.add(new ConfigOption("island_soundtrack_folder", "Open Soundtrack Folder",
+                "Opens config/alpaka-soundtracks/ where you can drop .ogg files such as hub.ogg, crimson_isle.ogg, or boss_slayer.ogg.",
+                ConfigCategory.SOUND_MISC,
+                "Open Folder",
+                parent -> net.alpaka.addons.features.soundtrack.SoundtrackLibrary.openFolder(),
+                "island soundtrack folder open directory local ogg files"));
 
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 

@@ -2363,6 +2363,54 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.npcPromptsGg = v; AlpakaConfig.save(); },
                 "npc prompts gg good game rare drop congratulate trophy fish"));
 
+        OPTIONS.add(new ConfigOption("player_notes", "Player Notes",
+                "Your own tags and notes on other players, such as Good Healer or Toxic: shown on Party Finder groups, in the tab list, over names in chat and when the player joins your party. Right-click a name in chat to write one, or use /anote. Kept on your computer only.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.playerNotesEnabled,
+                v -> { AlpakaConfig.instance.playerNotesEnabled = v; AlpakaConfig.save(); GuiFont.refreshChat(); },
+                "player notes note tag tags mark remember label good healer carry toxic friend leaver scammer blacklist party finder tab list chat hover anote"));
+
+        OPTIONS.add(ConfigOption.keybind("player_notes_key", "Key",
+                "Over a Party Finder group, opens the notes on its members; anywhere else, the list of all notes. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.playernotes.PlayerNotesFeature.KEY,
+                "player notes open list party finder group"));
+
+        OPTIONS.add(new ConfigOption("player_notes_list", "All Notes",
+                "Every note with a search, and your list of tags: rename, recolor, reorder or delete them. Also opens with /anote.",
+                ConfigCategory.SKYBLOCK,
+                "Open Notes",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.playernotes.PlayerNotesScreen(parent, "", false)),
+                "player notes list all search tags edit manage delete"));
+
+        OPTIONS.add(new ConfigOption("player_notes_party_finder", "Party Finder",
+                "A tag symbol on groups with a noted member, in the color of its first tag, and the notes under the members in the tooltip.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.playerNotesPartyFinder,
+                v -> { AlpakaConfig.instance.playerNotesPartyFinder = v; AlpakaConfig.save(); },
+                "player notes party finder group dungeon tooltip symbol"));
+
+        OPTIONS.add(new ConfigOption("player_notes_tab_list", "Tab List",
+                "A tag symbol after noted players in the tab list.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.playerNotesTabList,
+                v -> { AlpakaConfig.instance.playerNotesTabList = v; AlpakaConfig.save(); },
+                "player notes tab list player list symbol"));
+
+        OPTIONS.add(new ConfigOption("player_notes_chat", "Chat Hover",
+                "Your note in the text shown when hovering over a noted player's name in chat.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.playerNotesChat,
+                v -> { AlpakaConfig.instance.playerNotesChat = v; AlpakaConfig.save(); GuiFont.refreshChat(); },
+                "player notes chat hover name tooltip"));
+
+        OPTIONS.add(new ConfigOption("player_notes_party_notice", "Party Join Notice",
+                "A notification with your note when a noted player joins your party.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.playerNotesPartyNotice,
+                v -> { AlpakaConfig.instance.playerNotesPartyNotice = v; AlpakaConfig.save(); },
+                "player notes party join joined notification notice alert"));
+
         OPTIONS.add(new ConfigOption("party_commands", "Party Commands",
                 "When a party member writes a command like !warp, !tps or !pt in party chat, a Y/N prompt offers to run it for them.",
                 ConfigCategory.SKYBLOCK,

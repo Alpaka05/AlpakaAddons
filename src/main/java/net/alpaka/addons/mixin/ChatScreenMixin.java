@@ -165,6 +165,8 @@ public class ChatScreenMixin {
         // meant for the menu.
         boolean overMenu = (Object) this instanceof MenuChatScreen;
         if ((!overMenu && SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button()))
+                // A right-click on a player's name opens their note, before Copy Chat takes it.
+                || (!overMenu && net.alpaka.addons.features.playernotes.PlayerNotesChat.handleClick(event.button(), event.x(), event.y()))
                 || ChatCopyFeature.handleClick(event.button(), event.hasShiftDown())) {
             cir.setReturnValue(true);
         }

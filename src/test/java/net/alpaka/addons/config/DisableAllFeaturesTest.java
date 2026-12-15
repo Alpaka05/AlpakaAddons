@@ -59,6 +59,7 @@ class DisableAllFeaturesTest {
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
             "dungeonDoorHighlight",
+            "playerNotesEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -116,6 +117,8 @@ class DisableAllFeaturesTest {
             "playerRequestsParty", "playerRequestsTrade", "playerRequestsFriend", "playerRequestsGuild",
             "playerRequestsDuel",
             "npcPromptsDialogs", "npcPromptsAbiphone", "npcPromptsRequeue", "npcPromptsGg",
+            // Player Notes: where the notes show
+            "playerNotesPartyFinder", "playerNotesTabList", "playerNotesChat", "playerNotesPartyNotice",
             // HUD style: how things look, like the fonts and colors
             "hudBlurAll", "hudSmoothFontAll", "slayerHudBlur", "slayerHudSmoothFont", "slayerTimerHudBlur",
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",

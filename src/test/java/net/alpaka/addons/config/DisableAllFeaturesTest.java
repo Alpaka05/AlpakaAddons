@@ -61,7 +61,7 @@ class DisableAllFeaturesTest {
             "dungeonDoorHighlight",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
-            "rareDropAnimationEnabled", "teleportWarpEnabled",
+            "rareDropAnimationEnabled",
             // Utility and sounds
             "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
@@ -101,8 +101,6 @@ class DisableAllFeaturesTest {
             // Wide Health Bar, Always Sprint, Price History
             "wideHealthBarCentered", "wideHealthBarAbsorption", "alwaysSprintIgnoreGarden",
             "marketPriceHistoryRange",
-            // Teleport Effects
-            "teleportWarpEtherwarp", "teleportWarpStyle", "teleportWarpScreenEffect", "teleportWarpSmooth",
             // Chest Value: whether it shows, and how
             "chestValueShown", "chestValueIncludeInventory", "chestValueSide", "chestValueSort",
             "chestValueX", "chestValueY",

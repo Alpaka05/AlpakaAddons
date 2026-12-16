@@ -60,7 +60,7 @@ public class AlpakaConfigRegistry {
         // and whether they replace vanilla's, the one place HUDs are arranged, and the way back out
         // of everything.
         OPTIONS.add(new ConfigOption("allow_api_calls", "Network Features",
-                "Lets the mod go online for the mayor's slayer XP buff, the main menu's player count, the update check, SkyCofl's price history and the Profile Dashboard.",
+                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history and the Profile Dashboard.",
                 ConfigCategory.GENERAL,
                 () -> AlpakaConfig.instance.allowApiCalls,
                 v -> { AlpakaConfig.instance.allowApiCalls = v; AlpakaConfig.save(); },
@@ -206,34 +206,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.menuAccentColor = v; AlpakaConfig.save(); },
                 "menu accent color theme custom picker border highlight gui teal gold cyan red green blue"));
 
-        OPTIONS.add(new ConfigOption("custom_escape_menu", "Custom Pause Menu",
-                "Replaces the pause menu with the Alpaka one.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customEscapeMenuEnabled,
-                v -> { AlpakaConfig.instance.customEscapeMenuEnabled = v; AlpakaConfig.save(); },
-                "custom escape menu pause screen esc button design visuals alpaka-styled"));
-
-        OPTIONS.add(new ConfigOption("custom_main_menu", "Custom Main Menu",
-                "Replaces the main menu with the Alpaka one.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuEnabled,
-                v -> { AlpakaConfig.instance.customMainMenuEnabled = v; AlpakaConfig.save(); },
-                "custom main menu title screen hypixel start launch background GUI hypixel-themed"));
-
-        OPTIONS.add(new ConfigOption("custom_main_menu_parallax", "Main Menu Parallax",
-                "The custom main menu's background drifts and moves with the mouse. Off keeps it still.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuParallax,
-                v -> { AlpakaConfig.instance.customMainMenuParallax = v; AlpakaConfig.save(); },
-                "custom main menu parallax background mouse move motion depth effect title screen"));
-
-        OPTIONS.add(new ConfigOption("custom_main_menu_particles", "Inventory Particles in Main Menu",
-                "Shows your Inventory Particles behind the custom main menu too.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuParticles,
-                v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
-                "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
-
         OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
                 "Turns off every feature of the mod, after asking first.",
                 ConfigCategory.GENERAL,
@@ -259,15 +231,6 @@ public class AlpakaConfigRegistry {
                         "Puts every setting of Alpaka Addons back to its default, HUD positions, keys and Command Wheel commands included. "
                                 + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
                         "Reset All", true));
-
-        // A setting of Custom Main Menu (ConfigTree.PARENTS), registered here rather than right
-        // under it so it does not collide with the other main menu settings added there.
-        OPTIONS.add(new ConfigOption("custom_main_menu_whats_new", "What's New Card",
-                "Shows the newest release's changes at the top right of the custom main menu. Needs Network Features.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuWhatsNew,
-                v -> { AlpakaConfig.instance.customMainMenuWhatsNew = v; AlpakaConfig.save(); },
-                "custom main menu what's new whats new release notes changelog changes update card news"));
 
         // --- 1. VISUALS & RENDERING ---
 

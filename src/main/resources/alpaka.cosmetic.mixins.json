@@ -49,7 +49,6 @@
     "MinecraftFrameMixin",
     "NativeImageFontMixin",
     "ParticleEngineMixin",
-    "PictureInPictureRendererMixin",
     "ScoreboardEntryFontMixin",
     "SoundEngineMixin",
     "SubmitNodeCollectionMixin",

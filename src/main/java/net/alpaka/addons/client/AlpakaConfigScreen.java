@@ -648,11 +648,8 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         setupProgress = MenuAnimations.damp(setupProgress, setupTarget, deltaSec, 6.8f);
         if (Math.abs(setupProgress - setupTarget) < 0.003f) setupProgress = setupTarget;
 
-        // Opened from the custom main menu, the menu itself is what shows behind the window.
-        // Outside a world from vanilla/Mod Menu, render the panorama so open/close fades never flash black.
-        if (this.parent instanceof net.alpaka.addons.features.mainmenu.CustomMainMenuScreen menu) {
-            menu.extractAsBackdrop(graphics, this.width, this.height, partialTick);
-        } else if (this.minecraft != null && this.minecraft.level == null) {
+        // Outside a world, render the panorama so open/close fades never flash black.
+        if (this.minecraft != null && this.minecraft.level == null) {
             this.extractPanorama(graphics, partialTick);
         }
 

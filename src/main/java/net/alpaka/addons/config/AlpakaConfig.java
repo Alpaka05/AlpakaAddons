@@ -228,7 +228,7 @@ public class AlpakaConfig {
     public boolean minibossAlertEnabled = false;
     /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
     public boolean minibossAlertOthers = false;
-    /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
+    /** Snow over container screens. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
     /** Multiplier on the number of flakes; 1 is the original 105. */
@@ -368,12 +368,6 @@ public class AlpakaConfig {
     public boolean slayerTimerHudSmoothFont = true;
     public boolean performanceHudSmoothFont = true;
     public boolean notificationSmoothFont = true;
-    public boolean customEscapeMenuEnabled = false;
-    public boolean customMainMenuEnabled = false;
-    /** The custom main menu's background, avatar and fireflies shift with the mouse. */
-    public boolean customMainMenuParallax = true;
-    /** Inventory Particles behind the custom main menu as well; off keeps them to container screens. */
-    public boolean customMainMenuParticles = false;
     /** The small player model on the HUD. Off for fresh installs. */
     public boolean playerModelEnabled = false;
     public boolean playerModelOnlyActions = true;
@@ -455,7 +449,7 @@ public class AlpakaConfig {
      * Everything else in this mod works from what the client already has. This is the one setting
      * that lets it reach outside; the README's "What it contacts" lists every service it is used
      * for (Hypixel's public resources and Bazaar, SkyCofl, the NEU repository, the Profile
-     * Dashboard's AlpakaAddons API, Soopy and SkyKings, the main menu's status ping, GitHub releases). Off
+     * Dashboard's AlpakaAddons API, Soopy and SkyKings, GitHub releases). Off
      * means no request is made and nothing derived from one is used. The JSON key keeps its old
      * name.
      */
@@ -464,10 +458,6 @@ public class AlpakaConfig {
     public boolean updateNotificationsEnabled = true;
     /** Which releases the update check offers: 0 full releases only, 1 pre-releases as well (UpdateChecker.STREAM_NAMES). */
     public int updateStream = 0;
-    /** The release whose notes the player last opened from the main menu; its What's New card shows a dot until then. */
-    public String releaseNotesSeen = "";
-    /** The What's New card on the custom main menu, with the newest release's notes. */
-    public boolean customMainMenuWhatsNew = true;
 
     /**
      * Folder holding the slayer record, or empty for this machine's shared default.
@@ -827,7 +817,7 @@ public class AlpakaConfig {
     /**
      * How strongly the world is blurred behind the chat, in percent of the full radius. 0 leaves
      * the world sharp behind the tint. The inventory HUD and the command wheel share the chat's
-     * blurred copy of the frame, so they follow it; the main menu keeps its own full blur.
+     * blurred copy of the frame, so they follow it.
      */
     public float chatBlurStrength = 100.0f;
     /** One rounded, blurred panel with a soft shadow behind the scoreboard sidebar; see ScoreboardBlurFeature. */
@@ -1998,8 +1988,6 @@ public class AlpakaConfig {
         this.customSoundZombieRemedy = false;
         this.customSoundSuccessfulHit = false;
         this.muteVanillaSoundsInBlazeSlayer = false;
-        this.customEscapeMenuEnabled = false;
-        this.customMainMenuEnabled = false;
         this.playerModelEnabled = false;
         this.performanceHudEnabled = false;
         this.slayerHudEnabled = false;

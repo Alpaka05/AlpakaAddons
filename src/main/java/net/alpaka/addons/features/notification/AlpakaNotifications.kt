@@ -2,12 +2,12 @@ package net.alpaka.addons.features.notification
 
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink
 import net.alpaka.addons.client.gui.AlpakaStyle
+import net.alpaka.addons.client.gui.GradientRoundedRectRenderState
 import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.NoticeHost
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatOverHud
-import net.alpaka.addons.features.mainmenu.MenuStyle
 import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
@@ -15,6 +15,7 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
+import org.joml.Matrix3x2f
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -485,7 +486,10 @@ object AlpakaNotifications {
             val root = faded(withAlpha(accent, 0xFF), shown)
             val tip = faded(withAlpha(accent, BAR_TIP_ALPHA), shown)
             if (graphics is AlpakaGuiElementSink) {
-                MenuStyle.gradientRect(graphics, barLeft, barY, filled, BAR, 1, 0, root, tip, tip, root)
+                val toScreen = Minecraft.getInstance().window.guiScale.toFloat()
+                graphics.`alpaka$submitElement`(GradientRoundedRectRenderState(
+                    Matrix3x2f(graphics.pose()), barLeft, barY, barLeft + filled, barY + BAR, Math.round(toScreen), 0,
+                    root, tip, tip, root, toScreen, graphics.`alpaka$currentScissor`()))
             } else {
                 ModernGuiUtils.drawRoundedRect(graphics, barLeft, barY, filled, BAR, 1, root)
             }

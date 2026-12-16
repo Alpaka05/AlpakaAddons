@@ -2,7 +2,6 @@ package net.alpaka.addons.features.quickjoin
 
 import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
-import net.alpaka.addons.features.mainmenu.CustomMainMenuScreen
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
@@ -103,7 +102,7 @@ object QuickJoin {
     private fun tickLaunch(mc: Minecraft) {
         val screen = mc.gui.screen()
         if (mc.gui.overlay() != null || mc.level != null) return
-        if (screen !is TitleScreen && screen !is CustomMainMenuScreen) return
+        if (screen !is TitleScreen) return
         launchHandled = true
         val cfg = AlpakaConfig.instance
         // Shift is the way out for a launch that should stay in the menu, for singleplayer say.

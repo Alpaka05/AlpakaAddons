@@ -16,9 +16,9 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The welcome shown the first time the config menu opens, after a fresh install or an update that
- * brings a newer onboarding ({@link #VERSION}). It sits in the config window's own place and size,
- * on a dark sky whose stars give way round the mouse as if a black hole sat there
- * ({@link BlackHoleStarfield}), and takes three short steps: a welcome, the menu's look (theme and
+ * brings a newer onboarding ({@link #VERSION}). It fills the whole screen with a dark sky whose
+ * stars give way round the mouse as if a black hole sat there ({@link BlackHoleStarfield}); its
+ * steps sit in the middle, where the config window will be. It takes three short steps: a welcome, the menu's look (theme and
  * animations, applied at once) and which features to start with.
  *
  * The config screen hands over to it on its first frame and gets it back at the end, so every way
@@ -167,7 +167,7 @@ public final class OnboardingScreen extends Screen {
 
     // ---- The window -----------------------------------------------------------------------------
 
-    /** The config window's own size and place, so the onboarding is exactly where the menu will be. */
+    /** The config window's own size: the steps are laid out where the menu will open. */
     private int panelW() {
         return Math.max(240, Math.min(Math.min(640, this.width - 16), this.width - 8));
     }
@@ -195,25 +195,23 @@ public final class OnboardingScreen extends Screen {
         float open = clamp01((now - openMs) / (float) OPEN_MS);
         AlpakaStyle.backdrop(graphics, this.width, this.height, easeOut(open));
 
-        // The window opens with a small pop. On leaving it stays: only what is in it fades, and the
-        // config menu takes the empty black window over in the same place (takeOverFromOnboarding).
-        float windowAlpha = easeOut(clamp01(open * 1.4f));
+        // The sky fades in over the whole screen. On leaving it stays black: only the stars and the
+        // steps fade, and the config menu opens out of that black (takeOverFromOnboarding).
+        float skyAlpha = easeOut(clamp01(open * 1.4f));
+        graphics.fill(0, 0, this.width, this.height, AlpakaStyle.fade(0xFF000000, skyAlpha));
+
+        field.setStrength(now - openMs > 300L ? 1.0f : 0.0f);
+        double guiScale = this.minecraft != null ? this.minecraft.getWindow().getGuiScale() : 2.0;
+        field.update(dt, this.width, this.height, guiScale, mouseX, mouseY);
+        float stars = easeOut(clamp01((now - openMs - 100L) / 1200.0f)) * skyAlpha * (1.0f - easeOut(clamp01(leave / 0.9f)));
+        field.draw(graphics, 0, 0, this.width, this.height, guiScale, stars);
+
+        // The steps arrive with a small pop.
         float scale = 0.94f + 0.06f * MenuAnimations.easeOutBack(open, 1.1f);
         graphics.pose().pushMatrix();
         graphics.pose().scaleAround(scale, scale, this.width / 2.0f, this.height / 2.0f);
 
-        ModernGuiUtils.drawPanelShadow(graphics, px, py, pw, ph, AlpakaStyle.PANEL_RADIUS, windowAlpha);
-        ModernGuiUtils.drawRoundedRect(graphics, px, py, pw, ph, AlpakaStyle.PANEL_RADIUS, AlpakaStyle.fade(0xFF000000, windowAlpha));
-        ModernGuiUtils.drawRoundedOutline(graphics, px, py, pw, ph, AlpakaStyle.PANEL_RADIUS, AlpakaStyle.fade(0x1CFFFFFF, windowAlpha));
-
-        boolean inside = mouseX >= px && mouseX < px + pw && mouseY >= py && mouseY < py + ph;
-        field.setStrength(inside && now - openMs > 300L ? 1.0f : 0.0f);
-        double guiScale = this.minecraft != null ? this.minecraft.getWindow().getGuiScale() : 2.0;
-        field.update(dt, pw, ph, guiScale, mouseX - px, mouseY - py);
-        float stars = easeOut(clamp01((now - openMs - 100L) / 1200.0f)) * windowAlpha * (1.0f - easeOut(clamp01(leave / 0.9f)));
-        field.draw(graphics, px, py, pw, ph, guiScale, stars);
-
-        float content = windowAlpha * (1.0f - easeOut(clamp01(leave / 0.6f)));
+        float content = skyAlpha * (1.0f - easeOut(clamp01(leave / 0.6f)));
         boolean live = leaveMs == 0L;
         clearRects();
         drawPages(graphics, px, py, pw, ph, mouseX, mouseY, now, dt, content, live);

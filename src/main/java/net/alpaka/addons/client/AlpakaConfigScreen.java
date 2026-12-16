@@ -297,16 +297,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     private boolean onboardingChecked;
 
     /**
-     * Set when the onboarding hands over. Its window has the same size and place as this one and is
-     * still showing, black and empty, so this window takes its place without the opening pop: the
-     * backdrop and the window are simply there, the black lifts off the window and the columns
-     * slide in as on any opening.
+     * Set when the onboarding hands over. Its sky is still showing, black and empty, over the whole
+     * screen, so this window opens without its pop: the backdrop and the window are simply there
+     * under that black, the black lifts off and the columns slide in as on any opening.
      */
     private boolean fromOnboarding;
-    /** How long the onboarding's black takes to lift off the window. */
+    /** How long the onboarding's black takes to lift off the screen. */
     private static final long ONBOARDING_VEIL_MS = 420L;
 
-    /** Opens anew in place of the onboarding's window; see {@link #fromOnboarding}. */
+    /** Opens anew out of the onboarding's black; see {@link #fromOnboarding}. */
     public void takeOverFromOnboarding() {
         openTimeMs = 0L;
         fromOnboarding = true;
@@ -722,10 +721,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
         drawZones(graphics, x, y, w, h, sideW, featX, windowAlpha);
         if (fromOnboarding && !closing && MenuAnimations.isEnabled()) {
-            // The onboarding's black window, lifting off this one under the columns sliding in.
+            // The onboarding's black sky, lifting off the screen under the columns sliding in.
             float veil = 1.0f - MenuAnimations.easeOutCubic(Math.min(1.0f, (now - openTimeMs) / (float) ONBOARDING_VEIL_MS));
             if (veil > 0.005f) {
-                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, AlpakaStyle.PANEL_RADIUS, AlpakaStyle.fade(0xFF000000, veil));
+                graphics.fill(0, 0, this.width, this.height, AlpakaStyle.fade(0xFF000000, veil));
             }
         }
 

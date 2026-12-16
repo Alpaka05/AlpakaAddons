@@ -38,7 +38,7 @@ class DisableAllFeaturesTest {
             // General
             "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
             // Visuals
-            "fullbrightEnabled", "blazeFirePitsEnabled",
+            "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
@@ -63,7 +63,7 @@ class DisableAllFeaturesTest {
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
             // Utility and sounds
-            "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled",
+            "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",
@@ -91,9 +91,9 @@ class DisableAllFeaturesTest {
             "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
             "slayerHudPauseOutsideArea", "minibossAlertOthers",
-            // Player Model, Etherwarp Overlay, Own Name Tag, Player Scale
+            // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
-            "playerModelShowInGuis", "playerModelShowNameTag", "etherwarpLineEnabled",
+            "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",

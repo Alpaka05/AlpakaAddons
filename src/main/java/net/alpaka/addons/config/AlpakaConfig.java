@@ -245,10 +245,26 @@ public class AlpakaConfig {
     public String inventoryBackgroundFileName = "";
     /** Hides the potion effect list vanilla draws next to the inventory. */
     public boolean hideInventoryEffects = false;
+    /**
+     * Clean Blaze, only on SkyBlock in the Blaze slayer's zones. The fields after it pick what it
+     * hides.
+     */
+    public boolean cleanBlazeEnabled = false;
+    public boolean cleanBlazeParticles = true;
+    /** The potion swirls, enchanting glyphs and ender particles around the boss and its demons. */
+    public boolean cleanBlazeEffectParticles = true;
+    /** The dust in the Hellion Shield attunement's colour around the boss and its demons. */
+    public boolean cleanBlazeAttunementDust = true;
+    public boolean cleanBlazeFire = true;
+    public boolean cleanBlazeFireballs = true;
+    public boolean cleanBlazeLightning = true;
+    /** Off by default: the health on blaze name tags is what a grinder watches. */
+    public boolean cleanBlazeNameTags = false;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
     public int blazeFirePitColor = 0xFFFF4714;
+    public boolean stopBlazeSpinning = true;
     /** Hides the red hurt flash on mobs and players. Cosmetic only, the hit itself is untouched. */
     public boolean hideHurtOverlayEnabled = false;
     /** Stops drawing a mob the moment it dies, skipping vanilla's tip-over. Cosmetic only. */
@@ -306,6 +322,12 @@ public class AlpakaConfig {
     public float customSoundZombieRemedyVolume = 1.0f;
     public float customSoundSuccessfulHitVolume = 1.0f;
     public float customSoundLowHpHeartbeatVolume = 1.0f;
+    public boolean muteVanillaSoundsInBlazeSlayer = false;
+    /**
+     * With the Blaze slayer mute on: every world sound instead of only the fight's own noise
+     * (blazes, fire, lava, ghasts, lightning). The UI, master, voice and music channels never are.
+     */
+    public boolean blazeMuteAllWorldAudio = false;
     public float lowHpHeartbeatThreshold = 0.30f;
     public int menuAccentColor = 0xFF29B6B2; // Default teal
     /** Index into {@code AlpakaStyle.Theme}: how the Alpaka menus look. 0 is the dark default. */
@@ -1952,8 +1974,10 @@ public class AlpakaConfig {
         this.containerBgFadeInEnabled = false;
         this.inventoryBackgroundEnabled = false;
         this.hideInventoryEffects = false;
+        this.cleanBlazeEnabled = false;
         this.blazeFirePitsEnabled = false;
         this.slayerBossHighlightEnabled = false;
+        this.stopBlazeSpinning = false;
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
@@ -1972,6 +1996,7 @@ public class AlpakaConfig {
         this.customSoundInventoryClick = false;
         this.customSoundZombieRemedy = false;
         this.customSoundSuccessfulHit = false;
+        this.muteVanillaSoundsInBlazeSlayer = false;
         this.customEscapeMenuEnabled = false;
         this.customMainMenuEnabled = false;
         this.playerModelEnabled = false;

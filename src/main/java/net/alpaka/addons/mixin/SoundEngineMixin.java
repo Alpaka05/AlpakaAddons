@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.etherwarp.EtherwarpOverlayFeature;
+import net.alpaka.addons.features.slayer.SlayerQuestDetector;
+import net.alpaka.addons.features.slayer.SlayerType;
 import net.alpaka.addons.features.sound.CustomSoundFeature;
 import net.alpaka.addons.features.sound.LocalAttackTracker;
 import net.minecraft.client.Minecraft;
@@ -11,6 +13,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.monster.Blaze;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,8 +21,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Set;
+
 /**
- * Custom sounds.
+ * Custom sounds and the Blaze slayer mute.
  *
  * Decided at the volume calculation inside {@link SoundEngine#play}, not at its head. By then the
  * sound has been resolved, other mods' hooks have seen it - SkyHanni reads item cooldowns off
@@ -47,6 +52,23 @@ public class SoundEngineMixin {
     /** One hit can reach the client twice; the second hurt sound within this window is dropped. */
     @Unique
     private static final long HURT_DEBOUNCE_MS = 100L;
+
+    /**
+     * Blaze slayer noise muted in the default mode: the blazes themselves, their fire, the lava and
+     * ghasts around the Crimson Isle, and its lightning.
+     */
+    @Unique
+    private static final Set<String> BLAZE_NOISE = Set.of(
+            "entity.blaze.ambient", "entity.blaze.burn", "entity.blaze.hurt", "entity.blaze.shoot",
+            "entity.blaze.death", "entity.ghast.shoot", "entity.ghast.warn", "block.fire.ambient",
+            "block.lava.pop", "block.lava.ambient", "entity.generic.burn",
+            "entity.lightning_bolt.thunder", "entity.lightning_bolt.impact");
+
+    /** Sources the "all world audio" mode mutes. UI, master, voice and music are never touched. */
+    @Unique
+    private static final Set<SoundSource> WORLD_SOURCES = Set.of(
+            SoundSource.BLOCKS, SoundSource.HOSTILE, SoundSource.NEUTRAL, SoundSource.PLAYERS,
+            SoundSource.AMBIENT, SoundSource.WEATHER);
 
     /** The stand-in to start once the current {@code play} has returned, or null. */
     @Unique
@@ -76,7 +98,7 @@ public class SoundEngineMixin {
             return 0.0f;
         }
 
-        return volume;
+        return alpaka$shouldMute(sound, id) ? 0.0f : volume;
     }
 
     /** Starts the stand-in after the original has been dropped. */
@@ -140,6 +162,21 @@ public class SoundEngineMixin {
                 return null;
             }
         }
+    }
+
+    /**
+     * The Blaze slayer mute, for sounds no replacement claimed, while a Blaze quest runs. By default
+     * only the blaze fight's own noise; optionally every world sound. Never the UI, master, voice or
+     * music channels, and never this mod's own sounds, so other mods' menu alerts still play.
+     */
+    @Unique
+    private static boolean alpaka$shouldMute(SoundInstance sound, Identifier id) {
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        // A part of Clean Blaze, so its switch turns the mute off too.
+        if (!cfg.cleanBlazeEnabled || !cfg.muteVanillaSoundsInBlazeSlayer) return false;
+        if (SlayerQuestDetector.INSTANCE.getActiveType() != SlayerType.BLAZE) return false;
+        if (cfg.blazeMuteAllWorldAudio) return WORLD_SOURCES.contains(sound.getSource());
+        return MINECRAFT_NAMESPACE.equals(id.getNamespace()) && BLAZE_NOISE.contains(id.getPath());
     }
 
     /**

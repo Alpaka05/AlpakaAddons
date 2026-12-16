@@ -105,7 +105,7 @@ public final class ConfigTree {
             // Waypoints, kept apart the same way
             "waypoints",
             // Visuals
-            "fullbright", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
+            "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
             "hide_inventory_effects",
             "render_hand_third_person", "disable_front_perspective", "zoom",
@@ -209,7 +209,8 @@ public final class ConfigTree {
             {{"SkyBlock"},
                     {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
-                            "slayer_rng_drop_guild_chat", "slayer_boss_highlight", "blaze_fire_pits"},
+                            "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
+                            "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "ragnarock", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},

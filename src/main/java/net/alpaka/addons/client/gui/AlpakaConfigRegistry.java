@@ -270,6 +270,62 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.fullbrightEnabled = v; AlpakaConfig.save(); },
                 "gamma brightness light fullbright vision enables maximum everywhere torches"));
 
+        OPTIONS.add(new ConfigOption("clean_blaze", "Clean Blaze",
+                "Hides visual clutter in the Blaze slayer's zones, on SkyBlock only.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.cleanBlazeEnabled,
+                v -> { AlpakaConfig.instance.cleanBlazeEnabled = v; AlpakaConfig.save(); },
+                "blaze smoke particles fire nametag clear view slayer inferno crimson clears noise zones"));
+
+        OPTIONS.add(new ConfigOption("clean_blaze_parts", "Clean Blaze Parts",
+                "Pick what Clean Blaze hides.",
+                ConfigCategory.VISUALS,
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("Flame, Smoke & Lava Particles",
+                                () -> AlpakaConfig.instance.cleanBlazeParticles,
+                                v -> { AlpakaConfig.instance.cleanBlazeParticles = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Potion & Magic Particles",
+                                () -> AlpakaConfig.instance.cleanBlazeEffectParticles,
+                                v -> { AlpakaConfig.instance.cleanBlazeEffectParticles = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Attunement Dust",
+                                () -> AlpakaConfig.instance.cleanBlazeAttunementDust,
+                                v -> { AlpakaConfig.instance.cleanBlazeAttunementDust = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Fire on Blazes & Demons",
+                                () -> AlpakaConfig.instance.cleanBlazeFire,
+                                v -> { AlpakaConfig.instance.cleanBlazeFire = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Fireballs",
+                                () -> AlpakaConfig.instance.cleanBlazeFireballs,
+                                v -> { AlpakaConfig.instance.cleanBlazeFireballs = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Lightning",
+                                () -> AlpakaConfig.instance.cleanBlazeLightning,
+                                v -> { AlpakaConfig.instance.cleanBlazeLightning = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Name Tags",
+                                () -> AlpakaConfig.instance.cleanBlazeNameTags,
+                                v -> { AlpakaConfig.instance.cleanBlazeNameTags = v; AlpakaConfig.save(); })
+                ),
+                "blaze flame smoke angry villager lava drip particles potion effect swirl enchant enchanting glyph ender portal witch spell attunement dust ashen spirit crystal auric hellion shield fire burning overlay fireball projectile lightning bolt flash thunder nametag name tag health smoldering miniboss demon clean hide"));
+
+        OPTIONS.add(new ConfigOption("stop_blaze_spinning", "Stop Blaze Spinning",
+                "Stops blaze rods from spinning around blaze mobs.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.stopBlazeSpinning,
+                v -> { AlpakaConfig.instance.stopBlazeSpinning = v; AlpakaConfig.save(); },
+                "blaze rods spin spinning rotation animation stop mob"));
+
+        OPTIONS.add(new ConfigOption("mute_vanilla_sounds_blaze_slayer", "Mute Blaze Noise",
+                "Mutes blazes, fire, lava and ghasts during a Blaze quest. Menu and mod sounds still play.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.muteVanillaSoundsInBlazeSlayer,
+                v -> { AlpakaConfig.instance.muteVanillaSoundsInBlazeSlayer = v; AlpakaConfig.save(); },
+                "mute silence vanilla game audio blaze slayer quiet boss spawn hear silence blaze slayer noise"));
+
+        OPTIONS.add(new ConfigOption("blaze_mute_all_world_audio", "Mute All World Sounds",
+                "Mutes every world sound during a Blaze quest, not just the fight's noise.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.blazeMuteAllWorldAudio,
+                v -> { AlpakaConfig.instance.blazeMuteAllWorldAudio = v; AlpakaConfig.save(); },
+                "mute silence all world audio blaze slayer quiet silence: all world audio sounds"));
+
         OPTIONS.add(new ConfigOption("blaze_fire_pits", "Fire Pit Highlight",
                 "Marks the fire pits on the floor with a glowing column during your Blaze slayer boss.",
                 ConfigCategory.VISUALS,

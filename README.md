@@ -65,7 +65,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
 - **Boss Spawn Alert**, **Miniboss Alert** and **Boss Highlight**, so your own boss stands out from the crowd.
-- **Fire Pit Highlight** for the Blaze slayer.
+- **Clean Blaze** and **Fire Pit Highlight** for the Blaze slayer.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
 
 </details>

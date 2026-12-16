@@ -1,5 +1,6 @@
 package net.alpaka.addons.mixin;
 
+import net.alpaka.addons.features.blaze.CleanBlazeFeature;
 import net.alpaka.addons.features.damagetags.DamageTagFeature;
 import net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight;
 import net.alpaka.addons.features.clutter.HideVisualClutterFeature;
@@ -41,6 +42,7 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void onExtractRenderState(T entity, S state, float partialTick, CallbackInfo ci) {
         AlpakaPerf.count(AlpakaPerf.Section.ENTITY_RULES);
+        CleanBlazeFeature.shouldHideEntityFire(entity, state);
         TeammateClassGlow.applyOutline(entity, state);
         SlayerBossHighlight.applyOutline(entity, state);
         StarredMobsHighlight.applyOutline(entity, state);
@@ -52,10 +54,10 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
      * read the entity and fill their own caches, so asking them after culling hides the same ones.
      */
     @ModifyReturnValue(method = "shouldRender", at = @At("RETURN"))
-    private boolean alpaka$hideEntities(boolean visible, T entity, Frustum frustum, double x, double y, double z) {
+    private boolean filterBlazeEntities(boolean visible, T entity, Frustum frustum, double x, double y, double z) {
         if (!visible) return false;
         AlpakaPerf.count(AlpakaPerf.Section.ENTITY_RULES);
-        return !(DamageTagFeature.shouldHideEntity(entity)
+        return !(CleanBlazeFeature.shouldHideEntity(entity) || DamageTagFeature.shouldHideEntity(entity)
                 || HideMobDeathsFeature.shouldHideEntity(entity) || StarredMobsHighlight.shouldHideEntity(entity)
                 || HideVisualClutterFeature.shouldHideEntity(entity) || HidePlayersFeature.shouldHideEntity(entity));
     }

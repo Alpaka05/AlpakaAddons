@@ -181,7 +181,7 @@ public final class ConfigTree {
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
             "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
-            "Setup & Reset", "Show the onboarding again, switch every feature off, or put every setting back to its default."
+            "Setup & Reset", "Show the onboarding again, put every setting back to its default, or switch every feature off."
     );
 
     /**

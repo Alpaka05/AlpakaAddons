@@ -101,6 +101,27 @@ public final class AlpakaStyle {
             this.c = colors;
         }
 
+        /** A few of the theme's colors, for drawing a small preview of it without switching to it. */
+        public int panel() {
+            return c[1];
+        }
+
+        public int row() {
+            return c[4];
+        }
+
+        public int text() {
+            return c[8];
+        }
+
+        public int textMuted() {
+            return c[10];
+        }
+
+        public int sidebar() {
+            return c[19];
+        }
+
         /** The themes in the order of {@link #THEME_NAMES}. */
         public static final Theme[] MENU_ORDER = {LIGHT, DARK, OLED, ALPAKA};
 

@@ -234,16 +234,21 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
                 "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
 
-        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
-                "Turns off every feature of the mod, after asking first.",
+        // Setup & Reset: the onboarding again and the two big switches, one feature with three buttons.
+        // Disable All Features stays last: it is the one a player is least likely to want.
+        OPTIONS.add(new ConfigOption("Setup & Reset", ConfigCategory.GENERAL));
+
+        OPTIONS.add(new ConfigOption("show_onboarding", "Show Onboarding",
+                "Opens the welcome and setup steps again.",
                 ConfigCategory.GENERAL,
-                "Disable All Features",
-                parent -> AlpakaConfig.instance.disableAllFeatures(),
-                "disable all features turn off reset everywhere confirm prompt disables confirmation")
-                .confirm("Disable All Features",
-                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
-                                + "were on is not remembered. This cannot be undone.",
-                        "Disable All", true));
+                "Show Onboarding",
+                parent -> {
+                    if (parent instanceof net.alpaka.addons.client.AlpakaConfigScreen menu) {
+                        net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                                new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
+                    }
+                },
+                "onboarding welcome setup intro tour start again first time theme animations recommended fresh"));
 
         OPTIONS.add(new ConfigOption("reset_all_settings", "Reset All Settings",
                 "Puts every setting of the mod back to its default, after asking first.",
@@ -259,6 +264,17 @@ public class AlpakaConfigRegistry {
                         "Puts every setting of Alpaka Addons back to its default, HUD positions, keys and Command Wheel commands included. "
                                 + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
                         "Reset All", true));
+
+        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
+                "Turns off every feature of the mod, after asking first.",
+                ConfigCategory.GENERAL,
+                "Disable All Features",
+                parent -> AlpakaConfig.instance.disableAllFeatures(),
+                "disable all features turn off reset everywhere confirm prompt disables confirmation")
+                .confirm("Disable All Features",
+                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
+                                + "were on is not remembered. This cannot be undone.",
+                        "Disable All", true));
 
         // A setting of Custom Main Menu (ConfigTree.PARENTS), registered here rather than right
         // under it so it does not collide with the other main menu settings added there.

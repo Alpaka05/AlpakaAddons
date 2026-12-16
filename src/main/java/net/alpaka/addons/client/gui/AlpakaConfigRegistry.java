@@ -234,6 +234,18 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
                 "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
 
+        OPTIONS.add(new ConfigOption("show_onboarding", "Show Onboarding",
+                "Opens the welcome and setup steps again.",
+                ConfigCategory.GENERAL,
+                "Show",
+                parent -> {
+                    if (parent instanceof net.alpaka.addons.client.AlpakaConfigScreen menu) {
+                        net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                                new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
+                    }
+                },
+                "onboarding welcome setup intro tour start again first time theme animations recommended fresh"));
+
         OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
                 "Turns off every feature of the mod, after asking first.",
                 ConfigCategory.GENERAL,

@@ -79,7 +79,7 @@ public final class DevScreenshotTour {
 
     private static final List<Stop> STOPS = "onboarding".equals(System.getenv(ENV)) ? List.of(
             // The onboarding as a new player meets it: the config menu opened with none seen yet
-            // hands over, the stars give way round the mouse, and the button hands back.
+            // hands over, the stars give way round the mouse, the steps turn, and Finish hands back.
             new Stop("onboarding-0-fade-in", () -> {
                 AlpakaConfig.instance.onboardingVersion = 0;
                 placeMouse(0.5, 0.5);
@@ -89,8 +89,10 @@ public final class DevScreenshotTour {
             new Stop("onboarding-2-hole", () -> placeMouse(0.3, 0.35), () -> true, 30),
             new Stop("onboarding-3-hole-moved", () -> placeMouse(0.72, 0.6), () -> true, 4),
             new Stop("onboarding-4-hole-settled", () -> {}, () -> true, 30),
-            new Stop("onboarding-5-leaving", () -> onboarding().devContinue(), () -> true, 6),
-            new Stop("onboarding-6-config", () -> {}, () -> true, 40)
+            new Stop("onboarding-5-look", () -> onboarding().devNext(), () -> true, 24),
+            new Stop("onboarding-6-features", () -> onboarding().devNext(), () -> true, 24),
+            new Stop("onboarding-7-leaving", () -> onboarding().devNext(), () -> true, 6),
+            new Stop("onboarding-8-config", () -> {}, () -> true, 40)
     ) : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),

@@ -30,11 +30,11 @@ public final class BlackHoleStarfield {
     /** How far outside the screen the field reaches, in GUI units, so stars wrap round unseen. */
     private static final float MARGIN = 60.0f;
     /** The Einstein radius at full strength, as a share of the screen's shorter side. */
-    private static final float HOLE_RADIUS = 0.07f;
+    private static final float HOLE_RADIUS = 0.11f;
     /** How far out the hole still moves stars, in Einstein radii. */
-    private static final float REACH = 8.0f;
+    private static final float REACH = 6.5f;
     /** How far the stars at the ring are turned round the hole, in radians. */
-    private static final float SWIRL = 0.7f;
+    private static final float SWIRL = 1.0f;
 
     /** Mostly white, some faintly blue or warm, and a few of the coloured specks deep skies have. */
     private static final int[] STAR_TINTS = {
@@ -68,8 +68,8 @@ public final class BlackHoleStarfield {
     }
 
     /**
-     * Moves the field on by {@code dt} seconds on a screen of {@code width} by {@code height} GUI
-     * units, with the mouse at ({@code mouseX}, {@code mouseY}).
+     * Moves the field on by {@code dt} seconds in a box of {@code width} by {@code height} GUI
+     * units, with the mouse at ({@code mouseX}, {@code mouseY}) from the box's top left corner.
      */
     public void update(float dt, int width, int height, double guiScale, float mouseX, float mouseY) {
         if (width <= 0 || height <= 0) return;
@@ -153,8 +153,11 @@ public final class BlackHoleStarfield {
         return 0.5f * (r + (float) Math.sqrt(r * r + 4.0f * re * re));
     }
 
-    /** Draws the stars over the whole screen at {@code alpha}. */
-    public void draw(GuiGraphicsExtractor graphics, int width, int height, double guiScale, float alpha) {
+    /**
+     * Draws the stars into the box at ({@code boxX}, {@code boxY}) at {@code alpha}. Stars fade out
+     * towards its edges, so the box needs no clipping and its rounded corners stay clean.
+     */
+    public void draw(GuiGraphicsExtractor graphics, int boxX, int boxY, int width, int height, double guiScale, float alpha) {
         if (!(graphics instanceof AlpakaGuiElementSink sink) || count == 0 || alpha <= 0.002f) return;
         Matrix3x2f pose = new Matrix3x2f(graphics.pose());
         float px = 1.0f / (float) Math.max(1.0, guiScale);
@@ -162,11 +165,13 @@ public final class BlackHoleStarfield {
         for (int i = 0; i < count; i++) {
             float x = baseX(i, spanX) + offX[i];
             float y = baseY(i, spanY) + offY[i];
-            if (x < -6 || y < -6 || x > width + 6 || y > height + 6) continue;
+            float edge = Math.min(Math.min(x, y), Math.min(width - x, height - y));
+            if (edge <= 1.0f) continue;
+            float edgeFade = Math.min(1.0f, (edge - 1.0f) / 12.0f);
             float twinkle = 1.0f - twinkleDepth[i] * (0.5f + 0.5f * (float) Math.sin(time * twinkleSpeed[i] + twinklePhase[i]));
-            float a = bright[i] * twinkle * alpha;
+            float a = bright[i] * twinkle * alpha * edgeFade * edgeFade;
             if (a <= 0.01f) continue;
-            sink.alpaka$submitElement(GlowRenderState.disc(pose, x, y, sizePx[i] * px,
+            sink.alpaka$submitElement(GlowRenderState.disc(pose, boxX + x, boxY + y, sizePx[i] * px,
                     GlowRenderState.GLOW, 0, argb(a, tint[i])));
         }
     }

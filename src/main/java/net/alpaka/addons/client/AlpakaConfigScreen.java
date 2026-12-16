@@ -296,9 +296,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** Whether this screen has looked for a pending onboarding yet; see extractBackground. */
     private boolean onboardingChecked;
 
-    /** Plays the opening again the next time the screen is shown, as when the onboarding hands over. */
+    /**
+     * Set when the onboarding hands over: the world behind is already dimmed, so only the window
+     * opens, not the backdrop again.
+     */
+    private boolean backdropAlreadyUp;
+
+    /**
+     * Plays the opening again the next time the screen is shown, as when the onboarding hands over,
+     * with the backdrop already up.
+     */
     public void restartOpenAnimation() {
         openTimeMs = 0L;
+        backdropAlreadyUp = true;
     }
 
     /** Opens with the search box already filled, for {@code /aa <term>}. */
@@ -680,7 +690,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 : MenuAnimations.openAlpha(openTimeMs, now);
         float backdropAlpha = (1.0f - setupProgress) * (closing
                 ? MenuAnimations.closeAlpha(closeTimeMs, now)
-                : MenuAnimations.backdropAlpha(openTimeMs, now));
+                : backdropAlreadyUp ? 1.0f : MenuAnimations.backdropAlpha(openTimeMs, now));
         AlpakaStyle.backdrop(graphics, this.width, this.height, backdropAlpha);
 
         boolean transformed = false;

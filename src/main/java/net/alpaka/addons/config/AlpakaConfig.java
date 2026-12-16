@@ -2082,6 +2082,61 @@ public class AlpakaConfig {
     }
 
     /**
+     * The onboarding's "Recommended" start: every feature off, then a set that suits most players
+     * switched on - the quiet helpers that are on in a new config, plus the slayer and dungeon
+     * basics. Network Features stay as the player had them, and so does every feature's settings.
+     *
+     * RecommendedFeaturesTest checks that each switch here is one {@link #disableAllFeatures} covers.
+     */
+    public void applyRecommendedFeatures() {
+        boolean network = this.allowApiCalls;
+        disableAllFeatures();
+        this.allowApiCalls = network;
+        // On in a new config.
+        this.updateNotificationsEnabled = true;
+        this.containerBgFadeInEnabled = true;
+        this.stopBlazeSpinning = true;
+        this.ignoreFillerPanesEnabled = true;
+        this.itemProtectionEnabled = true;
+        this.profileDashboardEnabled = true;
+        this.chatSearchEnabled = true;
+        this.chatCopyEnabled = true;
+        this.expandChatHistory = true;
+        this.chatPeekEnabled = true;
+        this.chatInMenusEnabled = true;
+        this.keepCursorPositionEnabled = true;
+        this.scrollableTooltipsEnabled = true;
+        this.storagePreviewEnabled = true;
+        this.skyblockInventoryEnabled = true;
+        // The sounds' own switches, so turning Custom Sounds on later brings them all.
+        this.customSoundButtonClick = true;
+        this.customSoundHotbarScroll = true;
+        this.commandWheelHoverSound = true;
+        this.customSoundRareDrop = true;
+        this.customSoundNotification = true;
+        this.customSoundPlayerHurt = true;
+        this.customSoundInventoryOpenClose = true;
+        this.customSoundLowHpHeartbeat = true;
+        this.customSoundBlazeDeath = true;
+        this.customSoundInventoryClick = true;
+        this.customSoundZombieRemedy = true;
+        this.customSoundSuccessfulHit = true;
+        // Worth having from the start.
+        this.chatHeadsEnabled = true;
+        this.persistentItemNameEnabled = true;
+        this.mentionNotificationEnabled = true;
+        this.rareDropAnimationEnabled = true;
+        this.slayerTimerEnabled = true;
+        this.slayerBossHighlightEnabled = true;
+        this.minibossAlertEnabled = true;
+        this.dungeonMapEnabled = true;
+        this.leapMenuEnabled = true;
+        this.dungeonSolversEnabled = true;
+        this.terminalSolversEnabled = true;
+        save();
+    }
+
+    /**
      * While set, {@link #save()} only records that a write is due instead of performing it.
      *
      * Every option setter saves, which is right for a click but wrong for a drag: a slider fires its

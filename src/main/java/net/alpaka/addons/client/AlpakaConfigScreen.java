@@ -2102,13 +2102,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 float itemShiftY = -(1.0f - openProgress) * Math.min(i, 8) * 3.0f * mode.motionScale + slideY;
                 float itemNudgeX = entryHoverP * 2.0f * mode.motionScale;
                 float itemAlpha = alpha * MenuAnimations.clamp01(openProgress * 1.25f - Math.min(i, 6) * 0.04f);
-                boolean shiftItem = Math.abs(itemShiftY) > 0.05f || itemNudgeX > 0.05f;
+                // The hover nudge moves only the name: the rail on the left and the row background
+                // stay put, so the list's left edge doesn't wobble.
+                boolean shiftItem = Math.abs(itemShiftY) > 0.05f;
                 if (shiftItem) {
                     graphics.pose().pushMatrix();
-                    graphics.pose().translate(itemNudgeX, itemShiftY);
+                    graphics.pose().translate(0.0f, itemShiftY);
                 }
                 AlpakaStyle.choiceEntry(graphics, this.font, rowX, y, rowW, SETTING_ROW_H, names[i],
-                        i == current, entryHoverP, itemAlpha);
+                        i == current, entryHoverP, itemAlpha, itemNudgeX);
                 if (shiftItem) graphics.pose().popMatrix();
                 if (open && entryClipH > 0 && visible(y, SETTING_ROW_H, entryClipTop, entryClipH)) {
                     hits.add(new Hit(rowX, Math.max(y, entryClipTop), rowW, SETTING_ROW_H, (mx, my) -> {

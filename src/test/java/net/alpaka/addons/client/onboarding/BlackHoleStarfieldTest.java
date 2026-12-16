@@ -48,13 +48,4 @@ class BlackHoleStarfieldTest {
         assertEquals(0.6f, out[0] / r, 1e-4f);
         assertEquals(0.8f, out[1] / r, 1e-4f);
     }
-
-    @Test
-    void starsBrightenTowardsTheRing() {
-        float re = 30.0f;
-        assertEquals(1.0f, BlackHoleStarfield.magnification(3000.0f, re), 0.01f);
-        assertEquals(3.0f, BlackHoleStarfield.magnification(re, re), 1e-4f);
-        assertTrue(BlackHoleStarfield.magnification(40.0f, re) > BlackHoleStarfield.magnification(80.0f, re));
-        assertEquals(1.0f, BlackHoleStarfield.magnification(40.0f, 0.0f), 1e-6f);
-    }
 }

@@ -494,6 +494,12 @@ public class AlpakaConfig {
      * Empty in a config written before this field existed. See StartupNotices.
      */
     public String lastSeenVersion = "";
+    /**
+     * The newest onboarding the player has been through (OnboardingScreen.VERSION). 0 in a new
+     * config and in one written before the onboarding existed, so both a fresh install and an
+     * update see it once when the config menu first opens.
+     */
+    public int onboardingVersion = 0;
     public boolean slayerTimerEnabled = false;
     /** Announce each boss's time in chat once it dies. */
     public boolean slayerTimerChatEnabled = true;
@@ -1637,6 +1643,7 @@ public class AlpakaConfig {
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;
+        fresh.onboardingVersion = old.onboardingVersion;
         fresh.configVersion = old.configVersion;
         fresh.menuFontNunitoApplied = true;
         // The keys go back to their defaults too; options.txt is not read again for the old ones.

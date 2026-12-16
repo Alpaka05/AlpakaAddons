@@ -293,6 +293,14 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         this(parent, "");
     }
 
+    /** Whether this screen has looked for a pending onboarding yet; see extractBackground. */
+    private boolean onboardingChecked;
+
+    /** Plays the opening again the next time the screen is shown, as when the onboarding hands over. */
+    public void restartOpenAnimation() {
+        openTimeMs = 0L;
+    }
+
     /** Opens with the search box already filled, for {@code /aa <term>}. */
     public AlpakaConfigScreen(Screen parent, String initialSearch) {
         super(GuiFont.text("Alpaka Addons Config"));
@@ -632,6 +640,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // The first time the menu opens after an install or an update with a new onboarding, the
+        // onboarding comes first; it opens this screen again when it is done. Checked here rather
+        // than where the menu is opened, so every way in (command, pause menu, OneConfig) passes it.
+        if (!onboardingChecked) {
+            onboardingChecked = true;
+            if (net.alpaka.addons.client.onboarding.OnboardingScreen.pending() && this.minecraft != null) {
+                this.minecraft.gui.setScreen(new net.alpaka.addons.client.onboarding.OnboardingScreen(this));
+                return;
+            }
+        }
         long now = System.currentTimeMillis();
         float deltaSec = Math.min(0.1f, (now - lastFrameMs) / 1000.0f);
         lastFrameMs = now;

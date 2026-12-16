@@ -217,8 +217,14 @@ public final class AlpakaStyle {
 
     /** The window itself: a rounded dark panel with a soft shadow. */
     public static void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
-        ModernGuiUtils.drawPanelShadow(graphics, x, y, w, h, PANEL_RADIUS, 1.0f);
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, PANEL_RADIUS, PANEL);
+        panel(graphics, x, y, w, h, 1.0f);
+    }
+
+    /** The window panel at a given alpha, for smooth open and close fades. */
+    public static void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float alpha) {
+        if (alpha <= 0.01f) return;
+        ModernGuiUtils.drawPanelShadow(graphics, x, y, w, h, PANEL_RADIUS, alpha);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, PANEL_RADIUS, fade(PANEL, alpha));
     }
 
     /**
@@ -244,9 +250,13 @@ public final class AlpakaStyle {
      * header.
      */
     public static void headerBand(GuiGraphicsExtractor graphics, int x, int y, int w) {
-        if (HEADER == PANEL || w <= 0) return;
+        headerBand(graphics, x, y, w, 1.0f);
+    }
+
+    public static void headerBand(GuiGraphicsExtractor graphics, int x, int y, int w, float alpha) {
+        if (HEADER == PANEL || w <= 0 || alpha <= 0.01f) return;
         graphics.enableScissor(x, y, x + w, y + HEADER_H);
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, HEADER_H + PANEL_RADIUS * 2, PANEL_RADIUS, HEADER);
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, HEADER_H + PANEL_RADIUS * 2, PANEL_RADIUS, fade(HEADER, alpha));
         graphics.disableScissor();
     }
 
@@ -266,8 +276,12 @@ public final class AlpakaStyle {
      * A header in a tone of its own needs none: the change of color is the edge.
      */
     public static void headerLine(GuiGraphicsExtractor graphics, int x, int y, int w) {
-        if (HEADER != PANEL) return;
-        ModernGuiUtils.drawRect(graphics, x + PAD, y + HEADER_H - 1, w - PAD * 2, 1, LINE);
+        headerLine(graphics, x, y, w, 1.0f);
+    }
+
+    public static void headerLine(GuiGraphicsExtractor graphics, int x, int y, int w, float alpha) {
+        if (HEADER != PANEL || alpha <= 0.01f) return;
+        ModernGuiUtils.drawRect(graphics, x + PAD, y + HEADER_H - 1, w - PAD * 2, 1, fade(LINE, alpha));
     }
 
     /** Where a button in a header sits: centred in its height. */
@@ -277,7 +291,12 @@ public final class AlpakaStyle {
 
     /** A small label over a group of controls, as the config's sidebar labels its categories. */
     public static void groupLabel(GuiGraphicsExtractor graphics, Font font, String label, int x, int y) {
-        graphics.text(font, GuiFont.text(label), x, y, TEXT_MUTED, false);
+        groupLabel(graphics, font, label, x, y, 1.0f);
+    }
+
+    public static void groupLabel(GuiGraphicsExtractor graphics, Font font, String label, int x, int y, float alpha) {
+        int c = fadeText(TEXT_MUTED, alpha);
+        if (c != 0) graphics.text(font, GuiFont.text(label), x, y, c, false);
     }
 
     // ---- Controls -------------------------------------------------------------------------------
@@ -533,26 +552,31 @@ public final class AlpakaStyle {
 
     public static void toggle(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float progress, float alpha) {
         if (alpha <= 0.01f) return;
-        float p = MenuAnimations.clamp01(progress);
+        float colorP = MenuAnimations.clamp01(progress);
+        float motionP = Math.max(-0.08f, Math.min(1.08f, progress));
         int accent = ModernGuiUtils.getAccentColor();
-        int outline = fade(ModernGuiUtils.lerpColor(TOGGLE_OFF, accent, p), alpha);
-        int knob = fade(ModernGuiUtils.lerpColor(TOGGLE_KNOB_OFF, accent, p), alpha);
+        int outline = fade(ModernGuiUtils.lerpColor(TOGGLE_OFF, accent, colorP), alpha);
+        int knob = fade(ModernGuiUtils.lerpColor(TOGGLE_KNOB_OFF, accent, colorP), alpha);
         ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, h / 2,
-                fade(ModernGuiUtils.lerpColor(0x00000000, (accent & 0x00FFFFFF) | 0x26000000, p), alpha));
+                fade(ModernGuiUtils.lerpColor(0x00000000, (accent & 0x00FFFFFF) | 0x26000000, colorP), alpha));
         ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, h / 2, outline);
         int size = h - 4;
+        // Mid-flight pill stretch in Smooth mode: at rest (0 or 1) extraW is 0 so the dot is identical.
+        float midFlight = Math.max(0.0f, 1.0f - Math.abs(colorP - 0.5f) * 2.0f);
+        float stretch = MenuAnimations.current() == MenuAnimations.Mode.SMOOTH ? midFlight * 2.4f : 0.0f;
+        int knobW = size + Math.round(stretch);
         int travel = w - 4 - size;
-        // Sub-pixel knob glide so the dot moves smoothly across screen pixels on any GUI scale.
-        float exactX = x + 2 + travel * p;
+        float exactX = x + 2 + travel * motionP - (knobW - size) * 0.5f;
+        exactX = Math.max(x + 1.5f, Math.min(x + w - 1.5f - knobW, exactX));
         int kx = (int) Math.floor(exactX);
         float fracX = exactX - kx;
         if (fracX > 0.001f) {
             graphics.pose().pushMatrix();
             graphics.pose().translate(fracX, 0.0f);
-            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, size, size, size / 2, knob);
+            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, knobW, size, size / 2, knob);
             graphics.pose().popMatrix();
         } else {
-            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, size, size, size / 2, knob);
+            ModernGuiUtils.drawRoundedRect(graphics, kx, y + 2, knobW, size, size / 2, knob);
         }
     }
 
@@ -813,11 +837,12 @@ public final class AlpakaStyle {
         tooltip(graphics, font, screenW, screenH, mouseX, mouseY, text, 1.0f);
     }
 
-    /** A tooltip fading in with a gentle upward glide (alpha 0..1). */
+    /** A tooltip fading in with a gentle upward float and subtle pop (alpha 0..1). */
     public static void tooltip(GuiGraphicsExtractor graphics, Font font, int screenW, int screenH,
                                int mouseX, int mouseY, String text, float alpha) {
         if (text == null || text.isBlank() || alpha <= 0.01f) return;
         float a = MenuAnimations.clamp01(alpha);
+        float motion = MenuAnimations.current().motionScale;
         // Over everything drawn so far, its text included.
         graphics.nextStratum();
         int maxW = 170;
@@ -828,7 +853,15 @@ public final class AlpakaStyle {
         int h = lines.size() * lineH + 6;
         w += 10;
         int x = Math.min(mouseX + 10, screenW - w - 4);
-        int y = Math.min(mouseY + 10, screenH - h - 4) + Math.round((1.0f - a) * 3.0f);
+        int y = Math.min(mouseY + 10, screenH - h - 4);
+        float rise = (1.0f - a) * 7.0f * motion;
+        float scale = 1.0f - (1.0f - a) * 0.06f * motion;
+        boolean transform = rise > 0.05f || scale < 0.999f;
+        if (transform) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0.0f, rise);
+            graphics.pose().scaleAround(scale, scale, x + w * 0.5f, y + h * 0.5f);
+        }
         ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(TOOLTIP, a));
         ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, h, ROW_RADIUS, fade(DIVIDER, a));
         int textColor = fadeText(TEXT_SOFT, a);
@@ -839,6 +872,7 @@ public final class AlpakaStyle {
                 ly += lineH;
             }
         }
+        if (transform) graphics.pose().popMatrix();
     }
 
     /**
@@ -1001,7 +1035,7 @@ public final class AlpakaStyle {
         sliderTrack(graphics, x, y, w, norm, hover || dragging ? 1.0f : 0.0f, dragging, 1.0f);
     }
 
-    /** Slider track with smooth sub-pixel knob positioning and transition alpha. */
+    /** Slider track with smooth sub-pixel knob positioning, continuous hover sizing and transition alpha. */
     public static void sliderTrack(GuiGraphicsExtractor graphics, int x, int y, int w, double norm,
                                    float hoverProgress, boolean dragging, float alpha) {
         if (alpha <= 0.01f) return;
@@ -1013,18 +1047,19 @@ public final class AlpakaStyle {
         ModernGuiUtils.drawRect(graphics, x, y, w, 1, fade(TRACK, alpha));
         if (fillW > 0) ModernGuiUtils.drawRect(graphics, x, y, fillW, 1, fade(accent, alpha));
 
-        int knob = hp > 0.5f ? 7 : 6;
-        float topLeftX = exactX - knob / 2.0f;
+        int baseKnob = 6;
+        float knobScale = 1.0f + hp * 0.22f;
+        float topLeftX = exactX - baseKnob / 2.0f;
         int ix = (int) Math.floor(topLeftX);
         float fracX = topLeftX - ix;
-        if (fracX > 0.001f) {
+        boolean transform = fracX > 0.001f || knobScale > 1.001f;
+        if (transform) {
             graphics.pose().pushMatrix();
-            graphics.pose().translate(fracX, 0.0f);
-            ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
-            graphics.pose().popMatrix();
-        } else {
-            ModernGuiUtils.drawRoundedRect(graphics, ix, y - knob / 2, knob, knob, knob / 2, fade(accent, alpha));
+            if (knobScale > 1.001f) graphics.pose().scaleAround(knobScale, knobScale, exactX, y);
+            if (fracX > 0.001f) graphics.pose().translate(fracX, 0.0f);
         }
+        ModernGuiUtils.drawRoundedRect(graphics, ix, y - baseKnob / 2, baseKnob, baseKnob, baseKnob / 2, fade(accent, alpha));
+        if (transform) graphics.pose().popMatrix();
     }
 
     /**

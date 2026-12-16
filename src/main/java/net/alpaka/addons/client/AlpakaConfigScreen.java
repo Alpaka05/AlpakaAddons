@@ -151,11 +151,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     private long openTimeMs = 0L;
     private long lastFrameMs = System.currentTimeMillis();
+    /** When the menu started its closing animation (0 while open). */
+    private long closeTimeMs = 0L;
+    private boolean closing = false;
 
     // ---- Animation state ------------------------------------------------------------------------
 
     /** Per-control hover progress (0..1), keyed by the control object or a small string tag. */
     private final Map<Object, Float> hoverAnim = new HashMap<>();
+    /** Last click timestamp per control, for a brief tactile press pulse. */
+    private final Map<Object, Long> pressTimeMs = new HashMap<>();
     /** Per-section selection blend (0..1) so sidebar highlight eases instead of snapping. */
     private final Map<ConfigTree.Section, Float> sectionSelectAnim = new HashMap<>();
     /** Per-feature selection blend (0..1) so card highlight and title color ease instead of snapping. */
@@ -171,10 +176,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** Per-slider smoothed display position (0..1) so clicks glide smoothly to the new value. */
     private final Map<ConfigOption, Double> sliderDisplay = new HashMap<>();
 
-    /** Section/search switch slide + fade transition in the middle column. */
+    /** Sidebar entrance cascade timestamp (set once on first open). */
+    private long sidebarAnimStart = 0L;
+    /** Section/search switch slide + fade cascade in the middle column. */
     private long featureListAnimStart = 0L;
     private int featureListSlideDir = 1;
-    /** Feature switch slide + fade transition in the right column and header title. */
+    /** Feature switch slide + fade cascade in the right column and header title. */
     private long detailAnimStart = 0L;
     private int detailSlideDir = 1;
 
@@ -241,33 +248,42 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
     }
 
-    /** A column's scroll position, eased toward its target with smooth edge fades. */
+    /** A column's scroll position, eased smoothly toward its target with subtle rubber-band overscroll. */
     private static final class Scroll {
         double current;
         double target;
         double max;
+        double overscroll;
         float topFade;
         float bottomFade;
 
         void update(float deltaSec) {
             target = Math.max(0, Math.min(max, target));
-            current = MenuAnimations.damp(current, target, deltaSec, 13.0, 0.05);
-            topFade = MenuAnimations.damp(topFade, current > 0.5 ? 1.0f : 0.0f, deltaSec, 16.0f);
-            bottomFade = MenuAnimations.damp(bottomFade, current + 1.0 < max ? 1.0f : 0.0f, deltaSec, 16.0f);
+            current = MenuAnimations.damp(current, target, deltaSec, 7.2, 0.05);
+            overscroll = MenuAnimations.current() == MenuAnimations.Mode.SMOOTH
+                    ? MenuAnimations.damp(overscroll, 0.0, deltaSec, 9.0, 0.05) : 0.0;
+            topFade = MenuAnimations.damp(topFade, current > 0.5 ? 1.0f : 0.0f, deltaSec, 9.0f);
+            bottomFade = MenuAnimations.damp(bottomFade, current + 1.0 < max ? 1.0f : 0.0f, deltaSec, 9.0f);
         }
 
         void by(double amount) {
-            target = Math.max(0, Math.min(max, target + amount));
+            double unclamped = target + amount;
+            if (MenuAnimations.current() == MenuAnimations.Mode.SMOOTH) {
+                if (unclamped < 0) overscroll = Math.max(-12.0, overscroll + amount * 0.25);
+                else if (unclamped > max) overscroll = Math.min(12.0, overscroll + amount * 0.25);
+            }
+            target = Math.max(0, Math.min(max, unclamped));
         }
 
         void reset() {
             current = 0;
             target = 0;
+            overscroll = 0;
             topFade = 0;
         }
 
         int offset() {
-            return (int) Math.round(current);
+            return (int) Math.round(current + overscroll);
         }
     }
 
@@ -365,7 +381,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     @Override
     protected void init() {
         // Once only: back from a dialog or a picker the menu is simply there again, not opening anew.
-        if (openTimeMs == 0L) openTimeMs = System.currentTimeMillis();
+        if (openTimeMs == 0L) {
+            long now = System.currentTimeMillis();
+            openTimeMs = now;
+            if (MenuAnimations.isEnabled()) {
+                sidebarAnimStart = now;
+                featureListAnimStart = now + 35L;
+                featureListSlideDir = 1;
+                detailAnimStart = now + 70L;
+                detailSlideDir = 1;
+            }
+        }
+        closing = false;
+        closeTimeMs = 0L;
         lastFrameMs = System.currentTimeMillis();
         ellipsized.clear();
         descriptionLinesText = null;
@@ -604,9 +632,14 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         swallowBoundKeyChar = false;
         hits.clear();
 
+        if (closing && MenuAnimations.closeRawProgress(closeTimeMs, now) >= 1.0f) {
+            if (this.minecraft != null) this.minecraft.gui.setScreen(this.parent);
+            return;
+        }
+
         if (setupMode && !isViewmodelSection()) setupMode = false;
         float setupTarget = setupMode ? 1.0f : 0.0f;
-        setupProgress = MenuAnimations.damp(setupProgress, setupTarget, deltaSec, 11.0f);
+        setupProgress = MenuAnimations.damp(setupProgress, setupTarget, deltaSec, 6.8f);
         if (Math.abs(setupProgress - setupTarget) < 0.003f) setupProgress = setupTarget;
 
         // Opened from the custom main menu, the menu itself is what shows behind the window.
@@ -615,16 +648,31 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
 
         // In setup mode the world stays undimmed: it is what is being adjusted.
-        float backdropAlpha = (1.0f - setupProgress) * MenuAnimations.backdropAlpha(openTimeMs, now);
+        float windowAlpha = closing
+                ? MenuAnimations.closeAlpha(closeTimeMs, now)
+                : MenuAnimations.openAlpha(openTimeMs, now);
+        float backdropAlpha = (1.0f - setupProgress) * (closing
+                ? MenuAnimations.closeAlpha(closeTimeMs, now)
+                : MenuAnimations.backdropAlpha(openTimeMs, now));
         AlpakaStyle.backdrop(graphics, this.width, this.height, backdropAlpha);
 
-        boolean scaling = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
+        boolean transformed = false;
+        if (closing) {
+            float cScale = MenuAnimations.closeScale(closeTimeMs, now);
+            float cOffsetY = MenuAnimations.closeOffsetY(closeTimeMs, now);
+            graphics.pose().pushMatrix();
+            if (cOffsetY != 0.0f) graphics.pose().translate(0.0f, cOffsetY);
+            graphics.pose().scaleAround(cScale, cScale, this.width / 2.0f, this.height / 2.0f);
+            transformed = true;
+        } else {
+            transformed = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
+        }
 
         int x = panelX();
         int y = panelY();
         int w = panelW();
         int h = panelH();
-        AlpakaStyle.panel(graphics, x, y, w, h);
+        AlpakaStyle.panel(graphics, x, y, w, h, windowAlpha);
 
         int sideW = sidebarW();
         int featW = featureColumnW();
@@ -634,47 +682,56 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int bodyY = y + HEADER_H;
         int bodyH = h - HEADER_H;
 
-        drawZones(graphics, x, y, w, h, sideW, featX);
+        drawZones(graphics, x, y, w, h, sideW, featX, windowAlpha);
 
         hoveredTipThisFrame = null;
         hoveredTipTextThisFrame = null;
 
-        float detailRaw = MenuAnimations.progress(detailAnimStart, now, MenuAnimations.PANEL_SWITCH_MS);
-        float detailAlpha = MenuAnimations.easeOutCubic(detailRaw);
-        int detailSlideY = Math.round((1.0f - MenuAnimations.easeOutQuart(detailRaw)) * 7.0f * detailSlideDir);
+        MenuAnimations.Mode animMode = MenuAnimations.current();
+        float titleRaw = MenuAnimations.progress(detailAnimStart, now, MenuAnimations.TITLE_SWITCH_MS, animMode);
+        float titleAlpha = windowAlpha * MenuAnimations.easeOutCubic(titleRaw);
+        float titleSlideY = (1.0f - MenuAnimations.easeOutQuint(titleRaw)) * 12.0f * animMode.motionScale * detailSlideDir;
 
-        drawHeader(graphics, mouseX, mouseY, x, y, w, sideW, featX, featW, detailX, detailW, deltaSec, detailAlpha, detailSlideY);
-        AlpakaStyle.headerLine(graphics, x, y, w);
+        drawHeader(graphics, mouseX, mouseY, x, y, w, sideW, featX, featW, detailX, detailW,
+                deltaSec, now, windowAlpha, titleAlpha, titleSlideY);
+        AlpakaStyle.headerLine(graphics, x, y, w, windowAlpha);
         // Folding away in setup mode: clipped to their shrinking widths, and gone once folded.
         if (setupProgress < 0.999f) {
             graphics.enableScissor(x, bodyY, detailX, y + h);
-            drawSidebar(graphics, mouseX, mouseY, x, bodyY, sideW, bodyH, deltaSec);
-            drawFeatures(graphics, mouseX, mouseY, featX, bodyY, featW, bodyH, deltaSec, now);
+            drawSidebar(graphics, mouseX, mouseY, x, bodyY, sideW, bodyH, deltaSec, now, windowAlpha);
+            drawFeatures(graphics, mouseX, mouseY, featX, bodyY, featW, bodyH, deltaSec, now, windowAlpha);
             graphics.disableScissor();
             // Inside a framed page the columns part with a plain hairline; a brighter divider would
             // cut the page in two.
             int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
-            ModernGuiUtils.drawRect(graphics, detailX, bodyY + 4, 1, bodyH - 8, divider);
+            ModernGuiUtils.drawRect(graphics, detailX, bodyY + 4, 1, bodyH - 8, AlpakaStyle.fade(divider, windowAlpha));
         }
         // Setup mode keeps a legend of the mouse controls under the settings.
-        mouseControlsAnim = MenuAnimations.damp(mouseControlsAnim, mouseControlsOpen ? 1.0f : 0.0f, deltaSec, 15.0f);
+        mouseControlsAnim = MenuAnimations.damp(mouseControlsAnim, mouseControlsOpen ? 1.0f : 0.0f, deltaSec, 7.5f);
         int controlsH = mouseControlsShown() ? mouseControlsHeight(detailW - 1) : 0;
-        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH, deltaSec, detailAlpha, detailSlideY);
-        if (controlsH > 0) drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1, controlsH);
+        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH,
+                deltaSec, now, windowAlpha);
+        if (controlsH > 0) {
+            drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1, controlsH, windowAlpha);
+        }
 
+        if (closing) {
+            hits.clear();
+            hoveredTipThisFrame = null;
+        }
         if (hoveredTipThisFrame != hoveredTip) {
             hoveredTip = hoveredTipThisFrame;
             hoveredTipText = hoveredTipTextThisFrame;
             hoveredSince = now;
         }
-        if (hoveredTip != null && now - hoveredSince >= TOOLTIP_DELAY_MS && draggedSlider == null) {
-            float tipAlpha = MenuAnimations.tooltipAlpha(hoveredSince + TOOLTIP_DELAY_MS, now);
+        if (hoveredTip != null && now - hoveredSince >= TOOLTIP_DELAY_MS && draggedSlider == null && !closing) {
+            float tipAlpha = MenuAnimations.tooltipAlpha(hoveredSince + TOOLTIP_DELAY_MS, now) * windowAlpha;
             AlpakaStyle.tooltip(graphics, this.font, this.width, this.height, mouseX, mouseY, hoveredTipText, tipAlpha);
         }
 
-        AlpakaStyle.endOpen(graphics, scaling);
+        AlpakaStyle.endOpen(graphics, transformed);
 
-        if (mouseControlsShown() && ViewmodelMouse.available()
+        if (!closing && mouseControlsShown() && ViewmodelMouse.available()
                 && (viewmodelDragButton >= 0 || onSetupView(mouseX, mouseY))) {
             graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_ALL);
         }
@@ -689,19 +746,20 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * the two meet, the page inside gets a rounded corner of its own, so it reads as a sheet set
      * into the frame rather than a notch cut out of it.
      */
-    private void drawZones(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int sideW, int featX) {
+    private void drawZones(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int sideW, int featX, float alpha) {
+        if (alpha <= 0.01f) return;
         int radius = AlpakaStyle.PANEL_RADIUS;
-        AlpakaStyle.headerBand(graphics, x, y, w);
+        AlpakaStyle.headerBand(graphics, x, y, w, alpha);
         boolean sidebar = AlpakaStyle.SIDEBAR != AlpakaStyle.PANEL && sideW > 0;
         if (sidebar) {
             graphics.enableScissor(x, y, x + sideW, y + h);
-            ModernGuiUtils.drawRoundedRect(graphics, x, y, sideW + radius * 2, h, radius, AlpakaStyle.SIDEBAR);
+            ModernGuiUtils.drawRoundedRect(graphics, x, y, sideW + radius * 2, h, radius, AlpakaStyle.fade(AlpakaStyle.SIDEBAR, alpha));
             graphics.disableScissor();
         }
         if (sidebar && AlpakaStyle.HEADER != AlpakaStyle.PANEL && featX + radius * 2 <= x + w) {
             int bodyY = y + HEADER_H;
-            ModernGuiUtils.drawRect(graphics, featX, bodyY, radius, radius, AlpakaStyle.HEADER);
-            ModernGuiUtils.drawRoundedRect(graphics, featX, bodyY, radius * 2, radius * 2, radius, AlpakaStyle.PANEL);
+            ModernGuiUtils.drawRect(graphics, featX, bodyY, radius, radius, AlpakaStyle.fade(AlpakaStyle.HEADER, alpha));
+            ModernGuiUtils.drawRoundedRect(graphics, featX, bodyY, radius * 2, radius * 2, radius, AlpakaStyle.fade(AlpakaStyle.PANEL, alpha));
         }
     }
 
@@ -710,18 +768,17 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     private void drawHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w,
                             int sideW, int featX, int featW, int detailX, int detailW,
-                            float deltaSec, float detailAlpha, int detailSlideY) {
+                            float deltaSec, long now, float windowAlpha, float titleAlpha, float titleSlideY) {
         // The logo and the search fold away with their columns in setup mode.
         if (setupProgress < 0.999f) {
             graphics.enableScissor(x, y, detailX, y + HEADER_H);
-            drawLogoAndSearch(graphics, mouseX, mouseY, x, y, featX, featW, deltaSec);
+            drawLogoAndSearch(graphics, mouseX, mouseY, x, y, featX, featW, deltaSec, windowAlpha);
             graphics.disableScissor();
         }
 
         // The chosen feature's name, over its settings; the Setup button beside it on Viewmodel.
         boolean setupButton = isViewmodelSection();
         boolean stepper = setupButton && setupMode && setupProgress > 0.5f && selectedSection.features.size() > 1;
-        int titleShift = Math.round(detailSlideY * 0.45f);
         if (stepper) {
             // In setup mode the feature list is folded away, so the header steps through the
             // section's features instead: arrows either side of the name.
@@ -741,27 +798,42 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 String name = ellipsize(selectedFeature.title, room);
                 int nameW = GuiFont.width(this.font, name);
                 graphics.enableScissor(from, y, rightX - 2, y + HEADER_H);
-                AlpakaStyle.title(graphics, this.font, name, from + (room - nameW) / 2, y + titleShift, detailAlpha);
+                graphics.pose().pushMatrix();
+                if (Math.abs(titleSlideY) > 0.05f) graphics.pose().translate(0.0f, titleSlideY);
+                AlpakaStyle.title(graphics, this.font, name, from + (room - nameW) / 2, y, titleAlpha);
+                graphics.pose().popMatrix();
                 graphics.disableScissor();
             }
         } else if (selectedFeature != null) {
             int room = detailW - PAD * 2 - 4 - (setupButton ? SETUP_BTN_W + 6 : 0);
             String name = ellipsize(selectedFeature.title, room);
             graphics.enableScissor(detailX, y, detailX + detailW, y + HEADER_H);
-            AlpakaStyle.title(graphics, this.font, name, detailX + PAD + 2, y + titleShift, detailAlpha);
+            graphics.pose().pushMatrix();
+            if (Math.abs(titleSlideY) > 0.05f) graphics.pose().translate(0.0f, titleSlideY);
+            AlpakaStyle.title(graphics, this.font, name, detailX + PAD + 2, y, titleAlpha);
+            graphics.pose().popMatrix();
             graphics.disableScissor();
         }
         if (setupButton) {
             int bx = detailX + detailW - PAD - SETUP_BTN_W;
             int by = AlpakaStyle.headerButtonY(y);
             boolean hover = inside(mouseX, mouseY, bx, by, SETUP_BTN_W, AlpakaStyle.BUTTON_H);
+            float scale = pressScale("setup_btn", now);
+            boolean scaled = scale < 0.999f;
+            if (scaled) {
+                graphics.pose().pushMatrix();
+                graphics.pose().scaleAround(scale, scale, bx + SETUP_BTN_W * 0.5f, by + AlpakaStyle.BUTTON_H * 0.5f);
+            }
             AlpakaStyle.button(graphics, this.font, bx, by, SETUP_BTN_W,
                     AlpakaStyle.BUTTON_H, setupMode ? "Back" : "Setup",
                     dampHover("setup_btn", hover, deltaSec),
                     setupMode ? AlpakaStyle.ButtonKind.PRIMARY
-                            : AlpakaStyle.ButtonKind.PLAIN, true, 1.0f);
-            hits.add(new Hit(bx, by, SETUP_BTN_W, AlpakaStyle.BUTTON_H,
-                    (mx, my) -> setupMode = !setupMode));
+                            : AlpakaStyle.ButtonKind.PLAIN, true, windowAlpha);
+            if (scaled) graphics.pose().popMatrix();
+            hits.add(new Hit(bx, by, SETUP_BTN_W, AlpakaStyle.BUTTON_H, (mx, my) -> {
+                markPressed("setup_btn");
+                setupMode = !setupMode;
+            }));
         }
     }
 
@@ -812,24 +884,26 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * Under the settings in setup mode: how the item is adjusted with the mouse on the world beside
      * the menu, one control per line, or that Viewmodel Modifiers has to be on for it.
      */
-    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float windowAlpha) {
         int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
-        ModernGuiUtils.drawRect(graphics, x + PAD - 2, y, w - PAD * 2 + 4, 1, divider);
+        ModernGuiUtils.drawRect(graphics, x + PAD - 2, y, w - PAD * 2 + 4, 1, AlpakaStyle.fade(divider, windowAlpha));
         int left = x + PAD + 2;
         int right = x + w - PAD - 2;
         int ty = y + CONTROLS_PAD + 1;
-        AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty);
-        AlpakaStyle.chevron(graphics, right - 4, ty + 4, mouseControlsAnim, AlpakaStyle.TEXT_SOFT);
+        AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty, windowAlpha);
+        AlpakaStyle.chevron(graphics, right - 4, ty + 4, mouseControlsAnim, AlpakaStyle.fade(AlpakaStyle.TEXT_SOFT, windowAlpha));
         hits.add(new Hit(x, y + 1, w, CONTROLS_PAD + CONTROLS_LINE_H, (mx, my) -> mouseControlsOpen = !mouseControlsOpen));
         if (mouseControlsAnim <= 0.005f) return;
         int bodyTop = ty + CONTROLS_LINE_H + 2;
         int bodyBottom = y + h;
         if (bodyBottom <= bodyTop) return;
         graphics.enableScissor(x, bodyTop, x + w, bodyBottom);
-        ty = bodyTop - Math.round((1.0f - mouseControlsAnim) * 4.0f);
+        float shift = (1.0f - mouseControlsAnim) * 9.0f * MenuAnimations.current().motionScale;
+        ty = bodyTop - Math.round(shift);
+        float lineAlpha = mouseControlsAnim * windowAlpha;
         if (!ViewmodelMouse.available()) {
             for (net.minecraft.util.FormattedCharSequence line : this.font.split(GuiFont.text(MOUSE_CONTROLS_OFF), right - left)) {
-                drawText(graphics, line, left, ty, AlpakaStyle.TEXT_MUTED, mouseControlsAnim);
+                drawText(graphics, line, left, ty, AlpakaStyle.TEXT_MUTED, lineAlpha);
                 ty += CONTROLS_LINE_H;
             }
             graphics.disableScissor();
@@ -838,8 +912,8 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         for (String[] control : MOUSE_CONTROLS) {
             String action = control[1];
             int actionW = GuiFont.width(this.font, action);
-            drawText(graphics, GuiFont.text(action), right - actionW, ty, AlpakaStyle.TEXT_MUTED, mouseControlsAnim);
-            drawText(graphics, GuiFont.text(ellipsize(control[0], right - actionW - 8 - left)), left, ty, AlpakaStyle.TEXT, mouseControlsAnim);
+            drawText(graphics, GuiFont.text(action), right - actionW, ty, AlpakaStyle.TEXT_MUTED, lineAlpha);
+            drawText(graphics, GuiFont.text(ellipsize(control[0], right - actionW - 8 - left)), left, ty, AlpakaStyle.TEXT, lineAlpha);
             ty += CONTROLS_LINE_H;
         }
         graphics.disableScissor();
@@ -871,9 +945,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * The version under the logo. The build part follows it, shrunk as far as needed to end before
      * {@code right}: in the smallest layout a full test build's version would run under the search.
      */
-    private void drawVersion(GuiGraphicsExtractor graphics, int x, int y, int right) {
+    private void drawVersion(GuiGraphicsExtractor graphics, int x, int y, int right, float alpha) {
         Component version = GuiFont.text(versionLabel);
-        graphics.text(this.font, version, x, y, AlpakaStyle.TEXT_MUTED, false);
+        drawText(graphics, version, x, y, AlpakaStyle.TEXT_MUTED, alpha);
         if (buildLabel.isEmpty()) return;
         Component build = GuiFont.text(buildLabel);
         int bx = x + this.font.width(version);
@@ -888,18 +962,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         // Bottom-aligned with the version, so the smaller text sits on the same line.
         graphics.pose().translate(bx, y + 8 * (1 - scale));
         graphics.pose().scale(scale, scale);
-        graphics.text(this.font, build, 0, 0, AlpakaStyle.TEXT_MUTED, false);
+        drawText(graphics, build, 0, 0, AlpakaStyle.TEXT_MUTED, alpha);
         graphics.pose().popMatrix();
         if (clip) graphics.disableScissor();
     }
 
-    private void drawLogoAndSearch(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int featX, int featW, float deltaSec) {
+    private void drawLogoAndSearch(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int featX, int featW,
+                                   float deltaSec, float alpha) {
         // Logo: the name large, the version small beneath it.
         Component title = GuiFont.title("ALPAKA");
         if (title == null) title = GuiFont.text("ALPAKA");
         // In line with the sidebar's labels below it.
-        graphics.text(this.font, title, x + PAD, y + 8, AlpakaStyle.TEXT, false);
-        drawVersion(graphics, x + PAD, y + 22, featX + 4 - 6);
+        drawText(graphics, title, x + PAD, y + 8, AlpakaStyle.TEXT, alpha);
+        drawVersion(graphics, x + PAD, y + 22, featX + 4 - 6, alpha);
 
         // Search: a pill over the feature column.
         int sx = featX + 4;
@@ -907,9 +982,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int sh = 18;
         int sy = y + (HEADER_H - sh) / 2;
         boolean hover = inside(mouseX, mouseY, sx, sy, sw, sh);
-        searchFocusAnim = MenuAnimations.damp(searchFocusAnim, searchFocused ? 1.0f : 0.0f, deltaSec, 16.0f);
-        searchHoverAnim = MenuAnimations.damp(searchHoverAnim, hover && !searchFocused ? 1.0f : 0.0f, deltaSec, 18.0f);
-        ModernGuiUtils.drawRoundedRect(graphics, sx, sy, sw, sh, sh / 2, AlpakaStyle.FIELD);
+        searchFocusAnim = MenuAnimations.damp(searchFocusAnim, searchFocused ? 1.0f : 0.0f, deltaSec, 9.0f);
+        searchHoverAnim = MenuAnimations.damp(searchHoverAnim, hover && !searchFocused ? 1.0f : 0.0f, deltaSec, 9.0f);
+        ModernGuiUtils.drawRoundedRect(graphics, sx, sy, sw, sh, sh / 2, AlpakaStyle.fade(AlpakaStyle.FIELD, alpha));
         // On a dark header frame a LINE outline would hardly show, so hover there takes the divider.
         int hoverOutline = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.DIVIDER : AlpakaStyle.LINE;
         if (searchFocusAnim > 0.01f || searchHoverAnim > 0.01f) {
@@ -922,7 +997,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             } else {
                 outline = AlpakaStyle.fade(hoverOutline, searchHoverAnim);
             }
-            ModernGuiUtils.drawRoundedOutline(graphics, sx, sy, sw, sh, sh / 2, outline);
+            ModernGuiUtils.drawRoundedOutline(graphics, sx, sy, sw, sh, sh / 2, AlpakaStyle.fade(outline, alpha));
         }
 
         int tx = sx + 9;
@@ -933,9 +1008,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int room = iconX - 4 - tx;
         searchScrollPx = 0;
         if (search.isEmpty() && !searchFocused) {
-            graphics.text(this.font, GuiFont.text("Search…"), tx, ty, AlpakaStyle.TEXT_MUTED, false);
+            drawText(graphics, GuiFont.text("Search…"), tx, ty, AlpakaStyle.TEXT_MUTED, alpha);
         } else if (!searchFocused) {
-            graphics.text(this.font, GuiFont.text(ellipsize(search.getText(), room)), tx, ty, AlpakaStyle.TEXT, false);
+            drawText(graphics, GuiFont.text(ellipsize(search.getText(), room)), tx, ty, AlpakaStyle.TEXT, alpha);
         } else {
             String text = search.getText();
             int caretPx = GuiFont.width(this.font, text.substring(0, search.getCaret()));
@@ -945,11 +1020,11 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             if (search.hasSelection()) {
                 int from = ox + GuiFont.width(this.font, text.substring(0, search.getSelectionStart()));
                 int to = ox + GuiFont.width(this.font, text.substring(0, search.getSelectionEnd()));
-                ModernGuiUtils.drawRect(graphics, from, ty - 1, to - from, 10, AlpakaStyle.accentDim());
+                ModernGuiUtils.drawRect(graphics, from, ty - 1, to - from, 10, AlpakaStyle.fade(AlpakaStyle.accentDim(), alpha));
             }
-            graphics.text(this.font, GuiFont.text(text), ox, ty, AlpakaStyle.TEXT, false);
+            drawText(graphics, GuiFont.text(text), ox, ty, AlpakaStyle.TEXT, alpha);
             if ((System.currentTimeMillis() - caretBlinkFrom) / 500 % 2 == 0) {
-                ModernGuiUtils.drawRect(graphics, ox + caretPx, ty - 1, 1, 10, AlpakaStyle.TEXT);
+                ModernGuiUtils.drawRect(graphics, ox + caretPx, ty - 1, 1, 10, AlpakaStyle.fade(AlpakaStyle.TEXT, alpha));
             }
             graphics.disableScissor();
         }
@@ -965,15 +1040,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             float clearHoverP = dampHover("search_clear", hoverClear, deltaSec);
             // Just the cross, lit in the accent on hover; a box around it crowds the slim field.
             int gw = GuiFont.width(this.font, "✕");
-            graphics.text(this.font, GuiFont.text("✕"), iconX - 3 + (14 - gw) / 2, sy + 5,
-                    ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, ModernGuiUtils.getAccentColor(), clearHoverP), false);
+            drawText(graphics, GuiFont.text("✕"), iconX - 3 + (14 - gw) / 2, sy + 5,
+                    ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, ModernGuiUtils.getAccentColor(), clearHoverP), alpha);
             hits.add(new Hit(iconX - 3, sy + 2, 14, 14, (mx, my) -> {
                 search.setText("");
                 onSearchChanged();
             }));
         } else {
             drawSearchIcon(graphics, iconX + 2, sy + 4,
-                    ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, ModernGuiUtils.getAccentColor(), searchFocusAnim));
+                    AlpakaStyle.fade(ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, ModernGuiUtils.getAccentColor(), searchFocusAnim), alpha));
         }
     }
 
@@ -985,11 +1060,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         ModernGuiUtils.drawRect(graphics, x + 8, y + 8, 1, 1, color);
     }
 
-    private void drawSidebar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, int h, float deltaSec) {
+    private void drawSidebar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, int h,
+                             float deltaSec, long now, float windowAlpha) {
         // The HUD editor's button sits in the bottom corner, below the sections, so it is one
         // click away whichever section is open.
         int footerH = AlpakaStyle.BUTTON_H + PAD + 9;
-        drawHudEditorButton(graphics, mouseX, mouseY, x, y + h - AlpakaStyle.BUTTON_H - PAD, w, deltaSec);
+        drawHudEditorButton(graphics, mouseX, mouseY, x, y + h - AlpakaStyle.BUTTON_H - PAD, w, deltaSec, now, windowAlpha);
 
         int clipY = y + 4;
         int clipH = h - 8 - footerH;
@@ -1001,24 +1077,50 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         sidebarScroll.max = Math.max(0, contentH - clipH);
         sidebarScroll.update(deltaSec);
 
+        MenuAnimations.Mode mode = MenuAnimations.current();
         graphics.enableScissor(x, clipY, x + w, clipY + clipH);
         int rowY = clipY + 2 - sidebarScroll.offset();
+        int itemIdx = 0;
         for (int i = 0; i < groups.size(); i++) {
             ConfigTree.Group group = groups.get(i);
-            AlpakaStyle.groupLabel(graphics, this.font, group.title, x + PAD, rowY + 2);
+            float gRaw = MenuAnimations.staggerProgress(sidebarAnimStart, now, itemIdx++, 320.0f, 18.0f, mode);
+            float gAlpha = windowAlpha * MenuAnimations.easeOutCubic(gRaw);
+            float gSlideX = -(1.0f - MenuAnimations.easeOutQuint(gRaw)) * 10.0f * mode.motionScale;
+            if (Math.abs(gSlideX) > 0.05f) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(gSlideX, 0.0f);
+                AlpakaStyle.groupLabel(graphics, this.font, group.title, x + PAD, rowY + 2, gAlpha);
+                graphics.pose().popMatrix();
+            } else {
+                AlpakaStyle.groupLabel(graphics, this.font, group.title, x + PAD, rowY + 2, gAlpha);
+            }
             rowY += GROUP_LABEL_H;
             for (ConfigTree.Section section : group.sections) {
                 boolean selected = !searching() && section == selectedSection;
                 boolean hover = inside(mouseX, mouseY, x, rowY, w, SECTION_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
                 float hoverP = dampHover(section, hover && !selected, deltaSec);
                 float selP = dampSectionSelect(section, selected, deltaSec);
+                float sRaw = MenuAnimations.staggerProgress(sidebarAnimStart, now, itemIdx++, 320.0f, 18.0f, mode);
+                float sAlpha = windowAlpha * MenuAnimations.easeOutCubic(sRaw);
+                float enterX = -(1.0f - MenuAnimations.easeOutQuint(sRaw)) * 10.0f * mode.motionScale;
+                float hoverNudgeX = hoverP * 3.5f * mode.motionScale;
+                float pressS = pressScale(section, now);
                 int baseColor = ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_SOFT, AlpakaStyle.TEXT, hoverP);
                 int color = ModernGuiUtils.lerpColor(baseColor, ModernGuiUtils.getAccentColor(), selP);
                 String label = ellipsize(section.title, w - PAD - 14);
-                ModernGuiUtils.drawRoundedRect(graphics, x + PAD + 1, rowY + 5, 2, 2, 1, color);
-                graphics.text(this.font, GuiFont.text(label), x + PAD + 7, rowY + 2, color, false);
+                float offsetX = enterX + hoverNudgeX;
+                boolean transform = Math.abs(offsetX) > 0.05f || pressS < 0.999f;
+                if (transform) {
+                    graphics.pose().pushMatrix();
+                    if (pressS < 0.999f) graphics.pose().scaleAround(pressS, pressS, x + w * 0.5f, rowY + SECTION_ROW_H * 0.5f);
+                    if (Math.abs(offsetX) > 0.05f) graphics.pose().translate(offsetX, 0.0f);
+                }
+                ModernGuiUtils.drawRoundedRect(graphics, x + PAD + 1, rowY + 5, 2, 2, 1, AlpakaStyle.fade(color, sAlpha));
+                drawText(graphics, GuiFont.text(label), x + PAD + 7, rowY + 2, color, sAlpha);
+                if (transform) graphics.pose().popMatrix();
                 if (visible(rowY, SECTION_ROW_H, clipY, clipH)) {
                     hits.add(new Hit(x, Math.max(rowY, clipY), w, SECTION_ROW_H, (mx, my) -> {
+                        markPressed(section);
                         if (searching()) {
                             search.setText("");
                             searchFocused = false;
@@ -1030,29 +1132,39 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 rowY += SECTION_ROW_H;
             }
             if (i < groups.size() - 1) {
-                ModernGuiUtils.drawRect(graphics, x + PAD, rowY + 4, w - PAD * 2, 1, AlpakaStyle.SIDEBAR_LINE);
+                ModernGuiUtils.drawRect(graphics, x + PAD, rowY + 4, w - PAD * 2, 1, AlpakaStyle.fade(AlpakaStyle.SIDEBAR_LINE, windowAlpha));
                 rowY += 9;
             }
         }
-        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, sidebarScroll.topFade, sidebarScroll.bottomFade,
-                AlpakaStyle.SIDEBAR);
+        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, sidebarScroll.topFade * windowAlpha,
+                sidebarScroll.bottomFade * windowAlpha, AlpakaStyle.SIDEBAR);
         graphics.disableScissor();
     }
 
-    private void drawHudEditorButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, float deltaSec) {
+    private void drawHudEditorButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w,
+                                     float deltaSec, long now, float alpha) {
         int bx = x + PAD;
         int bw = w - PAD * 2;
-        ModernGuiUtils.drawRect(graphics, bx, y - 9, bw, 1, AlpakaStyle.SIDEBAR_LINE);
+        ModernGuiUtils.drawRect(graphics, bx, y - 9, bw, 1, AlpakaStyle.fade(AlpakaStyle.SIDEBAR_LINE, alpha));
         boolean hover = inside(mouseX, mouseY, bx, y, bw, AlpakaStyle.BUTTON_H);
+        float pressS = pressScale("hud_editor_btn", now);
+        boolean scaled = pressS < 0.999f;
+        if (scaled) {
+            graphics.pose().pushMatrix();
+            graphics.pose().scaleAround(pressS, pressS, bx + bw * 0.5f, y + AlpakaStyle.BUTTON_H * 0.5f);
+        }
         AlpakaStyle.button(graphics, this.font, bx, y, bw, AlpakaStyle.BUTTON_H,
                 ellipsize("HUD Editor", bw - 8), dampHover("hud_editor_btn", hover, deltaSec),
-                AlpakaStyle.ButtonKind.PLAIN, true, 1.0f);
-        hits.add(new Hit(bx, y, bw, AlpakaStyle.BUTTON_H,
-                (mx, my) -> this.minecraft.gui.setScreen(new HudEditorScreen(this))));
+                AlpakaStyle.ButtonKind.PLAIN, true, alpha);
+        if (scaled) graphics.pose().popMatrix();
+        hits.add(new Hit(bx, y, bw, AlpakaStyle.BUTTON_H, (mx, my) -> {
+            markPressed("hud_editor_btn");
+            this.minecraft.gui.setScreen(new HudEditorScreen(this));
+        }));
     }
 
     private void drawFeatures(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, int h,
-                              float deltaSec, long now) {
+                              float deltaSec, long now, float windowAlpha) {
         List<ConfigTree.Feature> features = listedFeatures();
         int clipY = y + 4;
         int clipH = h - 8;
@@ -1061,7 +1173,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int split = searching() ? listedSplit : -1;
         boolean foldableMore = split > 0;
         moreOptionsAnim = foldableMore
-                ? MenuAnimations.damp(moreOptionsAnim, moreOptionsOpen ? 1.0f : 0.0f, deltaSec, 15.0f)
+                ? MenuAnimations.damp(moreOptionsAnim, moreOptionsOpen ? 1.0f : 0.0f, deltaSec, 7.5f)
                 : (split == 0 ? 1.0f : 0.0f);
 
         int nameCount = foldableMore ? split : features.size();
@@ -1080,37 +1192,46 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
         featureScroll.update(deltaSec);
 
-        float listRaw = MenuAnimations.progress(featureListAnimStart, now, MenuAnimations.PANEL_SWITCH_MS);
-        float listAlpha = MenuAnimations.easeOutCubic(listRaw);
-        int listSlideY = Math.round((1.0f - MenuAnimations.easeOutQuart(listRaw)) * 7.0f * featureListSlideDir);
-
+        MenuAnimations.Mode mode = MenuAnimations.current();
         graphics.enableScissor(x, clipY, x + w, clipY + clipH);
         if (features.isEmpty()) {
+            float emptyRaw = MenuAnimations.progress(featureListAnimStart, now, MenuAnimations.PANEL_SWITCH_MS, mode);
+            float emptyAlpha = windowAlpha * MenuAnimations.easeOutCubic(emptyRaw);
+            int emptySlideY = Math.round((1.0f - MenuAnimations.easeOutQuint(emptyRaw)) * 18.0f * mode.motionScale * featureListSlideDir);
             String empty = searching() ? "Nothing matches \"" + search.getText().trim() + "\"" : "Nothing here yet";
             // Wrapped rather than cut, so a long search still shows in full.
-            int lineY = clipY + 6 + listSlideY;
+            int lineY = clipY + 6 + emptySlideY;
             for (FormattedText line : GuiFont.splitLines(this.font, empty, rowW - 12)) {
-                drawText(graphics, Language.getInstance().getVisualOrder(line), rowX + 6, lineY, AlpakaStyle.TEXT_MUTED, listAlpha);
+                drawText(graphics, Language.getInstance().getVisualOrder(line), rowX + 6, lineY, AlpakaStyle.TEXT_MUTED, emptyAlpha);
                 lineY += LINE_H + 1;
             }
         }
-        int rowY = clipY + 2 + listSlideY - featureScroll.offset();
+        int rowY = clipY + 2 - featureScroll.offset();
+        int visibleIdx = 0;
         if (foldableMore) {
             for (int index = 0; index < nameCount; index++) {
                 ConfigTree.Feature feature = features.get(index);
-                drawFeatureCard(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY, feature, deltaSec, listAlpha, true);
+                boolean inView = visible(rowY, FEATURE_ROW_H, clipY, clipH);
+                int staggerIdx = inView ? visibleIdx++ : 0;
+                drawFeatureCard(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY,
+                        feature, deltaSec, now, windowAlpha, staggerIdx, true, 0.0f);
                 rowY += FEATURE_ROW_H + FEATURE_ROW_GAP;
             }
-            rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY, deltaSec, listAlpha);
+            float hdrRaw = MenuAnimations.staggerProgress(featureListAnimStart, now, visibleIdx++, MenuAnimations.PANEL_SWITCH_MS, 24.0f, mode);
+            float hdrAlpha = windowAlpha * MenuAnimations.easeOutCubic(hdrRaw);
+            rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY, deltaSec, hdrAlpha);
             if (moreShownH > 0) {
                 graphics.enableScissor(x, rowY, x + w, rowY + moreShownH);
-                int moreY = rowY - Math.round((1.0f - moreOptionsAnim) * 4.0f);
-                float moreAlpha = listAlpha * moreOptionsAnim;
+                int moreY = rowY;
+                int moreIdx = 0;
                 for (ConfigTree.Feature feature : listedMoreFeatures) {
+                    float cascadeOffset = -(1.0f - moreOptionsAnim) * (10.0f + Math.min(moreIdx, 6) * 2.5f) * mode.motionScale;
                     drawFeatureCard(graphics, mouseX, mouseY, x, w, Math.max(clipY, rowY),
                             Math.min(clipY + clipH, rowY + moreShownH) - Math.max(clipY, rowY),
-                            rowX, rowW, moreY, feature, deltaSec, moreAlpha, moreOptionsOpen);
+                            rowX, rowW, moreY, feature, deltaSec, now, windowAlpha * moreOptionsAnim,
+                            visibleIdx + moreIdx, moreOptionsOpen, cascadeOffset);
                     moreY += FEATURE_ROW_H + FEATURE_ROW_GAP;
+                    moreIdx++;
                 }
                 graphics.disableScissor();
                 rowY += moreShownH;
@@ -1119,29 +1240,54 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             for (int index = 0; index < features.size(); index++) {
                 ConfigTree.Feature feature = features.get(index);
                 if (index == split) {
-                    rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY, deltaSec, listAlpha);
+                    float hdrRaw = MenuAnimations.staggerProgress(featureListAnimStart, now, visibleIdx++, MenuAnimations.PANEL_SWITCH_MS, 24.0f, mode);
+                    rowY = drawMoreOptionsHeader(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY,
+                            deltaSec, windowAlpha * MenuAnimations.easeOutCubic(hdrRaw));
                 }
-                drawFeatureCard(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY, feature, deltaSec, listAlpha, true);
+                boolean inView = visible(rowY, FEATURE_ROW_H, clipY, clipH);
+                int staggerIdx = inView ? visibleIdx++ : 0;
+                drawFeatureCard(graphics, mouseX, mouseY, x, w, clipY, clipH, rowX, rowW, rowY,
+                        feature, deltaSec, now, windowAlpha, staggerIdx, true, 0.0f);
                 rowY += FEATURE_ROW_H + FEATURE_ROW_GAP;
             }
         }
 
-        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, featureScroll.topFade, featureScroll.bottomFade, AlpakaStyle.PANEL);
+        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, featureScroll.topFade * windowAlpha,
+                featureScroll.bottomFade * windowAlpha, AlpakaStyle.PANEL);
         graphics.disableScissor();
     }
 
-    /** Draws one feature card in the middle column with smooth hover, selection and toggle motion. */
+    /** Draws one feature card with staggered waterfall entry, smooth hover/selection and tactile press motion. */
     private void drawFeatureCard(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int colX, int colW,
                                  int clipY, int clipH, int rowX, int rowW, int rowY,
-                                 ConfigTree.Feature feature, float deltaSec, float alpha, boolean interactive) {
+                                 ConfigTree.Feature feature, float deltaSec, long now, float baseAlpha,
+                                 int visibleIndex, boolean interactive, float extraOffsetY) {
         if (feature.hasToggle()) feature.master.updateToggleProgress(deltaSec);
-        if (!visible(rowY, FEATURE_ROW_H, clipY, clipH) || clipH <= 0 || alpha <= 0.01f) return;
+        if (!visible(rowY, FEATURE_ROW_H, clipY, clipH) || clipH <= 0 || baseAlpha <= 0.01f) return;
+
+        MenuAnimations.Mode mode = MenuAnimations.current();
+        float raw = MenuAnimations.staggerProgress(featureListAnimStart, now, visibleIndex, MenuAnimations.PANEL_SWITCH_MS, 24.0f, mode);
+        float alpha = baseAlpha * MenuAnimations.easeOutCubic(raw);
+        if (alpha <= 0.01f) return;
+
+        float slideY = (1.0f - MenuAnimations.easeOutQuint(raw)) * 20.0f * mode.motionScale * featureListSlideDir + extraOffsetY;
+        float enterScale = 1.0f - (1.0f - MenuAnimations.easeOutQuint(raw)) * 0.03f * mode.motionScale;
 
         boolean selected = feature == selectedFeature;
         boolean hover = interactive && inside(mouseX, mouseY, rowX, rowY, rowW, FEATURE_ROW_H)
                 && inside(mouseX, mouseY, colX, clipY, colW, clipH);
         float hoverP = dampHover(feature, hover && !selected, deltaSec);
         float selP = dampFeatureSelect(feature, selected, deltaSec);
+        float totalScale = enterScale * pressScale(feature, now);
+
+        boolean transform = Math.abs(slideY) > 0.05f || Math.abs(totalScale - 1.0f) > 0.0005f;
+        if (transform) {
+            graphics.pose().pushMatrix();
+            if (Math.abs(slideY) > 0.05f) graphics.pose().translate(0.0f, slideY);
+            if (Math.abs(totalScale - 1.0f) > 0.0005f) {
+                graphics.pose().scaleAround(totalScale, totalScale, rowX + rowW * 0.5f, rowY + FEATURE_ROW_H * 0.5f);
+            }
+        }
 
         int restOrHover = ModernGuiUtils.lerpColor(AlpakaStyle.ROW, AlpakaStyle.ROW_HOVER, hoverP);
         int background = ModernGuiUtils.lerpColor(restOrHover, AlpakaStyle.ROW_SELECTED, selP);
@@ -1159,13 +1305,17 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int toggleY = rowY + (FEATURE_ROW_H - TOGGLE_H) / 2;
         if (interactive) {
             // The row first, its switch after: the later hit is the one on top.
-            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, FEATURE_ROW_H, (mx, my) -> selectFeature(feature)));
+            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, FEATURE_ROW_H, (mx, my) -> {
+                markPressed(feature);
+                selectFeature(feature);
+            }));
         }
         if (feature.hasToggle()) {
             AlpakaStyle.toggle(graphics, toggleX, toggleY, TOGGLE_W, TOGGLE_H, feature.master.getToggleProgress(), alpha);
             if (interactive) {
                 ConfigOption master = feature.master;
                 hits.add(new Hit(toggleX - 3, Math.max(rowY, clipY), TOGGLE_W + 6, FEATURE_ROW_H, (mx, my) -> {
+                    markPressed(feature);
                     master.toggleBool();
                     selectFeature(feature);
                 }));
@@ -1175,12 +1325,21 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int titleColor = ModernGuiUtils.lerpColor(AlpakaStyle.TEXT, ModernGuiUtils.getAccentColor(), selP);
         int titleW = (feature.hasToggle() ? toggleX : right) - (rowX + 8) - 6;
         String shownTitle = ellipsize(feature.title, titleW);
-        drawText(graphics, GuiFont.text(shownTitle), rowX + 8, rowY + (FEATURE_ROW_H - 8) / 2, titleColor, alpha);
+        float titleNudge = hoverP * 2.0f * mode.motionScale;
+        if (titleNudge > 0.05f) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(titleNudge, 0.0f);
+            drawText(graphics, GuiFont.text(shownTitle), rowX + 8, rowY + (FEATURE_ROW_H - 8) / 2, titleColor, alpha);
+            graphics.pose().popMatrix();
+        } else {
+            drawText(graphics, GuiFont.text(shownTitle), rowX + 8, rowY + (FEATURE_ROW_H - 8) / 2, titleColor, alpha);
+        }
         // A name cut short shows in full as a tooltip.
         if (hover && !shownTitle.equals(feature.title)) {
             hoveredTipThisFrame = feature;
             hoveredTipTextThisFrame = feature.title;
         }
+        if (transform) graphics.pose().popMatrix();
     }
 
     /**
@@ -1231,7 +1390,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     }
 
     private void drawDetails(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, int h,
-                             float deltaSec, float detailAlpha, int detailSlideY) {
+                             float deltaSec, long now, float windowAlpha) {
         int clipY = y + 4;
         int clipH = h - 8;
         int rowX = x + PAD - 2;
@@ -1243,43 +1402,61 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             return;
         }
 
-        int rowY = clipY + 2 + detailSlideY - detailScroll.offset();
+        MenuAnimations.Mode mode = MenuAnimations.current();
+        int rowY = clipY + 2 - detailScroll.offset();
         int startY = rowY;
+        int staggerIdx = 0;
 
         // In setup mode the feature list with its switches is folded away, so the feature's own
         // switch moves to the top of its settings.
         if (setupMode && setupProgress > 0.5f && feature.hasToggle()) {
             ConfigOption master = feature.master;
+            float rowRaw = MenuAnimations.staggerProgress(detailAnimStart, now, staggerIdx++, MenuAnimations.PANEL_SWITCH_MS, 22.0f, mode);
+            float rowAlpha = windowAlpha * MenuAnimations.easeOutCubic(rowRaw);
+            float slideY = (1.0f - MenuAnimations.easeOutQuint(rowRaw)) * 16.0f * mode.motionScale * detailSlideDir;
             boolean shown = visible(rowY, SETTING_ROW_H, clipY, clipH);
             boolean hover = inside(mouseX, mouseY, rowX, rowY, rowW, SETTING_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
             float hoverP = dampHover("setup_enabled", hover, deltaSec);
+            if (Math.abs(slideY) > 0.05f) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(0.0f, slideY);
+            }
             if (hoverP > 0.01f) {
                 ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, SETTING_ROW_H, AlpakaStyle.ROW_RADIUS,
-                        AlpakaStyle.fade(AlpakaStyle.ROW, hoverP * detailAlpha));
+                        AlpakaStyle.fade(AlpakaStyle.ROW, hoverP * rowAlpha));
             }
             int right = rowX + rowW - 4;
             // While the list is still folding it animates the switch already.
             if (setupProgress >= 0.999f) master.updateToggleProgress(deltaSec);
-            drawText(graphics, GuiFont.text("Enabled"), rowX + 4, rowY + 4, AlpakaStyle.TEXT, detailAlpha);
+            drawText(graphics, GuiFont.text("Enabled"), rowX + 4, rowY + 4, AlpakaStyle.TEXT, rowAlpha);
             AlpakaStyle.toggle(graphics, right - TOGGLE_W, rowY + (SETTING_ROW_H - TOGGLE_H) / 2,
-                    TOGGLE_W, TOGGLE_H, master.getToggleProgress(), detailAlpha);
+                    TOGGLE_W, TOGGLE_H, master.getToggleProgress(), rowAlpha);
+            if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
             if (shown) hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, SETTING_ROW_H, (mx, my) -> master.toggleBool()));
             rowY += SETTING_ROW_H;
         }
 
         // Description, smoothly expanded/collapsed on request.
-        descriptionAnim = MenuAnimations.damp(descriptionAnim, descriptionOpen ? 1.0f : 0.0f, deltaSec, 15.0f);
+        descriptionAnim = MenuAnimations.damp(descriptionAnim, descriptionOpen ? 1.0f : 0.0f, deltaSec, 7.5f);
         String description = feature.description == null ? "" : feature.description;
         if (!description.isEmpty()) {
+            float descRaw = MenuAnimations.staggerProgress(detailAnimStart, now, staggerIdx++, MenuAnimations.PANEL_SWITCH_MS, 22.0f, mode);
+            float descAlpha = windowAlpha * MenuAnimations.easeOutCubic(descRaw);
+            float descSlideY = (1.0f - MenuAnimations.easeOutQuint(descRaw)) * 16.0f * mode.motionScale * detailSlideDir;
             boolean hover = inside(mouseX, mouseY, rowX, rowY, rowW, SETTING_ROW_H) && inside(mouseX, mouseY, x, clipY, w, clipH);
             float hoverP = dampHover("description_hdr", hover, deltaSec);
+            if (Math.abs(descSlideY) > 0.05f) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(0.0f, descSlideY);
+            }
             if (hoverP > 0.01f) {
                 ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, SETTING_ROW_H, AlpakaStyle.ROW_RADIUS,
-                        AlpakaStyle.fade(AlpakaStyle.ROW, hoverP * detailAlpha));
+                        AlpakaStyle.fade(AlpakaStyle.ROW, hoverP * descAlpha));
             }
-            drawText(graphics, GuiFont.text("Description"), rowX + 4, rowY + 4, AlpakaStyle.TEXT, detailAlpha);
+            drawText(graphics, GuiFont.text("Description"), rowX + 4, rowY + 4, AlpakaStyle.TEXT, descAlpha);
             AlpakaStyle.chevron(graphics, rowX + rowW - 8, rowY + 8, descriptionAnim,
-                    AlpakaStyle.fade(AlpakaStyle.TEXT_SOFT, detailAlpha));
+                    AlpakaStyle.fade(AlpakaStyle.TEXT_SOFT, descAlpha));
+            if (Math.abs(descSlideY) > 0.05f) graphics.pose().popMatrix();
             if (visible(rowY, SETTING_ROW_H, clipY, clipH)) {
                 hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, SETTING_ROW_H, (mx, my) -> descriptionOpen = !descriptionOpen));
             }
@@ -1290,12 +1467,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 int shownH = Math.round(fullH * descriptionAnim);
                 if (shownH > 0) {
                     graphics.enableScissor(x, rowY, x + w, rowY + shownH);
-                    int lineY = rowY + 1 - Math.round((1.0f - descriptionAnim) * 4.0f);
-                    float textAlpha = detailAlpha * descriptionAnim;
+                    float unrollShift = -(1.0f - descriptionAnim) * 9.0f * mode.motionScale + descSlideY;
+                    int lineY = rowY + 1;
+                    float textAlpha = descAlpha * descriptionAnim;
+                    boolean shift = Math.abs(unrollShift) > 0.05f;
+                    if (shift) {
+                        graphics.pose().pushMatrix();
+                        graphics.pose().translate(0.0f, unrollShift);
+                    }
                     for (net.minecraft.util.FormattedCharSequence line : lines) {
                         drawText(graphics, line, rowX + 4, lineY, AlpakaStyle.TEXT_MUTED, textAlpha);
                         lineY += LINE_H + 1;
                     }
+                    if (shift) graphics.pose().popMatrix();
                     graphics.disableScissor();
                 }
                 rowY += shownH;
@@ -1304,27 +1488,44 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
         List<ConfigOption> options = feature.panelOptions();
         if (options.isEmpty()) {
-            drawText(graphics, GuiFont.text("No further settings."), rowX + 4, rowY + 4, AlpakaStyle.TEXT_MUTED, detailAlpha);
+            float emptyRaw = MenuAnimations.staggerProgress(detailAnimStart, now, staggerIdx++, MenuAnimations.PANEL_SWITCH_MS, 22.0f, mode);
+            float emptyAlpha = windowAlpha * MenuAnimations.easeOutCubic(emptyRaw);
+            int emptySlideY = Math.round((1.0f - MenuAnimations.easeOutQuint(emptyRaw)) * 16.0f * mode.motionScale * detailSlideDir);
+            drawText(graphics, GuiFont.text("No further settings."), rowX + 4, rowY + 4 + emptySlideY, AlpakaStyle.TEXT_MUTED, emptyAlpha);
             rowY += SETTING_ROW_H;
         }
         for (ConfigOption option : options) {
-            rowY = drawSetting(graphics, mouseX, mouseY, option, rowX, rowY, rowW, x, w, clipY, clipH, deltaSec, detailAlpha);
+            boolean inView = rowY < clipY + clipH && rowY + 120 > clipY;
+            int idx = inView ? staggerIdx++ : 0;
+            float optRaw = MenuAnimations.staggerProgress(detailAnimStart, now, idx, MenuAnimations.PANEL_SWITCH_MS, 22.0f, mode);
+            float optAlpha = windowAlpha * MenuAnimations.easeOutCubic(optRaw);
+            float optSlideY = (1.0f - MenuAnimations.easeOutQuint(optRaw)) * 16.0f * mode.motionScale * detailSlideDir;
+            rowY = drawSetting(graphics, mouseX, mouseY, option, rowX, rowY, rowW, x, w, clipY, clipH,
+                    deltaSec, now, optAlpha, optSlideY);
         }
 
         // rowY - startY is the content's height whatever the scroll; adding the offset again made the
         // limit grow with every turn of the wheel, until the column scrolled away into emptiness.
         detailScroll.max = Math.max(0, rowY - startY + 6 - clipH);
         detailScroll.update(deltaSec);
-        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, detailScroll.topFade, detailScroll.bottomFade, AlpakaStyle.PANEL);
+        AlpakaStyle.scrollFades(graphics, x, clipY, w, clipH, detailScroll.topFade * windowAlpha,
+                detailScroll.bottomFade * windowAlpha, AlpakaStyle.PANEL);
         graphics.disableScissor();
     }
 
     /** Draws one setting row and returns the y the next one starts at. */
     private int drawSetting(GuiGraphicsExtractor graphics, int mouseX, int mouseY, ConfigOption option,
                             int rowX, int rowY, int rowW, int colX, int colW, int clipY, int clipH,
-                            float deltaSec, float alpha) {
+                            float deltaSec, long now, float alpha, float slideY) {
         if (option.getType() == ConfigOption.Type.PRESETS) {
-            return drawPresets(graphics, mouseX, mouseY, rowX, rowY, rowW, colX, colW, clipY, clipH, deltaSec, alpha);
+            boolean shift = Math.abs(slideY) > 0.05f;
+            if (shift) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(0.0f, slideY);
+            }
+            int nextY = drawPresets(graphics, mouseX, mouseY, rowX, rowY, rowW, colX, colW, clipY, clipH, deltaSec, alpha);
+            if (shift) graphics.pose().popMatrix();
+            return nextY;
         }
         List<net.minecraft.util.FormattedCharSequence> previewLines = option.getType() == ConfigOption.Type.PREVIEW
                 ? this.font.split(option.getPreviewText(), rowW - 2 * PREVIEW_PAD) : List.of();
@@ -1347,10 +1548,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         // Keep accordion expansion state advancing even while scrolled out of view so scroll height
         // and collapse animations stay exact.
         float dropdownProgress = option.getType() == ConfigOption.Type.DROPDOWN
-                ? dampOption(dropdownAnim, option, expanded.contains(option), deltaSec, 15.0f, expanded.contains(option) ? 1.0f : 0.0f)
+                ? dampOption(dropdownAnim, option, expanded.contains(option), deltaSec, 7.5f, expanded.contains(option) ? 1.0f : 0.0f)
                 : 0.0f;
         float choiceProgress = option.getType() == ConfigOption.Type.SLIDER && option.getChoices() != null
-                ? dampOption(choiceAnim, option, openChoice == option, deltaSec, 16.0f, openChoice == option ? 1.0f : 0.0f)
+                ? dampOption(choiceAnim, option, openChoice == option, deltaSec, 7.8f, openChoice == option ? 1.0f : 0.0f)
                 : 0.0f;
 
         // A row wholly outside the column's clip would draw nothing: its text would be laid out only
@@ -1376,9 +1577,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int right = rowX + rowW - 4;
         int hitY = Math.max(rowY, clipY);
         float rowHoverP = dampHover(option, hover, deltaSec);
+        float pressS = pressScale(option, now);
+        boolean rowTransformed = Math.abs(slideY) > 0.05f || pressS < 0.999f;
 
         switch (option.getType()) {
             case BOOLEAN -> {
+                if (rowTransformed) {
+                    graphics.pose().pushMatrix();
+                    if (Math.abs(slideY) > 0.05f) graphics.pose().translate(0.0f, slideY);
+                    if (pressS < 0.999f) graphics.pose().scaleAround(pressS, pressS, rowX + rowW * 0.5f, rowY + rowH * 0.5f);
+                }
                 if (rowHoverP > 0.01f) {
                     ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
                             AlpakaStyle.fade(AlpakaStyle.ROW, rowHoverP * alpha));
@@ -1387,12 +1595,20 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 drawLabel(graphics, option.getTitle(), rowX + 4, labelY, right - TOGGLE_W - 8 - (rowX + 4), alpha);
                 AlpakaStyle.toggle(graphics, right - TOGGLE_W, rowY + (rowH - TOGGLE_H) / 2,
                         TOGGLE_W, TOGGLE_H, option.getToggleProgress(), alpha);
-                if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> option.toggleBool()));
+                if (rowTransformed) graphics.pose().popMatrix();
+                if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> {
+                    markPressed(option);
+                    option.toggleBool();
+                }));
             }
             case SLIDER -> {
                 if (option.getChoices() != null) {
                     return drawChoice(graphics, mouseX, mouseY, option, rowX, rowY, rowW, rowH, colX, colW,
-                            clipY, clipH, rowHoverP, choiceProgress, deltaSec, alpha);
+                            clipY, clipH, rowHoverP, choiceProgress, deltaSec, now, alpha, slideY);
+                }
+                if (Math.abs(slideY) > 0.05f) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(0.0f, slideY);
                 }
                 String value = option.getFormattedValue();
                 int valueW = GuiFont.width(this.font, value);
@@ -1403,11 +1619,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 int trackY = rowY + 17;
                 double targetNorm = option.getSliderNormalizedValue();
                 double displayNorm = sliderDisplay.getOrDefault(option, targetNorm);
-                double lambda = draggedSlider == option ? 36.0 : 18.0;
+                double lambda = draggedSlider == option ? 22.0 : 9.0;
                 displayNorm = MenuAnimations.damp(displayNorm, targetNorm, deltaSec, lambda, 0.0005);
                 sliderDisplay.put(option, displayNorm);
                 AlpakaStyle.sliderTrack(graphics, trackX, trackY, trackW, displayNorm,
                         rowHoverP, draggedSlider == option, alpha);
+                if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
                 if (shown) {
                     hits.add(Hit.quiet(rowX, hitY, rowW, rowH, (mx, my) -> {
                         draggedSlider = option;
@@ -1420,6 +1637,11 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 }
             }
             case ACTION -> {
+                if (rowTransformed) {
+                    graphics.pose().pushMatrix();
+                    if (Math.abs(slideY) > 0.05f) graphics.pose().translate(0.0f, slideY);
+                    if (pressS < 0.999f) graphics.pose().scaleAround(pressS, pressS, rowX + rowW * 0.5f, rowY + rowH * 0.5f);
+                }
                 if (option.isColor()) {
                     if (rowHoverP > 0.01f) {
                         ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
@@ -1440,16 +1662,28 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                         ModernGuiUtils.drawRoundedOutline(graphics, right - SWATCH_W - 1, sy - 1, SWATCH_W + 2, SWATCH_H + 2, 3,
                                 AlpakaStyle.fade(AlpakaStyle.TEXT, swatchRingP * alpha));
                     }
-                    if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> option.triggerAction(this)));
+                    if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> {
+                        markPressed(option);
+                        option.triggerAction(this);
+                    }));
                 } else {
                     // A button the width of the column, named for what it does; red for what destroys.
                     AlpakaStyle.button(graphics, this.font, rowX, rowY, rowW, rowH, ellipsize(option.getActionLabel(), rowW - 12),
                             rowHoverP, option.isDangerous() ? AlpakaStyle.ButtonKind.DANGER : AlpakaStyle.ButtonKind.PLAIN, true, alpha);
-                    if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> option.triggerAction(this)));
+                    if (shown) hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> {
+                        markPressed(option);
+                        option.triggerAction(this);
+                    }));
                 }
+                if (rowTransformed) graphics.pose().popMatrix();
             }
             case DROPDOWN -> {
                 boolean open = expanded.contains(option);
+                if (rowTransformed) {
+                    graphics.pose().pushMatrix();
+                    if (Math.abs(slideY) > 0.05f) graphics.pose().translate(0.0f, slideY);
+                    if (pressS < 0.999f) graphics.pose().scaleAround(pressS, pressS, rowX + rowW * 0.5f, rowY + rowH * 0.5f);
+                }
                 if (rowHoverP > 0.01f) {
                     ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
                             AlpakaStyle.fade(AlpakaStyle.ROW, rowHoverP * alpha));
@@ -1459,19 +1693,22 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 drawLabel(graphics, option.getTitle(), rowX + 4, labelY, right - countW - 20 - (rowX + 4), alpha);
                 drawText(graphics, GuiFont.text(count), right - 12 - countW, labelY, AlpakaStyle.TEXT_MUTED, alpha);
                 AlpakaStyle.chevron(graphics, right - 4, rowY + 8, dropdownProgress, AlpakaStyle.fade(AlpakaStyle.TEXT_SOFT, alpha));
+                if (rowTransformed) graphics.pose().popMatrix();
                 if (shown) {
                     hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> {
+                        markPressed(option);
                         if (!expanded.remove(option)) expanded.add(option);
                     }));
                 }
                 if (dropdownProgress > 0.005f) {
+                    MenuAnimations.Mode mode = MenuAnimations.current();
                     int fullH = option.getEntries().size() * SETTING_ROW_H + 2;
                     int shownH = Math.round(fullH * dropdownProgress);
                     int listTop = rowY + rowH;
                     if (shownH > 0) {
                         graphics.enableScissor(colX, listTop, colX + colW, listTop + shownH);
-                        int entryY = listTop - Math.round((1.0f - dropdownProgress) * 4.0f);
-                        float entryAlpha = alpha * dropdownProgress;
+                        int entryY = listTop;
+                        int entryIdx = 0;
                         int entryClipTop = Math.max(clipY, listTop);
                         int entryClipH = Math.min(clipY + clipH, listTop + shownH) - entryClipTop;
                         for (ConfigOption.ToggleEntry entry : option.getEntries()) {
@@ -1480,21 +1717,40 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                                     && inside(mouseX, mouseY, rowX, entryY, rowW, SETTING_ROW_H)
                                     && inside(mouseX, mouseY, colX, entryClipTop, colW, entryClipH);
                             float entryHoverP = dampHover(entry, entryHover, deltaSec);
+                            float itemShiftY = -(1.0f - dropdownProgress) * (9.0f + Math.min(entryIdx, 8) * 2.2f) * mode.motionScale + slideY;
+                            float itemAlpha = alpha * MenuAnimations.clamp01(dropdownProgress * 1.25f - Math.min(entryIdx, 6) * 0.04f);
+                            boolean shiftItem = Math.abs(itemShiftY) > 0.05f;
+                            if (shiftItem) {
+                                graphics.pose().pushMatrix();
+                                graphics.pose().translate(0.0f, itemShiftY);
+                            }
                             if (entryHoverP > 0.01f) {
                                 ModernGuiUtils.drawRoundedRect(graphics, rowX, entryY, rowW, SETTING_ROW_H, AlpakaStyle.ROW_RADIUS,
-                                        AlpakaStyle.fade(AlpakaStyle.ROW, entryHoverP * entryAlpha));
+                                        AlpakaStyle.fade(AlpakaStyle.ROW, entryHoverP * itemAlpha));
                             }
-                            ModernGuiUtils.drawRect(graphics, rowX + 6, entryY, 1, SETTING_ROW_H, AlpakaStyle.fade(AlpakaStyle.LINE, entryAlpha));
+                            ModernGuiUtils.drawRect(graphics, rowX + 6, entryY, 1, SETTING_ROW_H, AlpakaStyle.fade(AlpakaStyle.LINE, itemAlpha));
                             int entryLabelW = right - TOGGLE_W - 8 - (rowX + 14);
-                            int labelColor = ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, AlpakaStyle.TEXT_SOFT, entry.getToggleProgress());
-                            drawText(graphics, GuiFont.text(ellipsize(entry.getLabel(), entryLabelW)), rowX + 14, entryY + 4,
-                                    labelColor, entryAlpha);
+                            int labelColor = ModernGuiUtils.lerpColor(AlpakaStyle.TEXT_MUTED, AlpakaStyle.TEXT_SOFT,
+                                    MenuAnimations.clamp01(entry.getToggleProgress()));
+                            float labelNudge = entryHoverP * 2.0f * mode.motionScale;
+                            if (labelNudge > 0.05f) {
+                                graphics.pose().pushMatrix();
+                                graphics.pose().translate(labelNudge, 0.0f);
+                                drawText(graphics, GuiFont.text(ellipsize(entry.getLabel(), entryLabelW)), rowX + 14, entryY + 4,
+                                        labelColor, itemAlpha);
+                                graphics.pose().popMatrix();
+                            } else {
+                                drawText(graphics, GuiFont.text(ellipsize(entry.getLabel(), entryLabelW)), rowX + 14, entryY + 4,
+                                        labelColor, itemAlpha);
+                            }
                             AlpakaStyle.toggle(graphics, right - TOGGLE_W, entryY + (SETTING_ROW_H - TOGGLE_H) / 2,
-                                    TOGGLE_W, TOGGLE_H, entry.getToggleProgress(), entryAlpha);
+                                    TOGGLE_W, TOGGLE_H, entry.getToggleProgress(), itemAlpha);
+                            if (shiftItem) graphics.pose().popMatrix();
                             if (open && entryClipH > 0 && visible(entryY, SETTING_ROW_H, entryClipTop, entryClipH)) {
                                 hits.add(new Hit(rowX, Math.max(entryY, entryClipTop), rowW, SETTING_ROW_H, (mx, my) -> entry.toggle()));
                             }
                             entryY += SETTING_ROW_H;
+                            entryIdx++;
                         }
                         graphics.disableScissor();
                     }
@@ -1502,6 +1758,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 }
             }
             case PREVIEW -> {
+                if (Math.abs(slideY) > 0.05f) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(0.0f, slideY);
+                }
                 // Drawn as chat draws it: vanilla's text with its shadow, on chat's dark backdrop.
                 drawText(graphics, GuiFont.text(option.getTitle()), rowX + 4, rowY + 2, AlpakaStyle.TEXT_MUTED, alpha);
                 int boxY = rowY + PREVIEW_LABEL_H;
@@ -1516,8 +1776,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                         lineY += LINE_H;
                     }
                 }
+                if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
             }
             case TEXT -> {
+                if (Math.abs(slideY) > 0.05f) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(0.0f, slideY);
+                }
                 if (rowHoverP > 0.01f) {
                     ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
                             AlpakaStyle.fade(AlpakaStyle.ROW, rowHoverP * alpha));
@@ -1527,10 +1792,11 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 drawLabel(graphics, option.getTitle(), rowX + 4, labelY, fieldX - 8 - (rowX + 4), alpha);
                 boolean focused = focusedText == option;
                 boolean fieldHover = inside(mouseX, mouseY, fieldX, rowY + 2, fieldW, rowH - 4);
-                float focusP = dampOption(fieldFocusAnim, option, focused, deltaSec, 18.0f, 0.0f);
+                float focusP = dampOption(fieldFocusAnim, option, focused, deltaSec, 9.0f, 0.0f);
                 float fieldHoverP = dampHover(option.getId() + "#field", fieldHover, deltaSec);
                 drawTextOption(graphics, option, fieldX, rowY + 2, fieldW, rowH - 4, focused, focusP, fieldHoverP, alpha);
                 devTextFields.put(option.getId(), new int[] {fieldX, rowY + 2, fieldW, rowH - 4});
+                if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
                 if (shown) {
                     hits.add(Hit.quiet(rowX, hitY, rowW, rowH, (mx, my) -> focusText(option, fieldX, fieldW, mx)));
                 }
@@ -1538,12 +1804,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             case KEYBIND -> {
                 KeyMapping mapping = option.getKeyMapping();
                 if (mapping == null) return rowY + rowH;
+                if (Math.abs(slideY) > 0.05f) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(0.0f, slideY);
+                }
                 if (rowHoverP > 0.01f) {
                     ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
                             AlpakaStyle.fade(AlpakaStyle.ROW, rowHoverP * alpha));
                 }
                 boolean listening = listeningKey == option;
-                float listenP = dampOption(fieldFocusAnim, option, listening, deltaSec, 18.0f, 0.0f);
+                float listenP = dampOption(fieldFocusAnim, option, listening, deltaSec, 9.0f, 0.0f);
                 int fieldW = Math.min(KEY_FIELD_W, rowW / 2);
                 int fieldX = right - fieldW;
                 int fieldY = rowY + 2;
@@ -1591,6 +1861,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 if (keyColor != 0) {
                     ModernGuiUtils.centeredText(graphics, this.font, GuiFont.text(keyText), fieldX + fieldW / 2, fieldY + (fieldH - 8) / 2, keyColor);
                 }
+                if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
                 if (shown) {
                     hits.add(new Hit(rowX, hitY, rowW, rowH, (mx, my) -> {
                         listeningKey = option;
@@ -1661,7 +1932,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             ConfigOption nameField = presetNameField(i);
             boolean fieldHover = inColumn && inside(mouseX, mouseY, fieldX, y + 4, fieldW, PRESET_CARD_H - 8);
             boolean nameFocused = focusedText == nameField;
-            float nameFocusP = dampOption(fieldFocusAnim, nameField, nameFocused, deltaSec, 18.0f, 0.0f);
+            float nameFocusP = dampOption(fieldFocusAnim, nameField, nameFocused, deltaSec, 9.0f, 0.0f);
             float nameHoverP = dampHover(nameField.getId() + "#field", fieldHover, deltaSec);
             drawTextOption(graphics, nameField, fieldX, y + 4, fieldW, PRESET_CARD_H - 8, nameFocused, nameFocusP, nameHoverP, alpha);
 
@@ -1740,7 +2011,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      */
     private int drawChoice(GuiGraphicsExtractor graphics, int mouseX, int mouseY, ConfigOption option,
                            int rowX, int rowY, int rowW, int rowH, int colX, int colW, int clipY, int clipH,
-                           float rowHoverP, float openProgress, float deltaSec, float alpha) {
+                           float rowHoverP, float openProgress, float deltaSec, long now, float alpha, float slideY) {
         String[] names = option.getChoices();
         boolean open = openChoice == option;
         int right = rowX + rowW - 4;
@@ -1752,6 +2023,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int labelRoom = rowW - 8 - GuiFont.width(this.font, option.getTitle()) - 12;
         int fieldW = Math.min(rowW / 2, Math.max(CHOICE_FIELD_W, Math.min(widest + 18, labelRoom)));
         int fieldX = right - fieldW;
+        float pressS = pressScale(option, now);
+        boolean rowTransformed = Math.abs(slideY) > 0.05f || pressS < 0.999f;
+        if (rowTransformed) {
+            graphics.pose().pushMatrix();
+            if (Math.abs(slideY) > 0.05f) graphics.pose().translate(0.0f, slideY);
+            if (pressS < 0.999f) graphics.pose().scaleAround(pressS, pressS, rowX + rowW * 0.5f, rowY + rowH * 0.5f);
+        }
         if (rowHoverP > 0.01f) {
             ModernGuiUtils.drawRoundedRect(graphics, rowX, rowY, rowW, rowH, AlpakaStyle.ROW_RADIUS,
                     AlpakaStyle.fade(AlpakaStyle.ROW, rowHoverP * alpha));
@@ -1759,18 +2037,22 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         drawLabel(graphics, option.getTitle(), rowX + 4, rowY + 4, fieldX - 8 - (rowX + 4), alpha);
         AlpakaStyle.selectField(graphics, this.font, fieldX, rowY + 2, fieldW, rowH - 4, names[current],
                 openProgress, rowHoverP, alpha);
+        if (rowTransformed) graphics.pose().popMatrix();
         if (visible(rowY, rowH, clipY, clipH)) {
-            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, rowH, (mx, my) -> openChoice = open ? null : option));
+            hits.add(new Hit(rowX, Math.max(rowY, clipY), rowW, rowH, (mx, my) -> {
+                markPressed(option);
+                openChoice = open ? null : option;
+            }));
         }
         int listTop = rowY + rowH;
         if (openProgress <= 0.005f) return listTop;
 
+        MenuAnimations.Mode mode = MenuAnimations.current();
         int fullH = names.length * SETTING_ROW_H + 2;
         int shownH = Math.round(fullH * openProgress);
         if (shownH > 0) {
             graphics.enableScissor(colX, listTop, colX + colW, listTop + shownH);
-            int y = listTop - Math.round((1.0f - openProgress) * 4.0f);
-            float entryAlpha = alpha * openProgress;
+            int y = listTop;
             int entryClipTop = Math.max(clipY, listTop);
             int entryClipH = Math.min(clipY + clipH, listTop + shownH) - entryClipTop;
             for (int i = 0; i < names.length; i++) {
@@ -1778,9 +2060,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 boolean entryHover = open && entryClipH > 0
                         && inside(mouseX, mouseY, rowX, y, rowW, SETTING_ROW_H)
                         && inside(mouseX, mouseY, colX, entryClipTop, colW, entryClipH);
-                float entryHoverP = dampHover(option.getId() + "#choice_" + i, entryHover, deltaSec);
+                String entryKey = option.getId() + "#choice_" + i;
+                float entryHoverP = dampHover(entryKey, entryHover, deltaSec);
+                float itemShiftY = -(1.0f - openProgress) * (9.0f + Math.min(i, 8) * 2.2f) * mode.motionScale + slideY;
+                float itemNudgeX = entryHoverP * 2.0f * mode.motionScale;
+                float itemAlpha = alpha * MenuAnimations.clamp01(openProgress * 1.25f - Math.min(i, 6) * 0.04f);
+                boolean shiftItem = Math.abs(itemShiftY) > 0.05f || itemNudgeX > 0.05f;
+                if (shiftItem) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(itemNudgeX, itemShiftY);
+                }
                 AlpakaStyle.choiceEntry(graphics, this.font, rowX, y, rowW, SETTING_ROW_H, names[i],
-                        i == current, entryHoverP, entryAlpha);
+                        i == current, entryHoverP, itemAlpha);
+                if (shiftItem) graphics.pose().popMatrix();
                 if (open && entryClipH > 0 && visible(y, SETTING_ROW_H, entryClipTop, entryClipH)) {
                     hits.add(new Hit(rowX, Math.max(y, entryClipTop), rowW, SETTING_ROW_H, (mx, my) -> {
                         option.setFloat(index);
@@ -1810,9 +2102,21 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     // ---- Animation helpers ----------------------------------------------------------------------
 
+    private void markPressed(Object key) {
+        if (MenuAnimations.isEnabled()) pressTimeMs.put(key, System.currentTimeMillis());
+    }
+
+    private float pressScale(Object key, long now) {
+        Long at = pressTimeMs.get(key);
+        if (at == null) return 1.0f;
+        float s = MenuAnimations.pressScale(at, now);
+        if (s >= 0.9999f && now - at > 20L) pressTimeMs.remove(key);
+        return s;
+    }
+
     private float dampHover(Object key, boolean hovered, float deltaSec) {
         float current = hoverAnim.getOrDefault(key, 0.0f);
-        float next = MenuAnimations.damp(current, hovered ? 1.0f : 0.0f, deltaSec, 18.0f);
+        float next = MenuAnimations.damp(current, hovered ? 1.0f : 0.0f, deltaSec, 8.5f);
         if (next == 0.0f) hoverAnim.remove(key);
         else hoverAnim.put(key, next);
         return next;
@@ -1820,21 +2124,21 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     private float dampSectionSelect(ConfigTree.Section section, boolean selected, float deltaSec) {
         float current = sectionSelectAnim.getOrDefault(section, selected ? 1.0f : 0.0f);
-        float next = MenuAnimations.damp(current, selected ? 1.0f : 0.0f, deltaSec, 16.0f);
+        float next = MenuAnimations.damp(current, selected ? 1.0f : 0.0f, deltaSec, 8.0f);
         sectionSelectAnim.put(section, next);
         return next;
     }
 
     private float dampFeatureSelect(ConfigTree.Feature feature, boolean selected, float deltaSec) {
         float current = featureSelectAnim.getOrDefault(feature, selected ? 1.0f : 0.0f);
-        float next = MenuAnimations.damp(current, selected ? 1.0f : 0.0f, deltaSec, 16.0f);
+        float next = MenuAnimations.damp(current, selected ? 1.0f : 0.0f, deltaSec, 8.0f);
         featureSelectAnim.put(feature, next);
         return next;
     }
 
     private float dampPresetActive(int index, boolean active, float deltaSec) {
         float current = presetActiveAnim.getOrDefault(index, active ? 1.0f : 0.0f);
-        float next = MenuAnimations.damp(current, active ? 1.0f : 0.0f, deltaSec, 16.0f);
+        float next = MenuAnimations.damp(current, active ? 1.0f : 0.0f, deltaSec, 8.0f);
         presetActiveAnim.put(index, next);
         return next;
     }
@@ -1924,6 +2228,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (closing) return true;
         if (listeningKey != null) {
             // The middle and side buttons bind; left and right click are what the menu is used with,
             // so they leave the key as it was, as a click outside a text field does.
@@ -1995,6 +2300,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (closing) return true;
         // Over the open view in setup mode the wheel resizes the item, or with Shift moves it nearer.
         // macOS turns a wheel held with Shift into a sideways scroll, so that counts too.
         double notches = scrollY != 0 ? scrollY : scrollX;
@@ -2055,6 +2361,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (closing) return true;
         if (swallowBoundKeyChar) {
             swallowBoundKeyChar = false;
             return true;
@@ -2086,6 +2393,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
+        if (closing) {
+            if (key == InputConstants.KEY_ESCAPE) onClose();
+            return true;
+        }
         if (listeningKey != null) {
             // Escape unbinds, as in vanilla's Controls.
             ConfigOption option = listeningKey;
@@ -2143,7 +2454,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public void onClose() {
-        if (this.minecraft != null) this.minecraft.gui.setScreen(this.parent);
+        if (this.minecraft == null) return;
+        if (!closing && openTimeMs != 0L && MenuAnimations.isEnabled()) {
+            closing = true;
+            closeTimeMs = System.currentTimeMillis();
+            if (focusedText != null) {
+                focusedText = null;
+                AlpakaConfig.save();
+            }
+            listeningKey = null;
+            searchFocused = false;
+            return;
+        }
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     /**

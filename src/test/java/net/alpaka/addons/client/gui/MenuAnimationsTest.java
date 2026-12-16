@@ -112,4 +112,35 @@ class MenuAnimationsTest {
         entry.updateToggleProgress(0.016f);
         assertEquals(0.0f, entry.getToggleProgress());
     }
+
+    @Test
+    void staggerSpringCloseAndPressBehavePerMode() {
+        // Stagger: later items lag behind earlier items in Smooth, and snap in Off.
+        float first = MenuAnimations.staggerProgress(1000L, 1080L, 0, 380.0f, 24.0f, MenuAnimations.Mode.SMOOTH);
+        float fourth = MenuAnimations.staggerProgress(1000L, 1080L, 3, 380.0f, 24.0f, MenuAnimations.Mode.SMOOTH);
+        assertTrue(first > fourth);
+        assertEquals(1.0f, MenuAnimations.staggerProgress(1000L, 1001L, 5, 380.0f, 24.0f, MenuAnimations.Mode.OFF));
+
+        // Spring: settles to target smoothly with slight overshoot in Smooth, snaps in Off.
+        float[] state = {0.0f, 0.0f};
+        float peak = 0.0f;
+        for (int i = 0; i < 60; i++) {
+            MenuAnimations.spring(state, 1.0f, 0.016f, 195.0f, 20.5f, MenuAnimations.Mode.SMOOTH);
+            peak = Math.max(peak, state[0]);
+        }
+        assertTrue(peak > 1.0f && peak < 1.08f, "Smooth spring should have a subtle overshoot: " + peak);
+        assertEquals(1.0f, state[0], 0.01f);
+        MenuAnimations.spring(state, 0.0f, 0.016f, 195.0f, 20.5f, MenuAnimations.Mode.OFF);
+        assertEquals(0.0f, state[0]);
+
+        // Close animation shrinks, drops and fades out cleanly.
+        assertTrue(MenuAnimations.closeScale(1000L, 1120L, MenuAnimations.Mode.SMOOTH) < 1.0f);
+        assertTrue(MenuAnimations.closeOffsetY(1000L, 1120L, MenuAnimations.Mode.SMOOTH) > 0.0f);
+        assertEquals(0.0f, MenuAnimations.closeAlpha(1000L, 1000L + (long) MenuAnimations.CLOSE_DURATION_MS + 1, MenuAnimations.Mode.SMOOTH));
+
+        // Click press pulse dips inward mid-pulse and returns to 1.0.
+        assertTrue(MenuAnimations.pressScale(1000L, 1060L, MenuAnimations.Mode.SMOOTH) < 1.0f);
+        assertEquals(1.0f, MenuAnimations.pressScale(1000L, 1400L, MenuAnimations.Mode.SMOOTH));
+        assertEquals(1.0f, MenuAnimations.pressScale(1000L, 1060L, MenuAnimations.Mode.OFF));
+    }
 }

@@ -39,6 +39,7 @@ public class ConfigOption {
         private final Supplier<Boolean> getter;
         private final Consumer<Boolean> setter;
         private float toggleProgress = -1.0f;
+        private final float[] toggleSpring = new float[2];
 
         public ToggleEntry(String label, Supplier<Boolean> getter, Consumer<Boolean> setter) {
             this.label = label;
@@ -59,7 +60,15 @@ public class ConfigOption {
 
         public void updateToggleProgress(float deltaSec) {
             float target = get() ? 1.0f : 0.0f;
-            toggleProgress = toggleProgress < 0.0f ? target : MenuAnimations.damp(toggleProgress, target, deltaSec, 15.0f);
+            if (toggleProgress < 0.0f) {
+                toggleProgress = target;
+                toggleSpring[0] = target;
+                toggleSpring[1] = 0.0f;
+                return;
+            }
+            toggleSpring[0] = toggleProgress;
+            MenuAnimations.spring(toggleSpring, target, deltaSec, 195.0f, 20.5f, MenuAnimations.current());
+            toggleProgress = toggleSpring[0];
         }
     }
 
@@ -97,8 +106,9 @@ public class ConfigOption {
 
     // Animation & Hover state tracking
     private float hoverProgress = 0.0f;
-    /** 0..1 knob position of a BOOLEAN option, easing toward its state; -1 until first drawn. */
+    /** 0..1 knob position of a BOOLEAN option, springing toward its state; -1 until first drawn. */
     private float toggleProgress = -1.0f;
+    private final float[] toggleSpring = new float[2];
 
     // Header constructor
     public ConfigOption(String title, ConfigCategory category) {
@@ -634,7 +644,15 @@ public class ConfigOption {
 
     public void updateToggleProgress(float deltaSec) {
         float target = getBool() ? 1.0f : 0.0f;
-        toggleProgress = toggleProgress < 0.0f ? target : MenuAnimations.damp(toggleProgress, target, deltaSec, 15.0f);
+        if (toggleProgress < 0.0f) {
+            toggleProgress = target;
+            toggleSpring[0] = target;
+            toggleSpring[1] = 0.0f;
+            return;
+        }
+        toggleSpring[0] = toggleProgress;
+        MenuAnimations.spring(toggleSpring, target, deltaSec, 195.0f, 20.5f, MenuAnimations.current());
+        toggleProgress = toggleSpring[0];
     }
 
 

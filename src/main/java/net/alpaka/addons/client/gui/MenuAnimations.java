@@ -3,12 +3,12 @@ package net.alpaka.addons.client.gui;
 import net.alpaka.addons.config.AlpakaConfig;
 
 /**
- * Shared timing and easing for the Alpaka menus: opening pop and backdrop fade, gliding selection
- * indicators, hover fades, accordion expansions, switches, sliders and scrolling.
+ * Shared timing, easing, stagger and spring helpers for the Alpaka menus.
  *
- * The player picks between Off (everything snaps immediately), Smooth (fluid ease-out transitions)
- * and Fast (the same curves at roughly twice the pace). Exponential damping is used for continuous
- * state so the motion looks identical at 30 FPS and 300 FPS.
+ * The player picks between Off (everything snaps immediately), Smooth (lush, unhurried transitions
+ * with staggered cascades, spring toggles and generous motion) and Fast (crisp, nimble transitions
+ * that stay out of the way). Exponential damping and analytical springs keep motion consistent at
+ * any framerate.
  */
 public final class MenuAnimations {
     private MenuAnimations() {}
@@ -16,31 +16,43 @@ public final class MenuAnimations {
     /** Choice labels for the Menu Animations config option, in {@link Mode} order. */
     public static final String[] NAMES = {"Off", "Smooth", "Fast"};
 
-    /** Base duration of a window's opening pop, in milliseconds (Smooth mode). */
-    public static final float OPEN_DURATION_MS = 230.0f;
+    /** Base duration of a window's opening animation, in milliseconds (Smooth mode). */
+    public static final float OPEN_DURATION_MS = 400.0f;
+    /** Base duration of a window's closing animation, in milliseconds (Smooth mode). */
+    public static final float CLOSE_DURATION_MS = 250.0f;
     /** Base duration of the dimmed backdrop fade-in, in milliseconds (Smooth mode). */
-    public static final float BACKDROP_DURATION_MS = 190.0f;
-    /** Base duration of a panel content switch (section or feature), in milliseconds. */
-    public static final float PANEL_SWITCH_MS = 185.0f;
-    /** Base duration of a tooltip's fade-in once its hover delay has passed, in milliseconds. */
-    public static final float TOOLTIP_FADE_MS = 130.0f;
+    public static final float BACKDROP_DURATION_MS = 340.0f;
+    /** Base duration of a section or feature switch cascade, in milliseconds (Smooth mode). */
+    public static final float PANEL_SWITCH_MS = 380.0f;
+    /** Base duration of a header title transition, in milliseconds (Smooth mode). */
+    public static final float TITLE_SWITCH_MS = 330.0f;
+    /** Base duration of a tooltip's entrance once its hover delay has passed, in milliseconds. */
+    public static final float TOOLTIP_FADE_MS = 230.0f;
+    /** Base duration of a tactile click press pulse, in milliseconds (Smooth mode). */
+    public static final float PRESS_PULSE_MS = 230.0f;
 
     /**
      * How the menus animate. New modes go at the end, as the config saves the ordinal.
      */
     public enum Mode {
-        OFF(0.0f, 0.0f),
-        SMOOTH(1.0f, 1.0f),
-        FAST(0.55f, 1.85f);
+        OFF(0.0f, 0.0f, 0.0f, 0.0f),
+        SMOOTH(1.0f, 1.0f, 1.0f, 1.0f),
+        FAST(0.45f, 1.95f, 0.25f, 0.42f);
 
         /** Multiplier on timed transition durations. */
         public final float durationScale;
         /** Multiplier on exponential damping rates. */
         public final float speedScale;
+        /** Multiplier on per-row cascade stagger delays. */
+        public final float staggerScale;
+        /** Multiplier on spatial slide distances and subtle hover/press motion. */
+        public final float motionScale;
 
-        Mode(float durationScale, float speedScale) {
+        Mode(float durationScale, float speedScale, float staggerScale, float motionScale) {
             this.durationScale = durationScale;
             this.speedScale = speedScale;
+            this.staggerScale = staggerScale;
+            this.motionScale = motionScale;
         }
 
         public boolean enabled() {
@@ -99,6 +111,42 @@ public final class MenuAnimations {
         return Math.abs(target - next) < snapEpsilon ? target : next;
     }
 
+    /**
+     * Sub-stepped damped harmonic spring for tactile controls (such as toggle switches in Smooth
+     * mode). {@code state[0]} holds position, {@code state[1]} holds velocity. In Fast mode falls
+     * back to crisp exponential damping; in Off mode snaps immediately.
+     */
+    public static void spring(float[] state, float target, float deltaSec, float stiffness, float damping, Mode mode) {
+        if (!mode.enabled()) {
+            state[0] = target;
+            state[1] = 0.0f;
+            return;
+        }
+        if (mode == Mode.FAST) {
+            state[0] = damp(state[0], target, deltaSec, 11.0f, mode);
+            state[1] = 0.0f;
+            return;
+        }
+        float dt = Math.min(0.05f, Math.max(0.0f, deltaSec));
+        if (dt <= 0.0f) return;
+        // Fixed small substeps keep the spring stable even during frame hiccups.
+        int steps = Math.max(1, (int) Math.ceil(dt / 0.008f));
+        float h = dt / steps;
+        float pos = state[0];
+        float vel = state[1];
+        for (int i = 0; i < steps; i++) {
+            float force = (target - pos) * stiffness - vel * damping;
+            vel += force * h;
+            pos += vel * h;
+        }
+        if (Math.abs(target - pos) < 0.001f && Math.abs(vel) < 0.01f) {
+            pos = target;
+            vel = 0.0f;
+        }
+        state[0] = pos;
+        state[1] = vel;
+    }
+
     /** Linear 0..1 progress of a timed transition, or 1 when animations are off. */
     public static float progress(long startMs, long nowMs, float baseDurationMs) {
         return progress(startMs, nowMs, baseDurationMs, current());
@@ -111,6 +159,38 @@ public final class MenuAnimations {
         return clamp01((nowMs - startMs) / duration);
     }
 
+    /**
+     * Staggered 0..1 progress for item {@code visibleIndex} in a cascading entrance. Caps the delay
+     * after the first 10 visible items so long lists stay responsive.
+     */
+    public static float staggerProgress(long startMs, long nowMs, int visibleIndex,
+                                        float baseDurationMs, float staggerDelayMs) {
+        return staggerProgress(startMs, nowMs, visibleIndex, baseDurationMs, staggerDelayMs, current());
+    }
+
+    public static float staggerProgress(long startMs, long nowMs, int visibleIndex,
+                                        float baseDurationMs, float staggerDelayMs, Mode mode) {
+        if (!mode.enabled() || startMs <= 0L) return 1.0f;
+        int capped = Math.max(0, Math.min(visibleIndex, 10));
+        long delayedStart = startMs + Math.round(capped * staggerDelayMs * mode.staggerScale);
+        return progress(delayedStart, nowMs, baseDurationMs, mode);
+    }
+
+    /**
+     * Brief tactile click scale pulse: dips gently inward and rebounds smoothly to 1.0.
+     */
+    public static float pressScale(long pressedAtMs, long nowMs) {
+        return pressScale(pressedAtMs, nowMs, current());
+    }
+
+    public static float pressScale(long pressedAtMs, long nowMs, Mode mode) {
+        if (!mode.enabled() || pressedAtMs <= 0L) return 1.0f;
+        float t = progress(pressedAtMs, nowMs, PRESS_PULSE_MS, mode);
+        if (t >= 1.0f) return 1.0f;
+        float wave = (float) Math.sin(Math.PI * easeOutCubic(t));
+        return 1.0f - 0.028f * mode.motionScale * wave;
+    }
+
     public static float clamp01(float value) {
         return Math.max(0.0f, Math.min(1.0f, value));
     }
@@ -121,17 +201,30 @@ public final class MenuAnimations {
         return 1.0f - inv * inv * inv;
     }
 
-    /** Even softer tail than cubic, good for spatial slides and window lifts. */
+    /** Soft tail, good for spatial slides and window lifts. */
     public static float easeOutQuart(float t) {
         float inv = 1.0f - clamp01(t);
         float sq = inv * inv;
         return 1.0f - sq * sq;
     }
 
-    /** Ease-out with a subtle spring overshoot at the end. */
+    /** Extra-velvety deceleration tail for prominent glides and cascades. */
+    public static float easeOutQuint(float t) {
+        float inv = 1.0f - clamp01(t);
+        float sq = inv * inv;
+        return 1.0f - sq * sq * inv;
+    }
+
+    /** Ease-out with a gentle spring settle at the end. */
     public static float easeOutBack(float t, float overshoot) {
         float x = clamp01(t) - 1.0f;
         return 1.0f + (overshoot + 1.0f) * x * x * x + overshoot * x * x;
+    }
+
+    /** Ease-in for closing animations so the window accelerates cleanly away. */
+    public static float easeInCubic(float t) {
+        float c = clamp01(t);
+        return c * c * c;
     }
 
     /** Raw 0..1 opening progress; below 1 the window is still playing its open animation. */
@@ -143,7 +236,7 @@ public final class MenuAnimations {
         return progress(openTimeMs, nowMs, OPEN_DURATION_MS, mode);
     }
 
-    /** Window scale during its opening animation: 0.945 up to 1.0 with a gentle settle. */
+    /** Window scale during its opening animation: 0.88 up to 1.0 in Smooth, 0.95 up to 1.0 in Fast. */
     public static float openScale(long openTimeMs, long nowMs) {
         return openScale(openTimeMs, nowMs, current());
     }
@@ -151,10 +244,12 @@ public final class MenuAnimations {
     public static float openScale(long openTimeMs, long nowMs, Mode mode) {
         float raw = openRawProgress(openTimeMs, nowMs, mode);
         if (raw >= 1.0f) return 1.0f;
-        return 0.945f + 0.055f * easeOutBack(raw, 0.75f);
+        float delta = 0.12f * mode.motionScale;
+        float overshoot = mode == Mode.SMOOTH ? 1.05f : 0.65f;
+        return (1.0f - delta) + delta * easeOutBack(raw, overshoot);
     }
 
-    /** Vertical lift during a window's opening animation, in GUI pixels (+6 down to 0). */
+    /** Vertical float during a window's opening animation, in GUI pixels (+18 down to 0 in Smooth). */
     public static float openOffsetY(long openTimeMs, long nowMs) {
         return openOffsetY(openTimeMs, nowMs, current());
     }
@@ -162,7 +257,58 @@ public final class MenuAnimations {
     public static float openOffsetY(long openTimeMs, long nowMs, Mode mode) {
         float raw = openRawProgress(openTimeMs, nowMs, mode);
         if (raw >= 1.0f) return 0.0f;
-        return 6.0f * (1.0f - easeOutQuart(raw));
+        return 18.0f * mode.motionScale * (1.0f - easeOutQuint(raw));
+    }
+
+    /** Window alpha during opening: fades in cleanly over the first ~55% of the open animation. */
+    public static float openAlpha(long openTimeMs, long nowMs) {
+        return openAlpha(openTimeMs, nowMs, current());
+    }
+
+    public static float openAlpha(long openTimeMs, long nowMs, Mode mode) {
+        if (!mode.enabled() || openTimeMs <= 0L) return 1.0f;
+        return easeOutCubic(progress(openTimeMs, nowMs, OPEN_DURATION_MS * 0.55f, mode));
+    }
+
+    /** Raw 0..1 closing progress; reaches 1 when the screen may be dismissed. */
+    public static float closeRawProgress(long closeTimeMs, long nowMs) {
+        return closeRawProgress(closeTimeMs, nowMs, current());
+    }
+
+    public static float closeRawProgress(long closeTimeMs, long nowMs, Mode mode) {
+        return progress(closeTimeMs, nowMs, CLOSE_DURATION_MS, mode);
+    }
+
+    /** Window scale during its closing animation: shrinks smoothly away. */
+    public static float closeScale(long closeTimeMs, long nowMs) {
+        return closeScale(closeTimeMs, nowMs, current());
+    }
+
+    public static float closeScale(long closeTimeMs, long nowMs, Mode mode) {
+        float raw = closeRawProgress(closeTimeMs, nowMs, mode);
+        if (raw <= 0.0f) return 1.0f;
+        return 1.0f - 0.09f * mode.motionScale * easeOutCubic(raw);
+    }
+
+    /** Vertical drop during a window's closing animation, in GUI pixels (0 down to +14 in Smooth). */
+    public static float closeOffsetY(long closeTimeMs, long nowMs) {
+        return closeOffsetY(closeTimeMs, nowMs, current());
+    }
+
+    public static float closeOffsetY(long closeTimeMs, long nowMs, Mode mode) {
+        float raw = closeRawProgress(closeTimeMs, nowMs, mode);
+        if (raw <= 0.0f) return 0.0f;
+        return 14.0f * mode.motionScale * easeOutCubic(raw);
+    }
+
+    /** Window and backdrop fade-out alpha during closing (1 down to 0). */
+    public static float closeAlpha(long closeTimeMs, long nowMs) {
+        return closeAlpha(closeTimeMs, nowMs, current());
+    }
+
+    public static float closeAlpha(long closeTimeMs, long nowMs, Mode mode) {
+        float raw = closeRawProgress(closeTimeMs, nowMs, mode);
+        return 1.0f - easeOutCubic(raw);
     }
 
     /** 0..1 strength of the dimmed backdrop as a window fades in. */
@@ -180,6 +326,6 @@ public final class MenuAnimations {
     }
 
     public static float tooltipAlpha(long shownAtMs, long nowMs, Mode mode) {
-        return easeOutCubic(progress(shownAtMs, nowMs, TOOLTIP_FADE_MS, mode));
+        return easeOutQuart(progress(shownAtMs, nowMs, TOOLTIP_FADE_MS, mode));
     }
 }

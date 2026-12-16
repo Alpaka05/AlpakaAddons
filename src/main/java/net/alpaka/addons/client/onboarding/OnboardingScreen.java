@@ -48,7 +48,7 @@ public final class OnboardingScreen extends Screen {
     }
 
     private static final long OPEN_MS = 450L;
-    private static final long LEAVE_MS = 600L;
+    private static final long LEAVE_MS = 420L;
     private static final long PAGE_OUT_MS = 200L;
     private static final long PAGE_IN_MS = 520L;
     private static final int BUTTON_H = 16;
@@ -195,10 +195,10 @@ public final class OnboardingScreen extends Screen {
         float open = clamp01((now - openMs) / (float) OPEN_MS);
         AlpakaStyle.backdrop(graphics, this.width, this.height, easeOut(open));
 
-        // The window opens with a small pop and closes the way the config menu does.
-        float closing = easeIn(clamp01((leave - 0.35f) / 0.65f));
-        float windowAlpha = easeOut(clamp01(open * 1.4f)) * (1.0f - closing);
-        float scale = (0.94f + 0.06f * MenuAnimations.easeOutBack(open, 1.1f)) * (1.0f - 0.04f * closing);
+        // The window opens with a small pop. On leaving it stays: only what is in it fades, and the
+        // config menu takes the empty black window over in the same place (takeOverFromOnboarding).
+        float windowAlpha = easeOut(clamp01(open * 1.4f));
+        float scale = 0.94f + 0.06f * MenuAnimations.easeOutBack(open, 1.1f);
         graphics.pose().pushMatrix();
         graphics.pose().scaleAround(scale, scale, this.width / 2.0f, this.height / 2.0f);
 
@@ -210,10 +210,10 @@ public final class OnboardingScreen extends Screen {
         field.setStrength(inside && now - openMs > 300L ? 1.0f : 0.0f);
         double guiScale = this.minecraft != null ? this.minecraft.getWindow().getGuiScale() : 2.0;
         field.update(dt, pw, ph, guiScale, mouseX - px, mouseY - py);
-        float stars = easeOut(clamp01((now - openMs - 100L) / 1200.0f)) * windowAlpha;
+        float stars = easeOut(clamp01((now - openMs - 100L) / 1200.0f)) * windowAlpha * (1.0f - easeOut(clamp01(leave / 0.9f)));
         field.draw(graphics, px, py, pw, ph, guiScale, stars);
 
-        float content = windowAlpha * (1.0f - easeOut(clamp01(leave / 0.35f)));
+        float content = windowAlpha * (1.0f - easeOut(clamp01(leave / 0.6f)));
         boolean live = leaveMs == 0L;
         clearRects();
         drawPages(graphics, px, py, pw, ph, mouseX, mouseY, now, dt, content, live);
@@ -710,7 +710,7 @@ public final class OnboardingScreen extends Screen {
     private void handBack() {
         if (handedBack || this.minecraft == null) return;
         handedBack = true;
-        config.restartOpenAnimation();
+        config.takeOverFromOnboarding();
         this.minecraft.gui.setScreen(config);
     }
 

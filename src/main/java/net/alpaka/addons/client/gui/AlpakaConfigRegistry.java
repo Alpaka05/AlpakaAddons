@@ -234,10 +234,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
                 "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
 
+        // Setup & Reset: the onboarding again and the two big switches, one feature with three buttons.
+        OPTIONS.add(new ConfigOption("Setup & Reset", ConfigCategory.GENERAL));
+
         OPTIONS.add(new ConfigOption("show_onboarding", "Show Onboarding",
                 "Opens the welcome and setup steps again.",
                 ConfigCategory.GENERAL,
-                "Show",
+                "Show Onboarding",
                 parent -> {
                     if (parent instanceof net.alpaka.addons.client.AlpakaConfigScreen menu) {
                         net.minecraft.client.Minecraft.getInstance().gui.setScreen(

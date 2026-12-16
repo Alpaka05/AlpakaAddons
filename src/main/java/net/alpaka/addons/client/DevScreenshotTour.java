@@ -92,7 +92,8 @@ public final class DevScreenshotTour {
             new Stop("onboarding-5-look", () -> onboarding().devNext(), () -> true, 24),
             new Stop("onboarding-6-features", () -> onboarding().devNext(), () -> true, 24),
             new Stop("onboarding-7-leaving", () -> onboarding().devNext(), () -> true, 6),
-            new Stop("onboarding-8-config", () -> {}, () -> true, 40)
+            new Stop("onboarding-8-takeover", () -> {}, () -> true, 6),
+            new Stop("onboarding-9-config", () -> {}, () -> true, 40)
     ) : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
@@ -514,7 +515,7 @@ public final class DevScreenshotTour {
             screen("config-hud-style", () -> AlpakaConfigScreen.openOn("Design", "HUD Style")),
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
-            screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             screen("config-sounds", () -> AlpakaConfigScreen.openOn("Sounds", "Hotbar Scroll Sound")),
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
@@ -594,7 +595,7 @@ public final class DevScreenshotTour {
             screen("theme-light-config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("theme-light-color-picker", () -> new ColorPickerScreen(null, "Accent Color", 0xFF29B6B2, 0xFF00E5FF, color -> {})),
             screen("theme-light-wheel-editor", () -> new CommandWheelConfigScreen(new CustomMainMenuScreen())),
-            screen("theme-light-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("theme-light-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("theme-light-confirm-dialog", () -> trigger("reset_all_settings"), () -> true, 30),
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.OLED), () -> true, 1),
@@ -607,7 +608,7 @@ public final class DevScreenshotTour {
             screen("theme-alpaka-config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("theme-alpaka-color-picker", () -> new ColorPickerScreen(null, "Accent Color", 0xFF29B6B2, 0xFF00E5FF, color -> {})),
             screen("theme-alpaka-config-main", () -> AlpakaConfigScreen.openOn("Main", "Network Features")),
-            screen("theme-alpaka-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("theme-alpaka-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("theme-alpaka-confirm-dialog", () -> trigger("reset_all_settings"), () -> true, 30),
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.DARK), () -> true, 1),
@@ -627,11 +628,11 @@ public final class DevScreenshotTour {
                     () -> true, 20),
             // Every action that asks first, through the one dialog: opened the way a player opens it,
             // from its row in the config or its button, and Cancel taking them back unchanged.
-            screen("confirm-config-disable-all", () -> AlpakaConfigScreen.openOn("Main", "Disable All Features")),
+            screen("confirm-config-disable-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("confirm-dialog-disable-all", () -> trigger("disable_all_features"), () -> true, 30),
             new Stop("confirm-cancel-back-to-config", () -> click(((AlpakaConfirmScreen) screen()).devCancelPoint()),
                     () -> true, 30),
-            screen("confirm-config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("confirm-config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("confirm-dialog-reset-all", () -> trigger("reset_all_settings"), () -> true, 30),
             screen("confirm-config-viewmodel-reset", () -> AlpakaConfigScreen.openOn("Viewmodel", "Reset Viewmodel Settings")),
             new Stop("confirm-dialog-viewmodel-reset", () -> trigger("item_viewmodel_reset"), () -> true, 30),

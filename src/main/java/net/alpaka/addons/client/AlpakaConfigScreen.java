@@ -297,18 +297,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     private boolean onboardingChecked;
 
     /**
-     * Set when the onboarding hands over: the world behind is already dimmed, so only the window
-     * opens, not the backdrop again.
+     * Set when the onboarding hands over. Its window has the same size and place as this one and is
+     * still showing, black and empty, so this window takes its place without the opening pop: the
+     * backdrop and the window are simply there, the black lifts off the window and the columns
+     * slide in as on any opening.
      */
-    private boolean backdropAlreadyUp;
+    private boolean fromOnboarding;
+    /** How long the onboarding's black takes to lift off the window. */
+    private static final long ONBOARDING_VEIL_MS = 420L;
 
-    /**
-     * Plays the opening again the next time the screen is shown, as when the onboarding hands over,
-     * with the backdrop already up.
-     */
-    public void restartOpenAnimation() {
+    /** Opens anew in place of the onboarding's window; see {@link #fromOnboarding}. */
+    public void takeOverFromOnboarding() {
         openTimeMs = 0L;
-        backdropAlreadyUp = true;
+        fromOnboarding = true;
     }
 
     /** Opens with the search box already filled, for {@code /aa <term>}. */
@@ -687,10 +688,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         // In setup mode the world stays undimmed: it is what is being adjusted.
         float windowAlpha = closing
                 ? MenuAnimations.closeAlpha(closeTimeMs, now)
-                : MenuAnimations.openAlpha(openTimeMs, now);
+                : fromOnboarding ? 1.0f : MenuAnimations.openAlpha(openTimeMs, now);
         float backdropAlpha = (1.0f - setupProgress) * (closing
                 ? MenuAnimations.closeAlpha(closeTimeMs, now)
-                : backdropAlreadyUp ? 1.0f : MenuAnimations.backdropAlpha(openTimeMs, now));
+                : fromOnboarding ? 1.0f : MenuAnimations.backdropAlpha(openTimeMs, now));
         AlpakaStyle.backdrop(graphics, this.width, this.height, backdropAlpha);
 
         boolean transformed = false;
@@ -701,7 +702,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             if (cOffsetY != 0.0f) graphics.pose().translate(0.0f, cOffsetY);
             graphics.pose().scaleAround(cScale, cScale, this.width / 2.0f, this.height / 2.0f);
             transformed = true;
-        } else {
+        } else if (!fromOnboarding) {
             transformed = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
         }
 
@@ -720,6 +721,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int bodyH = h - HEADER_H;
 
         drawZones(graphics, x, y, w, h, sideW, featX, windowAlpha);
+        if (fromOnboarding && !closing && MenuAnimations.isEnabled()) {
+            // The onboarding's black window, lifting off this one under the columns sliding in.
+            float veil = 1.0f - MenuAnimations.easeOutCubic(Math.min(1.0f, (now - openTimeMs) / (float) ONBOARDING_VEIL_MS));
+            if (veil > 0.005f) {
+                ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, AlpakaStyle.PANEL_RADIUS, AlpakaStyle.fade(0xFF000000, veil));
+            }
+        }
 
         hoveredTipThisFrame = null;
         hoveredTipTextThisFrame = null;

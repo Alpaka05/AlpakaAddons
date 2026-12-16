@@ -13,8 +13,12 @@ import net.alpaka.addons.config.AlpakaConfig;
 public final class MenuAnimations {
     private MenuAnimations() {}
 
-    /** Choice labels for the Menu Animations config option, in {@link Mode} order. */
-    public static final String[] NAMES = {"Off", "Smooth", "Fast"};
+    /**
+     * Choice labels for the Menu Animations config option, in menu order (Off, Fast, Smooth).
+     * The config saves a mode's ordinal in {@link Mode} instead, so reordering the list never
+     * changes an already saved choice.
+     */
+    public static final String[] NAMES = {"Off", "Fast", "Smooth"};
 
     /** Base duration of a window's opening animation, in milliseconds (Smooth mode). */
     public static final float OPEN_DURATION_MS = 400.0f;
@@ -55,8 +59,19 @@ public final class MenuAnimations {
             this.motionScale = motionScale;
         }
 
+        /** The modes in the order of {@link #NAMES}: Off, Fast, Smooth. */
+        public static final Mode[] MENU_ORDER = {OFF, FAST, SMOOTH};
+
         public boolean enabled() {
             return this != OFF;
+        }
+
+        /** Position of this mode in {@link #MENU_ORDER} / {@link #NAMES}. */
+        public int menuIndex() {
+            for (int i = 0; i < MENU_ORDER.length; i++) {
+                if (MENU_ORDER[i] == this) return i;
+            }
+            return MENU_ORDER.length - 1;
         }
 
         /** The mode saved under this index, defaulting to Smooth for anything unknown. */

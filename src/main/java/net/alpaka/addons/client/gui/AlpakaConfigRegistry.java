@@ -164,13 +164,13 @@ public class AlpakaConfigRegistry {
                 "menu theme look mode dark light white bright oled black amoled night day appearance gui colors alpaka cappuccino coffee brown espresso mocha warm").choices(AlpakaStyle.THEME_NAMES));
 
         OPTIONS.add(new ConfigOption("menu_animations", "Menu Animations",
-                "Smooth transitions in the config and other Alpaka menus: Off snaps immediately, Smooth eases gently, Fast is snappier.",
+                "Smooth transitions in the config and other Alpaka menus: Off snaps immediately, Fast is snappier, Smooth eases gently.",
                 ConfigCategory.GENERAL,
-                () -> (float) MenuAnimations.Mode.of(AlpakaConfig.instance.menuAnimations).ordinal(),
-                v -> { AlpakaConfig.instance.menuAnimations = Math.round(v); AlpakaConfig.save(); },
+                () -> (float) MenuAnimations.Mode.of(AlpakaConfig.instance.menuAnimations).menuIndex(),
+                v -> { AlpakaConfig.instance.menuAnimations = MenuAnimations.Mode.MENU_ORDER[Math.round(v)].ordinal(); AlpakaConfig.save(); },
                 0.0f, (float) (MenuAnimations.NAMES.length - 1),
                 val -> MenuAnimations.NAMES[Math.round(val)],
-                "menu animations smooth fast off motion transitions ease slide fade gui config design").choices(MenuAnimations.NAMES));
+                "menu animations off fast smooth motion transitions ease slide fade gui config design").choices(MenuAnimations.NAMES));
 
         // How the HUDs look, chat and scoreboard included: main switches for the blurred panel and
         // the menu font, and the one blur strength they share. Each HUD's own switches sit in its

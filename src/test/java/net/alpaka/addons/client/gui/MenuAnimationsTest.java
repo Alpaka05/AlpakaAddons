@@ -15,11 +15,15 @@ class MenuAnimationsTest {
     @Test
     void modeLookupAndDefault() {
         assertEquals(MenuAnimations.Mode.values().length, MenuAnimations.NAMES.length);
+        assertEquals(MenuAnimations.Mode.values().length, MenuAnimations.Mode.MENU_ORDER.length);
         assertEquals(MenuAnimations.Mode.OFF, MenuAnimations.Mode.of(0));
         assertEquals(MenuAnimations.Mode.SMOOTH, MenuAnimations.Mode.of(1));
         assertEquals(MenuAnimations.Mode.FAST, MenuAnimations.Mode.of(2));
         assertEquals(MenuAnimations.Mode.SMOOTH, MenuAnimations.Mode.of(-1));
         assertEquals(MenuAnimations.Mode.SMOOTH, MenuAnimations.Mode.of(99));
+        assertEquals(0, MenuAnimations.Mode.OFF.menuIndex());
+        assertEquals(1, MenuAnimations.Mode.FAST.menuIndex());
+        assertEquals(2, MenuAnimations.Mode.SMOOTH.menuIndex());
         assertFalse(MenuAnimations.Mode.OFF.enabled());
         assertTrue(MenuAnimations.Mode.SMOOTH.enabled());
         assertTrue(MenuAnimations.Mode.FAST.enabled());
@@ -90,8 +94,16 @@ class MenuAnimationsTest {
         assertEquals("General", groupName);
         assertEquals("Design", sectionName);
         assertEquals("Menu Animations", found.title);
-        assertArrayEquals(new String[] {"Off", "Smooth", "Fast"}, found.master.getChoices());
+        assertArrayEquals(new String[] {"Off", "Fast", "Smooth"}, found.master.getChoices());
+        assertEquals(2, found.master.getChoiceIndex(), "Smooth is third in menu order (Off, Fast, Smooth)");
+
+        // Selecting Fast (menu index 1) stores Mode.FAST ordinal (2); Smooth (index 2) stores 1.
+        found.master.setFloat(1);
+        assertEquals(MenuAnimations.Mode.FAST.ordinal(), AlpakaConfig.instance.menuAnimations);
         assertEquals(1, found.master.getChoiceIndex());
+        found.master.setFloat(2);
+        assertEquals(MenuAnimations.Mode.SMOOTH.ordinal(), AlpakaConfig.instance.menuAnimations);
+        assertEquals(2, found.master.getChoiceIndex());
     }
 
     @Test

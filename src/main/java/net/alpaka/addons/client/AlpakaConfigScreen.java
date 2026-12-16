@@ -707,7 +707,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             ModernGuiUtils.drawRect(graphics, detailX, bodyY + 4, 1, bodyH - 8, AlpakaStyle.fade(divider, windowAlpha));
         }
         // Setup mode keeps a legend of the mouse controls under the settings.
-        mouseControlsAnim = MenuAnimations.damp(mouseControlsAnim, mouseControlsOpen ? 1.0f : 0.0f, deltaSec, 7.5f);
+        mouseControlsAnim = MenuAnimations.damp(mouseControlsAnim, mouseControlsOpen ? 1.0f : 0.0f, deltaSec, 6.5f);
         int controlsH = mouseControlsShown() ? mouseControlsHeight(detailW - 1) : 0;
         drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH,
                 deltaSec, now, windowAlpha);
@@ -1173,7 +1173,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int split = searching() ? listedSplit : -1;
         boolean foldableMore = split > 0;
         moreOptionsAnim = foldableMore
-                ? MenuAnimations.damp(moreOptionsAnim, moreOptionsOpen ? 1.0f : 0.0f, deltaSec, 7.5f)
+                ? MenuAnimations.damp(moreOptionsAnim, moreOptionsOpen ? 1.0f : 0.0f, deltaSec, 6.5f)
                 : (split == 0 ? 1.0f : 0.0f);
 
         int nameCount = foldableMore ? split : features.size();
@@ -1437,7 +1437,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
 
         // Description, smoothly expanded/collapsed on request.
-        descriptionAnim = MenuAnimations.damp(descriptionAnim, descriptionOpen ? 1.0f : 0.0f, deltaSec, 7.5f);
+        descriptionAnim = MenuAnimations.damp(descriptionAnim, descriptionOpen ? 1.0f : 0.0f, deltaSec, 6.5f);
         String description = feature.description == null ? "" : feature.description;
         if (!description.isEmpty()) {
             float descRaw = MenuAnimations.staggerProgress(detailAnimStart, now, staggerIdx++, MenuAnimations.PANEL_SWITCH_MS, 22.0f, mode);
@@ -1546,12 +1546,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                     : option.getDescription();
         }
         // Keep accordion expansion state advancing even while scrolled out of view so scroll height
-        // and collapse animations stay exact.
+        // and collapse animations stay exact. Initial value is always 0: closed lists are removed
+        // from the map once settled, so opening one must start from 0 rather than snapping to 1.
         float dropdownProgress = option.getType() == ConfigOption.Type.DROPDOWN
-                ? dampOption(dropdownAnim, option, expanded.contains(option), deltaSec, 7.5f, expanded.contains(option) ? 1.0f : 0.0f)
+                ? dampOption(dropdownAnim, option, expanded.contains(option), deltaSec, 6.5f, 0.0f)
                 : 0.0f;
         float choiceProgress = option.getType() == ConfigOption.Type.SLIDER && option.getChoices() != null
-                ? dampOption(choiceAnim, option, openChoice == option, deltaSec, 7.8f, openChoice == option ? 1.0f : 0.0f)
+                ? dampOption(choiceAnim, option, openChoice == option, deltaSec, 6.5f, 0.0f)
                 : 0.0f;
 
         // A row wholly outside the column's clip would draw nothing: its text would be laid out only

@@ -59,6 +59,7 @@ class DisableAllFeaturesTest {
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
             "dungeonDoorHighlight",
+            "dungeonRunTimelineEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -81,6 +82,7 @@ class DisableAllFeaturesTest {
             "dungeonMapRoomNames", "dungeonMapRoomSecrets",
             "leapMenuShowMap",
             "starredMobsHideNames", "starredMobsHighlightStyle",
+            "dungeonRunTimelineChatHint", "dungeonRunTimelineKeep",
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",
             "blockIgnoreDepth", "blockIgnorePlants", "blockHideOnEtherwarp",

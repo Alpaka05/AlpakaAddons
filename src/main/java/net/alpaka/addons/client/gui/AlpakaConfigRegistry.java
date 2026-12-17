@@ -739,12 +739,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.skyblockInventoryHideRecipeBook = v; AlpakaConfig.save(); },
                 "recipe book button green hide remove crafting recipes"));
 
-        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_crafting", "Hide Crafting Grid",
-                "Removes the small 2x2 crafting grid. It stays while something is in it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.skyblockInventoryHideCrafting,
-                v -> { AlpakaConfig.instance.skyblockInventoryHideCrafting = v; AlpakaConfig.save(); },
-                "crafting grid 2x2 small craft hide remove result slot"));
 
         OPTIONS.add(new ConfigOption("wide_health_bar", "Wide Health Bar",
                 "Hides the hunger and armor bars and joins both heart rows into one long row.",

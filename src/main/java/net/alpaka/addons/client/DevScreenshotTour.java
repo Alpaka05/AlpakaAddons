@@ -1002,7 +1002,7 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
             // SkyBlock Inventory: vanilla with the recipe book open first, then with the equipment
-            // column (the belt empty, the gloves not seen yet) and without book and crafting grid.
+            // column (the belt empty, the gloves not seen yet) and without the recipe book.
             new Stop(null, () -> setGameMode(net.minecraft.world.level.GameType.SURVIVAL), () -> true, 10),
             new Stop("skyblock-inventory-off", () -> {
                 Minecraft mc = Minecraft.getInstance();

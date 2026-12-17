@@ -945,8 +945,6 @@ public class AlpakaConfig {
     public boolean skyblockInventoryPetSlot = true;
     /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
     public boolean skyblockInventoryHideRecipeBook = true;
-    /** No 2x2 crafting grid while it is empty. */
-    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.

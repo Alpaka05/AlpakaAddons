@@ -439,6 +439,17 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
             minibossAlert(2), minibossAlert(3), minibossAlert(4)
+    ) : "session-recap".equals(System.getenv(ENV)) ? List.of(
+            // The settings, then the recap of a made-up evening over a world (items need one), the
+            // page scrolled down, the session before it, and the window with nothing recorded.
+            screen("session-recap-0-settings", () -> AlpakaConfigScreen.openOnOption(null, "session_recap")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            screen("session-recap-1-top", () -> sessionRecap(0, 0)),
+            screen("session-recap-2-scrolled", () -> sessionRecap(0, 190)),
+            screen("session-recap-3-bottom", () -> sessionRecap(0, 1000)),
+            screen("session-recap-4-before", () -> sessionRecap(1, 0)),
+            screen("session-recap-5-empty", () -> new net.alpaka.addons.features.sessionrecap.SessionRecapScreen(null, null, List.of()))
     ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
             // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
             new Stop(null, DevScreenshotTour::enterWorld,
@@ -1548,6 +1559,13 @@ public final class DevScreenshotTour {
     }
 
     /** A focused map tour uses the normal HUD editor and only changes this dev client's config. */
+    /** The recap of one of the made-up sessions, scrolled down by {@code scroll} pixels. */
+    private static net.minecraft.client.gui.screens.Screen sessionRecap(int index, int scroll) {
+        java.util.List<net.alpaka.addons.features.sessionrecap.SessionRecord> history =
+                net.alpaka.addons.features.sessionrecap.RecapSamples.history(System.currentTimeMillis());
+        return new net.alpaka.addons.features.sessionrecap.SessionRecapScreen(null, history.get(index), history).devScroll(scroll);
+    }
+
     private static HudEditorScreen dungeonMapPreview(boolean both, boolean transparent) {
         AlpakaConfig.instance.dungeonMapEnabled = true;
         AlpakaConfig.instance.dungeonMapShowBoss = true;

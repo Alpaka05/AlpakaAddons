@@ -955,6 +955,25 @@ public class AlpakaConfig {
     /** Absorption hearts: 0 a row of their own, 1 gold over the first hearts, 2 hidden. */
     public int wideHealthBarAbsorption = 0;
 
+    /** A small X around the crosshair when one of the player's hits lands; see HitMarkerFeature. */
+    public boolean hitMarkersEnabled = false;
+    /** The marker's color for a plain hit, a crit and a kill. */
+    public int hitMarkerNormalColor = 0xFFFFFFFF;
+    public int hitMarkerCritColor = 0xFFFFC23A;
+    public int hitMarkerKillColor = 0xFFFF3B3B;
+    /** An index into HitMarkerFeature.SIZE_NAMES. */
+    public int hitMarkerSize = 1;
+    /** How long a plain hit's marker stays, in milliseconds; a kill's stays half as long again. */
+    public int hitMarkerDurationMs = 300;
+    /** A thin dark ring around the marker, so it shows on snow and sky as well. */
+    public boolean hitMarkerOutline = true;
+    /** Damage numbers right after a right-click ability count as hits. */
+    public boolean hitMarkerAbilities = true;
+    /** The marker's own hit and kill sounds, and how loud they play. */
+    public boolean hitMarkerSound = false;
+    public float hitMarkerHitVolume = 0.5f;
+    public float hitMarkerKillVolume = 0.7f;
+
     /**
      * A party invite or a trade, friend, guild or duel request raises a notification: Y accepts,
      * N dismisses. Was the Party Invite Prompt's switch before the other requests joined it.
@@ -1988,6 +2007,7 @@ public class AlpakaConfig {
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
         this.wideHealthBarEnabled = false;
+        this.hitMarkersEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
         this.customSoundButtonClick = false;

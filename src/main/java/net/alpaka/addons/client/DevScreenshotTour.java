@@ -237,6 +237,49 @@ public final class DevScreenshotTour {
             new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "item-notes".equals(System.getenv(ENV)) ? List.of(
+            // Item Notes as a player meets them: the settings, an Ender Chest page with noted items
+            // (their dots, a note in a tooltip), the key over an item without a note, a note typed
+            // and saved, the kind word for a stackable item, the note at the tooltip's bottom, the
+            // list of all notes and its search, and a note opened from the list.
+            screen("item-notes-0-settings", () -> AlpakaConfigScreen.openOnOption(null, "item_notes")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("item-notes-1-tooltip", () -> {
+                itemNotesSetup();
+                Minecraft.getInstance().gui.setScreen(itemNotesChest());
+                placeMouseAt(storageSlotCenter(0));
+            }, () -> true, 20),
+            new Stop(null, () -> placeMouseAt(storageSlotCenter(2)), () -> true, 5),
+            new Stop("item-notes-2-editor", () -> {
+                rawKey(InputConstants.KEY_M, InputConstants.PRESS);
+                rawKey(InputConstants.KEY_M, InputConstants.RELEASE);
+                "Dungeons only, F7 setup".codePoints().forEach(DevScreenshotTour::rawChar);
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN, 0, InputConstants.MOD_SHIFT));
+                "keep it at 5 stars".codePoints().forEach(DevScreenshotTour::rawChar);
+            }, () -> true, 20),
+            new Stop("item-notes-3-saved", () -> screen().keyPressed(
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN, 0, 0)), () -> true, 20),
+            new Stop(null, () -> placeMouseAt(storageSlotCenter(4)), () -> true, 5),
+            new Stop("item-notes-4-no-uuid", () -> {
+                rawKey(InputConstants.KEY_M, InputConstants.PRESS);
+                rawKey(InputConstants.KEY_M, InputConstants.RELEASE);
+            }, () -> true, 20),
+            new Stop("item-notes-5-at-bottom", () -> {
+                rawKey(InputConstants.KEY_ESCAPE, InputConstants.PRESS);
+                AlpakaConfig.instance.itemNotesTooltipPosition = 1;
+                placeMouseAt(storageSlotCenter(0));
+            }, () -> true, 20),
+            new Stop("item-notes-6-list", () -> {
+                AlpakaConfig.instance.itemNotesTooltipPosition = 0;
+                Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.itemnotes.ItemNotesScreen(null));
+            }, () -> true, 30),
+            new Stop("item-notes-7-search", () -> "kuudra".codePoints().forEach(DevScreenshotTour::rawChar), () -> true, 10),
+            new Stop("item-notes-8-edit", () -> Minecraft.getInstance().gui.setScreen(
+                    net.alpaka.addons.features.itemnotes.ItemNoteEditorScreen.forNote(
+                            new net.alpaka.addons.features.itemnotes.ItemNotesScreen(null),
+                            net.alpaka.addons.features.itemnotes.ItemNotes.get(DevScreenshotTour.ITEM_NOTES_HYPERION))), () -> true, 30),
+            new Stop("item-notes-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),
@@ -1611,6 +1654,77 @@ public final class DevScreenshotTour {
                 net.minecraft.network.chat.Component.literal("§7This backpack has §a45 §7slots."),
                 net.minecraft.network.chat.Component.literal(""),
                 net.minecraft.network.chat.Component.literal("§eLeft-click to open!"))));
+        return stack;
+    }
+
+    private static final String ITEM_NOTES_HYPERION = "5b1c9f0e-3a47-4d2b-9c61-8e0f2d4a7b13";
+
+    /**
+     * Item Notes on, its key on M, and a few notes kept in a file of the tour's own so the dev
+     * client's notes stay as they are: two on items in the tour's chest, one on an item never seen.
+     */
+    private static void itemNotesSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        java.io.File file = new java.io.File(mc.gameDirectory, "screenshots/alpaka-item-notes-tour.json");
+        file.delete();
+        new java.io.File(file.getPath() + ".bak").delete();
+        net.alpaka.addons.features.itemnotes.ItemNotes.useFile(file);
+        AlpakaConfig.instance.itemNotesEnabled = true;
+        AlpakaConfig.instance.itemNotesShowMark = true;
+        AlpakaConfig.instance.itemNotesTooltipPosition = 0;
+        net.alpaka.addons.features.itemnotes.ItemNotesFeature.KEY.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_M));
+        net.minecraft.client.KeyMapping.resetMapping();
+        long now = System.currentTimeMillis();
+        net.alpaka.addons.features.itemnotes.ItemNotes.put(new net.alpaka.addons.features.itemnotes.ItemNote(ITEM_NOTES_HYPERION,
+                "for Kuudra\ndon't sell, it has all three scrolls", net.alpaka.addons.features.itemnotes.NoteTag.GREEN,
+                now - 9 * 86_400_000L, now - 2 * 3_600_000L, net.alpaka.addons.features.itemnotes.ItemNote.Item.NONE));
+        net.alpaka.addons.features.itemnotes.ItemNotes.put(new net.alpaka.addons.features.itemnotes.ItemNote(
+                "c0ffee00-1234-4abc-9def-0123456789ab", "gift from Technoblade", net.alpaka.addons.features.itemnotes.NoteTag.PURPLE,
+                now - 40 * 86_400_000L, now - 40 * 86_400_000L, net.alpaka.addons.features.itemnotes.ItemNote.Item.NONE));
+        net.alpaka.addons.features.itemnotes.ItemNotes.put(new net.alpaka.addons.features.itemnotes.ItemNote(
+                "0d2e4f60-7182-4394-a5b6-c7d8e9f0a1b2", "swap to Necron's for F7", net.alpaka.addons.features.itemnotes.NoteTag.ORANGE,
+                now - 3 * 86_400_000L, now - 3 * 86_400_000L,
+                new net.alpaka.addons.features.itemnotes.ItemNote.Item("STORM_BOOTS", "§5Ancient Storm's Boots", null)));
+    }
+
+    /** An Ender Chest page with SkyBlock-like items: weapons and a pet with uuids, a stack of diamonds without. */
+    private static net.minecraft.client.gui.screens.Screen itemNotesChest() {
+        var player = Minecraft.getInstance().player;
+        var chest = new net.minecraft.world.SimpleContainer(54);
+        chest.setItem(0, itemNotesItem(net.minecraft.world.item.Items.IRON_SWORD, "§dHeroic Hyperion §6✪✪✪✪✪", "HYPERION",
+                ITEM_NOTES_HYPERION, null, "§7Gear Score: §d1036", "§7Damage: §c+352 §e(+30)", "§7Strength: §c+250 §e(+30) §9(Heroic +50)",
+                "§7Intelligence: §a+733 §9(Heroic +65)", "", "§6Ability: Wither Impact  §e§lRIGHT CLICK",
+                "§7Teleports §a10 blocks §7ahead of you.", "", "§d§lMYTHIC DUNGEON SWORD"));
+        chest.setItem(1, itemNotesItem(net.minecraft.world.item.Items.PLAYER_HEAD, "§7[Lvl 100] §6Golden Dragon", "PET", "",
+                "{\"type\":\"GOLDEN_DRAGON\",\"active\":false,\"tier\":\"LEGENDARY\",\"uuid\":\"c0ffee00-1234-4abc-9def-0123456789ab\"}",
+                "§8Combat Pet", "", "§7Strength: §c+50", "§7Magic Find: §a+10", "", "§6§lLEGENDARY"));
+        chest.setItem(2, itemNotesItem(net.minecraft.world.item.Items.BOW, "§dWithered Terminator §6✪✪✪✪✪", "TERMINATOR",
+                "7a9e3c51-0b2d-4f68-8e14-2c5d6b7a8f90", null, "§7Gear Score: §d988", "§7Damage: §c+310", "§7Strength: §c+50",
+                "", "§6Shortbow: Instantly shoots!", "", "§6§lLEGENDARY DUNGEON BOW"));
+        chest.setItem(3, itemNotesItem(net.minecraft.world.item.Items.DIAMOND_SHOVEL, "§9Aspect of the Void", "ASPECT_OF_THE_VOID",
+                "3f2a1b0c-9d8e-4f7a-b6c5-d4e3f2a1b0c9", null, "§7Damage: §c+120", "", "§9§lEPIC SWORD"));
+        var diamonds = itemNotesItem(net.minecraft.world.item.Items.DIAMOND, "§aEnchanted Diamond", "ENCHANTED_DIAMOND", "", null,
+                "§7§8Brewing Ingredient", "", "§a§lUNCOMMON");
+        diamonds.setCount(64);
+        chest.setItem(4, diamonds);
+        var menu = net.minecraft.world.inventory.ChestMenu.sixRows(0, player.getInventory(), chest);
+        return new net.minecraft.client.gui.screens.inventory.ContainerScreen(menu, player.getInventory(),
+                net.minecraft.network.chat.Component.literal("Ender Chest (1/9)"));
+    }
+
+    /** An item as Hypixel sends it: a name and lore, and its SkyBlock id, uuid or pet info in custom data. */
+    private static net.minecraft.world.item.ItemStack itemNotesItem(net.minecraft.world.item.Item item, String name, String id,
+                                                                   String uuid, String petInfo, String... lore) {
+        var stack = new net.minecraft.world.item.ItemStack(item);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
+        for (String line : lore) lines.add(net.minecraft.network.chat.Component.literal(line));
+        stack.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lines));
+        var data = new net.minecraft.nbt.CompoundTag();
+        data.putString("id", id);
+        if (!uuid.isEmpty()) data.putString("uuid", uuid);
+        if (petInfo != null) data.putString("petInfo", petInfo);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
         return stack;
     }
 

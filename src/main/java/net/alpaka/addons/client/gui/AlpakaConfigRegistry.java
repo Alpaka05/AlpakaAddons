@@ -206,16 +206,21 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.menuAccentColor = v; AlpakaConfig.save(); },
                 "menu accent color theme custom picker border highlight gui teal gold cyan red green blue"));
 
-        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
-                "Turns off every feature of the mod, after asking first.",
+        // Setup & Reset: the onboarding again and the two big switches, one feature with three buttons.
+        // Disable All Features stays last: it is the one a player is least likely to want.
+        OPTIONS.add(new ConfigOption("Setup & Reset", ConfigCategory.GENERAL));
+
+        OPTIONS.add(new ConfigOption("show_onboarding", "Show Onboarding",
+                "Opens the welcome and setup steps again.",
                 ConfigCategory.GENERAL,
-                "Disable All Features",
-                parent -> AlpakaConfig.instance.disableAllFeatures(),
-                "disable all features turn off reset everywhere confirm prompt disables confirmation")
-                .confirm("Disable All Features",
-                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
-                                + "were on is not remembered. This cannot be undone.",
-                        "Disable All", true));
+                "Show Onboarding",
+                parent -> {
+                    if (parent instanceof net.alpaka.addons.client.AlpakaConfigScreen menu) {
+                        net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                                new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
+                    }
+                },
+                "onboarding welcome setup intro tour start again first time theme animations recommended fresh"));
 
         OPTIONS.add(new ConfigOption("reset_all_settings", "Reset All Settings",
                 "Puts every setting of the mod back to its default, after asking first.",
@@ -231,6 +236,17 @@ public class AlpakaConfigRegistry {
                         "Puts every setting of Alpaka Addons back to its default, HUD positions, keys and Command Wheel commands included. "
                                 + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
                         "Reset All", true));
+
+        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
+                "Turns off every feature of the mod, after asking first.",
+                ConfigCategory.GENERAL,
+                "Disable All Features",
+                parent -> AlpakaConfig.instance.disableAllFeatures(),
+                "disable all features turn off reset everywhere confirm prompt disables confirmation")
+                .confirm("Disable All Features",
+                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
+                                + "were on is not remembered. This cannot be undone.",
+                        "Disable All", true));
 
         // --- 1. VISUALS & RENDERING ---
 
@@ -686,12 +702,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.skyblockInventoryHideRecipeBook = v; AlpakaConfig.save(); },
                 "recipe book button green hide remove crafting recipes"));
 
-        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_crafting", "Hide Crafting Grid",
-                "Removes the small 2x2 crafting grid. It stays while something is in it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.skyblockInventoryHideCrafting,
-                v -> { AlpakaConfig.instance.skyblockInventoryHideCrafting = v; AlpakaConfig.save(); },
-                "crafting grid 2x2 small craft hide remove result slot"));
 
         OPTIONS.add(new ConfigOption("wide_health_bar", "Wide Health Bar",
                 "Hides the hunger and armor bars and joins both heart rows into one long row.",

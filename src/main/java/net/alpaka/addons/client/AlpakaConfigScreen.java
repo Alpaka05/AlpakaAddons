@@ -293,6 +293,24 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         this(parent, "");
     }
 
+    /** Whether this screen has looked for a pending onboarding yet; see extractBackground. */
+    private boolean onboardingChecked;
+
+    /**
+     * Set when the onboarding hands over. Its sky is still showing, black and empty, over the whole
+     * screen, so this window opens without its pop: the backdrop and the window are simply there
+     * under that black, the black lifts off and the columns slide in as on any opening.
+     */
+    private boolean fromOnboarding;
+    /** How long the onboarding's black takes to lift off the screen. */
+    private static final long ONBOARDING_VEIL_MS = 420L;
+
+    /** Opens anew out of the onboarding's black; see {@link #fromOnboarding}. */
+    public void takeOverFromOnboarding() {
+        openTimeMs = 0L;
+        fromOnboarding = true;
+    }
+
     /** Opens with the search box already filled, for {@code /aa <term>}. */
     public AlpakaConfigScreen(Screen parent, String initialSearch) {
         super(GuiFont.text("Alpaka Addons Config"));
@@ -632,6 +650,16 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // The first time the menu opens after an install or an update with a new onboarding, the
+        // onboarding comes first; it opens this screen again when it is done. Checked here rather
+        // than where the menu is opened, so every way in (command, pause menu, OneConfig) passes it.
+        if (!onboardingChecked) {
+            onboardingChecked = true;
+            if (net.alpaka.addons.client.onboarding.OnboardingScreen.pending() && this.minecraft != null) {
+                this.minecraft.gui.setScreen(new net.alpaka.addons.client.onboarding.OnboardingScreen(this));
+                return;
+            }
+        }
         long now = System.currentTimeMillis();
         float deltaSec = Math.min(0.1f, (now - lastFrameMs) / 1000.0f);
         lastFrameMs = now;
@@ -656,10 +684,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         // In setup mode the world stays undimmed: it is what is being adjusted.
         float windowAlpha = closing
                 ? MenuAnimations.closeAlpha(closeTimeMs, now)
-                : MenuAnimations.openAlpha(openTimeMs, now);
+                : fromOnboarding ? 1.0f : MenuAnimations.openAlpha(openTimeMs, now);
         float backdropAlpha = (1.0f - setupProgress) * (closing
                 ? MenuAnimations.closeAlpha(closeTimeMs, now)
-                : MenuAnimations.backdropAlpha(openTimeMs, now));
+                : fromOnboarding ? 1.0f : MenuAnimations.backdropAlpha(openTimeMs, now));
         AlpakaStyle.backdrop(graphics, this.width, this.height, backdropAlpha);
 
         boolean transformed = false;
@@ -670,7 +698,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             if (cOffsetY != 0.0f) graphics.pose().translate(0.0f, cOffsetY);
             graphics.pose().scaleAround(cScale, cScale, this.width / 2.0f, this.height / 2.0f);
             transformed = true;
-        } else {
+        } else if (!fromOnboarding) {
             transformed = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
         }
 
@@ -689,6 +717,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int bodyH = h - HEADER_H;
 
         drawZones(graphics, x, y, w, h, sideW, featX, windowAlpha);
+        if (fromOnboarding && !closing && MenuAnimations.isEnabled()) {
+            // The onboarding's black sky, lifting off the screen under the columns sliding in.
+            float veil = 1.0f - MenuAnimations.easeOutCubic(Math.min(1.0f, (now - openTimeMs) / (float) ONBOARDING_VEIL_MS));
+            if (veil > 0.005f) {
+                graphics.fill(0, 0, this.width, this.height, AlpakaStyle.fade(0xFF000000, veil));
+            }
+        }
 
         hoveredTipThisFrame = null;
         hoveredTipTextThisFrame = null;
@@ -2099,13 +2134,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 float itemShiftY = -(1.0f - openProgress) * Math.min(i, 8) * 3.0f * mode.motionScale + slideY;
                 float itemNudgeX = entryHoverP * 2.0f * mode.motionScale;
                 float itemAlpha = alpha * MenuAnimations.clamp01(openProgress * 1.25f - Math.min(i, 6) * 0.04f);
-                boolean shiftItem = Math.abs(itemShiftY) > 0.05f || itemNudgeX > 0.05f;
+                // The hover nudge moves only the name: the rail on the left and the row background
+                // stay put, so the list's left edge doesn't wobble.
+                boolean shiftItem = Math.abs(itemShiftY) > 0.05f;
                 if (shiftItem) {
                     graphics.pose().pushMatrix();
-                    graphics.pose().translate(itemNudgeX, itemShiftY);
+                    graphics.pose().translate(0.0f, itemShiftY);
                 }
                 AlpakaStyle.choiceEntry(graphics, this.font, rowX, y, rowW, SETTING_ROW_H, names[i],
-                        i == current, entryHoverP, itemAlpha);
+                        i == current, entryHoverP, itemAlpha, itemNudgeX);
                 if (shiftItem) graphics.pose().popMatrix();
                 if (open && entryClipH > 0 && visible(y, SETTING_ROW_H, entryClipTop, entryClipH)) {
                     hits.add(new Hit(rowX, Math.max(y, entryClipTop), rowW, SETTING_ROW_H, (mx, my) -> {

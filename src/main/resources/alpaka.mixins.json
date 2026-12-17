@@ -5,7 +5,7 @@
   "refmap": "alpaka.refmap.json",
   "client": [
     "SlotAccessor",
-    "AbstractContainerScreenCraftingGridMixin",
+    "AbstractContainerScreenHiddenSlotMixin",
     "ClientPacketListenerTimeMixin",
     "MouseHandlerMixin",
     "ScreenMixin",

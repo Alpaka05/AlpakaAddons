@@ -484,6 +484,12 @@ public class AlpakaConfig {
      * Empty in a config written before this field existed. See StartupNotices.
      */
     public String lastSeenVersion = "";
+    /**
+     * The newest onboarding the player has been through (OnboardingScreen.VERSION). 0 in a new
+     * config and in one written before the onboarding existed, so both a fresh install and an
+     * update see it once when the config menu first opens.
+     */
+    public int onboardingVersion = 0;
     public boolean slayerTimerEnabled = false;
     /** Announce each boss's time in chat once it dies. */
     public boolean slayerTimerChatEnabled = true;
@@ -929,8 +935,6 @@ public class AlpakaConfig {
     public boolean skyblockInventoryPetSlot = true;
     /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
     public boolean skyblockInventoryHideRecipeBook = true;
-    /** No 2x2 crafting grid while it is empty. */
-    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
@@ -1627,6 +1631,7 @@ public class AlpakaConfig {
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;
+        fresh.onboardingVersion = old.onboardingVersion;
         fresh.configVersion = old.configVersion;
         fresh.menuFontNunitoApplied = true;
         // The keys go back to their defaults too; options.txt is not read again for the old ones.
@@ -2059,6 +2064,61 @@ public class AlpakaConfig {
         this.terminalSolversEnabled = false;
         this.terminalCustomGui = false;
         this.deviceSolversEnabled = false;
+        save();
+    }
+
+    /**
+     * The onboarding's "Recommended" start: every feature off, then a set that suits most players
+     * switched on - the quiet helpers that are on in a new config, plus the slayer and dungeon
+     * basics. Network Features stay as the player had them, and so does every feature's settings.
+     *
+     * RecommendedFeaturesTest checks that each switch here is one {@link #disableAllFeatures} covers.
+     */
+    public void applyRecommendedFeatures() {
+        boolean network = this.allowApiCalls;
+        disableAllFeatures();
+        this.allowApiCalls = network;
+        // On in a new config.
+        this.updateNotificationsEnabled = true;
+        this.containerBgFadeInEnabled = true;
+        this.stopBlazeSpinning = true;
+        this.ignoreFillerPanesEnabled = true;
+        this.itemProtectionEnabled = true;
+        this.profileDashboardEnabled = true;
+        this.chatSearchEnabled = true;
+        this.chatCopyEnabled = true;
+        this.expandChatHistory = true;
+        this.chatPeekEnabled = true;
+        this.chatInMenusEnabled = true;
+        this.keepCursorPositionEnabled = true;
+        this.scrollableTooltipsEnabled = true;
+        this.storagePreviewEnabled = true;
+        this.skyblockInventoryEnabled = true;
+        // The sounds' own switches, so turning Custom Sounds on later brings them all.
+        this.customSoundButtonClick = true;
+        this.customSoundHotbarScroll = true;
+        this.commandWheelHoverSound = true;
+        this.customSoundRareDrop = true;
+        this.customSoundNotification = true;
+        this.customSoundPlayerHurt = true;
+        this.customSoundInventoryOpenClose = true;
+        this.customSoundLowHpHeartbeat = true;
+        this.customSoundBlazeDeath = true;
+        this.customSoundInventoryClick = true;
+        this.customSoundZombieRemedy = true;
+        this.customSoundSuccessfulHit = true;
+        // Worth having from the start.
+        this.chatHeadsEnabled = true;
+        this.persistentItemNameEnabled = true;
+        this.mentionNotificationEnabled = true;
+        this.rareDropAnimationEnabled = true;
+        this.slayerTimerEnabled = true;
+        this.slayerBossHighlightEnabled = true;
+        this.minibossAlertEnabled = true;
+        this.dungeonMapEnabled = true;
+        this.leapMenuEnabled = true;
+        this.dungeonSolversEnabled = true;
+        this.terminalSolversEnabled = true;
         save();
     }
 

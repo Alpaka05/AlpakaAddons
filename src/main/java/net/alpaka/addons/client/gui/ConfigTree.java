@@ -97,7 +97,6 @@ public final class ConfigTree {
     private static final Set<String> MASTERS = Set.of(
             // General
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
-            "disable_all_features", "reset_all_settings",
             // SkyBlock, kept apart from the list below so it does not collide with other changes there
             "slayer_boss_highlight",
             // Dungeon, kept apart the same way
@@ -168,7 +167,8 @@ public final class ConfigTree {
             "Viewmodel Presets", "Presets",
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
-            "Scoreboard", "Scoreboard Style"
+            "Scoreboard", "Scoreboard Style",
+            "Setup & Reset", "Setup & Reset"
     );
 
     /** What a feature built from a header is about; it has no master option to take it from. */
@@ -178,7 +178,8 @@ public final class ConfigTree {
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
-            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
+            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
+            "Setup & Reset", "Show the onboarding again, put every setting back to its default, or switch every feature off."
     );
 
     /**
@@ -189,7 +190,7 @@ public final class ConfigTree {
     private static final String[][][] LAYOUT = {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
-                            "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "disable_all_features", "reset_all_settings"},
+                            "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "#Setup & Reset"},
                     {"Design", "menu_font", "menu_theme", "menu_animations", "#HUD Style", "menu_accent_color"},
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",

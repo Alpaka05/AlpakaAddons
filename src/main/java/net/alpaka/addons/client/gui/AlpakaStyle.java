@@ -101,6 +101,27 @@ public final class AlpakaStyle {
             this.c = colors;
         }
 
+        /** A few of the theme's colors, for drawing a small preview of it without switching to it. */
+        public int panel() {
+            return c[1];
+        }
+
+        public int row() {
+            return c[4];
+        }
+
+        public int text() {
+            return c[8];
+        }
+
+        public int textMuted() {
+            return c[10];
+        }
+
+        public int sidebar() {
+            return c[19];
+        }
+
         /** The themes in the order of {@link #THEME_NAMES}. */
         public static final Theme[] MENU_ORDER = {LIGHT, DARK, OLED, ALPAKA};
 
@@ -660,6 +681,16 @@ public final class AlpakaStyle {
 
     public static void choiceEntry(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
                                    String name, boolean current, float hoverProgress, float alpha) {
+        choiceEntry(graphics, font, x, y, w, h, name, current, hoverProgress, alpha, 0.0f);
+    }
+
+    /**
+     * {@code textNudgeX} moves only the name (the hover nudge of the config menu's animations); the
+     * row background and the rail on the left stay where they are.
+     */
+    public static void choiceEntry(GuiGraphicsExtractor graphics, Font font, int x, int y, int w, int h,
+                                   String name, boolean current, float hoverProgress, float alpha,
+                                   float textNudgeX) {
         if (alpha < MIN_ALPHA) return;
         float hp = MenuAnimations.clamp01(hoverProgress);
         if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, ROW_RADIUS, fade(ROW, hp * alpha));
@@ -668,7 +699,13 @@ public final class AlpakaStyle {
         int baseColor = current ? ModernGuiUtils.getAccentColor() : ModernGuiUtils.lerpColor(TEXT_SOFT, TEXT, hp);
         int textColor = fadeText(baseColor, alpha);
         if (textColor != 0) {
+            boolean nudged = textNudgeX > 0.05f;
+            if (nudged) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(textNudgeX, 0.0f);
+            }
             graphics.text(font, GuiFont.text(ellipsize(font, name, w - 24)), x + 14, y + (h - 8) / 2, textColor, false);
+            if (nudged) graphics.pose().popMatrix();
         }
     }
 

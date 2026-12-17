@@ -4,7 +4,7 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.viewmodel.EmptyHandViewmodel;
 import net.alpaka.addons.features.viewmodel.EquipAnimation;
 import net.alpaka.addons.features.viewmodel.HandItemLightingFeature;
-import net.alpaka.addons.features.viewmodel.HandItemStarlightFeature;
+import net.alpaka.addons.features.viewmodel.HandItemGlowFeature;
 import net.alpaka.addons.features.viewmodel.InspectAnimation;
 import net.alpaka.addons.features.viewmodel.ItemInspectFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
@@ -32,6 +32,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -409,14 +410,14 @@ public class FirstPersonHandsAndItemsRendererMixin {
     }
 
     // Everything the item state submits between these two points is one first-person hand item,
-    // which is how the hand item lighting, starlight and swing trail features tell those submits
+    // which is how the hand item lighting, enchant glow and swing trail features tell those submits
     // apart from every other item in the world.
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"))
     private void alpaka$forgetLastFrameHandItems(CallbackInfo ci) {
         // 26.2 builds the item groups per render phase, so there is no single "all items drawn"
         // point to clean up at; the start of the next hand render is the frame boundary instead.
         HandItemLightingFeature.endFrame();
-        HandItemStarlightFeature.endFrame();
+        HandItemGlowFeature.endFrame();
     }
 
     @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE", target = ALPAKA$ITEM_STATE_SUBMIT))
@@ -428,7 +429,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
         ItemDisplayContext context = alpaka$sideOf(player, hand) == HumanoidArm.RIGHT
                 ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         HandItemLightingFeature.beginHandItem(entity, context);
-        HandItemStarlightFeature.beginHandItem(entity, context);
+        HandItemGlowFeature.beginHandItem(entity, context);
         SwingTrailFeature.beginHandItem(entity, context);
     }
 
@@ -437,9 +438,18 @@ public class FirstPersonHandsAndItemsRendererMixin {
             PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickProgress, float pitch,
             InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices,
             SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        HandItemStarlightFeature.endHandItem();
+        HandItemGlowFeature.endHandItem();
         SwingTrailFeature.endHandItem(collector);
         HandItemLightingFeature.endHandItem();
+    }
+
+    /**
+     * The hand item gets an outline color while Enchant Glow is on: vanilla then puts its silhouette
+     * into the outline phase, which the hand's frame never draws and the glow draws into its mask.
+     */
+    @ModifyArg(method = "submitArmWithItem", at = @At(value = "INVOKE", target = ALPAKA$ITEM_STATE_SUBMIT), index = 4)
+    private int alpaka$enchantGlowMask(int outlineColor, @Local(argsOnly = true) ItemStack item) {
+        return HandItemGlowFeature.outlineColor(outlineColor, item);
     }
 
     /** A vanilla swing that began while a custom swing was still playing under "Always Finish Swing". */

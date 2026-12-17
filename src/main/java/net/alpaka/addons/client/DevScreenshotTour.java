@@ -1220,6 +1220,20 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::scoreboardAndStarlight, () -> true, 20),
             new Stop("scoreboard-starlight", () -> {}, () -> true, 5),
             new Stop("scoreboard-starlight-later", () -> {}, () -> true, 15),
+            // The DPS meter during a Blaze boss, its summary once the fight ended, and its settings.
+            new Stop(null, DevScreenshotTour::dpsMeterSetup, () -> net.alpaka.addons.utils.SkyblockUtils.isOnSkyblock(), 20),
+            new Stop(null, DevScreenshotTour::dpsMeterFight, () -> true, 2),
+            new Stop("dps-meter", () -> {}, () -> true, 10),
+            new Stop("dps-meter-summary", () -> net.alpaka.addons.features.dps.DpsMeter.devFinish(System.currentTimeMillis()),
+                    () -> true, 10),
+            screen("dps-meter-config", () -> {
+                Minecraft.getInstance().gui.toastManager().clear();
+                return AlpakaConfigScreen.openOnOption(null, "dps_meter");
+            }),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.dpsMeterEnabled = false;
+                Minecraft.getInstance().gui.setScreen(null);
+            }, () -> true, 5),
             // A Water Board room as far as the solver reads it, turned (its clay in the north-east
             // corner) and in an F7 run by the sidebar: from the water lever with the board in a start
             // state, then with a fourth door closed, which has no solution, then from the board
@@ -2221,6 +2235,52 @@ public final class DevScreenshotTour {
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
             }
         });
+    }
+
+    /** The DPS meter switched on at its default place, on a sidebar that says SkyBlock. */
+    private static void dpsMeterSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(null);
+        AlpakaConfig.instance.dpsMeterEnabled = true;
+        AlpakaConfig.instance.dpsMeterShowBiggestHit = true;
+        net.alpaka.addons.features.dps.DpsHudElement.INSTANCE.reset();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            String[] commands = {
+                    "scoreboard objectives add tour dummy {text:\"SKYBLOCK\",color:\"yellow\",bold:true}",
+                    "scoreboard objectives setdisplay sidebar tour",
+            };
+            for (String command : commands) {
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+            }
+        });
+    }
+
+    /**
+     * Twenty-four seconds of a Blaze boss fed to the meter, with numbers as the fight log has them:
+     * hits every 200 ms, a crit every third, the fire's tick each second, and the boss immune for
+     * three seconds in the middle.
+     */
+    private static void dpsMeterFight() {
+        // The fresh world's recipe and advancement toasts sit in the same corner, and the sidebar
+        // commands left their echo in the chat.
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.toastManager().clear();
+        mc.gui.hud.getChat().clearMessages(false);
+        long now = System.currentTimeMillis();
+        long start = now - 24_000L;
+        java.util.Random random = new java.util.Random(613L);
+        int hit = 0;
+        for (long t = start; t <= now; t += 200L, hit++) {
+            long age = t - start;
+            if (age > 11_000L && age < 14_000L) continue;
+            double ramp = Math.min(1.0, 0.3 + age / 6_000.0);
+            boolean crit = hit % 3 == 0;
+            long amount = crit ? 3_400_000L + random.nextInt(900_000) : 900_000L + random.nextInt(1_100_000);
+            net.alpaka.addons.features.dps.DpsMeter.devFeed(t, Math.round(amount * ramp), crit);
+            if (hit % 5 == 0) net.alpaka.addons.features.dps.DpsMeter.devFeed(t, 373_116L, false);
+        }
     }
 
     /** An action bar line like Hypixel's, which is up the whole time on SkyBlock. */

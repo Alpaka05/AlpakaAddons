@@ -98,6 +98,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();
+        net.alpaka.addons.features.tooltipimage.TooltipImageFeature.register();
         // After the last of the mod's keys above; see AlpakaKeyBinds.
         AlpakaKeyBinds.finishRegistration();
         net.alpaka.addons.features.blaze.FirePitFeature.register();

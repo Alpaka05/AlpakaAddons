@@ -57,11 +57,15 @@ public final class OptionalHooksPlugin implements IMixinConfigPlugin {
     /**
      * The mixins whose hooks only work together, so the feature has to ask whether they all
      * applied ({@link #hooked}): Smooth Font measures a glyph in one class and renders its bitmap in
-     * another, and the two have to agree or vanilla refuses the bitmap.
+     * another, and the two have to agree or vanilla refuses the bitmap. Tooltip & Menu Images may
+     * only draw a picture when its GUI renderer is sent to the picture's target, or it would draw
+     * over the game's frame.
      */
     private static final Set<String> ASKED_ABOUT = Set.of(
             "net.alpaka.addons.mixin.TrueTypeGlyphProviderMixin",
-            "net.alpaka.addons.mixin.NativeImageFontMixin");
+            "net.alpaka.addons.mixin.NativeImageFontMixin",
+            "net.alpaka.addons.mixin.GuiRendererPictureMixin",
+            "net.alpaka.addons.mixin.GameRendererPictureMixin");
     /** The target class of each of those mixins, kept to look at when asked. */
     private static final Map<String, ClassNode> KEPT = new ConcurrentHashMap<>();
 

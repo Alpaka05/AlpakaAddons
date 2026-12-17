@@ -130,6 +130,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Etherwarp Overlay:** shows where you will land, with a line to the target and optional custom warp sounds.
 - **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
+- **Photo Mode:** hides the HUD and grades and frames the view (looks, exposure, letterbox, depth of field, vignette, grain), then saves it at full resolution.
 
 </details>
 

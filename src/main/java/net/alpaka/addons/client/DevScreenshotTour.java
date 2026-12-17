@@ -237,6 +237,85 @@ public final class DevScreenshotTour {
             new Stop("storage-freeze-7-other-pinned", () -> storageFreezePress(InputConstants.PRESS), () -> true, 10),
             new Stop("storage-freeze-8-repeat", () -> storageFreezePress(InputConstants.REPEAT), () -> true, 10),
             new Stop("storage-freeze-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "photo-mode".equals(System.getenv(ENV)) ? List.of(
+            // Photo Mode in a small scene with things near, mid and far for the depth of field and
+            // colored blocks for the looks: the settings, the overlay with each look and frame, the
+            // panel faded out, a photo from the button and one from F2 (both land in
+            // screenshots/alpaka), and the HUD back after Esc.
+            screen("photo-mode-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "photo_mode")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.photoModeEnabled = true;
+                net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+                if (server == null) return;
+                String[] commands = {
+                        "time set 6000", "weather clear", "execute as @a at @s run tp @s ~ ~ ~ 0 0",
+                        "execute at @p run fill ~ ~ ~4 ~ ~2 ~4 minecraft:gold_block",
+                        "execute at @p run fill ~-3 ~ ~7 ~-3 ~ ~7 minecraft:red_wool",
+                        "execute at @p run fill ~-2 ~ ~7 ~-2 ~ ~7 minecraft:blue_wool",
+                        "execute at @p run fill ~2 ~ ~7 ~2 ~ ~7 minecraft:lime_wool",
+                        "execute at @p run fill ~3 ~ ~7 ~3 ~ ~7 minecraft:yellow_wool",
+                        "execute at @p run fill ~-7 ~ ~13 ~-2 ~2 ~13 minecraft:bricks",
+                        "execute at @p run fill ~2 ~ ~13 ~7 ~2 ~13 minecraft:bricks",
+                        "execute at @p run fill ~4 ~ ~32 ~6 ~11 ~34 minecraft:stone_bricks",
+                        "execute at @p run fill ~-10 ~ ~45 ~-8 ~15 ~47 minecraft:quartz_block"};
+                server.execute(() -> {
+                    for (String command : commands) {
+                        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+                    }
+                });
+            }, () -> true, 60),
+            new Stop("photo-mode-01-world", () -> {}, () -> true, 5),
+            new Stop("photo-mode-02-open", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {}),
+                    () -> true, 20),
+            new Stop("photo-mode-03-warm", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.look = net.alpaka.addons.features.photomode.PhotoLook.WARM;
+                s.vignette = 0.35f;
+            }), () -> true, 20),
+            new Stop("photo-mode-04-film-cinema", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.look = net.alpaka.addons.features.photomode.PhotoLook.FILM;
+                s.aspect = net.alpaka.addons.features.photomode.PhotoAspect.CINEMA;
+                s.grain = 0.25f;
+                s.vignette = 0.3f;
+                s.tab = 1;
+            }), () -> true, 20),
+            new Stop("photo-mode-05-mono-square", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.look = net.alpaka.addons.features.photomode.PhotoLook.MONO;
+                s.aspect = net.alpaka.addons.features.photomode.PhotoAspect.SQUARE;
+                s.contrast = 0.3f;
+            }), () -> true, 20),
+            new Stop("photo-mode-06-cool", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.look = net.alpaka.addons.features.photomode.PhotoLook.COOL;
+                s.exposure = -0.3f;
+                s.saturation = 1.2f;
+            }), () -> true, 20),
+            new Stop("photo-mode-07-dof-auto", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.depthOfField = 0.7f;
+                s.tab = 1;
+            }), () -> true, 20),
+            new Stop("photo-mode-08-dof-far", () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.depthOfField = 0.7f;
+                s.focus = 30.0f;
+                s.tab = 1;
+            }), () -> true, 20),
+            new Stop(null, () -> net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> {
+                s.look = net.alpaka.addons.features.photomode.PhotoLook.FILM;
+                s.aspect = net.alpaka.addons.features.photomode.PhotoAspect.CINEMA;
+                s.depthOfField = 0.5f;
+                s.vignette = 0.3f;
+                s.grain = 0.15f;
+            }), () -> true, 5),
+            // Left alone, the panel fades away and leaves only the picture.
+            new Stop("photo-mode-09-faded", () -> {}, () -> true, 70),
+            new Stop("photo-mode-10-shutter", net.alpaka.addons.features.photomode.PhotoModeFeature::takePhoto, () -> true, 2),
+            new Stop("photo-mode-11-saved", () -> {}, () -> true, 20),
+            new Stop("photo-mode-12-f2", () -> {
+                net.alpaka.addons.features.photomode.PhotoModeFeature.devOpen(s -> s.look = net.alpaka.addons.features.photomode.PhotoLook.MONO);
+                waypointsKey(InputConstants.KEY_F2);
+            }, () -> true, 20),
+            new Stop("photo-mode-13-closed", () -> waypointsKey(InputConstants.KEY_ESCAPE),
+                    () -> Minecraft.getInstance().gui.screen() == null, 20)
     ) : "oneconfig".equals(System.getenv(ENV)) ? List.of(
             new Stop("oneconfig-mods", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen()), () -> true, 120),
             new Stop("oneconfig-alpaka", () -> Minecraft.getInstance().gui.setScreen(oneConfigScreen("alpaka")), () -> true, 120),

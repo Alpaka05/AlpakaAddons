@@ -1080,6 +1080,11 @@ public class AlpakaConfig {
     /** Turns the mouse down by the zoom factor, so aiming feels the same zoomed in. */
     public boolean zoomReduceSensitivity = true;
 
+    /** The Photo Mode key opens Photo Mode; its overlay's values live in config/alpaka-photo-mode. */
+    public boolean photoModeEnabled = false;
+    /** A shutter click when a photo is taken. */
+    public boolean photoModeShutterSound = true;
+
     /** Legacy, pre-pages. Read once by CommandWheelPages and then cleared. */
     public java.util.List<String> commandWheelCommands = new java.util.ArrayList<>(java.util.List.of(
             "/hub",
@@ -2069,6 +2074,7 @@ public class AlpakaConfig {
         this.oldMasterStarsEnabled = false;
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;
+        this.photoModeEnabled = false;
         this.commandShortcutsEnabled = false;
         this.waypointsEnabled = false;
         this.inventoryButtonsEnabled = false;

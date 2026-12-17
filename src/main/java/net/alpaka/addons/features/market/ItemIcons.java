@@ -47,7 +47,7 @@ import java.util.zip.GZIPInputStream;
  *
  * The same list says which items are plain Minecraft ones, which the Auction House's suggestions
  * leave out (see {@link Catalog#vanilla}), what every item is called, and what upgrading one costs,
- * which the Item Value breakdown prices.
+ * which ItemValue prices.
  */
 public final class ItemIcons {
     private ItemIcons() {}

@@ -4,7 +4,7 @@
   "key.alpaka.zoom": "Zoom",
   "key.alpaka.command_wheel": "Befehlsrad",
   "key.alpaka.inventory_hud": "Inventar-HUD",
-  "key.alpaka.item_value": "Item-Wert",
+  "key.alpaka.price_history": "Preisverlauf",
   "key.alpaka.item_protection": "Item-Schutz",
   "key.alpaka.price_tooltip": "Preis-Tooltip"
 }

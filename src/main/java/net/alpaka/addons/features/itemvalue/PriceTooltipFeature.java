@@ -36,12 +36,13 @@ import java.util.Map;
 
 /**
  * Price Tooltip: what a SkyBlock item costs, written under its tooltip - its lowest BIN and average
- * sale on the Auction House, its instant buy and sell price on the Bazaar, and its Item Value where
- * enchantments, stars and the like add to it. A stack shows what the whole stack comes to as well.
+ * sale on the Auction House, or its instant buy and sell price on the Bazaar. A stack shows what the
+ * whole stack comes to as well. What enchantments, stars and the like add is left to SkyHanni's
+ * Estimated Item Value, which most players run beside this mod.
  *
  * The lines show always, while the Price Tooltip key is held, or after the key switched them on,
- * as the settings say. The prices are the ones Item Value uses ({@link ItemPrices}), plus SkyCofl's
- * average per item ({@link AveragePrice}); nothing here sends anything to the server.
+ * as the settings say. The prices are the mod's own ({@link ItemPrices}), plus SkyCofl's average
+ * per item ({@link AveragePrice}); nothing here sends anything to the server.
  */
 public final class PriceTooltipFeature {
     private PriceTooltipFeature() {}
@@ -103,21 +104,18 @@ public final class PriceTooltipFeature {
         if (info.base != null && info.base.market() == MarketKind.BAZAAR) {
             ItemPrices.Product product = ItemPrices.bazaar(info.base.id());
             if (config.priceTooltipBazaar && product != null) {
-                line(lines, "Bazaar Buy", product.buy(), count, false);
-                line(lines, "Bazaar Sell", product.sell(), count, false);
+                line(lines, "Bazaar Buy", product.buy(), count);
+                line(lines, "Bazaar Sell", product.sell(), count);
             }
         } else {
             if (config.priceTooltipLowestBin && info.base != null && info.base.priced()) {
-                line(lines, "Lowest BIN", info.base.unit(), count, false);
+                line(lines, "Lowest BIN", info.base.unit(), count);
             }
             if (config.priceTooltipAverage && info.cofl != null) {
                 AveragePrice.Result avg = AveragePrice.get(info.cofl);
-                if (avg.state() == AveragePrice.State.READY) line(lines, "Average Price", avg.average(), count, false);
+                if (avg.state() == AveragePrice.State.READY) line(lines, "Average Price", avg.average(), count);
                 else if (avg.state() == AveragePrice.State.LOADING) loading(lines, "Average Price");
             }
-        }
-        if (config.priceTooltipItemValue && info.value > 0 && info.addsToBase) {
-            line(lines, "Item Value", info.value, count, info.incomplete);
         }
         if (lines.size() == before && ItemPrices.loading() && info.base == null) {
             loading(lines, "Prices");
@@ -126,10 +124,10 @@ public final class PriceTooltipFeature {
         if (lines.size() > before) lines.add(before, Component.empty());
     }
 
-    private static void line(List<Component> lines, String label, double each, int count, boolean atLeast) {
+    private static void line(List<Component> lines, String label, double each, int count) {
         if (Double.isNaN(each) || each <= 0) return;
         MutableComponent line = Component.literal(label + ": ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Coins.full(each) + (atLeast ? "+" : "") + " coins").withStyle(ChatFormatting.GOLD));
+                .append(Component.literal(Coins.full(each) + " coins").withStyle(ChatFormatting.GOLD));
         if (count > 1) {
             line.append(Component.literal(" (" + Coins.compact(each * count) + " for " + count + ")").withStyle(ChatFormatting.DARK_GRAY));
         }
@@ -145,11 +143,11 @@ public final class PriceTooltipFeature {
 
     /**
      * What the tooltip needs to know about an item, worked out once per item: the part the item
-     * itself is priced as, SkyCofl's name for it, and its Item Value.
+     * itself is priced as, and SkyCofl's name for it.
      */
-    private record Info(ItemValue.Part base, LowestBin.Item cofl, double value, boolean incomplete, boolean addsToBase) {}
+    private record Info(ItemValue.Part base, LowestBin.Item cofl) {}
 
-    private static final Info NONE = new Info(null, null, Double.NaN, false, false);
+    private static final Info NONE = new Info(null, null);
 
     /**
      * The last answers, by the item's data object: the hovered item asks every frame, and its data
@@ -199,17 +197,8 @@ public final class PriceTooltipFeature {
                 break;
             }
         }
-        double value = breakdown.total();
-        // Item Value only says something new when the parts add up to more than the item alone.
-        boolean adds = false;
-        for (ItemValue.Part part : breakdown.parts()) {
-            if (part != base && part.priced() && part.total() > 0) {
-                adds = true;
-                break;
-            }
-        }
         LowestBin.Item cofl = base != null && base.market() == MarketKind.BAZAAR ? null : LowestBin.itemOf(stack);
-        return new Info(base, cofl, value, breakdown.incomplete(), adds);
+        return new Info(base, cofl);
     }
 
     // ---- The key --------------------------------------------------------------------------------

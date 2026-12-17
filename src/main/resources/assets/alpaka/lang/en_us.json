@@ -10,9 +10,8 @@
   "key.alpaka.waypoints_next": "Waypoints: Next Stop",
   "key.alpaka.waypoints_previous": "Waypoints: Previous Stop",
   "key.alpaka.inventory_hud": "Inventory HUD",
-  "key.alpaka.item_value": "Item Value",
+  "key.alpaka.price_history": "Price History",
   "key.alpaka.item_protection": "Item Protection",
-  "key.alpaka.chest_value": "Chest Value",
   "key.alpaka.storage_preview_freeze": "Freeze Storage Preview",
   "key.alpaka.price_tooltip": "Price Tooltip"
 }

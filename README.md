@@ -24,7 +24,7 @@ Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel 
 
 - **Slayer Tracking:** boss timers, drops and XP for every slayer, with a live session HUD.
 - **Dungeons:** a dungeon map, a leap menu, puzzle and terminal solvers, and door and mob highlights.
-- **Prices:** what an item or a whole chest is worth, with price history, and a Profile Dashboard for any player.
+- **Prices:** prices under every tooltip, a price history graph for any item, and a Profile Dashboard for any player.
 - **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
 - **Fresh Menus:** a new main menu, pause menu and config, all in one consistent style.
@@ -83,8 +83,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 <details>
 <summary><b>Prices & Profiles</b></summary>
 
-- **Item Value:** press a key over an item to see what it is worth, split into enchantments, stars, gemstones and upgrades at current prices, with its price history.
-- **Chest Value:** press a key in a chest, backpack or your inventory to see what everything in it is worth.
+- **Price History:** press a key over an item in a menu to see a graph of its Bazaar or Auction House price.
 - **Price Tooltip:** lowest BIN, Auction House average and Bazaar prices under every item's tooltip.
 - **Profile Dashboard:** `/alpakaprofile [name]` shows a profile's networth, skills, dungeons, slayers, pets, collections, museum and inventories, with graphs of its progress.
 - **Custom Sign Input:** a search, price or amount bar instead of Hypixel's sign, which shows what `1.5m` means.
@@ -169,7 +168,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 | `/alpakapreset <1-3>` | Loads a viewmodel preset. `save <1-3>` saves the current settings. |
 | `/alpakaterminal [terminal]` | Opens a practice terminal. Nothing is sent while you practice. |
 
-Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Item Value**, is set in the config, right under the feature it belongs to.
+Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Price History**, is set in the config, right under the feature it belongs to.
 
 ## Fair Play
 
@@ -177,9 +176,8 @@ Alpaka Addons runs entirely on your client and follows the [Hypixel rules](https
 
 **Not affiliated with Hypixel.** Alpaka Addons is a fan-made mod. It is not affiliated with, endorsed by or associated with Hypixel Inc. or Mojang.
 
-**Chat and commands.** The mod sends a chat message or command only when you act: pressing Enter in chat, pressing the party-accept key, clicking a button in one of its windows or picking a command on the command wheel. Each of those sends exactly one command. Share buttons only fill your chat box, so you read the message and send it yourself. Every outgoing command goes through one place in the code, and a test fails the build if anything else tries to send one. Three things send without a click, each only while you have it switched on:
+**Chat and commands.** The mod sends a chat message or command only when you act: pressing Enter in chat, pressing the party-accept key, clicking a button in one of its windows or picking a command on the command wheel. Each of those sends exactly one command. Share buttons only fill your chat box, so you read the message and send it yourself. Every outgoing command goes through one place in the code, and a test fails the build if anything else tries to send one. Two things send without a click, each only while you have it switched on:
 
-- **Quick Join** sends `/skyblock` once after you join Hypixel (off by default).
 - **Auto Answer** replies in party chat when a party member asks for something like `!tps` (off by default, at most once every two seconds).
 - The **Performance HUD's ping** uses Minecraft's own ping request to the server, which nobody sees and which changes nothing, at most once every five seconds.
 
@@ -188,14 +186,14 @@ When a server offers a resource pack, the mod's pack cache answers it the way Mi
 **What the mod reads.** In the game, only what your client already has:
 
 - chat lines, the sidebar, the tab list and boss name tags, for the slayer tracker and timers
-- the item data of your own items, for overlays such as Etherwarp and Item Value
+- the item data of your own items, for overlays such as Etherwarp and the Price Tooltip
 - the contents of menus, and only once you have opened them yourself
 
 **What it contacts.** With "Allow Network Features" on (it can be turned off in General), the mod asks these services. Each request is made because you opened something or because the feature needs it right then. None of them gets your Minecraft login.
 
 - **Hypixel's public API** (api.hypixel.net): the current mayor, for slayer XP; the list of SkyBlock items, collections, skills and Bingo dates, for icons and the Profile Dashboard; Bazaar prices when the AlpakaAddons API can't be reached. These need no key and send nothing about you.
 - **The Hypixel server's status**, for the player count on the main menu.
-- **SkyCofl** (sky.coflnet.com): auction prices and price history, for Item Value, its price graph and the Auction House price suggestions. Requests name the item, never you.
+- **SkyCofl** (sky.coflnet.com): auction prices and price history, for the Price Tooltip, Price History and the Auction House price suggestions. Requests name the item, never you.
 - **The NotEnoughUpdates repository** on GitHub: item looks, pet heads and the lists behind the Bestiary, Museum, skill trees and rabbits.
 - **The AlpakaAddons API** (api.alpaka.yt), the mod's own server (its code is in `backend/`). For prices it hands out the Bazaar's, Hypixel's public list cut down to what the mod reads, without a login. When you open the Profile Dashboard on a player, it asks Hypixel's API for that player's profile with a key that stays on that server, and answers only with what the dashboard shows of the player you look up, by name or UUID. To log in, the API hands out a one-time id, the game tells Mojang's session server that you join a server with that id, the way joining any server works, and the API asks Mojang whether you did. Your access token only goes to Mojang, never to the API. The login lasts 12 hours and is kept in `config/alpaka-api-login.json`; once you have used the dashboard, the mod renews it in the background when the game starts, so the dashboard opens without waiting for it. The API keeps its answers for an hour (your own profile for 10 minutes) and nothing about who asked for what; it is reached through Cloudflare, which sees your address and the request like any website's host. Your own profile's last look is kept in `config/alpaka-profile-cache/` and shown at once the next time you open the dashboard, while the new one loads.
 - **For the Profile Dashboard's graphs**, only when you open it on a player: **Soopy** (api.soopy.dev) for the profile's history, and **SkyKings** (api.skykings.net) only if you entered your own SkyKings key. They are asked for the player you look up, by UUID.

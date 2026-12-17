@@ -510,13 +510,6 @@ public class AlpakaConfig {
     /** How the boss is highlighted, an index into EntityHighlight.STYLE_NAMES. */
     public int slayerBossHighlightStyle = 0;
     public int slayerBossHighlightColor = 0xFFFF5555;
-    /** On the Blaze slayer, color the boss and its demons by their current attunement. */
-    public boolean slayerBossHighlightAttunement = true;
-    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
-    public boolean svenAlphaChiefSolver = true;
-    /** Draw a line from the crosshair to that wolf. */
-    public boolean svenAlphaChiefSolverLine = true;
-    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
@@ -525,8 +518,6 @@ public class AlpakaConfig {
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
-    public boolean worldAgeJoinMessageEnabled = false;
-    public int worldAgeRecentThresholdSec = 60;
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
@@ -870,12 +861,13 @@ public class AlpakaConfig {
     public boolean alwaysSprintIgnoreGarden = false;
     /** The cursor stays put when Hypixel swaps one menu for the next (backpack pages and the like). */
     public boolean keepCursorPositionEnabled = true;
-    /** Quick Join's main switch. Off for fresh installs: it sends a command nobody typed. */
+    /** Quick Join: connects to Hypixel as soon as the game has started. */
     public boolean quickJoinEnabled = false;
-    /** Quick Join sends /skyblock once after joining Hypixel. */
-    public boolean quickJoinSkyblock = true;
-    /** Quick Join also connects to Hypixel as soon as the game has started. */
-    public boolean quickJoinOnLaunch = false;
+    /**
+     * Legacy: Quick Join's "Join Hypixel on Launch", when Quick Join also sent /skyblock. Folded into
+     * {@link #quickJoinEnabled} by {@link #migrateTo6} and then cleared.
+     */
+    public Boolean quickJoinOnLaunch = null;
     public boolean expandChatHistory = true;
     /** How many chat lines Expand Chat History keeps; vanilla keeps 100. */
     public int chatHistoryLimit = 1000;
@@ -989,16 +981,20 @@ public class AlpakaConfig {
 
     /** Hypixel's sign prompts - a search, a price, an amount - as an input bar; see MarketInputScreen. */
     public boolean customSignInputEnabled = false;
-    /** SkyCofl's price history in the Item Value popup; see PriceGraph. Needs allowApiCalls. */
+    /** The Price History key shows SkyCofl's price graph of the hovered item; see PriceHistoryPopup. Needs allowApiCalls. */
     public boolean marketPriceHistoryEnabled = false;
     /** How far back it goes, an index into PriceHistory.Range: day, week, month, all time. */
     public int marketPriceHistoryRange = 1;
-    /** The Item Value key shows what the hovered item is worth, part by part; see ItemValuePopup. Needs allowApiCalls. */
-    public boolean itemValueEnabled = false;
-    /** Which Bazaar price the parts count at: 0 what they cost to buy now, 1 what they sell for now. */
+    /**
+     * Legacy, from the Item Value popup (removed: SkyHanni's Estimated Item Value does the same). Read
+     * once by {@link #migrateTo6} and then cleared.
+     */
+    public Boolean itemValueEnabled = null;
+    /**
+     * Which Bazaar price an item's parts count at in the networth and the Rare Drop Animation: 0 what
+     * they cost to buy now, 1 what they sell for now. Set in the removed Item Value; kept as it was.
+     */
     public int itemValueBazaarPrice = 0;
-    /** The Chest Value panel beside a menu: what everything in it is worth; see ChestValuePanel. Needs allowApiCalls. */
-    public boolean chestValueEnabled = false;
     /** Price Tooltip: prices written under SkyBlock items' tooltips; see PriceTooltipFeature. Needs allowApiCalls. */
     public boolean priceTooltipEnabled = false;
     /** When they show, an index into PriceTooltipFeature.MODES: always, while its key is held, switched by its key. */
@@ -1009,18 +1005,6 @@ public class AlpakaConfig {
     public boolean priceTooltipLowestBin = true;
     public boolean priceTooltipAverage = true;
     public boolean priceTooltipBazaar = true;
-    public boolean priceTooltipItemValue = true;
-    /** Whether the panel is showing: its key switches it, and it stays so from menu to menu until pressed again. */
-    public boolean chestValueShown = false;
-    /** Whether a chest's panel counts the player's own inventory below it too. */
-    public boolean chestValueIncludeInventory = false;
-    /** Which side of the menu the panel sits on: 0 left, 1 right (where the item list mods usually are). */
-    public int chestValueSide = 0;
-    /** How its list is ordered, an index into ChestValue.Sort: value, price each, amount. */
-    public int chestValueSort = 0;
-    /** Where the panel was moved to, as a share of the screen's width and height; -1 beside the menu. */
-    public float chestValueX = -1f;
-    public float chestValueY = -1f;
     /** /alpakaprofile opens the Profile Dashboard; see ProfileDashboardScreen. Needs allowApiCalls. */
     public boolean profileDashboardEnabled = true;
     /** The dashboard's sidebar folded down to its icons; flipped from the sidebar itself, not an option of the menu. */
@@ -1728,7 +1712,8 @@ public class AlpakaConfig {
             AlpakaConfig::migrateTo2,
             AlpakaConfig::migrateTo3,
             AlpakaConfig::migrateTo4,
-            AlpakaConfig::migrateTo5
+            AlpakaConfig::migrateTo5,
+            AlpakaConfig::migrateTo6
     );
 
     /** The settings layout this version writes. A file with a lower number gets the steps it has not had. */
@@ -1787,6 +1772,22 @@ public class AlpakaConfig {
     private void migrateTo5() {
         if (!existedAtStart || !keyBindsImported) return;
         FORMER_DEFAULT_KEYS.forEach(keyBinds::putIfAbsent);
+    }
+
+    /**
+     * Layout 5 to 6: Item Value is gone, since SkyHanni's Estimated Item Value does the same. Its
+     * price graph lives on as Price History, opened by a key of its own: whoever used Item Value
+     * gets Price History switched on, on the key Item Value was on. Quick Join's /skyblock is gone
+     * for SkyHanni's Auto Join SkyBlock too, so Quick Join stays on only for whoever had it join
+     * Hypixel on launch.
+     */
+    private void migrateTo6() {
+        if (Boolean.TRUE.equals(itemValueEnabled)) marketPriceHistoryEnabled = true;
+        itemValueEnabled = null;
+        String key = keyBinds.remove("key.alpaka.item_value");
+        if (key != null) keyBinds.putIfAbsent("key.alpaka.price_history", key);
+        quickJoinEnabled = quickJoinEnabled && Boolean.TRUE.equals(quickJoinOnLaunch);
+        quickJoinOnLaunch = null;
     }
 
     /**
@@ -2013,11 +2014,8 @@ public class AlpakaConfig {
         this.ragnarockEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
-        this.itemValueEnabled = false;
-        this.chestValueEnabled = false;
         this.priceTooltipEnabled = false;
         this.profileDashboardEnabled = false;
-        this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;

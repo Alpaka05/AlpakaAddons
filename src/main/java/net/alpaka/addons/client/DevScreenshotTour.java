@@ -503,7 +503,7 @@ public final class DevScreenshotTour {
             screen("config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("config-chat-peek-key", () -> AlpakaConfigScreen.openOn("Chat", "Chat Peek")),
             screen("config-zoom-key", () -> AlpakaConfigScreen.openOn("World", "Zoom")),
-            screen("config-chest-value-key", () -> AlpakaConfigScreen.openOn("Markets", "Chest Value")),
+            screen("config-price-history-key", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
             screen("config-slot-highlight", () -> AlpakaConfigScreen.openOn("Tools", "Slot Highlight")),
             screen("config-damage-tags", () -> AlpakaConfigScreen.openOn("Cosmetics", "Custom Damage Tags")),
             screen("config-sensei-hat", () -> AlpakaConfigScreen.openOn("Cosmetics", "Sensei Hat")),
@@ -907,66 +907,34 @@ public final class DevScreenshotTour {
             screen("terminal-overlay-melody", () -> net.alpaka.addons.features.dungeon.terminal.TerminalScreen.previewVanilla(
                     net.alpaka.addons.features.dungeon.terminal.TerminalKind.MELODY)),
             new Stop(null, () -> AlpakaConfig.instance.terminalSolversEnabled = false, () -> true, 1),
-            // The Item Value popup over a chest of SkyBlock items, opened the way the key opens it, over
-            // the item under the mouse. Its prices come from the network, so it waits for them.
-            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.itemvalue.ItemValuePreview.chest()),
-                    () -> true, 5),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(10)), () -> true, 3),
-            new Stop("item-value", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress,
-                    net.alpaka.addons.features.itemvalue.ItemValuePreview::settled, 60),
-            // A group's line under the mouse: lit, and after a moment its tooltip.
-            new Stop("item-value-hover", () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePopup.devRowPoint("Upgrades")),
-                    () -> true, 15),
-            new Stop("item-value-groups-open", () -> net.alpaka.addons.features.itemvalue.ItemValuePopup.devFold(false), () -> true, 10),
-            new Stop(null, () -> net.alpaka.addons.features.itemvalue.ItemValuePopup.devFold(true), () -> true, 1),
-            // A click on a group opens it; a click on one of its parts shows that part's price history.
-            new Stop("item-value-enchantments", () -> net.alpaka.addons.features.itemvalue.ItemValuePopup.devClick(
-                    net.alpaka.addons.features.itemvalue.ItemValuePopup.devRowPoint("Enchantments")), () -> true, 10),
-            new Stop("item-value-graph-part", () -> net.alpaka.addons.features.itemvalue.ItemValuePopup.devClick(
-                    net.alpaka.addons.features.itemvalue.ItemValuePopup.devRowPoint("Sharpness VII")), () -> true, 80),
-            // The item's own price history.
-            new Stop("item-value-graph", () -> net.alpaka.addons.features.itemvalue.ItemValuePopup.devGraph(), () -> true, 80),
-            new Stop(null, net.alpaka.addons.features.itemvalue.ItemValuePopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(12)), () -> true, 3),
-            new Stop("item-value-pet", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 20),
-            new Stop(null, net.alpaka.addons.features.itemvalue.ItemValuePopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(13)), () -> true, 3),
-            new Stop("item-value-drill", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 20),
-            new Stop(null, net.alpaka.addons.features.itemvalue.ItemValuePopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(14)), () -> true, 3),
-            new Stop("item-value-stack", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 20),
-            new Stop(null, net.alpaka.addons.features.itemvalue.ItemValuePopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(16)), () -> true, 3),
-            new Stop("item-value-no-id", net.alpaka.addons.features.itemvalue.ItemValueFeature::devPress, () -> true, 20),
-            new Stop(null, net.alpaka.addons.features.itemvalue.ItemValuePopup::close, () -> true, 1),
-            // The Chest Value panel beside the same chest, shown the way its key shows it, left of the
-            // chest; then a line under the mouse lighting up its slots, and a slot lighting up its line.
-            new Stop(null, () -> placeMouse(0.5, 0.97), () -> true, 1),
-            new Stop("chest-value", net.alpaka.addons.features.chestvalue.ChestValueFeature::devShow,
-                    net.alpaka.addons.features.itemvalue.ItemValuePreview::settled, 40),
-            new Stop("chest-value-line", () -> placeMouseAt(net.alpaka.addons.features.chestvalue.ChestValuePanel.devRowPoint(2)),
-                    () -> true, 20),
-            new Stop("chest-value-slot", () -> placeMouseAt(net.alpaka.addons.features.itemvalue.ItemValuePreview.slotCenter(14)),
-                    () -> true, 5),
-            new Stop("chest-value-breakdown", () -> net.alpaka.addons.features.chestvalue.ChestValuePanel.devClick(
-                    net.alpaka.addons.features.chestvalue.ChestValuePanel.devRowPoint(0)), () -> true, 20),
-            // The player's own inventory counted too, as the chip under the header switches it on. The
-            // tour plays in creative, where the inventory itself opens as the creative one.
+            // The Price History popup over a chest of SkyBlock items, opened the way the key opens it, over
+            // the item under the mouse. Its graph comes from the network, so it waits for the prices.
             new Stop(null, () -> {
-                net.alpaka.addons.features.itemvalue.ItemValuePopup.close();
-                net.alpaka.addons.features.itemvalue.ItemValuePreview.fillInventory();
-                AlpakaConfig.instance.chestValueIncludeInventory = true;
-                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.itemvalue.ItemValuePreview.chest());
-                placeMouse(0.5, 0.97);
-            }, () -> true, 10),
-            new Stop("chest-value-inventory", () -> {}, () -> true, 10),
-            new Stop(null, () -> {
-                AlpakaConfig.instance.chestValueIncludeInventory = false;
-                net.alpaka.addons.features.chestvalue.ChestValueFeature.devHide();
-                Minecraft.getInstance().gui.setScreen(null);
+                AlpakaConfig.instance.marketPriceHistoryEnabled = true;
+                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.chest());
             }, () -> true, 5),
-            screen("chest-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Chest Value")),
-            screen("item-value-config", () -> AlpakaConfigScreen.openOn("Markets", "Item Value")),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 3),
+            new Stop("price-history", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress,
+                    net.alpaka.addons.features.pricehistory.PriceHistoryPreview::settled, 80),
+            new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
+            new Stop("price-history-bazaar", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
+            // The mouse on the plot: the figures above it become the moment under it.
+            new Stop("price-history-hover", () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPopup.devPlotPoint(0.6f)),
+                    () -> true, 10),
+            // The same in the Alpaka theme, whose header has a tone of its own.
+            new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
+                    net.alpaka.addons.client.gui.AlpakaStyle.Theme.ALPAKA), () -> true, 1),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
+            new Stop("price-history-alpaka", () -> {}, () -> true, 10),
+            new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 3),
+            new Stop("price-history-alpaka-auction", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
+            new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
+                    net.alpaka.addons.client.gui.AlpakaStyle.Theme.DARK), () -> true, 1),
+            new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
+            screen("price-history-config", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
             new Stop("hud-editor-world", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)), () -> true, 20),
             // The pet beside the player model. No pet is out in the tour's world, so the editor shows

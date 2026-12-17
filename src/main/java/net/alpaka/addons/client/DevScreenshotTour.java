@@ -392,6 +392,37 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
+    ) : "island-minimap".equals(System.getenv(ENV)) ? List.of(
+            // Island Minimap in a generated world passing for the Hub: the settings, the HUD round and
+            // turning with the view, square and north up, the full map, the HUD editor, and underground
+            // in a dug-out tunnel cross, with wool walled into the rock that must not show.
+            screen("island-minimap-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "island_minimap")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, DevScreenshotTour::minimapSetup, () -> true, 100),
+            new Stop("island-minimap-01-hud", () -> Minecraft.getInstance().gui.hud.getChat().clearMessages(false), () -> true, 5),
+            new Stop("island-minimap-02-square-north-up", () -> {
+                AlpakaConfig.instance.islandMinimapShape = 1;
+                AlpakaConfig.instance.islandMinimapRotate = false;
+                AlpakaConfig.instance.islandMinimapZoom = 3;
+            }, () -> true, 10),
+            new Stop("island-minimap-03-full-map", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.minimap.IslandMapScreen(null)), () -> true, 40),
+            new Stop("island-minimap-04-editor", () -> Minecraft.getInstance().gui.setScreen(new HudEditorScreen(null)),
+                    () -> true, 30),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
+                AlpakaConfig.instance.islandMinimapShape = 0;
+                AlpakaConfig.instance.islandMinimapRotate = true;
+                AlpakaConfig.instance.islandMinimapZoom = 1;
+                minimapDig();
+            }, () -> true, 120),
+            new Stop("island-minimap-05-underground", () -> Minecraft.getInstance().gui.hud.getChat().clearMessages(false),
+                    () -> true, 5),
+            new Stop(null, () -> {
+                net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
+                net.alpaka.addons.features.waypoints.Islands.devOverride(null);
+            }, () -> true, 5)
     ) : "dungeon-map".equals(System.getenv(ENV)) ? List.of(
             screen("dungeon-map-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_enabled")),
             screen("dungeon-map-player-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_player_icons")),
@@ -1877,6 +1908,91 @@ public final class DevScreenshotTour {
     }
 
     /** A client command as typed into chat, run by Fabric's own dispatcher. */
+    /** Where the Island Minimap tour starts: the block the player's feet are in. */
+    private static net.minecraft.core.BlockPos minimapBase = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * The map on, in a world passing for the Hub, with waypoints and a route of the tour's own around
+     * the player, who looks south-south-west. The tour's world is flat sand, so a village, a stepped
+     * hill with trees and a pond are put into it to show colors, slopes and water depth.
+     */
+    private static void minimapSetup() {
+        Minecraft mc = Minecraft.getInstance();
+        java.io.File file = new java.io.File(mc.gameDirectory, "screenshots/alpaka-minimap-tour.json");
+        file.delete();
+        net.alpaka.addons.features.waypoints.WaypointStore.useFile(file);
+        net.alpaka.addons.features.waypoints.Islands.devOverride("Hub");
+        net.alpaka.addons.features.minimap.IslandMinimap.devForce = true;
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        cfg.islandMinimapEnabled = true;
+        cfg.islandMinimapShape = 0;
+        cfg.islandMinimapRotate = true;
+        cfg.islandMinimapZoom = 2;
+        cfg.waypointsEnabled = true;
+        cfg.inventoryHudEnabled = false;
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.gui.hud.getChat().clearMessages(false);
+        minimapBase = mc.player.blockPosition();
+        net.minecraft.core.BlockPos b = minimapBase;
+        net.alpaka.addons.features.waypoints.WaypointGroup spots =
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Spots", "Hub", false, 0xFFFFC857);
+        spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() + 20, b.getY(), b.getZ() - 14, "Bank"));
+        spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() - 26, b.getY(), b.getZ() + 8, "Forge"));
+        net.alpaka.addons.features.waypoints.WaypointGroup route =
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Route", "Hub", true, 0xFF4FC3F7);
+        int[][] stops = {{-18, -18}, {10, -30}, {34, -6}, {24, 26}, {-8, 34}, {-30, 10}};
+        for (int[] stop : stops) {
+            route.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() + stop[0], b.getY(), b.getZ() + stop[1], ""));
+        }
+        net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(spots);
+        net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(route);
+        net.alpaka.addons.features.waypoints.WaypointStore.changed();
+        minimapCommand("time set day");
+        int x = b.getX();
+        int y = b.getY();
+        int z = b.getZ();
+        minimapCommand("place structure minecraft:village_plains %d %d %d".formatted(x - 30, y, z + 45));
+        for (int step = 0; step < 7; step++) {
+            minimapCommand("fill %d %d %d %d %d %d grass_block".formatted(
+                    x + 18 + step, y + step, z + 18 + step, x + 44 - step, y + step, z + 44 - step));
+        }
+        minimapCommand("place feature minecraft:fancy_oak %d %d %d".formatted(x + 31, y + 7, z + 31));
+        minimapCommand("place feature minecraft:oak %d %d %d".formatted(x + 22, y + 1, z + 40));
+        minimapCommand("fill %d %d %d %d %d %d water".formatted(x - 44, y - 5, z - 20, x - 28, y - 1, z - 4));
+        minimapCommand("fill %d %d %d %d %d %d water".formatted(x - 40, y - 1, z - 24, x - 32, y - 1, z - 20));
+        minimapCommand(String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f 20 15", b.getX() + 0.5, b.getY(), b.getZ() + 0.5));
+    }
+
+    /**
+     * A block of stone over the start with a tunnel cross, a room with a pool and a pit dug out at
+     * the player's level, and pink wool walled into the rock beside the crossing; the player in the
+     * crossing, looking north.
+     */
+    private static void minimapDig() {
+        net.minecraft.core.BlockPos b = minimapBase;
+        int x = b.getX();
+        int y = b.getY();
+        int z = b.getZ();
+        String[] fills = {
+                "fill %d %d %d %d %d %d stone".formatted(x - 20, y - 1, z - 20, x + 20, y + 8, z + 20),
+                "fill %d %d %d %d %d %d air".formatted(x - 18, y, z - 1, x + 18, y + 1, z + 1),
+                "fill %d %d %d %d %d %d air".formatted(x - 1, y, z - 18, x + 1, y + 1, z + 18),
+                "fill %d %d %d %d %d %d air".formatted(x + 6, y, z + 6, x + 13, y + 2, z + 13),
+                "fill %d %d %d %d %d %d water".formatted(x + 9, y - 1, z + 9, x + 11, y - 1, z + 11),
+                "fill %d %d %d %d %d %d air".formatted(x - 12, y - 6, z - 1, x - 8, y - 1, z + 1),
+                "fill %d %d %d %d %d %d pink_wool".formatted(x + 3, y, z + 3, x + 4, y + 1, z + 4),
+        };
+        for (String fill : fills) minimapCommand(fill);
+        minimapCommand(String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f 180 10", x + 0.5, y, z + 0.5));
+    }
+
+    /** A command run by the tour's integrated server, as an operator. */
+    private static void minimapCommand(String command) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+    }
+
     private static void waypointsCommand(String command) {
         Minecraft mc = Minecraft.getInstance();
         try {

@@ -1956,6 +1956,8 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.waypointsRoutePreviousColor = v; AlpakaConfig.save(); },
                 "waypoints route color previous last"));
 
+        registerIslandMinimapOptions();
+
         OPTIONS.add(new ConfigOption("Etherwarp Overlay", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("etherwarp_overlay", "Etherwarp Overlay",
@@ -3789,6 +3791,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.dungeonMapBlur, v -> AlpakaConfig.instance.dungeonMapBlur = v);
         styleToggle("dungeon_map_smooth_font", "Smooth Font", ConfigCategory.DUNGEON, false,
                 () -> AlpakaConfig.instance.dungeonMapSmoothFont, v -> AlpakaConfig.instance.dungeonMapSmoothFont = v);
+        styleToggle("island_minimap_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.islandMinimapBlur, v -> AlpakaConfig.instance.islandMinimapBlur = v);
+        styleToggle("island_minimap_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.islandMinimapSmoothFont, v -> AlpakaConfig.instance.islandMinimapSmoothFont = v);
 
         styleToggle("chat_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.chatBlurEnabled, v -> AlpakaConfig.instance.chatBlurEnabled = v);
@@ -3806,6 +3812,108 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.scoreboardBlurEnabled, v -> AlpakaConfig.instance.scoreboardBlurEnabled = v);
         styleToggle("scoreboard_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,
                 () -> AlpakaConfig.instance.menuFontInScoreboard, v -> AlpakaConfig.instance.menuFontInScoreboard = v);
+    }
+
+    private static final String[] ISLAND_MINIMAP_SHAPES = {"Circle", "Square"};
+
+    /** Island Minimap, after the Waypoints it shows; its Blur and Smooth Font come with the other HUDs' at the end. */
+    private static void registerIslandMinimapOptions() {
+        OPTIONS.add(new ConfigOption("island_minimap", "Island Minimap",
+                "A map of the island around you, drawn from the blocks the game has loaded: the terrain, your waypoints and routes, and no players or mobs. Not in dungeons, which have the Dungeon Map.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapEnabled,
+                v -> { AlpakaConfig.instance.islandMinimapEnabled = v; AlpakaConfig.save(); },
+                "island minimap mini map map radar overview terrain hub mines crystal hollows navigation compass hud full map world map"));
+
+        OPTIONS.add(ConfigOption.keybind("island_minimap_key", "Key",
+                "Opens the full map of the island: drag to move it, scroll to zoom. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.minimap.IslandMinimap.MAP_KEY,
+                "island minimap full map big map world map open"));
+
+        OPTIONS.add(ConfigOption.keybind("island_minimap_zoom_key", "Zoom Key",
+                "Steps the minimap through its ranges, and back to the closest after the farthest. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.minimap.IslandMinimap.ZOOM_KEY,
+                "island minimap zoom in out range key"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_position", "Edit Map Position",
+                "Move the map, and scroll over it to resize it.", ConfigCategory.SKYBLOCK,
+                "Open HUD Editor", parent -> Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.client.hud.HudEditorScreen(parent)),
+                "island minimap hud editor move position size scale"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_shape", "Shape",
+                "A round map, or a square one.", ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.islandMinimapShape,
+                v -> { AlpakaConfig.instance.islandMinimapShape = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> ISLAND_MINIMAP_SHAPES[Math.round(val)],
+                "island minimap shape round circle square").choices(ISLAND_MINIMAP_SHAPES));
+
+        OPTIONS.add(new ConfigOption("island_minimap_rotate", "Rotate With View",
+                "Turns the map so the way you look points up. Off keeps north at the top.", ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapRotate,
+                v -> { AlpakaConfig.instance.islandMinimapRotate = v; AlpakaConfig.save(); },
+                "island minimap rotate rotation turn north up fixed view facing"));
+
+        String[] ranges = new String[net.alpaka.addons.features.minimap.MapGeometry.ZOOM_RADII.length];
+        for (int i = 0; i < ranges.length; i++) ranges[i] = net.alpaka.addons.features.minimap.MapGeometry.ZOOM_RADII[i] + " Blocks";
+        OPTIONS.add(new ConfigOption("island_minimap_zoom", "Range",
+                "How far the map reaches from its middle to its edge. The Zoom Key steps through these.", ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.islandMinimapZoom,
+                v -> { AlpakaConfig.instance.islandMinimapZoom = Math.round(v); AlpakaConfig.save(); },
+                0.0f, ranges.length - 1.0f, val -> ranges[Math.round(val)],
+                "island minimap zoom range radius distance blocks").choices(ranges));
+
+        OPTIONS.add(new ConfigOption("island_minimap_underground", "Underground View",
+                "Under a roof, as in the Dwarven Mines or the Crystal Hollows, shows the level you stand on instead of the roof. Walls show as plain rock: nothing inside the rock is shown.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapUnderground,
+                v -> { AlpakaConfig.instance.islandMinimapUnderground = v; AlpakaConfig.save(); },
+                "island minimap underground cave mines dwarven crystal hollows tunnels roof indoors"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_waypoints", "Show Waypoints",
+                "Your waypoints and routes, while Waypoints is on. A route's next stop stays on the rim when it is off the map.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapWaypoints,
+                v -> { AlpakaConfig.instance.islandMinimapWaypoints = v; AlpakaConfig.save(); },
+                "island minimap waypoints routes stops markers"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_directions", "Show Directions",
+                "N, E, S and W on the map's rim.", ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapDirections,
+                v -> { AlpakaConfig.instance.islandMinimapDirections = v; AlpakaConfig.save(); },
+                "island minimap compass directions north east south west cardinal"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_location", "Show Location",
+                "The island and the zone you are in, under the map.", ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapLocation,
+                v -> { AlpakaConfig.instance.islandMinimapLocation = v; AlpakaConfig.save(); },
+                "island minimap location zone area name label"));
+
+        OPTIONS.add(ConfigOption.color("island_minimap_arrow_color", "Arrow Color",
+                "Color of your arrow in the middle of the map.", ConfigCategory.SKYBLOCK,
+                c -> c.islandMinimapArrowColor,
+                v -> { AlpakaConfig.instance.islandMinimapArrowColor = v; AlpakaConfig.save(); },
+                "island minimap color arrow player marker"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_frame", "Show Frame",
+                "Draws a two-color gradient frame, like the Inventory HUD.", ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapFrame,
+                v -> { AlpakaConfig.instance.islandMinimapFrame = v; AlpakaConfig.save(); },
+                "island minimap frame border"));
+
+        OPTIONS.add(ConfigOption.color("island_minimap_frame_start", "Frame Start Color",
+                "Top-left color of the frame.", ConfigCategory.SKYBLOCK,
+                c -> c.islandMinimapFrameStart,
+                v -> { AlpakaConfig.instance.islandMinimapFrameStart = v; AlpakaConfig.save(); },
+                "island minimap color frame start"));
+
+        OPTIONS.add(ConfigOption.color("island_minimap_frame_end", "Frame End Color",
+                "Bottom-right color of the frame.", ConfigCategory.SKYBLOCK,
+                c -> c.islandMinimapFrameEnd,
+                v -> { AlpakaConfig.instance.islandMinimapFrameEnd = v; AlpakaConfig.save(); },
+                "island minimap color frame end"));
     }
 
     private static void styleToggle(String id, String title, ConfigCategory category, boolean blur,

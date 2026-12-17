@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 
-import net.alpaka.addons.features.worldage.WorldAgeFeature;
 
 public class AlpakaClient implements ClientModInitializer {
     @Override
@@ -123,7 +122,6 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();
-        WorldAgeFeature.registerEvents();
         net.alpaka.addons.features.performance.PerformanceStats.register();
         net.alpaka.addons.features.market.LowestBin.register();
 

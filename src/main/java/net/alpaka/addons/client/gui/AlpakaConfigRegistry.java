@@ -2284,25 +2284,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudPauseOutsideArea = v; AlpakaConfig.save(); },
                 "slayer session pause outside area zone leave region timer stop pause session outside slayer area"));
 
-        OPTIONS.add(new ConfigOption("World Age", ConfigCategory.SKYBLOCK));
-
-
-        OPTIONS.add(new ConfigOption("world_age_join_message_enabled", "World Age on Join",
-                "Shows the world's age in your chat when you join a server, and whether you were there recently.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.worldAgeJoinMessageEnabled,
-                v -> { AlpakaConfig.instance.worldAgeJoinMessageEnabled = v; AlpakaConfig.save(); },
-                "world age server join chat message notification alert day time server age join message posts"));
-
-
-        OPTIONS.add(new ConfigOption("world_age_recent_threshold", "Recent Visit Window",
-                "How recently you must have visited to be told about it.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.worldAgeRecentThresholdSec,
-                v -> { AlpakaConfig.instance.worldAgeRecentThresholdSec = Math.round(v); AlpakaConfig.save(); },
-                10.0f, 300.0f, AlpakaConfigRegistry::formatDuration,
-                "world age recent visit threshold window seconds time minutes slider"));
-
         OPTIONS.add(new ConfigOption("Party", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("player_requests", "Player Requests",

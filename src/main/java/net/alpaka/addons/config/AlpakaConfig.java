@@ -538,6 +538,16 @@ public class AlpakaConfig {
     /** A small padlock on a protected item's slot. */
     public boolean itemProtectionShowLock = true;
     /**
+     * Gear Compare: hovered armor, equipment, weapons and tools show how their stats differ from the
+     * worn or held ones; see GearCompareFeature. The weapon or tool of each kind held last is kept in
+     * config/alpaka-gear-compare/last-held.json.
+     */
+    public boolean gearCompareEnabled = true;
+    /** The comparison only while Shift is held. */
+    public boolean gearCompareShiftOnly = false;
+    /** Weapons and tools are compared too, with the one of the same kind in hand or held last. */
+    public boolean gearCompareHeld = true;
+    /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
      */
@@ -2021,6 +2031,7 @@ public class AlpakaConfig {
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;
+        this.gearCompareEnabled = false;
         this.customDamageTagsEnabled = false;
         this.blockOverlayEnabled = false;
         this.etherwarpOverlayEnabled = false;

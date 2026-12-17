@@ -10,6 +10,7 @@ import com.mojang.serialization.JsonOps
 import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.config.AtomicJsonFile
+import net.alpaka.addons.features.gearcompare.GearCompareFeature
 import net.alpaka.addons.features.market.ItemIcons
 import net.alpaka.addons.features.playermodel.EquipmentText.Kind
 import net.alpaka.addons.features.playermodel.EquipmentText.Menu
@@ -40,7 +41,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The SkyBlock equipment the player wears (necklace, cloak, belt, gloves or bracelet), for the
- * Player Model HUD and SkyBlock Inventory.
+ * Player Model HUD, SkyBlock Inventory and Gear Compare.
  *
  * Hypixel keeps it on the server and shows it only in its menus, so this is what those last showed,
  * as the other SkyBlock mods do it ([EquipmentText]):
@@ -128,11 +129,16 @@ object CurrentEquipment {
         ClientLifecycleEvents.CLIENT_STOPPING.register { onStopping() }
     }
 
-    /** Read while something shows it: the Player Model HUD's column or SkyBlock Inventory's. */
+    /** Read while something shows it: the Player Model HUD's column or SkyBlock Inventory's, or Gear Compare compares with it. */
     private fun wanted(): Boolean {
         val cfg = AlpakaConfig.instance
-        return (cfg.playerModelEnabled && cfg.playerModelShowEquipment) || SkyblockInventory.tracksEquipment()
+        return (cfg.playerModelEnabled && cfg.playerModelShowEquipment) || SkyblockInventory.tracksEquipment() ||
+            GearCompareFeature.tracksEquipment()
     }
+
+    /** Where the player is, as the equipment is kept: "account/profile", plus "/rift" or "/safari"; null off SkyBlock or before the profile is known. */
+    @JvmStatic
+    fun currentPlace(): String? = if (wanted()) place else null
 
     /**
      * The four slots, necklace to gloves: the piece, [ItemStack.EMPTY] for an empty slot, null for

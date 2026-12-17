@@ -98,6 +98,18 @@ public final class DevScreenshotTour {
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))
+    ) : "gear-compare".equals(System.getenv(ENV)) ? List.of(
+            // Gear Compare: where it is in the menu, then a chestplate and a longsword against the
+            // worn chestplate and the held sword, and the worn chestplate's own tooltip unchanged.
+            screen("gear-compare-config", () -> AlpakaConfigScreen.openOnOption(null, "gear_compare")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("gear-compare-armor", () -> {
+                Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.gearcompare.GearCompareSamples.open());
+                placeMouseAt(storageSlotCenter(net.alpaka.addons.features.gearcompare.GearCompareSamples.CHESTPLATE_SLOT));
+            }, () -> true, 20),
+            new Stop("gear-compare-weapon", () -> placeMouseAt(storageSlotCenter(net.alpaka.addons.features.gearcompare.GearCompareSamples.WEAPON_SLOT)), () -> true, 10),
+            new Stop("gear-compare-worn", () -> placeMouseAt(storageSlotCenter(net.alpaka.addons.features.gearcompare.GearCompareSamples.WORN_SLOT)), () -> true, 10)
     ) : "menu-chat".equals(System.getenv(ENV)) ? List.of(
             // Chat in Menus, through the keyboard handler as real keys arrive: T over a chest opens
             // the chat (its letter not typed), q is typed and drops nothing, Escape closes the chat

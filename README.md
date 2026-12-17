@@ -117,6 +117,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
 - **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
+- **Gear Compare:** hover armor, equipment, a weapon or a tool to see, under its stats, how they differ from what you wear or hold.
 - **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and adjustable container background opacity.
 - **Custom Main Menu** with a live Hypixel player count, a **Custom Pause Menu**, and four menu themes.
 

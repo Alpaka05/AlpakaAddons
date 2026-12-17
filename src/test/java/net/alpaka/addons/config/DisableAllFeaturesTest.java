@@ -52,7 +52,7 @@ class DisableAllFeaturesTest {
             // SkyBlock
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
-            "slayerHudEnabled", "worldAgeJoinMessageEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
+            "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
             "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",

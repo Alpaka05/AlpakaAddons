@@ -515,8 +515,6 @@ public class AlpakaConfig {
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
-    public boolean worldAgeJoinMessageEnabled = false;
-    public int worldAgeRecentThresholdSec = 60;
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
@@ -2005,7 +2003,6 @@ public class AlpakaConfig {
         this.chestValueEnabled = false;
         this.priceTooltipEnabled = false;
         this.profileDashboardEnabled = false;
-        this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;

@@ -28,6 +28,7 @@
     "EffectsInInventoryMixin",
     "EntityRendererMixin",
     "FontTextureMixin",
+    "GameRendererGalleryMixin",
     "GameRendererMixin",
     "GuiEntityRendererMixin",
     "GuiGraphicsExtractorTooltipMixin",

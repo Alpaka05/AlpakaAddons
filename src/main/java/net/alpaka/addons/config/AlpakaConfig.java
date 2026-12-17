@@ -1108,6 +1108,22 @@ public class AlpakaConfig {
     public int waypointsRouteNextColor = 0xFFFFD54F;
     public int waypointsRoutePreviousColor = 0xFF9E9E9E;
 
+    // Drop Gallery; see features/gallery. The pictures are in screenshots/alpaka/gallery.
+    /** Off by default: it writes a picture to disk for every moment it keeps. */
+    public boolean dropGalleryEnabled = false;
+    public boolean dropGalleryDrops = true;
+    /** The lowest drop kept, an index into DropGallery.LOWEST_DROP_NAMES: Rare to Pray to RNGesus. */
+    public int dropGalleryLowestDrop = 2;
+    /** What a drop has to be worth, in millions of coins; 0 for any. A drop without a price is kept. */
+    public float dropGalleryMinValue = 0f;
+    public boolean dropGalleryBests = true;
+    public boolean dropGallerySkills = true;
+    public boolean dropGalleryCatacombs = true;
+    /** The picture without the HUD (and so without the chat line and the drop animation). */
+    public boolean dropGalleryHideHud = false;
+    /** A notification once a picture is saved. */
+    public boolean dropGalleryNotify = true;
+
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
     /** Typed aliases: "/v Steve" goes out as "/visit Steve". */
@@ -2071,6 +2087,7 @@ public class AlpakaConfig {
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
         this.waypointsEnabled = false;
+        this.dropGalleryEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;

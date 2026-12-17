@@ -458,6 +458,17 @@ object RareDropAnimation {
         }
     }
 
+    /**
+     * How long the drop on screen has been playing, in seconds: -1 with none, 0 while its item is
+     * still looked for. The Drop Gallery waits on it to take its picture once the item has landed.
+     */
+    @JvmStatic
+    fun playingSeconds(): Float {
+        val drop = current ?: return -1f
+        if (drop.startNanos == 0L) return 0f
+        return ((System.nanoTime() - drop.startNanos) / 1e9).toFloat()
+    }
+
     /** Called at the end of the HUD. With a menu open it is drawn over the menu instead. */
     @JvmStatic
     fun renderHud(graphics: GuiGraphicsExtractor) {

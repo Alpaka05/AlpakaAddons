@@ -36,7 +36,7 @@ class DisableAllFeaturesTest {
      */
     private static final Set<String> SWITCHES = Set.of(
             // General
-            "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
+            "allowApiCalls", "updateNotificationsEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",

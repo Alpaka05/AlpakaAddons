@@ -97,7 +97,6 @@ public final class ConfigTree {
     private static final Set<String> MASTERS = Set.of(
             // General
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
-            "custom_escape_menu", "custom_main_menu",
             // SkyBlock, kept apart from the list below so it does not collide with other changes there
             "slayer_boss_highlight",
             // Dungeon, kept apart the same way
@@ -141,7 +140,6 @@ public final class ConfigTree {
 
     /** Settings registered away from their feature. */
     private static final Map<String, String> PARENTS = Map.ofEntries(
-            Map.entry("custom_main_menu_whats_new", "custom_main_menu"),
             // The chat's background and font are parts of Better Chat.
             Map.entry("chat_blur", "better_chat"),
             Map.entry("chat_smooth_font", "better_chat"),
@@ -193,7 +191,7 @@ public final class ConfigTree {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
                             "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "#Setup & Reset"},
-                    {"Design", "menu_font", "menu_theme", "menu_animations", "#HUD Style", "menu_accent_color", "custom_main_menu", "custom_escape_menu"},
+                    {"Design", "menu_font", "menu_theme", "menu_animations", "#HUD Style", "menu_accent_color"},
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
                             "custom_sound_notification", "custom_sound_player_hurt", "custom_sound_successful_hit",

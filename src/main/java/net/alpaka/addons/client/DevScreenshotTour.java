@@ -433,6 +433,25 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "death-recap".equals(System.getenv(ENV)) ? List.of(
+            // The Death Recap's settings, then the sample card over the world and in the HUD editor.
+            screen("death-recap-settings", () -> AlpakaConfigScreen.openOnOption(null, "death_recap")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            new Stop("death-recap-card", () -> {
+                AlpakaConfig.instance.deathRecapEnabled = true;
+                net.alpaka.addons.features.deathrecap.DeathRecapFeature.devShow();
+            }, () -> true, 20),
+            new Stop("death-recap-card-pixel-font", () -> {
+                AlpakaConfig.instance.deathRecapSmoothFont = false;
+                AlpakaConfig.instance.deathRecapBlur = false;
+                net.alpaka.addons.features.deathrecap.DeathRecapFeature.devShow();
+            }, () -> true, 20),
+            screen("death-recap-hud-editor", () -> {
+                AlpakaConfig.instance.deathRecapSmoothFont = true;
+                AlpakaConfig.instance.deathRecapBlur = true;
+                return new HudEditorScreen(null);
+            })
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.

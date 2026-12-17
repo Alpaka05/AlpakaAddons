@@ -521,6 +521,19 @@ public class AlpakaConfig {
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
+    /**
+     * Death Recap: a card after each SkyBlock death that says why. It shows by itself unless
+     * deathRecapOnDeath is off; its key brings the last deaths back. Placed in the HUD editor.
+     */
+    public boolean deathRecapEnabled = false;
+    public boolean deathRecapOnDeath = true;
+    public float deathRecapSeconds = 8.0f;
+    public boolean deathRecapNearby = true;
+    public boolean deathRecapBlur = true;
+    public boolean deathRecapSmoothFont = true;
+    public int deathRecapX = net.alpaka.addons.client.hud.HudDefaults.DEATH_RECAP_X;
+    public int deathRecapY = net.alpaka.addons.client.hud.HudDefaults.DEATH_RECAP_Y;
+    public float deathRecapScale = 1.0f;
 
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
@@ -2011,6 +2024,7 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.deathRecapEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;

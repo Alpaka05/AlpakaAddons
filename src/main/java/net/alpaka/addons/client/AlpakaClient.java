@@ -123,6 +123,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();
+        net.alpaka.addons.features.deathrecap.DeathRecapFeature.register();
         WorldAgeFeature.registerEvents();
         net.alpaka.addons.features.performance.PerformanceStats.register();
         net.alpaka.addons.features.market.LowestBin.register();

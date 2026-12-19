@@ -238,6 +238,8 @@ public final class MenuChatFeature {
         boolean held = screen == heldIn && (heldButtons & bit) != 0;
         if (screen != heldIn) heldButtons = 0;
         heldButtons &= ~bit;
+        // Nothing held keeps no screen, which would otherwise hold a closed menu in memory.
+        if (heldButtons == 0) heldIn = null;
         // Still the chat's when the chat closed meanwhile: the press was never the menu's.
         if (isOpenOver(screen)) chat.mouseReleased(event);
         return held;
@@ -245,7 +247,7 @@ public final class MenuChatFeature {
 
     /** A drag, the chat's when the press that started it was. */
     public static boolean onMouseDragged(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if ((heldButtons & buttonBit(event)) == 0 || !isOpenOver(screen)) return false;
+        if (screen != heldIn || (heldButtons & buttonBit(event)) == 0 || !isOpenOver(screen)) return false;
         chat.mouseDragged(event, dx, dy);
         return true;
     }

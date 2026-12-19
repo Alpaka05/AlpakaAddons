@@ -100,7 +100,7 @@ public final class MenuChatScreen extends ChatScreen {
         if (event == null) return false;
         switch (event) {
             case ClickEvent.RunCommand run ->
-                    Outbound.command(Commands.trimOptionalPrefix(run.command()), Outbound.Cause.CHAT_CLICK);
+                    Outbound.clickAction(Commands.trimOptionalPrefix(run.command()), Outbound.Cause.CHAT_CLICK);
             case ClickEvent.SuggestCommand suggest -> this.insertText(suggest.command(), true);
             case ClickEvent.CopyToClipboard copy -> this.minecraft.keyboardHandler.setClipboard(copy.value());
             case ClickEvent.Custom custom when custom.id().equals(ChatComponent.QUEUE_EXPAND_ID) -> {

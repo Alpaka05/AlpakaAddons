@@ -74,6 +74,19 @@ class StatsFileTest {
     }
 
     @Test
+    void nullsWhereMapsBelongAreReadAsEmpty() throws IOException {
+        Path file = dir.resolve("alpaka-stats.json");
+        Files.writeString(file, "{\"accounts\": {\"a\": {\"profiles\": {\"p\": {\"slayerBossMap\": null}, \"q\": null}}, \"b\": null}}",
+                StandardCharsets.UTF_8);
+
+        AlpakaStats.writeMerged(file.toFile(), new AlpakaStats(), "a");
+
+        var written = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        var profile = written.getAsJsonObject("accounts").getAsJsonObject("a").getAsJsonObject("profiles").getAsJsonObject("p");
+        assertTrue(profile.get("slayerBossMap").isJsonObject(), "a null map is read as an empty one");
+    }
+
+    @Test
     void aFileThatReadsIsMergedNotMovedAside() throws IOException {
         Path file = dir.resolve("alpaka-stats.json");
         Files.writeString(file, "{\"accounts\": {}}", StandardCharsets.UTF_8);

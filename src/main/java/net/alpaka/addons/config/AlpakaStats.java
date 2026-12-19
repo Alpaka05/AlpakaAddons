@@ -708,7 +708,12 @@ public class AlpakaStats {
     /** The record in {@code json}, leaving out the slayers this version does not know (see StatsMerge#knownOnly). */
     private static AlpakaStats parse(JsonObject json) {
         AlpakaStats stats = GSON.fromJson(StatsMerge.knownOnly(json), AlpakaStats.class);
-        if (stats != null && stats.accounts == null) stats.accounts = new HashMap<>();
+        if (stats == null) return null;
+        if (stats.accounts == null) stats.accounts = new HashMap<>();
+        // A hand-edited or half-merged file can hold a null where a map or a slayer's record goes;
+        // Gson keeps it, and the HUD would throw on it every frame. Nulls in maps are dropped, null
+        // fields get their defaults, as alpaka.json's are.
+        ConfigSanitizer.sanitize(stats, new AlpakaStats());
         return stats;
     }
 
@@ -865,7 +870,10 @@ public class AlpakaStats {
             entries = JsonParser.parseString(AtomicJsonFile.text(bytes)).getAsJsonObject().getAsJsonArray("sessions");
         } catch (java.io.IOException e) {
             // Taken but not readable right now: put back under a name the next start folds in.
-            File back = new File(folded.getParentFile(), UNSAVED_BESIDE_PREFIX + System.currentTimeMillis() + ".json");
+            // A name no other file has, or the move would fail and leave it folded for good.
+            long stamp = System.currentTimeMillis();
+            File back = new File(folded.getParentFile(), UNSAVED_BESIDE_PREFIX + stamp + ".json");
+            for (int n = 1; back.exists(); n++) back = new File(folded.getParentFile(), UNSAVED_BESIDE_PREFIX + stamp + "-" + n + ".json");
             try {
                 java.nio.file.Files.move(folded.toPath(), back.toPath());
                 AlpakaAddons.LOGGER.warn("Could not read the unsaved slayer stats in {}; tried again next start", folded.getAbsolutePath(), e);

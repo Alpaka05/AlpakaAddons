@@ -53,6 +53,7 @@ public final class PriceTooltipFeature {
     private static final int TOGGLE = 2;
 
     public static PriceKeyMapping KEY;
+    private static final net.alpaka.addons.client.gui.SwallowedRelease RELEASE = new net.alpaka.addons.client.gui.SwallowedRelease();
 
     public static void register() {
         KEY = AlpakaKeyBinds.register(new PriceKeyMapping());
@@ -64,9 +65,24 @@ public final class PriceTooltipFeature {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) ->
                     !(KEY.matches(event) && toggle(s)));
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
-                    !(KEY.matchesMouse(event) && toggle(s)));
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+                if (!KEY.matchesMouse(event) || !toggle(s)) return true;
+                RELEASE.swallowed(s, event.button());
+                return false;
+            });
+            // The key on a mouse button: the menu never saw the press, so it doesn't get the
+            // release either, which would put a carried item down or throw it.
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !RELEASE.takes(s, event.button()));
+            ScreenEvents.remove(screen).register(RELEASE::removed);
         });
+    }
+
+    /** Whether a key repeating is the toggle key held down in a screen, which switches once per press only. */
+    public static boolean swallowsRepeat(net.minecraft.client.input.KeyEvent event) {
+        AlpakaConfig config = AlpakaConfig.instance;
+        if (KEY == null || !config.priceTooltipEnabled || config.priceTooltipMode != TOGGLE || !KEY.matches(event)) return false;
+        net.minecraft.client.gui.screens.Screen screen = Minecraft.getInstance().gui.screen();
+        return screen != null && !TextInputFocus.isTyping(screen);
     }
 
     /** The key in toggle mode: switches the lines on or off. True when it did, so the menu does not get it too. */

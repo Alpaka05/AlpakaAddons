@@ -7,15 +7,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.config.AtomicJsonFile;
 import net.alpaka.addons.utils.ItemData;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.item.ItemStack;
 
+import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -38,6 +37,10 @@ public final class ProtectedItems {
 
     private static final Set<String> UUIDS = new LinkedHashSet<>();
     private static boolean loaded;
+    /** The file is there but could neither be read nor moved aside: saving now would replace it. */
+    private static boolean readFailed;
+    /** What went wrong reading the file, for the player to be told once; null when nothing did. */
+    private static volatile String problem;
 
     private ProtectedItems() {}
 
@@ -76,6 +79,19 @@ public final class ProtectedItems {
         return now;
     }
 
+    /** Whether a protection toggled now is written to disk; false after the file couldn't be read. */
+    public static boolean saving() {
+        load();
+        return !readFailed;
+    }
+
+    /** What went wrong reading the file, once; null afterwards and when nothing did. */
+    public static String takeProblem() {
+        String p = problem;
+        problem = null;
+        return p;
+    }
+
     public static int count() {
         load();
         return UUIDS.size();
@@ -88,24 +104,43 @@ public final class ProtectedItems {
     private static void load() {
         if (loaded) return;
         loaded = true;
-        Path file = file();
-        if (!Files.exists(file)) return;
+        File file = file().toFile();
+        String json;
         try {
-            UUIDS.addAll(parse(Files.readString(file, StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            AlpakaAddons.LOGGER.warn("Could not read {}", file, e);
+            json = AtomicJsonFile.read(file);
+        } catch (IOException e) {
+            // Unreadable but maybe intact: left where it is, and saves stay off for this session
+            // so the next toggle cannot replace every protection with just the one.
+            AlpakaAddons.LOGGER.warn("Could not read {}; protections are not saved this session", file, e);
+            readFailed = true;
+            problem = "Your protected items list (" + FILE_NAME + ") couldn't be read, so no item is protected"
+                    + " this session and new protections aren't saved. Restart the game to try again.";
+            return;
+        }
+        if (json == null) return;
+        try {
+            UUIDS.addAll(parse(json));
+        } catch (RuntimeException e) {
+            // Moved aside before anything can save over it, so the list can still be recovered by hand.
+            File aside = AtomicJsonFile.quarantine(file);
+            if (aside == null) readFailed = true;
+            problem = aside != null
+                    ? "Your protected items list was damaged, so no item is protected right now. The old file was kept as "
+                            + aside.getName() + "; protect your items again."
+                    : "Your protected items list is damaged, so no item is protected this session and new protections"
+                            + " aren't saved.";
+            AlpakaAddons.LOGGER.warn("Could not parse {}, starting with no protected items (old file kept as {})",
+                    file, aside, e);
         }
     }
 
     private static void save() {
-        Path file = file();
+        if (readFailed) return;
+        File file = file().toFile();
         try {
-            Files.createDirectories(file.getParent());
             // Written beside it first and moved over, so a crash mid-write never leaves a half file
             // that would drop every protection at the next start.
-            Path tmp = file.resolveSibling(FILE_NAME + ".tmp");
-            Files.writeString(tmp, serialize(UUIDS), StandardCharsets.UTF_8);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            AtomicJsonFile.write(file, serialize(UUIDS));
         } catch (IOException e) {
             AlpakaAddons.LOGGER.warn("Could not write {}", file, e);
         }
@@ -122,7 +157,9 @@ public final class ProtectedItems {
     static Set<String> parse(String json) {
         Set<String> out = new LinkedHashSet<>();
         JsonElement root = JsonParser.parseString(json);
-        if (!root.isJsonObject() || !root.getAsJsonObject().has("uuids")) return out;
+        // Anything but an object (an emptied or garbled file) is a broken file, not an empty list.
+        if (!root.isJsonObject()) throw new IllegalStateException("not a JSON object");
+        if (!root.getAsJsonObject().has("uuids")) return out;
         for (JsonElement e : root.getAsJsonObject().getAsJsonArray("uuids")) {
             if (e.isJsonPrimitive() && !e.getAsString().isBlank()) out.add(e.getAsString());
         }

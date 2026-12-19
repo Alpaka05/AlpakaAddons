@@ -6,15 +6,22 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.itemvalue.ItemPrices;
 import net.alpaka.addons.utils.ModVersion;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.GZIPInputStream;
 
 /**
  * The tag SkyCofl knows an item by - Hypixel's own item id, such as {@code ENCHANTED_HAY_BALE}.
@@ -204,19 +212,30 @@ public final class ItemTags {
         HttpRequest request = HttpRequest.newBuilder(URI.create(ITEMS))
                 .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
+                // Every item in the game: gzipped and read as it arrives, like ItemNames
+                // does, it never sits in memory as one big string.
+                .header("Accept-Encoding", "gzip")
                 .GET()
                 .build();
-        client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+        client().sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((response, error) -> {
                     try {
                         if (error != null || response == null || response.statusCode() != 200) {
+                            if (response != null) response.body().close();
                             AlpakaAddons.LOGGER.warn("Could not load SkyCofl's item list ({})",
                                     error != null ? error.toString() : "HTTP " + (response == null ? "?" : response.statusCode()));
                             retryAt = System.currentTimeMillis() + 120_000L;
                             return;
                         }
-                        index(response.body());
-                    } catch (RuntimeException e) {
+                        boolean gzip = response.headers().firstValue("Content-Encoding").map(e -> e.contains("gzip")).orElse(false);
+                        InputStream stream = response.body();
+                        ItemPrices.closeLater(stream);
+                        try (InputStream raw = stream;
+                             InputStream body = gzip ? new GZIPInputStream(raw) : raw;
+                             Reader reader = new InputStreamReader(body, StandardCharsets.UTF_8)) {
+                            index(reader);
+                        }
+                    } catch (IOException | RuntimeException e) {
                         AlpakaAddons.LOGGER.warn("Could not read SkyCofl's item list", e);
                         retryAt = System.currentTimeMillis() + 120_000L;
                     } finally {
@@ -227,11 +246,15 @@ public final class ItemTags {
 
     /** Builds the name lookups from SkyCofl's list: one for Bazaar products, one for the rest. */
     static void index(String json) {
+        index(new StringReader(json));
+    }
+
+    private static void index(Reader json) {
         Map<String, String> bazaar = new HashMap<>();
         Map<String, String> auction = new HashMap<>();
         Set<String> bazaarList = new LinkedHashSet<>();
         Map<String, List<String>> auctionList = new java.util.LinkedHashMap<>();
-        JsonElement root = JsonParser.parseString(json);
+        JsonElement root = JsonParser.parseReader(json);
         if (root.isJsonArray()) {
             for (JsonElement element : root.getAsJsonArray()) {
                 if (!element.isJsonObject()) continue;

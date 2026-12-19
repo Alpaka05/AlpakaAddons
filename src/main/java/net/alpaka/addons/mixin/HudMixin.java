@@ -1,6 +1,5 @@
 package net.alpaka.addons.mixin;
 
-import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.chat.ChatOverHud;
 import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
@@ -10,7 +9,6 @@ import net.alpaka.addons.features.performance.PerformanceHudRenderer;
 import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.ragnarock.RagnarockFeature;
 import net.alpaka.addons.features.slayer.SlayerHudRenderer;
-import net.alpaka.addons.features.tooltip.OldMasterStarsFeature;
 import net.alpaka.addons.features.slayer.SlayerTimerHudRenderer;
 import net.alpaka.addons.utils.AlpakaPerf;
 import net.minecraft.client.DeltaTracker;
@@ -18,10 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.network.chat.Component;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -35,13 +29,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 26.2 split the old Gui class in two: {@link Hud} is the in-game overlay (hotbar, chat, scoreboard)
  * that used to be Gui, while Gui itself now only manages the current screen. The HUD is extracted
  * whether or not a screen is open, which is what lets the overlays stay visible behind the chat.
+ *
+ * The held item's name, which only changes looks, is in {@link HudCosmeticMixin}.
  */
 @Mixin(Hud.class)
 public class HudMixin implements ChatOverHud.Late {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private boolean isHidden;
-    @Shadow private int toolHighlightTimer;
-    @Shadow private ItemStack lastToolHighlight;
 
     /**
      * Better Chat: the chat and the player list after the whole HUD, under the same conditions as
@@ -135,26 +129,5 @@ public class HudMixin implements ChatOverHud.Late {
             ChatTabsFeature.releasePlayerListKey();
             ci.cancel();
         }
-    }
-
-    /**
-     * Keeps the held item's name up. Vanilla counts the highlight timer down every tick and fades
-     * the name once it drops below ten; topping it up after that count keeps the fade from ever
-     * starting, while an empty hand still clears the name the vanilla way.
-     */
-    @Inject(method = "tick()V", at = @At("TAIL"))
-    private void alpaka$keepItemNameVisible(CallbackInfo ci) {
-        if (AlpakaConfig.instance.persistentItemNameEnabled && !this.lastToolHighlight.isEmpty()) {
-            this.toolHighlightTimer = Math.max(this.toolHighlightTimer, 20);
-        }
-    }
-
-    /** Old Master Stars for the held item's name above the hotbar; the tooltip is done by its feature. */
-    @WrapOperation(
-            method = "extractSelectedItemName",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getHoverName()Lnet/minecraft/network/chat/Component;")
-    )
-    private Component alpaka$oldMasterStars(ItemStack stack, Operation<Component> original) {
-        return OldMasterStarsFeature.applyHeld(original.call(stack));
     }
 }

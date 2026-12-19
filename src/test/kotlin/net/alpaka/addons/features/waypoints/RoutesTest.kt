@@ -177,6 +177,22 @@ class RoutesTest {
         val shown = WaypointRenderer.shown()
         assertEquals(WaypointRenderer.MAX_PER_GROUP, shown.size)
         assertTrue(shown.all { it.x in 370..630 })
+
+        // A step or two does not sort them again; a longer walk does.
+        WaypointRenderer.rebuild("Hub", 502.0, 65.0, 0.0)
+        assertEquals(shown.map { it.x }, WaypointRenderer.shown().map { it.x })
+        WaypointRenderer.rebuild("Hub", 800.0, 65.0, 0.0)
+        assertTrue(WaypointRenderer.shown().all { it.x in 670..999 })
+    }
+
+    @Test
+    fun `far labels show the distance in steps of five metres`() {
+        assertEquals(0, WaypointRenderer.shownMetres(0.4))
+        assertEquals(7, WaypointRenderer.shownMetres(7.9))
+        assertEquals(19, WaypointRenderer.shownMetres(19.99))
+        assertEquals(20, WaypointRenderer.shownMetres(20.0))
+        assertEquals(20, WaypointRenderer.shownMetres(24.9))
+        assertEquals(135, WaypointRenderer.shownMetres(137.2))
     }
 
     @Test
@@ -220,6 +236,20 @@ class RoutesTest {
         assertTrue(WaypointStore.groups.isEmpty())
         assertFalse(file.exists())
         assertTrue(dir.listFiles()!!.any { it.name.startsWith("alpaka-waypoints.json.corrupt-") })
+    }
+
+    @Test
+    fun `a file that cannot be read is left alone and never saved over`() {
+        // A directory where the file should be reads like a file locked by another program: it is
+        // there, but reading it fails.
+        val file = File(dir, "alpaka-waypoints.json")
+        assertTrue(file.mkdir())
+        WaypointStore.useFile(file)
+        WaypointStore.load()
+        WaypointStore.groups.add(WaypointGroup("New"))
+        WaypointStore.changed()
+        assertTrue(file.isDirectory)
+        assertFalse(dir.listFiles()!!.any { it.name.contains(".corrupt-") || it.name.endsWith(".tmp") })
     }
 
     @Test

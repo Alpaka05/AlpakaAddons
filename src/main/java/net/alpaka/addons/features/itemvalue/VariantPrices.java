@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.config.AtomicJsonFile;
 import net.alpaka.addons.utils.ModVersion;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -191,7 +192,8 @@ final class VariantPrices {
         for (Entry entry : ENTRIES.values()) if (!Double.isNaN(entry.price)) root.addProperty(entry.variant.key(), entry.price);
         File file = file();
         try {
-            Files.writeString(file.toPath(), root.toString(), StandardCharsets.UTF_8);
+            // Beside it first and moved over, so a game closed mid-write leaves the last prices intact.
+            AtomicJsonFile.write(file, root.toString());
         } catch (IOException e) {
             AlpakaAddons.LOGGER.warn("Could not write {}", file, e);
         }

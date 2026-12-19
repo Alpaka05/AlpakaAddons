@@ -160,7 +160,7 @@ public final class ProfileChart {
         long t1 = now;
         if (points.get(0).timeMs() < t0) t0 = points.get(0).timeMs();
         if (t1 <= t0) t1 = t0 + 1;
-        DateTimeFormatter edge = DateTimeFormatter.ofPattern(t1 - t0 > 200 * ProfileHistory.DAY ? "MMM yyyy" : "MMM d", Locale.US);
+        DateTimeFormatter edge = t1 - t0 > 200 * ProfileHistory.DAY ? MONTH_FORMAT : SHORT_DAY_FORMAT;
         String from = edge.format(Instant.ofEpochMilli(t0).atZone(ZoneId.systemDefault()));
         String to = "Now";
         graphics.text(font, GuiFont.text(from), px, py + ph + 3, AlpakaStyle.TEXT_MUTED, false);
@@ -232,6 +232,10 @@ public final class ProfileChart {
     }
 
     private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+    // Made once: the chart's edge and hover read them every frame.
+    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
+    private static final DateTimeFormatter SHORT_DAY_FORMAT = DateTimeFormatter.ofPattern("MMM d", Locale.US);
+    private static final DateTimeFormatter HOVER_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm", Locale.US);
 
     /**
      * How long two points may lie apart before the time between them counts as a gap: a week, or
@@ -307,7 +311,7 @@ public final class ProfileChart {
 
     private static void hoverBox(GuiGraphicsExtractor graphics, Font font, String metric, int maxLevel, ProfileHistory.Point p,
                                  ProfileHistory.Point first, int color, float hx, int px, int py, int pw) {
-        String when = DateTimeFormatter.ofPattern("MMM d, yyyy  HH:mm", Locale.US)
+        String when = HOVER_FORMAT
                 .format(Instant.ofEpochMilli(p.timeMs()).atZone(ZoneId.systemDefault()));
         List<String> lines = new ArrayList<>();
         lines.add(Metrics.kind(metric) == Metrics.Kind.DECIMAL

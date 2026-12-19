@@ -1,9 +1,9 @@
 package net.alpaka.addons.client.onboarding;
 
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink;
+import net.alpaka.addons.client.gui.GlowBatchRenderState;
 import net.alpaka.addons.client.gui.GlowRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.joml.Matrix3x2f;
 
 import java.util.Random;
 
@@ -16,7 +16,7 @@ import java.util.Random;
  * little round the hole. A star does not jump there but follows on a soft spring of its own, near
  * stars faster than far ones, so the field flows round the moving cursor.
  *
- * Every star is one soft quad of the GUI glow pipeline ({@link GlowRenderState}) at float
+ * Every star is one soft quad of the GUI glow pipeline (as {@link GlowRenderState} draws it) at float
  * coordinates, so stars glide between pixels instead of stepping, and all of them batch into a
  * single draw. Sizes are in screen pixels, turned into GUI units with the GUI scale, so a star
  * looks the same at every scale.
@@ -126,7 +126,9 @@ public final class BlackHoleStarfield {
             return;
         }
         float lensed = lensedRadius(r, einsteinRadius);
-        float fadeOut = 1.0f / (1.0f + (float) Math.pow(r / reach, 4.0));
+        // (r / reach)^4 by hand: this runs for every star on every frame, and Math.pow is slow.
+        float q = r / reach, q2 = q * q;
+        float fadeOut = 1.0f / (1.0f + q2 * q2);
         float target = r + (lensed - r) * fadeOut;
         float dirX, dirY;
         if (r < 0.0001f) {
@@ -159,7 +161,9 @@ public final class BlackHoleStarfield {
      */
     public void draw(GuiGraphicsExtractor graphics, int boxX, int boxY, int width, int height, double guiScale, float alpha) {
         if (!(graphics instanceof AlpakaGuiElementSink sink) || count == 0 || alpha <= 0.002f) return;
-        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        // One element for the whole field: thousands of single ones each get tested against every
+        // other one in their layer when vanilla files them (see GlowBatchRenderState).
+        GlowBatchRenderState batch = new GlowBatchRenderState(graphics.pose(), boxX, boxY, width, height);
         float px = 1.0f / (float) Math.max(1.0, guiScale);
         float spanX = width + MARGIN * 2.0f, spanY = height + MARGIN * 2.0f;
         for (int i = 0; i < count; i++) {
@@ -171,9 +175,9 @@ public final class BlackHoleStarfield {
             float twinkle = 1.0f - twinkleDepth[i] * (0.5f + 0.5f * (float) Math.sin(time * twinkleSpeed[i] + twinklePhase[i]));
             float a = bright[i] * twinkle * alpha * edgeFade * edgeFade;
             if (a <= 0.01f) continue;
-            sink.alpaka$submitElement(GlowRenderState.disc(pose, boxX + x, boxY + y, sizePx[i] * px,
-                    GlowRenderState.GLOW, 0, argb(a, tint[i])));
+            batch.disc(boxX + x, boxY + y, sizePx[i] * px, argb(a, tint[i]));
         }
+        if (!batch.isEmpty()) sink.alpaka$submitElement(batch);
     }
 
     private float baseX(int i, float span) {

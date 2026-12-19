@@ -119,7 +119,8 @@ public final class PriceTooltipFeature {
         if (config.priceTooltipItemValue && info.value > 0 && info.addsToBase) {
             line(lines, "Item Value", info.value, count, info.incomplete);
         }
-        if (lines.size() == before && ItemPrices.loading() && info.base == null) {
+        // The item always has a base part once it is known, priced or not: NaN while prices load.
+        if (lines.size() == before && ItemPrices.loading() && (info.base == null || !info.base.priced())) {
             loading(lines, "Prices");
         }
         // One empty line between the item's own lore and the prices.

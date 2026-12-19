@@ -175,6 +175,12 @@ class CommandWheelScreen(
     }
 
     override fun mouseClicked(event: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
+        // The wheel key bound to a mouse button: the same as keyPressed, before the button's own meaning.
+        val key = CommandWheelFeature.COMMAND_WHEEL_KEY
+        if (key != null && key.matchesMouse(event) && AlpakaConfig.instance.commandWheelToggleMode) {
+            if (!keyHeld) close()
+            return true
+        }
         when (event.button()) {
             MouseButtons.LEFT -> {
                 // Hovering an arrow already turned the page; a click on it must not run a command.
@@ -190,6 +196,17 @@ class CommandWheelScreen(
             }
         }
         return super.mouseClicked(event, isDoubleClick)
+    }
+
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        // The same as keyReleased, for a wheel key bound to a mouse button.
+        val key = CommandWheelFeature.COMMAND_WHEEL_KEY
+        if (key != null && key.matchesMouse(event)) {
+            keyHeld = false
+            if (!AlpakaConfig.instance.commandWheelToggleMode) runSelectedAndClose()
+            return true
+        }
+        return super.mouseReleased(event)
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {

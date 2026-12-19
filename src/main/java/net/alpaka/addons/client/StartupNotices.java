@@ -31,10 +31,22 @@ public final class StartupNotices {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
     }
 
+    /**
+     * Says in chat, once a player is in a world, that one of the mod's files couldn't be read and
+     * what that means. Any thread; files are often read in the background.
+     */
+    public static void fileProblem(String message) {
+        FILE_PROBLEMS.add(message);
+    }
+
+    private static final java.util.Queue<String> FILE_PROBLEMS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
     private static void tick() {
-        if (loadNoticeShown && updateNoticeDone) return;
+        if (loadNoticeShown && updateNoticeDone && FILE_PROBLEMS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+
+        for (String problem; (problem = FILE_PROBLEMS.poll()) != null; ) SlayerDropTracker.sendModMessage("§e" + problem);
 
         if (!loadNoticeShown) {
             loadNoticeShown = true;

@@ -715,9 +715,16 @@ public class ConfigOption {
     public String getShownText() {
         String text = getText();
         if (!secret || text.isEmpty()) return text;
+        // Drawn every frame; the mask only changes with the text.
+        if (text.equals(shownTextFor)) return shownText;
         String end = text.length() > 8 ? text.substring(text.length() - 4) : "";
-        return "•".repeat(Math.min(10, text.length() - end.length())) + end;
+        shownText = "•".repeat(Math.min(10, text.length() - end.length())) + end;
+        shownTextFor = text;
+        return shownText;
     }
+
+    private String shownTextFor;
+    private String shownText;
 
     /**
      * What the field shows while the text is being edited: for a secret, one dot for each hidden

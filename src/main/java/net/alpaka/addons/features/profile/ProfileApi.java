@@ -88,15 +88,41 @@ public final class ProfileApi {
         return keyedClient;
     }
 
+    /** A request to hand out, and whether the caller made it and so has to send it. */
+    private record Claim(CompletableFuture<JsonElement> future, boolean send) {}
+
     /**
-     * Keeps an answer, first dropping every one past its time. Without that the cache would grow with
-     * every player looked at, and SkyKings' history alone is megabytes. A dropped request still in
-     * flight completes for whoever already holds it.
+     * The answer for this URL if one younger than {@code freshMs} is cached, else a new request put
+     * in its place, in one step: two callers at the same moment share one request instead of both
+     * sending it. Every answer past its time is dropped first. Without that the cache would grow
+     * with every player looked at, and SkyKings' history alone is megabytes. A dropped request
+     * still in flight completes for whoever already holds it.
      */
-    private static void keep(String url, Cached cached) {
-        long now = cached.at();
+    private static Claim claim(String url, long now, long freshMs, long keepMs) {
         CACHE.values().removeIf(c -> now - c.at() >= c.keepMs());
-        CACHE.put(url, cached);
+        Cached[] made = new Cached[1];
+        Cached current = CACHE.compute(url, (k, c) -> {
+            if (c != null && freshMs > 0 && now - c.at() < freshMs && reusable(c.future())) return c;
+            made[0] = new Cached(now, keepMs, new CompletableFuture<>());
+            return made[0];
+        });
+        return new Claim(current.future(), current == made[0]);
+    }
+
+    /**
+     * Whether a cached request can be handed out again: one still running or answered, and a
+     * NotFound, which is kept on purpose so a missing player or file isn't asked for again at once.
+     * Other failures are dropped from the cache when they happen; this only guards against one
+     * caught in between.
+     */
+    static boolean reusable(CompletableFuture<?> future) {
+        if (!future.isCompletedExceptionally()) return true;
+        return future.state() == java.util.concurrent.Future.State.FAILED && future.exceptionNow() instanceof NotFound;
+    }
+
+    /** Drops this request from the cache, but not a newer one for the same URL that replaced it. */
+    private static void forget(String url, CompletableFuture<JsonElement> future) {
+        CACHE.computeIfPresent(url, (k, c) -> c.future() == future ? null : c);
     }
 
     /** How long an answer asked for with {@code freshMs} can still be handed out: at least a minute. */
@@ -124,13 +150,11 @@ public final class ProfileApi {
     static CompletableFuture<JsonElement> skykingsUser(String uuid, String key) {
         if (!allowed()) return CompletableFuture.failedFuture(new NetworkOff());
         String url = SKYKINGS + "/leaderboard/user?uuid=" + encode(uuid);
-        long now = System.currentTimeMillis();
-        Cached cached = CACHE.get(url);
-        if (cached != null && now - cached.at() < 30 * FRESH_MS && !cached.future().isCompletedExceptionally()) {
-            return cached.future();
-        }
-        CompletableFuture<JsonElement> future = new CompletableFuture<>();
-        keep(url, new Cached(now, 30 * FRESH_MS, future));
+        // Kept per key as well: a corrected key must not be handed the running request of the wrong one.
+        String cacheKey = url + "\n" + key;
+        Claim claim = claim(cacheKey, System.currentTimeMillis(), 30 * FRESH_MS, 30 * FRESH_MS);
+        CompletableFuture<JsonElement> future = claim.future();
+        if (!claim.send()) return future;
         HttpRequest request;
         try {
             request = HttpRequest.newBuilder(URI.create(url))
@@ -141,36 +165,36 @@ public final class ProfileApi {
                     .build();
         } catch (RuntimeException bad) {
             // A key with a line break, say, is refused as a header: a failed request, not a stuck one.
-            CACHE.remove(url);
+            forget(cacheKey, future);
             future.completeExceptionally(bad);
             return future;
         }
         keyedClient().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             if (error != null || response == null) {
-                CACHE.remove(url);
+                forget(cacheKey, future);
                 future.completeExceptionally(error != null ? error : new IllegalStateException("no response"));
                 return;
             }
             int status = response.statusCode();
             if (status / 100 == 3) {
-                CACHE.remove(url);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings answered with a redirect, which isn't followed with your key."));
             } else if (status == 401 || status == 403) {
-                CACHE.remove(url);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings didn't accept the API key."));
             } else if (status == 404) {
                 future.completeExceptionally(new NotFound("SkyKings doesn't track this player."));
             } else if (status == 429) {
-                CACHE.remove(url);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings' request limit is reached; try again in a few minutes."));
             } else if (status / 100 != 2) {
-                CACHE.remove(url);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings answered " + status + "."));
             } else {
                 try {
                     future.complete(JsonParser.parseString(response.body()));
                 } catch (RuntimeException parse) {
-                    CACHE.remove(url);
+                    forget(cacheKey, future);
                     future.completeExceptionally(parse);
                 }
             }
@@ -178,7 +202,6 @@ public final class ProfileApi {
         return future;
     }
 
-    /** The current or last Bingo event, with its start and end. */
     /**
      * Once the game is up: renews the AlpakaAddons API login of a player who used the dashboard
      * before, so opening it doesn't wait for the login. See {@code AlpakaApi.warmUp}. The dashboard's
@@ -189,6 +212,7 @@ public final class ProfileApi {
         ProfileHistory.preload();
     }
 
+    /** The current or last Bingo event, with its start and end. */
     static CompletableFuture<JsonElement> bingo() {
         return get(HYPIXEL_RESOURCES + "/bingo", 60 * FRESH_MS);
     }
@@ -240,12 +264,9 @@ public final class ProfileApi {
         // Before the cache too, and nothing is kept, so the switch turned on later loads afresh.
         if (!allowed()) return CompletableFuture.failedFuture(new NetworkOff());
         long now = System.currentTimeMillis();
-        Cached cached = CACHE.get(url);
-        if (cached != null && freshMs > 0 && now - cached.at() < freshMs && !cached.future().isCompletedExceptionally()) {
-            return cached.future();
-        }
-        CompletableFuture<JsonElement> future = new CompletableFuture<>();
-        keep(url, new Cached(now, keepMs(freshMs), future));
+        Claim claim = claim(url, now, freshMs, keepMs(freshMs));
+        CompletableFuture<JsonElement> future = claim.future();
+        if (!claim.send()) return future;
         long delay = reserveSlot(now, spacingMs);
         CompletableFuture.delayedExecutor(delay, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> send(url, future));
         return future;
@@ -265,7 +286,7 @@ public final class ProfileApi {
     private static void send(String url, CompletableFuture<JsonElement> future) {
         // Requests were spaced out; Network Features switched off meanwhile stops the ones not sent yet.
         if (!allowed()) {
-            CACHE.remove(url);
+            forget(url, future);
             future.completeExceptionally(new NetworkOff());
             return;
         }
@@ -279,14 +300,14 @@ public final class ProfileApi {
                     .build();
         } catch (RuntimeException bad) {
             // Run on the delayed executor: thrown, it would leave the future and its cache entry hanging.
-            CACHE.remove(url);
+            forget(url, future);
             future.completeExceptionally(bad);
             return;
         }
         client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             if (error != null || response == null) {
                 AlpakaAddons.LOGGER.debug("Profile request to {} failed: {}", url, error);
-                CACHE.remove(url);
+                forget(url, future);
                 future.completeExceptionally(error != null ? error : new IllegalStateException("no response"));
                 return;
             }
@@ -298,7 +319,7 @@ public final class ProfileApi {
             }
             if (status < 200 || status >= 300) {
                 AlpakaAddons.LOGGER.debug("Profile request to {} answered {}", url, status);
-                CACHE.remove(url);
+                forget(url, future);
                 future.completeExceptionally(new IllegalStateException(status == 429
                         ? "Too many requests. Try again in a minute."
                         : "Answered " + status + "."));
@@ -307,7 +328,7 @@ public final class ProfileApi {
             try {
                 future.complete(JsonParser.parseString(response.body()));
             } catch (RuntimeException parse) {
-                CACHE.remove(url);
+                forget(url, future);
                 future.completeExceptionally(parse);
             }
         });

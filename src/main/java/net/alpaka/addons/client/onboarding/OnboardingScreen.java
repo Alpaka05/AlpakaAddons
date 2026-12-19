@@ -8,6 +8,7 @@ import net.alpaka.addons.client.gui.GuiFont;
 import net.alpaka.addons.client.gui.MenuAnimations;
 import net.alpaka.addons.client.gui.ModernGuiUtils;
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.utils.MouseButtons;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -592,7 +593,8 @@ public final class OnboardingScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (leaveMs != 0L) return true;
+        // Only the left button picks: a right or side ("back") button would otherwise press Next.
+        if (leaveMs != 0L || event.button() != MouseButtons.LEFT) return true;
         double mx = event.x(), my = event.y();
         if (primaryRect != null && primaryRect.contains(mx, my)) {
             primary.press();

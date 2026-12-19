@@ -70,8 +70,12 @@ object SkyblockInventory {
     /** The inventory screen the offhand slot was moved for, while it is open. */
     private var equipmentScreen: Screen? = null
 
-    /** A press on one of the mod's slots, so its release is kept from the screen too. */
-    private var pressConsumed = false
+    /**
+     * The screen in which a press landed on one of the mod's slots, so the release there is kept
+     * from it too. Tied to the screen: when the menu the press asked for replaced it before the
+     * release, the next inventory's first release is its own.
+     */
+    private var pressedIn: Screen? = null
 
     @JvmStatic
     fun register() {
@@ -85,19 +89,22 @@ object SkyblockInventory {
             ScreenMouseEvents.allowMouseClick(screen).register { s, event ->
                 val slot = slotAt(s as InventoryScreen, event.x(), event.y())
                 if (slot < 0) return@register true
-                pressConsumed = true
+                pressedIn = s
                 if (event.button() == MouseButtons.LEFT && s.menu.carried.isEmpty) {
                     // Stats & Equipment lists all four worn pieces, in the Rift and on the Safari too.
                     Outbound.command(if (slot == PET) "pets" else "stats", Outbound.Cause.MENU_CLICK)
                 }
                 false
             }
-            ScreenMouseEvents.allowMouseRelease(screen).register { _, _ ->
-                if (!pressConsumed) return@register true
-                pressConsumed = false
+            ScreenMouseEvents.allowMouseRelease(screen).register { s, _ ->
+                if (pressedIn !== s) return@register true
+                pressedIn = null
                 false
             }
-            ScreenEvents.remove(screen).register { s -> restoreOffhand(s as InventoryScreen) }
+            ScreenEvents.remove(screen).register { s ->
+                if (pressedIn === s) pressedIn = null
+                restoreOffhand(s as InventoryScreen)
+            }
         }
     }
 

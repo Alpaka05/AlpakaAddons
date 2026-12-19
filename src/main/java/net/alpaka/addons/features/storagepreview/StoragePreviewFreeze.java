@@ -64,6 +64,9 @@ public final class StoragePreviewFreeze {
     private static int pinnedX, pinnedY, width, height;
     /** Where it was drawn last, kept on screen. */
     private static int boxX, boxY;
+    /** The menu and mouse button of a press kept from the menu, whose release is kept from it too. */
+    private static Screen swallowedIn = null;
+    private static int swallowedButton = -1;
 
     public static void register() {
         KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.storage_preview_freeze", InputConstants.Type.KEYBOARD,
@@ -72,13 +75,26 @@ public final class StoragePreviewFreeze {
             if (!(s instanceof AbstractContainerScreen<?>)) return;
             ScreenKeyboardEvents.allowKeyPress(s).register((in, event) -> !KEY.matches(event) || !keyPressed(in));
             ScreenMouseEvents.allowMouseClick(s).register((in, event) -> {
-                if (KEY.matchesMouse(event)) return !keyPressed(in);
                 // A click on the pinned tooltip does nothing, rather than clicking the slot under it.
-                return !coversMouse(in);
+                boolean swallow = KEY.matchesMouse(event) ? keyPressed(in) : coversMouse(in);
+                if (swallow) {
+                    swallowedIn = in;
+                    swallowedButton = event.button();
+                }
+                return !swallow;
+            });
+            // The release of a swallowed press is swallowed too: the menu never saw the press, and a
+            // release on its own would drop a carried item into the hidden slot under the tooltip.
+            ScreenMouseEvents.allowMouseRelease(s).register((in, event) -> {
+                if (in != swallowedIn || event.button() != swallowedButton) return true;
+                swallowedIn = null;
+                swallowedButton = -1;
+                return false;
             });
             ScreenMouseEvents.allowMouseScroll(s).register((in, mx, my, h2, v) -> !scrolled(in, v));
             ScreenEvents.remove(s).register(in -> {
                 if (in == screen) clear();
+                if (in == swallowedIn) swallowedIn = null;
             });
         });
     }

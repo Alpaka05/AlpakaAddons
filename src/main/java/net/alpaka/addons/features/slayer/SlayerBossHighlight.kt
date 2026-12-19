@@ -70,6 +70,9 @@ object SlayerBossHighlight {
     /** Ids of the mobs found under this player's owner lines by the last search. */
     private val ownedMobIds = ArrayList<Int>()
 
+    /** This tick's living boss mobs, in order; one set kept for every tick rather than a new one each. */
+    private val mobs = LinkedHashSet<LivingEntity>()
+
     /** Ticks until the owner lines are searched again. */
     private var rescanIn = 0
 
@@ -95,10 +98,13 @@ object SlayerBossHighlight {
 
     private fun tick(mc: Minecraft) {
         targets.clear()
+        // Emptied first, so no early return keeps the last world's mobs in it.
+        mobs.clear()
         solverTarget = AlphaChiefSolver.targetId()
         val cfg = AlpakaConfig.instance
         if (!cfg.slayerBossHighlightEnabled || !SlayerQuestDetector.inBossFight) {
             ownedMobIds.clear()
+            mobs.clear()
             rescanIn = 0
             return
         }
@@ -113,7 +119,6 @@ object SlayerBossHighlight {
             rescanOwned(level, player)
         }
 
-        val mobs = LinkedHashSet<LivingEntity>()
         SlayerBossEntityTracker.bossMob(level)?.let { mobs.add(it) }
         for (id in ownedMobIds) {
             val mob = level.getEntity(id) as? LivingEntity ?: continue

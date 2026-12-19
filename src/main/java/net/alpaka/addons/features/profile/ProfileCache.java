@@ -89,14 +89,20 @@ final class ProfileCache {
                 Files.createDirectories(dir);
                 Path file = dir.resolve(uuid + ".json.gz");
                 Path temp = Files.createTempFile(dir, uuid, ".tmp");
-                try (Writer writer = new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp)), StandardCharsets.UTF_8);
-                     JsonWriter json = new JsonWriter(writer)) {
-                    GSON.toJson(answer, json);
-                }
                 try {
-                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                    try (Writer writer = new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp)), StandardCharsets.UTF_8);
+                         JsonWriter json = new JsonWriter(writer)) {
+                        GSON.toJson(answer, json);
+                    }
+                    try {
+                        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    // Gone after a successful move; after a failed write it would otherwise stay
+                    // in the folder, one more half-written file per try.
+                    Files.deleteIfExists(temp);
                 }
             } catch (IOException | RuntimeException e) {
                 AlpakaAddons.LOGGER.debug("Profile Dashboard: the profile couldn't be kept: {}", e.toString());

@@ -488,7 +488,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
             activeSwing = null;
             return 0.0f;
         }
-        float duration = 250.0f / AlpakaConfig.instance.itemSwingSpeed;
+        float duration = 250.0f / AlpakaConfig.clampSwingSpeed(AlpakaConfig.instance.itemSwingSpeed);
         long elapsed = now - swingStartTime;
         if (elapsed >= duration) {
             if (pendingSwing == null || !alpaka$attackHeld()) {

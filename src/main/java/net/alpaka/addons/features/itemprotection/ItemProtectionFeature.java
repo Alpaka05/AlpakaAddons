@@ -8,6 +8,8 @@ import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.AlpakaPrefix;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.alpaka.addons.utils.TextInputFocus;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -67,6 +69,16 @@ public final class ItemProtectionFeature {
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !KEY.matches(event) || !keyPressed(s));
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !KEY.matchesMouse(event) || !keyPressed(s));
         });
+        // A list that couldn't be read leaves every item unprotected: read it on joining and say so
+        // in chat, instead of the player finding out when a weapon is sold.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (enabled()) ProtectedItems.count();
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null) return;
+            String problem = ProtectedItems.takeProblem();
+            if (problem != null) message(Component.literal(problem).withStyle(ChatFormatting.RED));
+        });
     }
 
     private static boolean enabled() {
@@ -99,6 +111,9 @@ public final class ItemProtectionFeature {
             text.append(Component.literal("Protected ").withStyle(ChatFormatting.GREEN));
             text.append(stack.getHoverName());
             text.append(Component.literal(". It can't be dropped, sold or salvaged now.").withStyle(ChatFormatting.GRAY));
+            if (!ProtectedItems.saving()) {
+                text.append(Component.literal(" Not saved: the protected items list couldn't be read.").withStyle(ChatFormatting.RED));
+            }
         } else {
             text.append(Component.literal("Removed the protection from ").withStyle(ChatFormatting.YELLOW));
             text.append(stack.getHoverName());

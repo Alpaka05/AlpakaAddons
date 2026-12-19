@@ -39,6 +39,8 @@ public final class ProtectedItems {
     private static boolean loaded;
     /** The file is there but could neither be read nor moved aside: saving now would replace it. */
     private static boolean readFailed;
+    /** What went wrong reading the file, for the player to be told once; null when nothing did. */
+    private static volatile String problem;
 
     private ProtectedItems() {}
 
@@ -77,6 +79,19 @@ public final class ProtectedItems {
         return now;
     }
 
+    /** Whether a protection toggled now is written to disk; false after the file couldn't be read. */
+    public static boolean saving() {
+        load();
+        return !readFailed;
+    }
+
+    /** What went wrong reading the file, once; null afterwards and when nothing did. */
+    public static String takeProblem() {
+        String p = problem;
+        problem = null;
+        return p;
+    }
+
     public static int count() {
         load();
         return UUIDS.size();
@@ -98,6 +113,8 @@ public final class ProtectedItems {
             // so the next toggle cannot replace every protection with just the one.
             AlpakaAddons.LOGGER.warn("Could not read {}; protections are not saved this session", file, e);
             readFailed = true;
+            problem = "Your protected items list (" + FILE_NAME + ") couldn't be read, so no item is protected"
+                    + " this session and new protections aren't saved. Restart the game to try again.";
             return;
         }
         if (json == null) return;
@@ -107,6 +124,11 @@ public final class ProtectedItems {
             // Moved aside before anything can save over it, so the list can still be recovered by hand.
             File aside = AtomicJsonFile.quarantine(file);
             if (aside == null) readFailed = true;
+            problem = aside != null
+                    ? "Your protected items list was damaged, so no item is protected right now. The old file was kept as "
+                            + aside.getName() + "; protect your items again."
+                    : "Your protected items list is damaged, so no item is protected this session and new protections"
+                            + " aren't saved.";
             AlpakaAddons.LOGGER.warn("Could not parse {}, starting with no protected items (old file kept as {})",
                     file, aside, e);
         }

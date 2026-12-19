@@ -434,11 +434,9 @@ object SlayerQuestDetector {
             previous == Phase.GRINDING && phase == Phase.SLAIN -> onBossBetweenSamples(now)
         }
 
-        // The boss just spawned. There is no chat announcement to fall back on here either -
-        // SkyHanni's own pattern repository has a spawn message for every other Hypixel boss (the
-        // Ender Dragon, Arachne, Crimson Isle minibosses) but none for a regular slayer boss,
-        // confirming Hypixel simply never sends one. The sidebar entering "Slay the boss!" is the
-        // only signal there is.
+        // The boss just spawned: the sidebar entering "Slay the boss!". Since December 2026 Hypixel
+        // also says so in chat ("SLAYER BOSS! The Inferno Demonlord IV spawned!"), but the sidebar
+        // stays the one signal used here, so a spawn is never counted twice.
         if (phase == Phase.FIGHT && newType != null) {
             // The fight coming back while a kill inferred from it vanishing is still held: the
             // sidebar flickered, the boss never died, and the fight simply goes on.

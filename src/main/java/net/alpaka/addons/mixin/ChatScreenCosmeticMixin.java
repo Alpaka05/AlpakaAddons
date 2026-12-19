@@ -73,7 +73,7 @@ public class ChatScreenCosmeticMixin {
     /**
      * The input bar's background takes the accent while searching.
      *
-     * Pinned to the first fill: in 26.2 it is the only one the method itself makes (the chat lines
+     * Pinned to the first fill: in 26.3 it is the only one the method itself makes (the chat lines
      * and suggestions fill inside their own methods, out of this injector's reach), so nothing else
      * turns accent today - the ordinal keeps it that way should vanilla add another fill here.
      */

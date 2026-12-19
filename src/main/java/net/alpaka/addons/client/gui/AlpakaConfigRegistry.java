@@ -2337,7 +2337,7 @@ public class AlpakaConfigRegistry {
                 "party commands chat !warp !w !tps !ping !fps !pt !transfer !allinvite !coords !kick !f7 !m7 odin skyhanni prompt y n"));
 
         OPTIONS.add(new ConfigOption("party_commands_auto_answer", "Auto Answer",
-                "Info and fun commands like !tps, !ping or !dice are answered in party chat right away, without the Y/N prompt. Leader commands like !warp or !kick always ask.",
+                "Info and fun commands like !tps, !ping or !dice are answered in party chat right away, without the Y/N prompt: the mod then sends party chat on its own. Leader commands like !warp or !kick always ask.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.partyCommandsAutoAnswer,
                 v -> { AlpakaConfig.instance.partyCommandsAutoAnswer = v; AlpakaConfig.save(); },

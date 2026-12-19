@@ -154,9 +154,6 @@ object InventoryButtonsFeature {
     @JvmStatic
     fun styleIndex(style: Int): Int = STYLE_ORDER.indexOf(style).coerceAtLeast(0)
 
-    /** How much a hovered icon grows in Icon Only. */
-    private const val ICON_HOVER_SCALE = 1.25f
-
     /** One button with its item on it, in the look picked in the settings. */
     @JvmStatic
     fun drawButton(graphics: GuiGraphicsExtractor, button: InventoryButton, x: Int, y: Int, hovered: Boolean) {
@@ -168,14 +165,9 @@ object InventoryButtonsFeature {
             STYLE_VANILLA -> drawVanilla(graphics, x, y, hovered, dark = false)
             STYLE_VANILLA_DARK -> drawVanilla(graphics, x, y, hovered, dark = true)
             STYLE_ICON_ONLY -> if (hovered) {
-                // No tile to light up, so the icon itself grows a little around its middle.
-                val c = s / 2f
-                graphics.pose().pushMatrix()
-                graphics.pose().translate(x + c, y + c)
-                graphics.pose().scale(ICON_HOVER_SCALE, ICON_HOVER_SCALE)
-                graphics.pose().translate(-(x + c), -(y + c))
-                drawIcon(graphics, button.icon, ix, iy)
-                graphics.pose().popMatrix()
+                // No tile to light up, so the icon lifts by a pixel. Growing it would draw the item
+                // at a fraction of 16 pixels, with texels of uneven width.
+                drawIcon(graphics, button.icon, ix, iy - 1)
                 return
             }
             else -> drawAlpaka(graphics, x, y, cfg.inventoryButtonsColor, cfg.inventoryButtonsRounding, hovered)

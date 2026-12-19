@@ -395,17 +395,6 @@ public class SlayerDropTracker {
         }
     }
 
-    /**
-     * Tells the detector a quest ended without the boss dying. True when this line was one of those.
-     *
-     * A cancelled or failed quest leaves the sidebar looking exactly like a completed one, so the
-     * detector has to be told which of the two happened - otherwise ending a quest any other way is
-     * counted as a boss killed, complete with an announced time and a personal best.
-     *
-     * All three of these arrive <em>after</em> the sidebar has already dropped the quest, which is
-     * why {@link SlayerQuestDetector} holds an inferred kill back for a moment instead of acting on
-     * it at once. Without that hold, none of these could ever arrive in time to veto anything.
-     */
     /** Whether {@code plain} says the player's slayer boss was cocooned, in either wording. */
     static boolean isBossCocooned(String plain) {
         return BOSS_COCOONED_PATTERN.matcher(plain).matches() || cocoonedBoss(plain) != null;
@@ -429,6 +418,17 @@ public class SlayerDropTracker {
         return null;
     }
 
+    /**
+     * Tells the detector a quest ended without the boss dying. True when this line was one of those.
+     *
+     * A cancelled or failed quest leaves the sidebar looking exactly like a completed one, so the
+     * detector has to be told which of the two happened - otherwise ending a quest any other way is
+     * counted as a boss killed, complete with an announced time and a personal best.
+     *
+     * All three of these arrive <em>after</em> the sidebar has already dropped the quest, which is
+     * why {@link SlayerQuestDetector} holds an inferred kill back for a moment instead of acting on
+     * it at once. Without that hold, none of these could ever arrive in time to veto anything.
+     */
     private static boolean handleQuestVoided(String message) {
         if (QUEST_CANCELLED_PATTERN.matcher(message).matches()
                 || QUEST_FAILED_PATTERN.matcher(message).matches()) {

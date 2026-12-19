@@ -85,6 +85,8 @@ final class AlpakaApi {
     private static volatile String token;
     private static volatile long tokenUntil;
     private static CompletableFuture<String> login;
+    /** The account the login in flight was started for (UUID without dashes). */
+    private static String loginUuid;
     /**
      * The game's access token Mojang no longer accepts: it runs out after a while, and only the
      * launcher gets a new one. Asking again with it can't work and only counts towards Mojang's
@@ -233,7 +235,9 @@ final class AlpakaApi {
                 return CompletableFuture.completedFuture(saved.token);
             }
         }
-        if (login != null && !login.isDone()) return login;
+        // A login still running for the account switched away from would hand out that account's token.
+        if (login != null && !login.isDone() && java.util.Objects.equals(loginUuid, account)) return login;
+        loginUuid = account;
         login = CompletableFuture.supplyAsync(AlpakaApi::logIn, LOGIN);
         return login;
     }

@@ -41,7 +41,10 @@ public final class PetIcons {
     private static volatile Map<String, String> textures;
     /** The built heads, by texture. */
     private static final Map<String, ItemStack> STACKS = new ConcurrentHashMap<>();
-    private static final Map<String, Boolean> ASKED = new ConcurrentHashMap<>();
+    /** When each id may be asked for again: Long.MAX_VALUE while a request is out. */
+    private static final Map<String, Long> ASKED = new ConcurrentHashMap<>();
+    /** How long a failed request (offline, GitHub rate limit) waits before the next try. */
+    private static final long RETRY_MS = 60_000L;
     private static final AtomicBoolean SAVE_PENDING = new AtomicBoolean();
     private static final Object SAVE_LOCK = new Object();
     private static final long SAVE_DELAY_MS = 2_000L;
@@ -111,11 +114,18 @@ public final class PetIcons {
     private static String texture(String id) {
         String value = known(id);
         if (value != null) return value;
-        if (ASKED.putIfAbsent(id, true) == null) {
+        // texture() runs every frame for every pet shown, so a failed id waits before it is asked
+        // for again instead of sending a new request each frame while offline or rate limited.
+        Long retryAt = ASKED.get(id);
+        if (retryAt != null && System.currentTimeMillis() < retryAt) return null;
+        boolean claimed = retryAt == null
+                ? ASKED.putIfAbsent(id, Long.MAX_VALUE) == null
+                : ASKED.replace(id, retryAt, Long.MAX_VALUE);
+        if (claimed) {
             ProfileApi.neuItem(NEU_ITEMS + ProfileApi.encode(id) + ".json").whenComplete((body, failure) -> {
                 if (failure != null && !(failure.getCause() instanceof ProfileApi.NotFound) && !(failure instanceof ProfileApi.NotFound)) {
-                    // Offline or the repository slow: try again on a later look.
-                    ASKED.remove(id);
+                    // Offline or the repository slow: try again on a later look, a minute from now.
+                    ASKED.put(id, System.currentTimeMillis() + RETRY_MS);
                     return;
                 }
                 String found = failure == null ? extract(body) : null;

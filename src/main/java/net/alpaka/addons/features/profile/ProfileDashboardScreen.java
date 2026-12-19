@@ -2160,10 +2160,8 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
         String rank = Json.str(r, "stats.fishing.trophyRank");
         tiles.add(new Tile(null, "Trophy Fish", Coins.full(Json.num(r, "stats.fishing.totalTrophyFishCaught", 0)),
                 rank == null ? null : ProfileData.title(rank) + " Trophy Hunter"));
-        double water = Json.num(r, "stats.fishing.waterSeaCreatureKills", 0);
-        double lava = Json.num(r, "stats.fishing.lavaSeaCreatureKills", 0);
-        tiles.add(new Tile(null, "Sea Creatures", Coins.full(Json.num(r, "stats.fishing.seaCreatureKills", 0)),
-                water + lava > 0 ? Coins.compact(water) + " water · " + Coins.compact(lava) + " lava" : null));
+        // Hypixel keeps only the total and per-creature kills, no water and lava split to show under it.
+        tiles.add(new Tile(null, "Sea Creatures", Coins.full(Json.num(r, "stats.fishing.seaCreatureKills", 0)), null));
         double large = Json.num(r, "stats.fishing.largeTreasuresCaught", 0);
         tiles.add(new Tile(null, "Treasures", Coins.full(Json.num(r, "stats.fishing.treasuresCaught", 0)),
                 large > 0 ? Coins.full(large) + " large" : null));
@@ -4255,8 +4253,11 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
         return y + 15 + 8;
     }
 
+    /** Made once: dates are drawn every frame. */
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+
     private static String date(double epochMs) {
-        return DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US).format(Instant.ofEpochMilli((long) epochMs).atZone(ZoneId.systemDefault()));
+        return DATE_FORMAT.format(Instant.ofEpochMilli((long) epochMs).atZone(ZoneId.systemDefault()));
     }
 
     // ---- Museum ---------------------------------------------------------------------------------

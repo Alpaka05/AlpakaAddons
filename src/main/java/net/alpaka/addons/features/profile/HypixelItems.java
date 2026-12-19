@@ -8,9 +8,13 @@ import com.google.gson.JsonPrimitive;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
@@ -172,18 +176,16 @@ final class HypixelItems {
             case 4 -> in.readLong();
             case 5 -> in.readFloat();
             case 6 -> in.readDouble();
-            case 7 -> {
-                byte[] b = new byte[length(in)];
-                in.readFully(b);
-                yield b;
-            }
+            case 7 -> bytes(in, length(in));
             case 8 -> in.readUTF();
             case 9 -> {
                 int element = in.readUnsignedByte();
                 int n = length(in);
-                Object[] list = new Object[n];
-                for (int i = 0; i < n; i++) list[i] = tag(in, element, depth + 1);
-                yield list;
+                // The length is only what the answer claims: the list grows with the elements
+                // actually read, so a made-up length can't take memory the data doesn't fill.
+                List<Object> list = new ArrayList<>(Math.min(n, INITIAL_CAPACITY));
+                for (int i = 0; i < n; i++) list.add(tag(in, element, depth + 1));
+                yield list.toArray();
             }
             case 10 -> {
                 Map<String, Object> compound = new LinkedHashMap<>();
@@ -198,17 +200,31 @@ final class HypixelItems {
             case 11 -> {
                 int n = length(in);
                 int[] a = new int[n];
-                for (int i = 0; i < n; i++) a[i] = in.readInt();
+                ByteBuffer.wrap(bytes(in, n * Integer.BYTES)).asIntBuffer().get(a);
                 yield a;
             }
             case 12 -> {
                 int n = length(in);
                 long[] a = new long[n];
-                for (int i = 0; i < n; i++) a[i] = in.readLong();
+                ByteBuffer.wrap(bytes(in, n * Long.BYTES)).asLongBuffer().get(a);
                 yield a;
             }
             default -> throw new IOException("Unknown NBT tag " + type);
         };
+    }
+
+    /** How many elements a list makes room for before any is read. */
+    private static final int INITIAL_CAPACITY = 1024;
+
+    /**
+     * Exactly {@code n} bytes, read before the array for them is made: readNBytes grows its buffer
+     * with what arrives, so a length the data doesn't back ends in an EOFException, not in megabytes
+     * taken for nothing.
+     */
+    private static byte[] bytes(DataInputStream in, int n) throws IOException {
+        byte[] b = in.readNBytes(n);
+        if (b.length != n) throw new EOFException("NBT array cut short");
+        return b;
     }
 
     private static int length(DataInputStream in) throws IOException {

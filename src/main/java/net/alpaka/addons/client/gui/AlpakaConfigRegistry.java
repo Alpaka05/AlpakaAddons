@@ -215,10 +215,13 @@ public class AlpakaConfigRegistry {
                 ConfigCategory.GENERAL,
                 "Show Onboarding",
                 parent -> {
-                    if (parent instanceof net.alpaka.addons.client.AlpakaConfigScreen menu) {
-                        net.minecraft.client.Minecraft.getInstance().gui.setScreen(
-                                new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
-                    }
+                    // The onboarding ends in the mod's menu. Pressed in OneConfig's menu, that is a
+                    // fresh one, which goes back to OneConfig when it is closed.
+                    net.alpaka.addons.client.AlpakaConfigScreen menu =
+                            parent instanceof net.alpaka.addons.client.AlpakaConfigScreen own
+                                    ? own : new net.alpaka.addons.client.AlpakaConfigScreen(parent);
+                    net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                            new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
                 },
                 "onboarding welcome setup intro tour start again first time theme animations recommended fresh"));
 
@@ -958,7 +961,7 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatTabsKeepAfterClose = v; AlpakaConfig.save(); },
                 "chat tabs keep remember filter hud close stay"));
 
-        OPTIONS.add(new ConfigOption("chat_tabs_guild_only", "Guild Chat Only In Guild Tab",
+        OPTIONS.add(new ConfigOption("chat_tabs_guild_only", "Guild Chat Only in Guild Tab",
                 "Guild messages show on the Guild tab only, not on All.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.chatTabsGuildOnlyInGuildTab,
@@ -3411,7 +3414,7 @@ public class AlpakaConfigRegistry {
                         toggle("Three Weirdos", c -> c.solveThreeWeirdos, (c, v) -> c.solveThreeWeirdos = v),
                         toggle("Quiz", c -> c.solveQuiz, (c, v) -> c.solveQuiz = v),
                         toggle("Tic Tac Toe", c -> c.solveTicTacToe, (c, v) -> c.solveTicTacToe = v),
-                        toggle("Higher Or Lower", c -> c.solveHigherOrLower, (c, v) -> c.solveHigherOrLower = v),
+                        toggle("Higher or Lower", c -> c.solveHigherOrLower, (c, v) -> c.solveHigherOrLower = v),
                         toggle("Creeper Beams", c -> c.solveCreeperBeams, (c, v) -> c.solveCreeperBeams = v),
                         toggle("Teleport Maze", c -> c.solveTeleportMaze, (c, v) -> c.solveTeleportMaze = v),
                         toggle("Water Board", c -> c.solveWaterBoard, (c, v) -> c.solveWaterBoard = v),
@@ -3854,14 +3857,5 @@ public class AlpakaConfigRegistry {
             net.alpaka.addons.AlpakaAddons.LOGGER.warn("Brought {} setting(s) back into their slider's range", changed);
         }
         return changed;
-    }
-
-    /** How many non-header options a category holds for the current search term. */
-    public static int countOptions(ConfigCategory category, String searchQuery) {
-        int count = 0;
-        for (ConfigOption option : getOptions(category, searchQuery)) {
-            if (option.getType() != ConfigOption.Type.HEADER) count++;
-        }
-        return count;
     }
 }

@@ -48,14 +48,24 @@ public final class ConfigTree {
             return !hasToggle() || master.getBool();
         }
 
-        /** What the details panel lists: the master too unless it is the switch shown in the list. */
+        /**
+         * What the details panel lists: the master too unless it is the switch shown in the list.
+         * The menu asks for it on every frame, so it is built once; the settings are only added
+         * while the tree is built, and a change in their number builds it again.
+         */
         public List<ConfigOption> panelOptions() {
-            if (master == null || hasToggle()) return settings;
-            List<ConfigOption> all = new ArrayList<>(settings.size() + 1);
-            all.add(master);
-            all.addAll(settings);
-            return all;
+            if (panelOptions == null || panelOptionsSize != settings.size()) {
+                List<ConfigOption> all = new ArrayList<>(settings.size() + 1);
+                if (master != null && !hasToggle()) all.add(master);
+                all.addAll(settings);
+                panelOptions = Collections.unmodifiableList(all);
+                panelOptionsSize = settings.size();
+            }
+            return panelOptions;
         }
+
+        private List<ConfigOption> panelOptions;
+        private int panelOptionsSize = -1;
 
         /** Whether the feature's own name holds the query, which ranks it above other matches. */
         public boolean matchesName(String normalizedQuery) {

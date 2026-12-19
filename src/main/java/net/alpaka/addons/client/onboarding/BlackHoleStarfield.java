@@ -126,7 +126,9 @@ public final class BlackHoleStarfield {
             return;
         }
         float lensed = lensedRadius(r, einsteinRadius);
-        float fadeOut = 1.0f / (1.0f + (float) Math.pow(r / reach, 4.0));
+        // (r / reach)^4 by hand: this runs for every star on every frame, and Math.pow is slow.
+        float q = r / reach, q2 = q * q;
+        float fadeOut = 1.0f / (1.0f + q2 * q2);
         float target = r + (lensed - r) * fadeOut;
         float dirX, dirY;
         if (r < 0.0001f) {

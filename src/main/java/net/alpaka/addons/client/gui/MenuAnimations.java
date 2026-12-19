@@ -62,6 +62,9 @@ public final class MenuAnimations {
         /** The modes in the order of {@link #NAMES}: Off, Fast, Smooth. */
         public static final Mode[] MENU_ORDER = {OFF, FAST, SMOOTH};
 
+        /** By ordinal; {@link #values()} would copy the array on every row of every frame. */
+        private static final Mode[] BY_ORDINAL = values();
+
         public boolean enabled() {
             return this != OFF;
         }
@@ -76,8 +79,7 @@ public final class MenuAnimations {
 
         /** The mode saved under this index, defaulting to Smooth for anything unknown. */
         public static Mode of(int index) {
-            Mode[] all = values();
-            return index >= 0 && index < all.length ? all[index] : SMOOTH;
+            return index >= 0 && index < BY_ORDINAL.length ? BY_ORDINAL[index] : SMOOTH;
         }
     }
 
@@ -234,12 +236,6 @@ public final class MenuAnimations {
     public static float easeOutBack(float t, float overshoot) {
         float x = clamp01(t) - 1.0f;
         return 1.0f + (overshoot + 1.0f) * x * x * x + overshoot * x * x;
-    }
-
-    /** Ease-in for closing animations so the window accelerates cleanly away. */
-    public static float easeInCubic(float t) {
-        float c = clamp01(t);
-        return c * c * c;
     }
 
     /** Raw 0..1 opening progress; below 1 the window is still playing its open animation. */

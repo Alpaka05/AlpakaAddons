@@ -868,9 +868,12 @@ public class AlpakaConfig {
     /** How many chat lines Expand Chat History keeps; vanilla keeps 100. */
     public int chatHistoryLimit = 1000;
 
-    /** How much history the chat keeps right now: the limit above while Expand Chat History is on, else vanilla's 100. */
+    /**
+     * How much history the chat keeps right now: the limit above while Expand Chat History is on,
+     * else vanilla's 100. Capped at the slider's 5000 too, for a hand-edited config.
+     */
     public int chatHistoryLength() {
-        return expandChatHistory ? Math.max(100, chatHistoryLimit) : 100;
+        return expandChatHistory ? Math.max(100, Math.min(5000, chatHistoryLimit)) : 100;
     }
     /** Hold the Chat Peek key to see the whole chat, scrollable, without opening it. */
     public boolean chatPeekEnabled = true;
@@ -1233,6 +1236,15 @@ public class AlpakaConfig {
     public float itemRotationY = 0.0f;
     public float itemRotationZ = 0.0f;
     public float itemSwingSpeed = 1.0f;
+
+    /**
+     * The swing speed inside the slider's 0.1x to 1.5x. A hand-edited config or an old preset can
+     * hold 0 or less, and the swing would then never end.
+     */
+    public static float clampSwingSpeed(float speed) {
+        if (Float.isNaN(speed)) return 1.0f;
+        return Math.max(0.1f, Math.min(1.5f, speed));
+    }
     public boolean itemSwayDisabled = false;
     /** Drops the directional shading from the first-person held item; see HandItemLightingFeature. */
     public boolean itemLightingDisabled = false;
@@ -1372,7 +1384,7 @@ public class AlpakaConfig {
             this.itemRotationX = preset.rotationX;
             this.itemRotationY = preset.rotationY;
             this.itemRotationZ = preset.rotationZ;
-            this.itemSwingSpeed = preset.swingSpeed;
+            this.itemSwingSpeed = clampSwingSpeed(preset.swingSpeed);
             this.itemSwayDisabled = preset.swayDisabled;
             this.itemSwingTranslationDisabled = preset.swingTranslationDisabled;
             this.itemNoEquipEnabled = preset.noEquipEnabled;

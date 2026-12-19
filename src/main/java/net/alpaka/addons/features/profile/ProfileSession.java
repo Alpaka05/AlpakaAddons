@@ -1072,22 +1072,26 @@ public final class ProfileSession {
         CompletableFuture.supplyAsync(() -> Networth.of(d.raw, Json.at(loaded, "profile.member.currencies.essence"), held, PRICES, CATALOG))
                 .whenComplete((worth, failure) -> {
                     networthRunning = false;
-                    // What it was made of has changed meanwhile: the next frame starts over.
-                    if (!id.equals(profileId) || worthWanted.get() != wanted) return;
-                    // Not again every frame, whether it worked or not: only once something changes.
-                    worthDone = wanted;
-                    if (failure != null) {
-                        net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't work out the networth", failure);
-                        if (networth == null) networthState = State.FAILED;
-                        return;
-                    }
-                    networth = worth;
-                    networthState = State.READY;
-                    try {
-                        show();
-                        recalibrate();
-                    } catch (RuntimeException e) {
-                        net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't show the networth", e);
+                    // Checked and put on show under the lock a profile switch or a new answer
+                    // takes, so a networth worked out for another profile can't slip in between.
+                    synchronized (this) {
+                        // What it was made of has changed meanwhile: the next frame starts over.
+                        if (!id.equals(profileId) || worthWanted.get() != wanted) return;
+                        // Not again every frame, whether it worked or not: only once something changes.
+                        worthDone = wanted;
+                        if (failure != null) {
+                            net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't work out the networth", failure);
+                            if (networth == null) networthState = State.FAILED;
+                            return;
+                        }
+                        networth = worth;
+                        networthState = State.READY;
+                        try {
+                            show();
+                            recalibrate();
+                        } catch (RuntimeException e) {
+                            net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't show the networth", e);
+                        }
                     }
                 });
     }

@@ -47,6 +47,18 @@ class StatsFileTest {
     }
 
     @Test
+    void aDamagedFileIsNotReplacedWhileTheBackupCannotBeRead() throws IOException {
+        Path file = dir.resolve("alpaka-stats.json");
+        Files.writeString(file, "{\"accounts\": {\"a\": ", StandardCharsets.UTF_8);
+        // The backup there but unreadable, like one a sync tool holds locked.
+        Files.createDirectory(dir.resolve("alpaka-stats.json.bak"));
+
+        assertThrows(IOException.class, () -> AlpakaStats.writeMerged(file.toFile(), new AlpakaStats(), "a"));
+        assertEquals("{\"accounts\": {\"a\": ", Files.readString(file), "left as it was");
+        assertTrue(Files.isDirectory(dir.resolve("alpaka-stats.json.bak")), "backup untouched");
+    }
+
+    @Test
     void aFileThatReadsIsMergedNotMovedAside() throws IOException {
         Path file = dir.resolve("alpaka-stats.json");
         Files.writeString(file, "{\"accounts\": {}}", StandardCharsets.UTF_8);

@@ -8,6 +8,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.client.StartupNotices
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.config.AtomicJsonFile
 import net.alpaka.addons.features.market.ItemIcons
@@ -31,8 +32,6 @@ import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.item.ItemStack
 import java.io.File
 import java.io.IOException
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -384,17 +383,32 @@ object CurrentEquipment {
 
     private fun storageFile(): File = FabricLoader.getInstance().configDir.resolve(FILE_NAME).toFile()
 
+    /** The file was there but couldn't be read or moved aside: nothing is written over it this session. */
+    @Volatile private var readFailed = false
+
     private fun file(): JsonObject {
         fileData?.let { return it }
         var data = JsonObject()
         val f = storageFile()
         if (f.isFile) {
             try {
-                data = JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).asJsonObject
-            } catch (e: Exception) {
-                // Moved aside, so the next save does not replace what may still be recovered by hand.
-                AlpakaAddons.LOGGER.warn("Could not read {}, starting with no equipment", FILE_NAME, e)
-                AtomicJsonFile.quarantine(f)
+                val text = AtomicJsonFile.read(f)
+                if (text != null && text.isNotBlank()) {
+                    try {
+                        data = JsonParser.parseString(text).asJsonObject
+                    } catch (e: RuntimeException) {
+                        // Moved aside, so the next save does not replace what may still be recovered
+                        // by hand; if it can't be moved, nothing is written over it this session.
+                        AlpakaAddons.LOGGER.warn("Could not read {}, starting with no equipment", FILE_NAME, e)
+                        if (AtomicJsonFile.quarantine(f) == null) readFailed = true
+                    }
+                }
+            } catch (e: IOException) {
+                // There but unreadable (locked by a sync tool, say): it may be fine, so it is left
+                // alone and not written over this session.
+                AlpakaAddons.LOGGER.warn("Could not read {}; it is not saved this session", FILE_NAME, e)
+                readFailed = true
+                StartupNotices.fileProblem("Your remembered equipment couldn't be read, so changes this session aren't saved. Restart the game to try again.")
             }
         }
         fileData = data
@@ -403,6 +417,9 @@ object CurrentEquipment {
 
     /** Writes the file in the background, from a copy, as the Storage Preview does. */
     private fun save() {
+        // Read first, so a file that couldn't be read is known before anything is written over it.
+        file()
+        if (readFailed) return
         val snapshot = JsonObject()
         for ((k, v) in file().entrySet()) snapshot.add(k, v)
         val file = storageFile()

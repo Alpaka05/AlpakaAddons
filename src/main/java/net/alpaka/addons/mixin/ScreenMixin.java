@@ -33,13 +33,14 @@ public abstract class ScreenMixin {
 
     @Inject(method = "extractTransparentBackground", at = @At("HEAD"), cancellable = true)
     private void onExtractTransparentBackground(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
-        // The fade belongs to container GUIs only. Applying it to every screen also animated the
-        // backdrop behind the mod's own menus and the pause screen, which draw their own panel
-        // animation on top - the two together made the whole background look like it moved.
-        boolean isContainer = (Object) this instanceof AbstractContainerScreen;
+        // Darkening, fade and picture are all container options. Vanilla draws this backdrop behind
+        // every in-game screen (signs, books, chat, command blocks), and those keep its own gradient.
+        if (!((Object) this instanceof AbstractContainerScreen)) {
+            return;
+        }
 
         float fadeFactor = 1.0f;
-        if (AlpakaConfig.instance.containerBgFadeInEnabled && isContainer) {
+        if (AlpakaConfig.instance.containerBgFadeInEnabled) {
             long elapsed = System.currentTimeMillis() - GuiFadeTracker.getGuiOpenTime();
             int duration = Math.max(10, AlpakaConfig.instance.containerBgFadeInDurationMs);
             float progress = Math.min(1.0f, (float) elapsed / (float) duration);
@@ -47,7 +48,7 @@ public abstract class ScreenMixin {
         }
 
         // The player's own picture takes the tint's place; until it has loaded, the tint stays.
-        if (isContainer && AlpakaConfig.instance.inventoryBackgroundEnabled
+        if (AlpakaConfig.instance.inventoryBackgroundEnabled
                 && InventoryBackground.render(graphicsExtractor, this.width, this.height,
                         AlpakaConfig.instance.inventoryBackgroundOpacity * fadeFactor)) {
             ci.cancel();

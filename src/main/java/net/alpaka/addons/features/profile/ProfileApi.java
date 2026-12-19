@@ -224,6 +224,11 @@ public final class ProfileApi {
         // page of pets asks for dozens at once.
         CompletableFuture<String> future = new CompletableFuture<>();
         CompletableFuture.runAsync(() -> {
+            // Asked again once the task runs: Network Features may have been switched off meanwhile.
+            if (!allowed()) {
+                future.completeExceptionally(new NetworkOff());
+                return;
+            }
             HttpRequest request;
             try {
                 request = HttpRequest.newBuilder(URI.create(url))

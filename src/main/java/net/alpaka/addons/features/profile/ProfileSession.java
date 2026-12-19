@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -168,14 +169,18 @@ public final class ProfileSession {
 
     /** Shows another of the player's profiles. */
     public void switchProfile(String id) {
-        if (id == null || id.equals(profileId) || state == State.LOADING) return;
-        profileId = id;
-        data = null;
-        provisional = false;
-        refreshing = false;
-        forgetProfile();
-        state = State.LOADING;
-        load(id, false);
+        // Under the lock an older answer still on its way sees the new load before it could put
+        // its own profile back.
+        synchronized (this) {
+            if (id == null || id.equals(profileId) || state == State.LOADING) return;
+            profileId = id;
+            data = null;
+            provisional = false;
+            refreshing = false;
+            forgetProfile();
+            state = State.LOADING;
+            load(id, false);
+        }
     }
 
     /** Asks for the profile again; the API then asks Hypixel again unless it just did. */
@@ -215,13 +220,22 @@ public final class ProfileSession {
         CompletableFuture<String> hint = wantedProfile != null || !ProfileApi.allowed() ? CompletableFuture.completedFuture(null)
                 : shown != null ? CompletableFuture.completedFuture(shown) : ProfileHistory.lastProfileAsync(player);
         hint.thenCompose(h -> AlpakaApi.dashboard(player, wantedProfile, h, fresh)).thenCombine(bingo, (first, event) -> {
-            readAccount(HypixelProfile.account(first), event, System.currentTimeMillis());
+            // An answer overtaken by another load (another profile picked meanwhile) changes
+            // nothing: it would put its profile list and choice next to the newer load's data.
+            synchronized (this) {
+                if (loads.get() != load) throw new CancellationException("overtaken");
+                readAccount(HypixelProfile.account(first), event, System.currentTimeMillis());
+            }
             return first;
         }).thenCompose(first -> {
-            // The kept profile on show is no choice of the player's: the API's pick is.
-            String id = wantedProfile != null ? wantedProfile : pickProfile(!provisional);
-            if (id == null) throw new ProfileApi.NotFound(playerName + " has no SkyBlock profiles.");
-            profileId = id;
+            String id;
+            synchronized (this) {
+                if (loads.get() != load) throw new CancellationException("overtaken");
+                // The kept profile on show is no choice of the player's: the API's pick is.
+                id = wantedProfile != null ? wantedProfile : pickProfile(!provisional);
+                if (id == null) throw new ProfileApi.NotFound(playerName + " has no SkyBlock profiles.");
+                profileId = id;
+            }
             // The API answers with the profile the player has selected, which is the one wanted
             // unless that is a Bingo profile no longer shown.
             if (id.equals(Json.str(first, "profile.profile_id"))) return CompletableFuture.completedFuture(first);

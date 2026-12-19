@@ -26,11 +26,16 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AtomicJsonFile {
     private AtomicJsonFile() {}
 
-    /** The file's text, or null when it does not exist. */
+    /**
+     * The file's text, or null when it does not exist. Bytes that are no UTF-8 (a write cut off in
+     * the middle of a character, an editor that saved Latin-1) become U+FFFD instead of an
+     * IOException: that exception means the file can't be read at all, and every store then leaves
+     * it alone and stops saving. The JSON parser decides whether what is left is usable.
+     */
     public static String read(File file) throws IOException {
         removeStrayTemps(file);
         if (!file.exists()) return null;
-        return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     /**

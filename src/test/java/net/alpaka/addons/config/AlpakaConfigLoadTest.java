@@ -284,6 +284,26 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
+    void aFileWithBytesThatAreNoUtf8StillLoadsAndSaves() throws IOException {
+        // Saved by an editor as Latin-1: one "ä" in a string must not stop the settings from loading.
+        byte[] head = ("{\"configVersion\": " + AlpakaConfig.CONFIG_VERSION + ", \"itemSwingSpeed\": 0.5, \"statsDirectory\": \"C:/Spiele/M")
+                .getBytes(StandardCharsets.UTF_8);
+        byte[] tail = "rz\"}".getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = new byte[head.length + 1 + tail.length];
+        System.arraycopy(head, 0, bytes, 0, head.length);
+        bytes[head.length] = (byte) 0xE4;
+        System.arraycopy(tail, 0, bytes, head.length + 1, tail.length);
+        Files.write(dir.resolve("alpaka.json"), bytes);
+
+        AlpakaConfig.load(store());
+        assertEquals(0.5f, AlpakaConfig.instance.itemSwingSpeed, 1e-6);
+        assertNull(AlpakaConfig.takeLoadNotice());
+        AlpakaConfig.instance.itemSwingSpeed = 0.75f;
+        AlpakaConfig.save();
+        assertTrue(Files.readString(dir.resolve("alpaka.json")).contains("0.75"), "saved again");
+    }
+
+    @Test
     void aFileThatCannotBeReadIsNeitherMovedNorWrittenOver() throws IOException {
         // A folder where the file should be: it exists, but reading it fails like a locked file.
         Files.createDirectory(dir.resolve("alpaka.json"));

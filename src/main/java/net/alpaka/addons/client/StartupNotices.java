@@ -70,7 +70,9 @@ public final class StartupNotices {
         String previous = cfg.lastSeenVersion == null ? "" : cfg.lastSeenVersion;
         if (current.equals(previous)) return;
 
-        boolean updated = AlpakaConfig.existedAtStart();
+        // Settings that fell back to the defaults have no last version, which would read as an
+        // update from before 1.2.20; the player hears about the settings file instead.
+        boolean updated = AlpakaConfig.existedAtStart() && !AlpakaConfig.defaultsStandIn();
         cfg.lastSeenVersion = current;
         AlpakaConfig.save();
         if (!updated) return;

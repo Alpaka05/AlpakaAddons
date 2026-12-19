@@ -97,7 +97,9 @@ final class VariantPrices {
                 .header("User-Agent", "AlpakaAddons/" + ModVersion.mod())
                 .GET()
                 .build();
-        client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+        // The request's own timeout ends with the headers; a body that stalls would keep the
+        // variant fetching for the rest of the session.
+        client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             try {
                 if (error != null || response == null || response.statusCode() != 200) {
                     String why = error != null ? error.toString() : "HTTP " + (response == null ? "?" : response.statusCode());

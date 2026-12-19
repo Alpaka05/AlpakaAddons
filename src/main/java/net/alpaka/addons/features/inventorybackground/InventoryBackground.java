@@ -547,16 +547,24 @@ public final class InventoryBackground {
             dialogOpen = false;
             return;
         }
-        Path source = Path.of(picked);
-        Thread thread = new Thread(() -> {
-            try {
-                useFile(source, fb[0], fb[1], maxSide);
-            } finally {
-                dialogOpen = false;
-            }
-        }, "Alpaka Inventory Background");
-        thread.setDaemon(true);
-        thread.start();
+        try {
+            Path source = Path.of(picked);
+            Thread thread = new Thread(() -> {
+                try {
+                    useFile(source, fb[0], fb[1], maxSide);
+                } finally {
+                    dialogOpen = false;
+                }
+            }, "Alpaka Inventory Background");
+            thread.setDaemon(true);
+            thread.start();
+        } catch (RuntimeException | Error e) {
+            // A path the platform's dialog hands back that Java can't use must not leave the
+            // dialog counted as open: Add Image would do nothing for the rest of the session.
+            dialogOpen = false;
+            LOGGER.warn("Could not use the picked file {}", picked, e);
+            notifyOnMainThread("Image Not Loaded", "The file could not be read.");
+        }
     }
 
     private static void freeDialogMemory(SDL_DialogFileFilter.Buffer filters, List<ByteBuffer> strings) {

@@ -1630,6 +1630,16 @@ public class AlpakaConfig {
     }
 
     /**
+     * The file was there but neither it nor its backup could be read, so this start runs on the
+     * defaults: what the file said, the last version seen included, is not known.
+     */
+    private static boolean defaultsStandIn = false;
+
+    public static boolean defaultsStandIn() {
+        return defaultsStandIn;
+    }
+
+    /**
      * Every setting back to its default, after the player confirmed it in the config.
      *
      * What is not a setting stays: slayer kills and drops, the saved viewmodel presets, where the
@@ -1662,6 +1672,7 @@ public class AlpakaConfig {
     static void load(ConfigStore from) {
         store = from;
         readFailed = false;
+        defaultsStandIn = false;
         existedAtStart = from.file().exists();
         if (!existedAtStart) {
             instance = new AlpakaConfig();
@@ -1681,6 +1692,7 @@ public class AlpakaConfig {
                 // defaults, only stand in for this session.
                 AlpakaConfig fromBackup = read(from.backup());
                 instance = fromBackup != null ? fromBackup : new AlpakaConfig();
+                defaultsStandIn = fromBackup == null;
                 loadNotice = "§eYour Alpaka Addons settings file couldn't be read, so "
                         + (fromBackup != null ? "the last good copy is used" : "the defaults are used")
                         + " for now. Changes this session aren't saved; restart the game to try again.";
@@ -1896,6 +1908,7 @@ public class AlpakaConfig {
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable; restored the backup.{}", where);
         } else {
             instance = new AlpakaConfig();
+            defaultsStandIn = true;
             loadNotice = "§eYour Alpaka Addons settings file was damaged and there was no backup, so the settings were reset." + where;
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable and no backup could be read; using defaults.{}", where);
         }

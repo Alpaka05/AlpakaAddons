@@ -44,6 +44,16 @@ class AtomicJsonFileTest {
     }
 
     @Test
+    void bytesThatAreNoUtf8ReadAsReplacementCharactersInsteadOfFailing() throws Exception {
+        // An editor that saved Latin-1, or a write cut off inside a character: the file is there and
+        // readable, so it must not count as one that can't be read (which stops every save).
+        File file = dir.resolve("alpaka.json").toFile();
+        java.nio.file.Files.write(file.toPath(), new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xC3, '(', '"', '}'});
+        String text = AtomicJsonFile.read(file);
+        assertEquals("{\"a\":\"\uFFFD(\"}", text);
+    }
+
+    @Test
     void missingFileReadsAsNull() throws Exception {
         assertNull(AtomicJsonFile.read(dir.resolve("absent.json").toFile()));
     }

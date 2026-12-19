@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.ModVersion;
 
 import java.net.URI;
@@ -143,6 +144,12 @@ final class NeuItems {
     }
 
     private static void fetch(String tag, List<String> names, int index) {
+        // Asked again before every next name: Network Features may have been switched off while
+        // the last one was on its way. Nothing is learned, so the item is asked for once it is on.
+        if (!AlpakaConfig.instance.allowApiCalls) {
+            done(tag, null);
+            return;
+        }
         if (index >= names.size()) {
             learn(tag, null);
             done(tag, null);
@@ -200,7 +207,7 @@ final class NeuItems {
     }
 
     private static synchronized void fetchShardIds() {
-        if (shardIds != null) return;
+        if (shardIds != null || !AlpakaConfig.instance.allowApiCalls) return;
         Long waitUntil = PENDING.get("#shards");
         // Long.MAX_VALUE while the list is on its way.
         if (waitUntil != null && System.currentTimeMillis() < waitUntil) return;

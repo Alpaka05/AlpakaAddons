@@ -119,6 +119,13 @@ public final class Outbound {
         return command(command, cause, true);
     }
 
+    /** True while {@link #clickAction} hands a command to vanilla; see ClientPacketListenerKeepScreenMixin. */
+    private static boolean sendingClickAction = false;
+
+    public static boolean sendingClickAction() {
+        return sendingClickAction;
+    }
+
     private static boolean command(String command, Cause cause, boolean fromServer) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.connection == null || command == null) return false;
@@ -139,7 +146,12 @@ public final class Outbound {
 
         AlpakaAddons.LOGGER.debug("Sending /{} ({})", cleaned, cause);
         if (fromServer) {
-            mc.player.connection.sendUnattendedCommand(cleaned, mc.gui.screen());
+            sendingClickAction = true;
+            try {
+                mc.player.connection.sendUnattendedCommand(cleaned, mc.gui.screen());
+            } finally {
+                sendingClickAction = false;
+            }
         } else {
             mc.player.connection.sendCommand(cleaned);
         }

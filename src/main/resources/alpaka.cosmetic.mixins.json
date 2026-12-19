@@ -23,6 +23,7 @@
     "ClientLevelClutterMixin",
     "ClientLevelMobDeathMixin",
     "ClientPacketListenerClutterMixin",
+    "ClientPacketListenerKeepScreenMixin",
     "ClientPacketListenerMobDeathMixin",
     "ClientPacketListenerSoundLogMixin",
     "EnderDragonClutterMixin",

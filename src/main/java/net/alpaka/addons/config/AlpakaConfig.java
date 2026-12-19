@@ -9,6 +9,7 @@ import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.File;
+import java.io.IOException;
 
 import net.alpaka.addons.features.slayer.SlayerType;
 import java.util.ArrayList;
@@ -1618,6 +1619,8 @@ public class AlpakaConfig {
      * Taken by {@link #takeLoadNotice()}.
      */
     private static String loadNotice = null;
+    /** alpaka.json was there but couldn't be read at start; nothing is written over it this session. */
+    private static boolean readFailed = false;
 
     /** Whether this start found an existing settings file, as opposed to a fresh install. */
     private static boolean existedAtStart = false;
@@ -1658,12 +1661,30 @@ public class AlpakaConfig {
     /** Loads the settings from {@code from}, which later saves go to as well. Used directly by tests. */
     static void load(ConfigStore from) {
         store = from;
+        readFailed = false;
         existedAtStart = from.file().exists();
         if (!existedAtStart) {
             instance = new AlpakaConfig();
         } else {
-            AlpakaConfig loaded = read(from.file());
-            if (loaded != null) {
+            String json;
+            try {
+                json = AtomicJsonFile.read(from.file());
+            } catch (IOException e) {
+                json = null;
+                readFailed = true;
+                AlpakaAddons.LOGGER.error("Could not read {}; settings are not saved this session", from.file().getAbsolutePath(), e);
+            }
+            AlpakaConfig loaded = readFailed ? null : parse(json, from.file());
+            if (readFailed) {
+                // There but unreadable (locked by a sync tool or a virus scanner, say): it may be
+                // perfectly fine, so it is neither moved aside nor written over. The backup, or the
+                // defaults, only stand in for this session.
+                AlpakaConfig fromBackup = read(from.backup());
+                instance = fromBackup != null ? fromBackup : new AlpakaConfig();
+                loadNotice = "§eYour Alpaka Addons settings file couldn't be read, so "
+                        + (fromBackup != null ? "the last good copy is used" : "the defaults are used")
+                        + " for now. Changes this session aren't saved; restart the game to try again.";
+            } else if (loaded != null) {
                 instance = loaded;
                 // A copy of the last file that loaded, taken once per start rather than on every
                 // save: every write is atomic now, so this only has to cover damage from outside.
@@ -1916,16 +1937,25 @@ public class AlpakaConfig {
         worldAgeHudSmoothFont = null;
     }
 
-    /** The config in {@code file}, or null when it is missing, empty or cannot be parsed. */
+    /** The config in {@code file}, or null when it is missing, empty, unreadable or cannot be parsed. */
     private static AlpakaConfig read(File file) {
         try {
-            String json = AtomicJsonFile.read(file);
+            return parse(AtomicJsonFile.read(file), file);
+        } catch (IOException e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+            return null;
+        }
+    }
+
+    /** The config in {@code json} read from {@code file}, or null when it is missing, empty or cannot be parsed. */
+    private static AlpakaConfig parse(String json, File file) {
+        try {
             if (json == null || json.isBlank()) return null;
             AlpakaConfig config = GSON.fromJson(json, AlpakaConfig.class);
             if (config != null) config.savedBy131OrLater = hasKey(json, "chatHistoryLimit");
             return config;
-        } catch (Exception e) {
-            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+        } catch (RuntimeException e) {
+            AlpakaAddons.LOGGER.error("Failed to parse {}", file.getAbsolutePath(), e);
             return null;
         }
     }
@@ -2158,6 +2188,8 @@ public class AlpakaConfig {
 
     /** Synchronized: a save from another thread must not interleave with the render thread's. */
     public static synchronized void save() {
+        // The file couldn't be read at start: writing now would replace settings that may be intact.
+        if (readFailed) return;
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

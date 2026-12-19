@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.client.StartupNotices;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.AtomicJsonFile;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
@@ -363,6 +364,7 @@ public final class StoragePreviewFeature {
             // every other page and profile in it.
             readFailed = true;
             AlpakaAddons.LOGGER.warn("Could not read {}; storage previews are not saved this session", FILE_NAME, e);
+            StartupNotices.fileProblem("Your storage preview file couldn't be read, so changes this session aren't saved. Restart the game to try again.");
             return new JsonObject();
         }
         try {
@@ -373,6 +375,9 @@ public final class StoragePreviewFeature {
             if (aside == null) readFailed = true;
             AlpakaAddons.LOGGER.warn("Could not parse {}, starting with no storage previews (old file kept as {})",
                     FILE_NAME, aside, e);
+            StartupNotices.fileProblem(aside != null
+                    ? "Your storage preview file was damaged, so previews start empty; open your storage pages to fill them again."
+                    : "Your storage preview file is damaged, so changes this session aren't saved.");
             return new JsonObject();
         }
     }

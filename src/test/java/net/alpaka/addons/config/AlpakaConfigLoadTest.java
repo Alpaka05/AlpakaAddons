@@ -282,4 +282,31 @@ class AlpakaConfigLoadTest {
         assertTrue(config.renderHandInThirdPerson);
         assertTrue(saved().contains("\"renderHandInThirdPerson\": true"));
     }
+
+    @Test
+    void aFileThatCannotBeReadIsNeitherMovedNorWrittenOver() throws IOException {
+        // A folder where the file should be: it exists, but reading it fails like a locked file.
+        Files.createDirectory(dir.resolve("alpaka.json"));
+        Files.writeString(dir.resolve("alpaka.json.bak"), "{\"configVersion\": " + AlpakaConfig.CONFIG_VERSION
+                + ", \"itemSwingSpeed\": 0.5}", StandardCharsets.UTF_8);
+        AlpakaConfig.load(store());
+
+        // The backup stands in for this session, and the player hears why.
+        assertEquals(0.5f, AlpakaConfig.instance.itemSwingSpeed, 1e-6);
+        String notice = AlpakaConfig.takeLoadNotice();
+        assertNotNull(notice);
+        assertTrue(notice.contains("couldn't be read"), notice);
+        AlpakaConfig.save();
+        assertTrue(Files.isDirectory(dir.resolve("alpaka.json")), "left where it was");
+        try (var files = Files.list(dir)) {
+            assertTrue(files.noneMatch(f -> f.getFileName().toString().contains(".corrupt-")), "not moved aside");
+        }
+        assertTrue(Files.readString(dir.resolve("alpaka.json.bak")).contains("0.5"), "backup untouched");
+
+        // The next start that can read a file saves again.
+        Files.delete(dir.resolve("alpaka.json"));
+        AlpakaConfig.load(store());
+        AlpakaConfig.save();
+        assertTrue(Files.isRegularFile(dir.resolve("alpaka.json")));
+    }
 }

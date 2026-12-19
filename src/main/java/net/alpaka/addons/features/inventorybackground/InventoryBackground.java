@@ -477,8 +477,8 @@ public final class InventoryBackground {
         int[] fb = currentFramebufferSize();
         int maxSide = effectiveMaxSide();
         String[][] types = {{"Images (PNG, JPG)", "png;jpg;jpeg"}};
-        // SDL reads the filters and the start folder until the callback has run, so they live off
-        // the stack and are freed with it.
+        // SDL reads the filters and the start folder until it calls back, so they live off the
+        // stack and are freed then.
         List<ByteBuffer> strings = new ArrayList<>();
         SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(types.length);
         for (int i = 0; i < types.length; i++) {
@@ -490,49 +490,75 @@ public final class InventoryBackground {
         }
         ByteBuffer start = MemoryUtil.memUTF8(System.getProperty("user.home") + java.io.File.separator);
         strings.add(start);
-        SDL_DialogFileCallback[] callback = new SDL_DialogFileCallback[1];
-        callback[0] = SDL_DialogFileCallback.create((userdata, fileList, filter) -> {
-            String picked = null;
-            if (fileList != MemoryUtil.NULL) {
-                long first = MemoryUtil.memGetAddress(fileList);
-                if (first != MemoryUtil.NULL) picked = MemoryUtil.memUTF8(first);
-            }
-            // The callback is still running, so its stub and the strings are freed afterwards. On
-            // Windows and Linux SDL calls back on a thread of its own, which can still be inside the
-            // stub when the render thread gets to a queued task, so the freeing waits a moment
-            // first; then it goes to the render thread, never running on the calling stack.
-            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS)
-                    .execute(() -> Minecraft.getInstance().schedule(() -> {
-                        callback[0].free();
-                        filters.free();
-                        strings.forEach(MemoryUtil::memFree);
-                    }));
-            if (picked == null) {
-                dialogOpen = false;
-                return;
-            }
-            Path source = Path.of(picked);
-            Thread thread = new Thread(() -> {
-                try {
-                    useFile(source, fb[0], fb[1], maxSide);
-                } finally {
-                    dialogOpen = false;
-                }
-            }, "Alpaka Inventory Background");
-            thread.setDaemon(true);
-            thread.start();
-        });
+        // One dialog at a time (dialogOpen), so its details wait in fields for the callback.
+        dialogFb = fb;
+        dialogMaxSide = maxSide;
+        dialogFilters = filters;
+        dialogStrings = strings;
         try {
-            SDLDialog.SDL_ShowOpenFileDialog(callback[0], MemoryUtil.NULL,
+            SDLDialog.SDL_ShowOpenFileDialog(callback(), MemoryUtil.NULL,
                     Minecraft.getInstance().getWindow().handle(), filters, start, false);
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("Could not open the file dialog", e);
-            callback[0].free();
-            filters.free();
-            strings.forEach(MemoryUtil::memFree);
+            freeDialogMemory();
             dialogOpen = false;
             AlpakaNotifications.send("No File Dialog", "The file dialog could not be opened.");
         }
+    }
+
+    /** The open dialog's details, for its callback; see {@link #addImage}. */
+    private static volatile int[] dialogFb;
+    private static volatile int dialogMaxSide;
+    private static volatile SDL_DialogFileFilter.Buffer dialogFilters;
+    private static volatile List<ByteBuffer> dialogStrings;
+
+    /**
+     * The dialog's callback stub, made once and never freed. SDL may call back on a thread of its
+     * own (Windows, Linux), and nothing tells when that thread has left the stub again; freeing it
+     * after any guessed delay could pull it away under a thread still inside. A few hundred bytes
+     * kept for the session are the safe price.
+     */
+    private static SDL_DialogFileCallback callback;
+
+    private static synchronized SDL_DialogFileCallback callback() {
+        if (callback == null) callback = SDL_DialogFileCallback.create((userdata, fileList, filter) -> onPicked(fileList));
+        return callback;
+    }
+
+    private static void onPicked(long fileList) {
+        String picked = null;
+        if (fileList != MemoryUtil.NULL) {
+            long first = MemoryUtil.memGetAddress(fileList);
+            if (first != MemoryUtil.NULL) picked = MemoryUtil.memUTF8(first);
+        }
+        int[] fb = dialogFb;
+        int maxSide = dialogMaxSide;
+        // SDL reads the filters and the start folder only until it calls back. Freed on the render
+        // thread; schedule() always queues, so not while this may still run there (the Mac).
+        Minecraft.getInstance().schedule(InventoryBackground::freeDialogMemory);
+        if (picked == null) {
+            dialogOpen = false;
+            return;
+        }
+        Path source = Path.of(picked);
+        Thread thread = new Thread(() -> {
+            try {
+                useFile(source, fb[0], fb[1], maxSide);
+            } finally {
+                dialogOpen = false;
+            }
+        }, "Alpaka Inventory Background");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void freeDialogMemory() {
+        SDL_DialogFileFilter.Buffer filters = dialogFilters;
+        List<ByteBuffer> strings = dialogStrings;
+        dialogFilters = null;
+        dialogStrings = null;
+        if (filters != null) filters.free();
+        if (strings != null) strings.forEach(MemoryUtil::memFree);
     }
 
     /** Reads, checks and saves the picked picture, then shows it; runs off the render thread. */

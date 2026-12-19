@@ -2,6 +2,7 @@ package net.alpaka.addons.features.waypoints
 
 import com.google.gson.GsonBuilder
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.client.StartupNotices
 import net.alpaka.addons.config.AtomicJsonFile
 import net.fabricmc.loader.api.FabricLoader
 import java.io.File
@@ -93,6 +94,7 @@ object WaypointStore {
             // where it is, and not saved this session, so the next edit cannot replace every route.
             readFailed = true
             AlpakaAddons.LOGGER.warn("Could not read the waypoints; they are not saved this session", e)
+            StartupNotices.fileProblem("Your waypoints file couldn't be read, so changes this session aren't saved. Restart the game to try again.")
             return
         }
         try {
@@ -105,8 +107,10 @@ object WaypointStore {
             if (aside == null) {
                 readFailed = true
                 AlpakaAddons.LOGGER.warn("Could not parse the waypoints, nor move the file aside; they are not saved this session", e)
+                StartupNotices.fileProblem("Your waypoints file is damaged, so changes this session aren't saved.")
             } else {
                 AlpakaAddons.LOGGER.warn("Could not parse the waypoints; the file was moved to {}", aside, e)
+                StartupNotices.fileProblem("Your waypoints file was damaged, so you start with none. The old file was kept as ${aside.name}.")
             }
         }
     }

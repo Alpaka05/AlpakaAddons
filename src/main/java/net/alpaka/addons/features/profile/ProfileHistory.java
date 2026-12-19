@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.client.StartupNotices;
 import net.alpaka.addons.config.AtomicJsonFile;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -104,6 +105,7 @@ public final class ProfileHistory {
                 // replace the whole history with just that one.
                 AlpakaAddons.LOGGER.warn("Couldn't read the profile history; it is not saved this session", e);
                 readFailed = true;
+                StartupNotices.fileProblem("Your Profile Dashboard history file couldn't be read, so changes this session aren't saved. Restart the game to try again.");
             }
             if (json != null) {
                 try {
@@ -122,6 +124,9 @@ public final class ProfileHistory {
                     if (aside == null) readFailed = true;
                     AlpakaAddons.LOGGER.warn("Couldn't parse the profile history; starting a new one (old file kept as {})",
                             aside, e);
+                    StartupNotices.fileProblem(aside != null
+                            ? "Your Profile Dashboard history was damaged, so a new one is started. The old file was kept as " + aside.getName() + "."
+                            : "Your Profile Dashboard history file is damaged, so changes this session aren't saved.");
                 }
             }
             playersVersion++;

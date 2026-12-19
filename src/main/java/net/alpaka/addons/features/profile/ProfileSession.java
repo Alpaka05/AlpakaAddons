@@ -850,9 +850,11 @@ public final class ProfileSession {
     }
 
     private List<ProfileHistory.Point> seriesOf(String metric) {
+        // The version first: writers publish the data and then bump it, so data read after the
+        // version is at least as new as that version, and a stale series is never kept under it.
+        int current = version.get();
         ProfileData d = data;
         if (d == null) return List.of();
-        int current = version.get();
         if (seriesVersion != current) {
             seriesCache.clear();
             rateCache.clear();

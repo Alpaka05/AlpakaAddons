@@ -5509,9 +5509,9 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
     @Override
     public boolean charTyped(CharacterEvent event) {
         if (itemSearchFocused) {
-            for (char c : Character.toChars(event.codepoint())) {
-                if (c >= 32 && c != 127 && c != '§') itemSearch.insert(c);
-            }
+            // The whole code point at once: an emoji is two chars, and half of one must never be inserted.
+            int cp = event.codepoint();
+            if (cp >= 32 && cp != 127 && cp != '§') itemSearch.insert(cp);
             itemCaretFrom = System.currentTimeMillis();
             return true;
         }

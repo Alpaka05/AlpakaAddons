@@ -199,14 +199,17 @@ final class HypixelItems {
             }
             case 11 -> {
                 int n = length(in);
+                // Read first: the array is only made once the data really holds that many.
+                byte[] raw = bytes(in, n * Integer.BYTES);
                 int[] a = new int[n];
-                ByteBuffer.wrap(bytes(in, n * Integer.BYTES)).asIntBuffer().get(a);
+                ByteBuffer.wrap(raw).asIntBuffer().get(a);
                 yield a;
             }
             case 12 -> {
                 int n = length(in);
+                byte[] raw = bytes(in, n * Long.BYTES);
                 long[] a = new long[n];
-                ByteBuffer.wrap(bytes(in, n * Long.BYTES)).asLongBuffer().get(a);
+                ByteBuffer.wrap(raw).asLongBuffer().get(a);
                 yield a;
             }
             default -> throw new IOException("Unknown NBT tag " + type);

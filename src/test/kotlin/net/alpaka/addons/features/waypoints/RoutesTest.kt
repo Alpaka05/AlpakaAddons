@@ -239,6 +239,20 @@ class RoutesTest {
     }
 
     @Test
+    fun `a file that cannot be read is left alone and never saved over`() {
+        // A directory where the file should be reads like a file locked by another program: it is
+        // there, but reading it fails.
+        val file = File(dir, "alpaka-waypoints.json")
+        assertTrue(file.mkdir())
+        WaypointStore.useFile(file)
+        WaypointStore.load()
+        WaypointStore.groups.add(WaypointGroup("New"))
+        WaypointStore.changed()
+        assertTrue(file.isDirectory)
+        assertFalse(dir.listFiles()!!.any { it.name.contains(".corrupt-") || it.name.endsWith(".tmp") })
+    }
+
+    @Test
     fun `new waypoints go to the target group, else to the island's own`() {
         // The target is a Crystal Hollows route: it takes waypoints there, not in the Hub.
         WaypointStore.target = route

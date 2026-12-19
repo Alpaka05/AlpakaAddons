@@ -2,7 +2,6 @@ package net.alpaka.addons.features.profile;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.config.AtomicJsonFile;
@@ -70,6 +69,11 @@ public final class ProfileHistory {
     private static Map<String, Entry> entries;
     private static boolean dirty;
     /**
+     * The file is there but could neither be read nor moved aside: writing now would replace the
+     * whole history. Only read and changed under the class lock.
+     */
+    private static boolean readFailed;
+    /**
      * Goes up whenever {@link #players()} may have changed, so the dashboard can keep its list until
      * then instead of taking the lock every frame. Only changed under the lock.
      */
@@ -91,28 +95,50 @@ public final class ProfileHistory {
         if (entries == null) {
             entries = new HashMap<>();
             File file = file();
+            String json = null;
             try {
-                String json = AtomicJsonFile.read(file);
-                if (json != null) {
-                    Map<String, Entry> loaded = GSON.fromJson(json, new TypeToken<Map<String, Entry>>() {}.getType());
-                    if (loaded != null) {
-                        loaded.values().removeIf(e -> e == null || e.points == null);
-                        entries.putAll(loaded);
-                        // Profiles of other players looked at once stay forever otherwise, and only
-                        // a profile looked at again was ever thinned.
-                        if (prune(entries, System.currentTimeMillis())) {
-                            dirty = true;
-                            saveAsync();
-                        }
+                json = AtomicJsonFile.read(file);
+            } catch (IOException e) {
+                // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
+                // where it is, and not written this session, so the next look at a profile cannot
+                // replace the whole history with just that one.
+                AlpakaAddons.LOGGER.warn("Couldn't read the profile history; it is not saved this session", e);
+                readFailed = true;
+            }
+            if (json != null) {
+                try {
+                    Map<String, Entry> loaded = parse(json);
+                    entries.putAll(loaded);
+                    // Profiles of other players looked at once stay forever otherwise, and only
+                    // a profile looked at again was ever thinned.
+                    if (prune(entries, System.currentTimeMillis())) {
+                        dirty = true;
+                        saveAsync();
                     }
+                } catch (RuntimeException e) {
+                    entries.clear();
+                    // Moved aside before anything can save over it, so it can still be recovered by hand.
+                    File aside = AtomicJsonFile.quarantine(file);
+                    if (aside == null) readFailed = true;
+                    AlpakaAddons.LOGGER.warn("Couldn't parse the profile history; starting a new one (old file kept as {})",
+                            aside, e);
                 }
-            } catch (IOException | JsonParseException e) {
-                AlpakaAddons.LOGGER.warn("Couldn't read the profile history; starting a new one", e);
-                AtomicJsonFile.quarantine(file);
             }
             playersVersion++;
         }
         return entries;
+    }
+
+    /**
+     * The file's entries, without the ones a damaged or hand-edited file leaves incomplete: an entry
+     * or snapshot that is null, or a snapshot without its numbers, would throw wherever it is read.
+     */
+    static Map<String, Entry> parse(String json) {
+        Map<String, Entry> loaded = GSON.fromJson(json, new TypeToken<Map<String, Entry>>() {}.getType());
+        if (loaded == null) return new HashMap<>();
+        loaded.values().removeIf(e -> e == null || e.points == null);
+        for (Entry entry : loaded.values()) entry.points.removeIf(s -> s == null || s.m() == null);
+        return loaded;
     }
 
     /**
@@ -406,12 +432,13 @@ public final class ProfileHistory {
         Map<String, Entry> copy;
         long generation;
         synchronized (ProfileHistory.class) {
-            if (!dirty || entries == null) return;
+            if (!dirty || entries == null || readFailed) return;
             dirty = false;
             generation = ++copiedGeneration;
             copy = new HashMap<>(entries.size());
             for (Map.Entry<String, Entry> e : entries.entrySet()) copy.put(e.getKey(), copyOf(e.getValue()));
         }
+        boolean failed = false;
         // One writer at a time. The copies are taken before this lock, so a background save that
         // copied first can still get here after the exit flush: an older copy is never written
         // over a newer one.
@@ -420,8 +447,17 @@ public final class ProfileHistory {
             writtenGeneration = generation;
             try {
                 AtomicJsonFile.write(file(), GSON.toJson(copy));
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
+                // A number Gson cannot write (NaN, infinity) throws too; on the exit flush that
+                // would reach the game's shutdown.
                 AlpakaAddons.LOGGER.warn("Couldn't save the profile history", e);
+                failed = true;
+            }
+        }
+        if (failed) {
+            // Still to be written: the next change or the exit flush tries again.
+            synchronized (ProfileHistory.class) {
+                dirty = true;
             }
         }
     }

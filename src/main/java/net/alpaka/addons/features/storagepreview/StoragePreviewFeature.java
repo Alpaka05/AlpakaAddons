@@ -100,6 +100,11 @@ public final class StoragePreviewFeature {
      * preview does not read and parse it on the render thread; null when no read was started.
      */
     private static Future<JsonObject> fileRead = null;
+    /**
+     * The file is there but could neither be read nor moved aside: writing now would replace it.
+     * Set on the writer thread when the read ran there, so volatile.
+     */
+    private static volatile boolean readFailed = false;
 
     /** For the screenshot tour, which is not on SkyBlock: the pages to show instead of a profile's. */
     private static Map<String, List<ItemStack>> devPages = null;
@@ -349,12 +354,25 @@ public final class StoragePreviewFeature {
     private static JsonObject readFile() {
         File f = storageFile();
         if (!f.isFile()) return new JsonObject();
+        String json;
         try {
-            return JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (IOException | RuntimeException e) {
+            json = Files.readString(f.toPath(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
+            // where it is, and not written this session, so the next page closed cannot replace
+            // every other page and profile in it.
+            readFailed = true;
+            AlpakaAddons.LOGGER.warn("Could not read {}; storage previews are not saved this session", FILE_NAME, e);
+            return new JsonObject();
+        }
+        try {
+            return JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException e) {
             // Moved aside, so the next save does not replace what may still be recovered by hand.
-            AlpakaAddons.LOGGER.warn("Could not read {}, starting with no storage previews", FILE_NAME, e);
-            AtomicJsonFile.quarantine(f);
+            File aside = AtomicJsonFile.quarantine(f);
+            if (aside == null) readFailed = true;
+            AlpakaAddons.LOGGER.warn("Could not parse {}, starting with no storage previews (old file kept as {})",
+                    FILE_NAME, aside, e);
             return new JsonObject();
         }
     }
@@ -368,8 +386,11 @@ public final class StoragePreviewFeature {
      * rather than one that cannot be read.
      */
     private static void save() {
+        JsonObject data = file();
+        // Already logged when the file couldn't be read.
+        if (readFailed) return;
         JsonObject snapshot = new JsonObject();
-        for (Map.Entry<String, JsonElement> entry : file().entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : data.entrySet()) {
             if (entry.getValue() instanceof JsonObject profile) {
                 JsonObject copy = new JsonObject();
                 for (Map.Entry<String, JsonElement> page : profile.entrySet()) copy.add(page.getKey(), page.getValue());

@@ -61,13 +61,33 @@ public final class ItemProtectionFeature {
     private static final int LOCK_HOLE = 0xFF5C3B00;
     private static final int LOCK_SHADOW = 0xC0000000;
 
+    /** The menu and mouse button of a key press kept from the menu, whose release is kept from it too. */
+    private static Screen swallowedIn = null;
+    private static int swallowedButton = -1;
+
     public static void register() {
         KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.item_protection", InputConstants.Type.KEYBOARD,
                 InputConstants.UNKNOWN.getValue(), AlpakaKeyCategory.CATEGORY));
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !KEY.matches(event) || !keyPressed(s));
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !KEY.matchesMouse(event) || !keyPressed(s));
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+                if (!KEY.matchesMouse(event) || !keyPressed(s)) return true;
+                swallowedIn = s;
+                swallowedButton = event.button();
+                return false;
+            });
+            // The key on a mouse button: its release is kept from the menu too, which never saw the
+            // press; a release on its own would put a carried item down in the slot under the mouse.
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+                if (s != swallowedIn || event.button() != swallowedButton) return true;
+                swallowedIn = null;
+                swallowedButton = -1;
+                return false;
+            });
+            ScreenEvents.remove(screen).register(s -> {
+                if (s == swallowedIn) swallowedIn = null;
+            });
         });
         // A list that couldn't be read leaves every item unprotected: read it on joining and say so
         // in chat, instead of the player finding out when a weapon is sold.

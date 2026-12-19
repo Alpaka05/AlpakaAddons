@@ -20,12 +20,13 @@ import java.util.Arrays;
  */
 public final class GlowBatchRenderState implements GuiElementRenderState {
 
-    /** Per glow: centre x, centre y, radius, and the color's bits. */
-    private static final int STRIDE = 4;
+    /** Per glow: centre x, centre y and radius; the colors are kept apart as ints. */
+    private static final int STRIDE = 3;
 
     private final Matrix3x2f pose;
     private final ScreenRectangle bounds;
     private float[] glows = new float[STRIDE * 64];
+    private int[] colors = new int[64];
     private int count;
 
     /** A batch drawn under {@code pose}, inside {@code bounds} given in the pose's own coordinates. */
@@ -36,12 +37,15 @@ public final class GlowBatchRenderState implements GuiElementRenderState {
 
     /** Adds a round glow around (cx, cy), reaching out by {@code radius}. */
     public void disc(float cx, float cy, float radius, int color) {
-        if ((count + 1) * STRIDE > glows.length) glows = Arrays.copyOf(glows, glows.length * 2);
-        int i = count++ * STRIDE;
+        if (count == colors.length) {
+            glows = Arrays.copyOf(glows, glows.length * 2);
+            colors = Arrays.copyOf(colors, colors.length * 2);
+        }
+        int i = count * STRIDE;
         glows[i] = cx;
         glows[i + 1] = cy;
         glows[i + 2] = radius;
-        glows[i + 3] = Float.intBitsToFloat(color);
+        colors[count++] = color;
     }
 
     public boolean isEmpty() {
@@ -53,7 +57,7 @@ public final class GlowBatchRenderState implements GuiElementRenderState {
         for (int g = 0; g < count; g++) {
             int i = g * STRIDE;
             float cx = glows[i], cy = glows[i + 1], r = glows[i + 2];
-            int color = Float.floatToRawIntBits(glows[i + 3]);
+            int color = colors[g];
             float l = cx - r, rt = cx + r, t = cy - r, b = cy + r;
             // The corners and UVs of GlowRenderState.disc, in the same order.
             vertex(consumer, l, t, -1, -1, color);

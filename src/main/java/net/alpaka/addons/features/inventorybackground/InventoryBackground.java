@@ -497,14 +497,16 @@ public final class InventoryBackground {
                 long first = MemoryUtil.memGetAddress(fileList);
                 if (first != MemoryUtil.NULL) picked = MemoryUtil.memUTF8(first);
             }
-            // The callback is still running, so its stub and the strings are freed afterwards.
-            // schedule() always queues; execute() would run this at once when SDL calls back on the
-            // render thread, as it does on the Mac, and free the stub while it is still on the stack.
-            Minecraft.getInstance().schedule(() -> {
-                callback[0].free();
-                filters.free();
-                strings.forEach(MemoryUtil::memFree);
-            });
+            // The callback is still running, so its stub and the strings are freed afterwards. On
+            // Windows and Linux SDL calls back on a thread of its own, which can still be inside the
+            // stub when the render thread gets to a queued task, so the freeing waits a moment
+            // first; then it goes to the render thread, never running on the calling stack.
+            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS)
+                    .execute(() -> Minecraft.getInstance().schedule(() -> {
+                        callback[0].free();
+                        filters.free();
+                        strings.forEach(MemoryUtil::memFree);
+                    }));
             if (picked == null) {
                 dialogOpen = false;
                 return;

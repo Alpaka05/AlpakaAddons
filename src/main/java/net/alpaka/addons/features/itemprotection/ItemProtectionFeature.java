@@ -163,10 +163,14 @@ public final class ItemProtectionFeature {
         return false;
     }
 
-    /** Menus known by their title: Trades, Salvage and the Auction House's (which puts it up for sale). */
+    /**
+     * Menus known by their title: Trades, Salvage, the Auction House's (which puts it up for sale)
+     * and the trade with another player, titled "You", a run of spaces and the other player's name.
+     */
     static boolean takesItems(String title) {
         String t = title.trim();
-        return t.equals("Trades") || t.startsWith("Salvage") || t.contains("Auction");
+        // Trimming only touches the ends, so the spaces between "You" and the name are still there.
+        return t.equals("Trades") || t.startsWith("Salvage") || t.contains("Auction") || t.startsWith("You    ");
     }
 
     static boolean isShopSlot(String name, java.util.List<String> lore) {

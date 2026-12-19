@@ -1684,6 +1684,10 @@ public class AlpakaConfig {
                 json = null;
                 readFailed = true;
                 AlpakaAddons.LOGGER.error("Could not read {}; settings are not saved this session", from.file().getAbsolutePath(), e);
+            } catch (AtomicJsonFile.Undecodable e) {
+                // Bytes that are no UTF-8: damaged, so moved aside and the backup tried, below.
+                json = null;
+                AlpakaAddons.LOGGER.error("{} is not UTF-8", from.file().getAbsolutePath(), e);
             }
             AlpakaConfig loaded = readFailed ? null : parse(json, from.file());
             if (readFailed) {
@@ -1895,11 +1899,29 @@ public class AlpakaConfig {
      * reads it as null, and a malformed one was replaced with defaults without a word.
      */
     private static void recoverUnreadable() {
+        // The backup first: one that is there but can't be read right now (locked by a sync tool,
+        // say) may be the last good copy. Then nothing is moved or written, the defaults only stand
+        // in for this session, and the next start tries again; saving the defaults would make them
+        // the file that loads next time, and that start's backup copy would replace the good one.
+        AlpakaConfig fromBackup;
+        try {
+            fromBackup = parse(AtomicJsonFile.read(store().backup()), store().backup());
+        } catch (AtomicJsonFile.Undecodable e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", store().backup().getAbsolutePath(), e);
+            fromBackup = null;
+        } catch (IOException e) {
+            AlpakaAddons.LOGGER.error("alpaka.json is damaged and its backup can't be read; using defaults, nothing saved this session", e);
+            readFailed = true;
+            instance = new AlpakaConfig();
+            defaultsStandIn = true;
+            loadNotice = "§eYour Alpaka Addons settings file is damaged and its last good copy can't be read right now, so the defaults"
+                    + " are used. Changes this session aren't saved; restart the game to try again.";
+            return;
+        }
         File aside = AtomicJsonFile.quarantine(store().file());
         // Not even moved aside: still there, the only copy that might be pieced together by hand,
         // so nothing is written over it this session.
         if (aside == null) readFailed = true;
-        AlpakaConfig fromBackup = read(store().backup());
         String where = aside != null ? " The damaged file was kept as " + aside.getName() + "."
                 : " It couldn't be moved aside, so changes this session aren't saved.";
         if (fromBackup != null) {
@@ -1958,7 +1980,7 @@ public class AlpakaConfig {
     private static AlpakaConfig read(File file) {
         try {
             return parse(AtomicJsonFile.read(file), file);
-        } catch (IOException e) {
+        } catch (IOException | AtomicJsonFile.Undecodable e) {
             AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
             return null;
         }

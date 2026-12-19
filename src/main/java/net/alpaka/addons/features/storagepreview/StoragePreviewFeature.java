@@ -352,11 +352,11 @@ public final class StoragePreviewFeature {
     /** The file's content, or an empty object when there is none or it cannot be read. */
     private static JsonObject readFile() {
         File f = storageFile();
-        String json;
+        byte[] bytes;
         try {
             // Also clears temporary files a write killed half way left behind.
-            json = AtomicJsonFile.read(f);
-            if (json == null) return new JsonObject();
+            bytes = AtomicJsonFile.readBytes(f);
+            if (bytes == null) return new JsonObject();
         } catch (IOException e) {
             // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
             // where it is, and not written this session, so the next page closed cannot replace
@@ -367,7 +367,8 @@ public final class StoragePreviewFeature {
             return new JsonObject();
         }
         try {
-            return JsonParser.parseString(json).getAsJsonObject();
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            return JsonParser.parseString(AtomicJsonFile.text(bytes)).getAsJsonObject();
         } catch (RuntimeException e) {
             // Moved aside, so the next save does not replace what may still be recovered by hand.
             File aside = AtomicJsonFile.quarantine(f);

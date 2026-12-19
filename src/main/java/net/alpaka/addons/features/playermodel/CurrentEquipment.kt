@@ -392,15 +392,21 @@ object CurrentEquipment {
         val f = storageFile()
         if (f.isFile) {
             try {
-                val text = AtomicJsonFile.read(f)
-                if (text != null && text.isNotBlank()) {
+                val bytes = AtomicJsonFile.readBytes(f)
+                if (bytes != null && bytes.isNotEmpty()) {
                     try {
-                        data = JsonParser.parseString(text).asJsonObject
+                        // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+                        data = JsonParser.parseString(AtomicJsonFile.text(bytes)).asJsonObject
                     } catch (e: RuntimeException) {
                         // Moved aside, so the next save does not replace what may still be recovered
                         // by hand; if it can't be moved, nothing is written over it this session.
                         AlpakaAddons.LOGGER.warn("Could not read {}, starting with no equipment", FILE_NAME, e)
-                        if (AtomicJsonFile.quarantine(f) == null) readFailed = true
+                        val aside = AtomicJsonFile.quarantine(f)
+                        if (aside == null) readFailed = true
+                        StartupNotices.fileProblem(
+                            if (aside != null) "Your remembered equipment file was damaged, so it starts empty. The old file was kept as ${aside.name}."
+                            else "Your remembered equipment file is damaged, so changes this session aren't saved."
+                        )
                     }
                 }
             } catch (e: IOException) {
@@ -408,7 +414,7 @@ object CurrentEquipment {
                 // alone and not written over this session.
                 AlpakaAddons.LOGGER.warn("Could not read {}; it is not saved this session", FILE_NAME, e)
                 readFailed = true
-                StartupNotices.fileProblem("Your remembered equipment couldn't be read, so changes this session aren't saved. Restart the game to try again.")
+                StartupNotices.fileProblem("Your remembered equipment file couldn't be read, so changes this session aren't saved. Restart the game to try again.")
             }
         }
         fileData = data

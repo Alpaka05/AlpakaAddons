@@ -129,6 +129,8 @@ public final class ItemValuePopup {
     private static long tipSince = 0L;
     /** A mouse button whose press the popup took, so its release and drags are not the menu's either. */
     private static int heldButton = -1;
+    /** The menu that press came in; a click beside the popup closes it, the menu stays. */
+    private static Screen heldIn = null;
 
     /** Whether the header is held and the popup follows the mouse, like a window by its title bar. */
     private static boolean dragging = false;
@@ -222,6 +224,11 @@ public final class ItemValuePopup {
     /** The menu closed or was replaced: the popup goes with it. */
     static void screenRemoved(Screen removed) {
         if (removed == screen) close();
+        // Its release never comes, and must not take the first one in the next menu.
+        if (removed == heldIn) {
+            heldIn = null;
+            heldButton = -1;
+        }
     }
 
     /**
@@ -901,9 +908,11 @@ public final class ItemValuePopup {
     static boolean mouseClicked(Screen in, double mx, double my, int button) {
         if (screen == null || in != screen) return false;
         heldButton = button;
+        heldIn = in;
         if (!AlpakaStyle.inside(mx, my, panelX, panelY, panelW, panelH)) {
             close();
             heldButton = button;
+            heldIn = in;
             return true;
         }
         if (button != MouseButtons.LEFT) return true;
@@ -924,16 +933,17 @@ public final class ItemValuePopup {
     }
 
     /** The release of a press the popup took. */
-    static boolean mouseReleased(int button) {
-        if (heldButton < 0 || button != heldButton) return false;
+    static boolean mouseReleased(Screen in, int button) {
+        if (heldButton < 0 || button != heldButton || in != heldIn) return false;
         heldButton = -1;
+        heldIn = null;
         dragging = false;
         return true;
     }
 
     /** A drag that began on the popup, or beside it while it was open. */
-    static boolean mouseDragged(int button) {
-        return heldButton >= 0 && button == heldButton;
+    static boolean mouseDragged(Screen in, int button) {
+        return heldButton >= 0 && button == heldButton && in == heldIn;
     }
 
     /** The wheel over the popup scrolls its list. */
@@ -1006,8 +1016,9 @@ public final class ItemValuePopup {
 
     /** A left click at this point, as the menu would hand it over, for the screenshot tour. */
     public static void devClick(int[] point) {
-        if (screen != null) mouseClicked(screen, point[0], point[1], MouseButtons.LEFT);
-        mouseReleased(MouseButtons.LEFT);
+        Screen in = screen;
+        if (in != null) mouseClicked(in, point[0], point[1], MouseButtons.LEFT);
+        mouseReleased(in, MouseButtons.LEFT);
     }
 
     /** Folds or unfolds every group, for the screenshot tour. */

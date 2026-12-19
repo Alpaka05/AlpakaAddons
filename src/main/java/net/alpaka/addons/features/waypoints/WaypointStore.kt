@@ -87,8 +87,8 @@ object WaypointStore {
     fun load() {
         val source = file()
         readFailed = false
-        val json = try {
-            AtomicJsonFile.read(source) ?: return
+        val bytes = try {
+            AtomicJsonFile.readBytes(source) ?: return
         } catch (e: IOException) {
             // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
             // where it is, and not saved this session, so the next edit cannot replace every route.
@@ -98,7 +98,8 @@ object WaypointStore {
             return
         }
         try {
-            val saved = GSON.fromJson(json, Saved::class.java) ?: return
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            val saved = GSON.fromJson(AtomicJsonFile.text(bytes), Saved::class.java) ?: return
             groups = sanitize(saved.groups)
             target = groups.getOrNull(saved.target)
         } catch (e: RuntimeException) {

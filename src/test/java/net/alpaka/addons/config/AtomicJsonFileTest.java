@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AtomicJsonFileTest {
@@ -44,13 +45,16 @@ class AtomicJsonFileTest {
     }
 
     @Test
-    void bytesThatAreNoUtf8ReadAsReplacementCharactersInsteadOfFailing() throws Exception {
-        // An editor that saved Latin-1, or a write cut off inside a character: the file is there and
-        // readable, so it must not count as one that can't be read (which stops every save).
+    void bytesThatAreNoUtf8CountAsDamageNotAsAnUnreadableFile() throws Exception {
+        // An editor that saved Latin-1, or a write cut off inside a character: not an IOException,
+        // which every store takes as "leave it alone and stop saving", and no quiet U+FFFD either,
+        // which the next save would write into the file for good.
         File file = dir.resolve("alpaka.json").toFile();
-        java.nio.file.Files.write(file.toPath(), new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xC3, '(', '"', '}'});
-        String text = AtomicJsonFile.read(file);
-        assertEquals("{\"a\":\"\uFFFD(\"}", text);
+        byte[] bytes = {'{', '"', 'a', '"', ':', '"', (byte) 0xC3, '(', '"', '}'};
+        java.nio.file.Files.write(file.toPath(), bytes);
+        assertThrows(AtomicJsonFile.Undecodable.class, () -> AtomicJsonFile.read(file));
+        assertArrayEquals(bytes, AtomicJsonFile.readBytes(file));
+        assertEquals("{\"a\":\"\u00e4\"}", AtomicJsonFile.text("{\"a\":\"\u00e4\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     @Test

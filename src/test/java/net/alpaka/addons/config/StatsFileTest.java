@@ -34,6 +34,21 @@ class StatsFileTest {
     }
 
     @Test
+    void aFileWithBytesThatAreNoUtf8IsKeptAsideLikeAnyDamage() throws IOException {
+        Path file = dir.resolve("alpaka-stats.json");
+        byte[] bytes = {'{', '"', 'a', '"', ':', '"', (byte) 0xE4, '"', '}'};
+        Files.write(file, bytes);
+
+        AlpakaStats.writeMerged(file.toFile(), new AlpakaStats(), "a");
+
+        try (var files = Files.list(dir)) {
+            Path aside = files.filter(f -> f.getFileName().toString().contains(".corrupt-")).findFirst().orElseThrow();
+            org.junit.jupiter.api.Assertions.assertArrayEquals(bytes, Files.readAllBytes(aside));
+        }
+        assertTrue(JsonParser.parseString(Files.readString(file)).isJsonObject());
+    }
+
+    @Test
     void aFileThatCannotBeReadIsNotWrittenOver() throws IOException {
         // A folder where the file should be: it is there, but reading it fails like a locked file.
         Path file = dir.resolve("alpaka-stats.json");

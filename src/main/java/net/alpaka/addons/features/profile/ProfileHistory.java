@@ -96,9 +96,9 @@ public final class ProfileHistory {
         if (entries == null) {
             entries = new HashMap<>();
             File file = file();
-            String json = null;
+            byte[] bytes = null;
             try {
-                json = AtomicJsonFile.read(file);
+                bytes = AtomicJsonFile.readBytes(file);
             } catch (IOException e) {
                 // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
                 // where it is, and not written this session, so the next look at a profile cannot
@@ -107,9 +107,10 @@ public final class ProfileHistory {
                 readFailed = true;
                 StartupNotices.fileProblem("Your Profile Dashboard history file couldn't be read, so changes this session aren't saved. Restart the game to try again.");
             }
-            if (json != null) {
+            if (bytes != null) {
                 try {
-                    Map<String, Entry> loaded = parse(json);
+                    // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+                    Map<String, Entry> loaded = parse(AtomicJsonFile.text(bytes));
                     entries.putAll(loaded);
                     // Profiles of other players looked at once stay forever otherwise, and only
                     // a profile looked at again was ever thinned.

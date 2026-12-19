@@ -123,7 +123,8 @@ object PetMenuItems {
         entry.add("item", ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(JsonObject()))
         entry.addProperty("level", level)
         entry.addProperty("seen", now)
-        val profileJson = file().getAsJsonObject(profile) ?: JsonObject().also { file().add(profile, it) }
+        // A hand-edited entry that is no object is replaced rather than thrown over.
+        val profileJson = file().get(profile) as? JsonObject ?: JsonObject().also { file().add(profile, it) }
         profileJson.add(key, entry)
         save()
     }
@@ -145,10 +146,16 @@ object PetMenuItems {
             // A damaged or hand-edited entry is left out rather than crashing the inventory.
             val stack = entry.get("item")?.let { ItemStack.OPTIONAL_CODEC.parse(ops, it).result().orElse(null) } ?: continue
             if (stack.isEmpty) continue
-            pets[key] = Seen(stack, entry.get("level")?.asInt ?: -1, entry.get("seen")?.asLong ?: 0L)
+            pets[key] = Seen(stack, number(entry, "level")?.toInt() ?: -1, number(entry, "seen")?.toLong() ?: 0L)
         }
         kept[profile] = pets
         return pets
+    }
+
+    /** A number field, or null when it is missing or anything else. */
+    private fun number(entry: JsonObject, name: String): Number? {
+        val value = entry.get(name)
+        return if (value != null && value.isJsonPrimitive && value.asJsonPrimitive.isNumber) value.asNumber else null
     }
 
     private fun storageFile(): File = FabricLoader.getInstance().configDir.resolve(FILE_NAME).toFile()
@@ -162,15 +169,21 @@ object PetMenuItems {
         val f = storageFile()
         if (f.isFile) {
             try {
-                val text = AtomicJsonFile.read(f)
-                if (text != null && text.isNotBlank()) {
+                val bytes = AtomicJsonFile.readBytes(f)
+                if (bytes != null && bytes.isNotEmpty()) {
                     try {
-                        data = JsonParser.parseString(text).asJsonObject
+                        // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+                        data = JsonParser.parseString(AtomicJsonFile.text(bytes)).asJsonObject
                     } catch (e: RuntimeException) {
                         // Moved aside, so the next save does not replace what may still be recovered
                         // by hand; if it can't be moved, nothing is written over it this session.
                         AlpakaAddons.LOGGER.warn("Could not read {}, starting with no pet items", FILE_NAME, e)
-                        if (AtomicJsonFile.quarantine(f) == null) readFailed = true
+                        val aside = AtomicJsonFile.quarantine(f)
+                        if (aside == null) readFailed = true
+                        StartupNotices.fileProblem(
+                            if (aside != null) "Your remembered pet items file was damaged, so it starts empty. The old file was kept as ${aside.name}."
+                            else "Your remembered pet items file is damaged, so changes this session aren't saved."
+                        )
                     }
                 }
             } catch (e: IOException) {
@@ -178,7 +191,7 @@ object PetMenuItems {
                 // alone and not written over this session.
                 AlpakaAddons.LOGGER.warn("Could not read {}; it is not saved this session", FILE_NAME, e)
                 readFailed = true
-                StartupNotices.fileProblem("Your remembered pet items couldn't be read, so changes this session aren't saved. Restart the game to try again.")
+                StartupNotices.fileProblem("Your remembered pet items file couldn't be read, so changes this session aren't saved. Restart the game to try again.")
             }
         }
         fileData = data

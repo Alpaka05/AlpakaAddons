@@ -284,8 +284,10 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
-    void aFileWithBytesThatAreNoUtf8StillLoadsAndSaves() throws IOException {
-        // Saved by an editor as Latin-1: one "ä" in a string must not stop the settings from loading.
+    void aFileWithBytesThatAreNoUtf8IsTreatedAsDamaged() throws IOException {
+        // Saved by an editor as Latin-1: one "ä" in a string. Moved aside like any damaged file and
+        // the last good copy restored, rather than every save being switched off or the "ä" being
+        // replaced for good.
         byte[] head = ("{\"configVersion\": " + AlpakaConfig.CONFIG_VERSION + ", \"itemSwingSpeed\": 0.5, \"statsDirectory\": \"C:/Spiele/M")
                 .getBytes(StandardCharsets.UTF_8);
         byte[] tail = "rz\"}".getBytes(StandardCharsets.UTF_8);
@@ -294,13 +296,41 @@ class AlpakaConfigLoadTest {
         bytes[head.length] = (byte) 0xE4;
         System.arraycopy(tail, 0, bytes, head.length + 1, tail.length);
         Files.write(dir.resolve("alpaka.json"), bytes);
+        Files.writeString(dir.resolve("alpaka.json.bak"), "{\"configVersion\": " + AlpakaConfig.CONFIG_VERSION
+                + ", \"itemSwingSpeed\": 0.25}", StandardCharsets.UTF_8);
 
         AlpakaConfig.load(store());
-        assertEquals(0.5f, AlpakaConfig.instance.itemSwingSpeed, 1e-6);
-        assertNull(AlpakaConfig.takeLoadNotice());
+        assertEquals(0.25f, AlpakaConfig.instance.itemSwingSpeed, 1e-6);
+        String notice = AlpakaConfig.takeLoadNotice();
+        assertNotNull(notice);
+        assertTrue(notice.contains("damaged"), notice);
+        try (var files = Files.list(dir)) {
+            Path aside = files.filter(f -> f.getFileName().toString().contains(".corrupt-")).findFirst().orElseThrow();
+            org.junit.jupiter.api.Assertions.assertArrayEquals(bytes, Files.readAllBytes(aside), "kept byte for byte");
+        }
         AlpakaConfig.instance.itemSwingSpeed = 0.75f;
         AlpakaConfig.save();
         assertTrue(Files.readString(dir.resolve("alpaka.json")).contains("0.75"), "saved again");
+    }
+
+    @Test
+    void aDamagedFileWhoseBackupCannotBeReadLeavesBothAlone() throws IOException {
+        Path file = dir.resolve("alpaka.json");
+        Files.writeString(file, "{ not json", StandardCharsets.UTF_8);
+        // A folder where the backup should be: it is there, but reading it fails like a locked file.
+        Files.createDirectory(dir.resolve("alpaka.json.bak"));
+
+        AlpakaConfig.load(store());
+        String notice = AlpakaConfig.takeLoadNotice();
+        assertNotNull(notice);
+        assertTrue(notice.contains("can't be read right now"), notice);
+        AlpakaConfig.instance.itemSwingSpeed = 0.75f;
+        AlpakaConfig.save();
+        assertEquals("{ not json", Files.readString(file), "neither moved aside nor written over");
+        assertTrue(Files.isDirectory(dir.resolve("alpaka.json.bak")), "backup untouched");
+        try (var files = Files.list(dir)) {
+            assertTrue(files.noneMatch(f -> f.getFileName().toString().contains(".corrupt-")), "not moved aside");
+        }
     }
 
     @Test

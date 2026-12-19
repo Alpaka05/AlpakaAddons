@@ -105,9 +105,9 @@ public final class ProtectedItems {
         if (loaded) return;
         loaded = true;
         File file = file().toFile();
-        String json;
+        byte[] bytes;
         try {
-            json = AtomicJsonFile.read(file);
+            bytes = AtomicJsonFile.readBytes(file);
         } catch (IOException e) {
             // Unreadable but maybe intact: left where it is, and saves stay off for this session
             // so the next toggle cannot replace every protection with just the one.
@@ -117,9 +117,10 @@ public final class ProtectedItems {
                     + " this session and new protections aren't saved. Restart the game to try again.";
             return;
         }
-        if (json == null) return;
+        if (bytes == null) return;
         try {
-            UUIDS.addAll(parse(json));
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            UUIDS.addAll(parse(AtomicJsonFile.text(bytes)));
         } catch (RuntimeException e) {
             // Moved aside before anything can save over it, so the list can still be recovered by hand.
             File aside = AtomicJsonFile.quarantine(file);

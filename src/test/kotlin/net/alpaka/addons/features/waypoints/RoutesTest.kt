@@ -177,6 +177,22 @@ class RoutesTest {
         val shown = WaypointRenderer.shown()
         assertEquals(WaypointRenderer.MAX_PER_GROUP, shown.size)
         assertTrue(shown.all { it.x in 370..630 })
+
+        // A step or two does not sort them again; a longer walk does.
+        WaypointRenderer.rebuild("Hub", 502.0, 65.0, 0.0)
+        assertEquals(shown.map { it.x }, WaypointRenderer.shown().map { it.x })
+        WaypointRenderer.rebuild("Hub", 800.0, 65.0, 0.0)
+        assertTrue(WaypointRenderer.shown().all { it.x in 670..999 })
+    }
+
+    @Test
+    fun `far labels show the distance in steps of five metres`() {
+        assertEquals(0, WaypointRenderer.shownMetres(0.4))
+        assertEquals(7, WaypointRenderer.shownMetres(7.9))
+        assertEquals(19, WaypointRenderer.shownMetres(19.99))
+        assertEquals(20, WaypointRenderer.shownMetres(20.0))
+        assertEquals(20, WaypointRenderer.shownMetres(24.9))
+        assertEquals(135, WaypointRenderer.shownMetres(137.2))
     }
 
     @Test

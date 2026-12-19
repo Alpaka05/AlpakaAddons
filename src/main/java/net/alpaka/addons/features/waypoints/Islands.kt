@@ -2,6 +2,7 @@ package net.alpaka.addons.features.waypoints
 
 import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.client.Minecraft
+import java.lang.ref.WeakReference
 
 /**
  * Which SkyBlock island the player is on, by the name the tab list's Area widget gives it
@@ -97,7 +98,11 @@ object Islands {
 
     private var current = OUTSIDE
     private var known = true
-    private var level: Any? = null
+    /**
+     * The world seen last, held weakly: the tick stops calling [refresh] once the player left, and a
+     * strong reference here would keep the whole old world in memory until the next one is joined.
+     */
+    private var level = WeakReference<Any>(null)
     private var override: String? = null
     private var world = 0
     private var settleUntil = 0L
@@ -124,8 +129,8 @@ object Islands {
     @JvmStatic
     @JvmOverloads
     fun refresh(mc: Minecraft, readTab: Boolean = true) {
-        val changed = mc.level !== level
-        if (changed) level = mc.level
+        val changed = mc.level !== level.get()
+        if (changed) level = WeakReference(mc.level)
         val onSkyblock = SkyblockUtils.isOnSkyblock()
         update(changed, onSkyblock, if (readTab && onSkyblock) SkyblockUtils.getTabListLines() else null,
             System.currentTimeMillis())

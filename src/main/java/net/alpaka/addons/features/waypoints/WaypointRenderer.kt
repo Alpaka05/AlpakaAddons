@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.util.LightCoordsUtil
+import java.util.IdentityHashMap
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -56,6 +57,30 @@ object WaypointRenderer {
     /** The stop a line is drawn to from the crosshair, per shown route. */
     @Volatile private var targets: List<Mark> = emptyList()
 
+    /** The nearest waypoints of a group larger than [MAX_PER_GROUP], as sorted last, and from where. */
+    private class Nearest(val list: List<Waypoint>, val size: Int, val shown: List<Waypoint>, val x: Double, val y: Double, val z: Double) {
+        var age = 0
+
+        /** Whether these are still good for a rebuild at the given position; counts the rebuild. */
+        fun stillFits(all: List<Waypoint>, px: Double, py: Double, pz: Double): Boolean {
+            if (list !== all || size != all.size || ++age >= RESORT_TICKS) return false
+            val dx = x - px
+            val dy = y - py
+            val dz = z - pz
+            return dx * dx + dy * dy + dz * dz < RESORT_MOVE * RESORT_MOVE
+        }
+    }
+
+    /**
+     * Sorting a group of thousands of waypoints every tick showed up in the frame time, and the
+     * nearest few hundred barely change from one tick to the next: they are sorted again only
+     * after [RESORT_TICKS] rebuilds, after the player moved [RESORT_MOVE] blocks, or when the group
+     * gained or lost waypoints.
+     */
+    private var nearest = IdentityHashMap<WaypointGroup, Nearest>()
+    private const val RESORT_TICKS = 10
+    private const val RESORT_MOVE = 4.0
+
     @JvmStatic
     fun isEmpty() = marks.isEmpty()
 
@@ -64,6 +89,7 @@ object WaypointRenderer {
         if (marks.isNotEmpty()) marks = emptyList()
         segments = emptyList()
         targets = emptyList()
+        if (nearest.isNotEmpty()) nearest = IdentityHashMap()
     }
 
     /** How many boxes are shown, for the tests and the debug output. */
@@ -80,33 +106,56 @@ object WaypointRenderer {
         val newMarks = ArrayList<Mark>()
         val newSegments = ArrayList<Segment>()
         val newTargets = ArrayList<Mark>()
+        val lastNearest = nearest
+        val newNearest = IdentityHashMap<WaypointGroup, Nearest>()
         for (group in WaypointStore.groups) {
             if (!group.shownOn(island) || group.waypoints.isEmpty()) continue
             if (group.route) route(group, cfg, newMarks, newSegments, newTargets)
-            else plain(group, cfg, px, py, pz, newMarks)
+            else plain(group, cfg, px, py, pz, newMarks, lastNearest[group], newNearest)
         }
-        // The labels already measured are kept for marks that did not change.
+        nearest = newNearest
+        // The labels already measured are kept for marks that did not change. Usually every mark is
+        // where it was in the list; when not (the nearest of a big group were sorted again, a group
+        // was switched on), they are found by their block instead.
         val old = marks
-        if (old.size == newMarks.size) {
-            for (i in newMarks.indices) {
-                val a = old[i]
-                val b = newMarks[i]
-                if (a.x == b.x && a.y == b.y && a.z == b.z && a.name == b.name && a.color == b.color) {
-                    b.metres = a.metres
-                    b.text = a.text
-                    b.width = a.width
+        var byBlock: HashMap<Long, Mark>? = null
+        for (i in newMarks.indices) {
+            val b = newMarks[i]
+            val atIndex = if (i < old.size) old[i] else null
+            val a = if (atIndex != null && sameLabel(atIndex, b)) atIndex else {
+                val found = byBlock ?: HashMap<Long, Mark>(old.size * 2).also { map ->
+                    for (mark in old) map.putIfAbsent(blockKey(mark.x, mark.y, mark.z), mark)
+                    byBlock = map
                 }
+                found[blockKey(b.x, b.y, b.z)]?.takeIf { sameLabel(it, b) } ?: continue
             }
+            b.metres = a.metres
+            b.text = a.text
+            b.width = a.width
         }
         marks = newMarks
         segments = newSegments
         targets = newTargets
     }
 
-    private fun plain(group: WaypointGroup, cfg: AlpakaConfig, px: Double, py: Double, pz: Double, out: MutableList<Mark>) {
+    private fun sameLabel(a: Mark, b: Mark) =
+        a.x == b.x && a.y == b.y && a.z == b.z && a.name == b.name && a.color == b.color
+
+    private fun blockKey(x: Int, y: Int, z: Int): Long =
+        (x.toLong() and 0x3FFFFFFL shl 38) or (z.toLong() and 0x3FFFFFFL shl 12) or (y.toLong() and 0xFFFL)
+
+    private fun plain(
+        group: WaypointGroup, cfg: AlpakaConfig, px: Double, py: Double, pz: Double, out: MutableList<Mark>,
+        last: Nearest?, kept: MutableMap<WaypointGroup, Nearest>,
+    ) {
         val color = group.color or (0xFF shl 24)
-        val shown = if (group.waypoints.size <= MAX_PER_GROUP) group.waypoints
-        else group.waypoints.sortedBy { Routes.distanceSq(it, px, py, pz) }.subList(0, MAX_PER_GROUP)
+        val all = group.waypoints
+        val shown = if (all.size <= MAX_PER_GROUP) all else {
+            val n = last?.takeIf { it.stillFits(all, px, py, pz) }
+                ?: Nearest(all, all.size, all.sortedBy { Routes.distanceSq(it, px, py, pz) }.subList(0, MAX_PER_GROUP), px, py, pz)
+            kept[group] = n
+            n.shown
+        }
         for (waypoint in shown) out.add(Mark(waypoint.x, waypoint.y, waypoint.z, waypoint.name, color, cfg.waypointsBeam))
     }
 
@@ -217,7 +266,7 @@ object WaypointRenderer {
             val distance = sqrt(dx * dx + dy * dy + dz * dz)
             if (distance < LABEL_HIDE) continue
             // The label is built again only when the distance it shows changed; -1 stands for none.
-            val metres = if (cfg.waypointsShowDistance) distance.toInt() else -1
+            val metres = if (cfg.waypointsShowDistance) shownMetres(distance) else -1
             if (mark.text == null || mark.metres != metres) {
                 mark.metres = metres
                 val text = label(mark, metres)
@@ -242,6 +291,20 @@ object WaypointRenderer {
             poseStack.popPose()
         }
     }
+
+    /**
+     * The distance a label shows: whole metres up close, in steps of [FAR_STEP] metres beyond
+     * [FAR_FROM], where a metre more or less tells nothing and walking would rebuild every far
+     * label every few ticks.
+     */
+    @JvmStatic
+    fun shownMetres(distance: Double): Int {
+        val metres = distance.toInt()
+        return if (distance < FAR_FROM) metres else metres / FAR_STEP * FAR_STEP
+    }
+
+    private const val FAR_FROM = 4 * LABEL_NEAR
+    private const val FAR_STEP = 5
 
     /** The name in the waypoint's color and the distance behind it in gray; either may be missing. */
     private fun label(mark: Mark, metres: Int): FormattedCharSequence {

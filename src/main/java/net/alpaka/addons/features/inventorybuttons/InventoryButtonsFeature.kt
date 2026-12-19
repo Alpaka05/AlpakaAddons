@@ -39,8 +39,11 @@ import net.minecraft.ChatFormatting
  * A command only goes out through [Outbound], and only from that click.
  */
 object InventoryButtonsFeature {
-    /** The button the last press landed on, so its release is kept from the screen too. */
-    private var pressConsumed = false
+    /**
+     * The screen whose last press landed on a button, so the release there is kept from it too.
+     * Tied to the screen: when the press opened another one, its first release is that screen's own.
+     */
+    private var pressedIn: Screen? = null
 
     /** The double-click button clicked once, waiting for its second click, and when that was. */
     private var armed: InventoryButton? = null
@@ -61,15 +64,16 @@ object InventoryButtonsFeature {
             ScreenMouseEvents.allowMouseClick(screen).register { s, event ->
                 if (event.button() != MouseButtons.LEFT) return@register true
                 val button = buttonAt(s as AbstractContainerScreen<*>, event.x(), event.y()) ?: return@register true
-                pressConsumed = true
+                pressedIn = s
                 click(button)
                 false
             }
-            ScreenMouseEvents.allowMouseRelease(screen).register { _, _ ->
-                if (!pressConsumed) return@register true
-                pressConsumed = false
+            ScreenMouseEvents.allowMouseRelease(screen).register { s, _ ->
+                if (pressedIn !== s) return@register true
+                pressedIn = null
                 false
             }
+            ScreenEvents.remove(screen).register { s -> if (pressedIn === s) pressedIn = null }
         }
     }
 

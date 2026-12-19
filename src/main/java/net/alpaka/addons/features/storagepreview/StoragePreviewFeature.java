@@ -35,8 +35,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -93,6 +95,11 @@ public final class StoragePreviewFeature {
      * Profiles are decoded from it once a registry is at hand.
      */
     private static JsonObject fileData = null;
+    /**
+     * The file being read by the writer thread since the player joined a server, so the first
+     * preview does not read and parse it on the render thread; null when no read was started.
+     */
+    private static Future<JsonObject> fileRead = null;
 
     /** For the screenshot tour, which is not on SkyBlock: the pages to show instead of a profile's. */
     private static Map<String, List<ItemStack>> devPages = null;
@@ -112,6 +119,7 @@ public final class StoragePreviewFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> preload());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leavePage());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> onStopping());
         ClientTooltipComponentCallback.EVENT.register(StoragePreviewFeature::clientComponent);
@@ -304,21 +312,51 @@ public final class StoragePreviewFeature {
         return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME).toFile();
     }
 
+    /**
+     * Starts reading the file on the writer thread, once, when the feature is on. Its single thread
+     * also keeps the read ahead of any write.
+     */
+    private static void preload() {
+        if (fileData != null || fileRead != null || !isEnabled()) return;
+        try {
+            fileRead = WRITER.submit(StoragePreviewFeature::readFile);
+        } catch (RejectedExecutionException stopped) {
+            // The game is closing; file() reads it itself if it is still asked for.
+        }
+    }
+
     private static JsonObject file() {
         if (fileData == null) {
-            fileData = new JsonObject();
-            File f = storageFile();
-            if (f.isFile()) {
+            Future<JsonObject> read = fileRead;
+            fileRead = null;
+            JsonObject data = null;
+            if (read != null) {
                 try {
-                    fileData = JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
-                } catch (IOException | RuntimeException e) {
-                    // Moved aside, so the next save does not replace what may still be recovered by hand.
-                    AlpakaAddons.LOGGER.warn("Could not read {}, starting with no storage previews", FILE_NAME, e);
-                    AtomicJsonFile.quarantine(f);
+                    data = read.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    AlpakaAddons.LOGGER.warn("Could not read {} in the background", FILE_NAME, e.getCause());
                 }
             }
+            // Read here when no read was started, or it did not finish: readFile never throws.
+            fileData = data != null ? data : readFile();
         }
         return fileData;
+    }
+
+    /** The file's content, or an empty object when there is none or it cannot be read. */
+    private static JsonObject readFile() {
+        File f = storageFile();
+        if (!f.isFile()) return new JsonObject();
+        try {
+            return JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException | RuntimeException e) {
+            // Moved aside, so the next save does not replace what may still be recovered by hand.
+            AlpakaAddons.LOGGER.warn("Could not read {}, starting with no storage previews", FILE_NAME, e);
+            AtomicJsonFile.quarantine(f);
+            return new JsonObject();
+        }
     }
 
     /**

@@ -1,12 +1,12 @@
 package net.alpaka.addons.features.dungeon.puzzle;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.alpaka.addons.features.dungeon.puzzle.BoulderBoard.Push;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -27,7 +27,7 @@ import java.util.Set;
  */
 public final class BoulderSearch {
 
-    /** Boards looked at before the search gives up. */
+    /** Boards looked at before the search gives up, both passes together. */
     public static final int MAX_BOARDS = 200_000;
 
     private static final Set<Push> SIDEWAYS_AND_FORWARD = Collections.unmodifiableSet(EnumSet.of(Push.FORWARD, Push.RIGHT, Push.LEFT));
@@ -78,7 +78,10 @@ public final class BoulderSearch {
     public static Result solve(long boxes, FirstPush firstPush) {
         Result result = solve(boxes, firstPush, SIDEWAYS_AND_FORWARD, MAX_BOARDS);
         if (result.outcome() != Outcome.NO_PLAN) return result;
-        return solve(boxes, firstPush, ALL_PUSHES, MAX_BOARDS);
+        // The second pass only gets what the first one left over, so one call never looks at more
+        // than MAX_BOARDS boards in a single client tick.
+        Result all = solve(boxes, firstPush, ALL_PUSHES, Math.max(1, MAX_BOARDS - result.boards()));
+        return new Result(all.outcome(), all.steps(), result.boards() + all.boards());
     }
 
     static Result solve(long boxes, FirstPush firstPush, Set<Push> pushes, int maxBoards) {
@@ -91,7 +94,8 @@ public final class BoulderSearch {
         long[] boards = new long[1024];
         int[] parent = new int[1024];
         int[] move = new int[1024];
-        Set<Long> seen = new HashSet<>();
+        // A primitive set: a boxed Long per board would make the search allocate on every step.
+        LongOpenHashSet seen = new LongOpenHashSet();
         boards[0] = boxes;
         parent[0] = -1;
         int size = 1;

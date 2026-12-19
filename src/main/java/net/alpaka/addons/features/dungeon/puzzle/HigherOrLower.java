@@ -8,6 +8,7 @@ import net.alpaka.addons.features.dungeon.puzzle.HigherOrLowerOrder.Plan;
 import net.alpaka.addons.features.dungeon.render.SolverColors;
 import net.alpaka.addons.features.dungeon.render.SolverDraw;
 import net.alpaka.addons.features.dungeon.room.DungeonRooms;
+import net.alpaka.addons.features.dungeon.room.PuzzleTab;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -65,6 +66,9 @@ public final class HigherOrLower extends PuzzleSolver {
     private enum Role { NEXT, AFTER, MAYBE_NEXT, MAYBE_AFTER }
 
     private final List<Mark> marks = new ArrayList<>();
+    /** This tick's living blazes and the heights of all tags; kept so a tick allocates no lists. */
+    private final List<Entry<Found>> living = new ArrayList<>();
+    private final List<Double> heights = new ArrayList<>();
     /** Tags whose blaze was seen dying; they stay out until the world changes. */
     private final Set<Integer> deadTags = new HashSet<>();
     /**
@@ -84,18 +88,25 @@ public final class HigherOrLower extends PuzzleSolver {
     @Override
     public void tick(SolverContext ctx) {
         marks.clear();
+        living.clear();
+        heights.clear();
         alive = 0;
         order = null;
+        // Ticked in every room of the run: when the tab says this run has no Higher Or Lower,
+        // there is no blaze room to look for.
+        if (listedElsewhere(puzzle())) return;
         AABB cell = DungeonRooms.cellBounds();
         if (cell == null) return;
         long cellKey = ((long) DungeonRooms.cellX() << 32) | (DungeonRooms.cellZ() & 0xFFFFFFFFL);
 
         ClientLevel level = ctx.level();
-        List<Entry<Found>> living = new ArrayList<>();
-        List<Double> heights = new ArrayList<>();
         for (ArmorStand stand : level.getEntitiesOfClass(ArmorStand.class, cell, HigherOrLower::showsName)) {
             Component name = stand.getCustomName();
-            HigherOrLowerTag tag = name == null ? null : HigherOrLowerTag.parse(SkyblockUtils.cleanColor(name.getString()));
+            if (name == null) continue;
+            String raw = name.getString();
+            // Most stands in a room are something else; skip them before stripping the formatting.
+            if (raw.indexOf('❤') < 0 || !raw.contains("Blaze")) continue;
+            HigherOrLowerTag tag = HigherOrLowerTag.parse(SkyblockUtils.cleanColor(raw));
             if (tag == null) continue;
             heights.add(stand.getY());
             Blaze blaze = blazeOf(level, stand);
@@ -113,7 +124,7 @@ public final class HigherOrLower extends PuzzleSolver {
                 orders.put(cellKey, order);
             } else if (heights.size() >= 2 && !undecidedLogged) {
                 undecidedLogged = true;
-                AlpakaAddons.LOGGER.info("Higher Or Lower: blaze tags on both sides of Y 69 ({}), showing nothing", heights);
+                AlpakaAddons.LOGGER.info("Higher Or Lower: blaze tags on both sides of Y 69 ({}), showing nothing", List.copyOf(heights));
             }
         }
         if (living.isEmpty()) return;
@@ -153,6 +164,8 @@ public final class HigherOrLower extends PuzzleSolver {
     @Override
     public void reset() {
         marks.clear();
+        living.clear();
+        heights.clear();
         deadTags.clear();
         orders.clear();
         order = null;
@@ -170,6 +183,16 @@ public final class HigherOrLower extends PuzzleSolver {
         if (alive == 0 && order == null) return null;
         String side = order == null ? "undecided" : order == Order.LOWEST_FIRST ? "lowest first" : "highest first";
         return String.format(Locale.ROOT, "%s, %d alive, %d marked", side, alive, marks.size());
+    }
+
+    /**
+     * Whether the tab list names every puzzle of this run and this one is not among them; then this
+     * room cannot be it and nothing needs reading.
+     */
+    private static boolean listedElsewhere(DungeonPuzzle puzzle) {
+        PuzzleTab.Parsed tab = PuzzleTab.current();
+        return tab.count() > 0 && tab.undiscovered() == 0 && tab.statusOf(puzzle) == null
+                && tab.entries().size() >= tab.count();
     }
 
     // --- entities ---

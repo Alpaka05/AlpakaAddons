@@ -203,16 +203,25 @@ final class AlpakaApi {
     private static HttpResponse<String> sendLogin(HttpRequest request) throws java.io.IOException, InterruptedException {
         HttpResponse<String> first;
         try {
-            first = client().send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            first = client().send(checkAllowed(request), java.net.http.HttpResponse.BodyHandlers.ofString());
         } catch (java.net.http.HttpTimeoutException e) {
             throw e;
         } catch (java.io.IOException e) {
             Thread.sleep(RETRY_MS);
-            return client().send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            return client().send(checkAllowed(request), java.net.http.HttpResponse.BodyHandlers.ofString());
         }
         if (!onTheWay(first.statusCode(), parse(first.body()))) return first;
         Thread.sleep(RETRY_MS);
-        return client().send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+        return client().send(checkAllowed(request), java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * The request, once more asked whether Network Features is still on: a login takes several
+     * requests and up to a minute, and the switch can be turned off on the way.
+     */
+    private static HttpRequest checkAllowed(HttpRequest request) {
+        if (!ProfileApi.allowed()) throw new ProfileApi.NetworkOff();
+        return request;
     }
 
     private static synchronized void forgetToken() {
@@ -272,6 +281,7 @@ final class AlpakaApi {
         // (Hypixel's, say) and be let into that server as this player. No challenge leads to a
         // given server's hash, and the API checks the same id worked out from its own challenge.
         String serverId = loginServerId(challenge);
+        if (!ProfileApi.allowed()) throw new ProfileApi.NetworkOff();
         try {
             mc.services().sessionService().joinServer(user.getProfileId(), accessToken, serverId);
         } catch (Exception e) {
@@ -289,6 +299,8 @@ final class AlpakaApi {
         HttpResponse<String> response;
         try {
             response = sendLogin(request);
+        } catch (ProfileApi.NetworkOff off) {
+            throw off;
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new Refused(0, "The AlpakaAddons API can't be reached right now.");
@@ -402,6 +414,8 @@ final class AlpakaApi {
         HttpResponse<String> response;
         try {
             response = sendLogin(request);
+        } catch (ProfileApi.NetworkOff off) {
+            throw off;
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new Refused(0, "The AlpakaAddons API can't be reached right now.");

@@ -309,4 +309,24 @@ class AlpakaConfigLoadTest {
         AlpakaConfig.save();
         assertTrue(Files.isRegularFile(dir.resolve("alpaka.json")));
     }
+
+    @Test
+    void aDamagedFileThatCannotBeMovedAsideIsNotWrittenOver() throws IOException {
+        Path file = dir.resolve("alpaka.json");
+        Files.writeString(file, "{ not json", StandardCharsets.UTF_8);
+        // A folder that can't be written to: reading works, moving the file aside doesn't.
+        assertTrue(dir.toFile().setWritable(false));
+        try {
+            // Root may write anyway; then there is nothing to test.
+            org.junit.jupiter.api.Assumptions.assumeFalse(Files.isWritable(dir), "folder still writable (root?)");
+            AlpakaConfig.load(store());
+            String notice = AlpakaConfig.takeLoadNotice();
+            assertNotNull(notice);
+            assertTrue(notice.contains("aren't saved"), notice);
+            AlpakaConfig.save();
+            assertEquals("{ not json", Files.readString(file, StandardCharsets.UTF_8), "the damaged file is left as it was");
+        } finally {
+            dir.toFile().setWritable(true);
+        }
+    }
 }

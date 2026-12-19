@@ -1884,8 +1884,12 @@ public class AlpakaConfig {
      */
     private static void recoverUnreadable() {
         File aside = AtomicJsonFile.quarantine(store().file());
+        // Not even moved aside: still there, the only copy that might be pieced together by hand,
+        // so nothing is written over it this session.
+        if (aside == null) readFailed = true;
         AlpakaConfig fromBackup = read(store().backup());
-        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "." : "";
+        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "."
+                : " It couldn't be moved aside, so changes this session aren't saved.";
         if (fromBackup != null) {
             instance = fromBackup;
             loadNotice = "§eYour Alpaka Addons settings file was damaged, so the last good copy was restored." + where;

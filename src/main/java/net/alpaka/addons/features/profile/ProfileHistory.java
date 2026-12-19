@@ -426,7 +426,16 @@ public final class ProfileHistory {
 
     /** Writes what is waiting now, on exit; nothing if nothing changed. */
     public static void flush() {
-        save();
+        // On the writer, behind a background save that may already be under way: that one has
+        // taken the changes with it, and the game must not close before it is on disk.
+        try {
+            FILES.submit(ProfileHistory::save).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException
+                 | java.util.concurrent.RejectedExecutionException e) {
+            AlpakaAddons.LOGGER.warn("Couldn't finish saving the profile history in time", e);
+        }
     }
 
     /**

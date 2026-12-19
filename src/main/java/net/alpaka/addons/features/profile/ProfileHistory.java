@@ -379,6 +379,10 @@ public final class ProfileHistory {
         return entry.previousViewedMetrics == null ? null : new Snapshot(entry.previousViewed, entry.previousViewedMetrics);
     }
 
+    /** The last copy taken for writing (under the class lock), and the last one written (under FILES). */
+    private static long copiedGeneration;
+    private static long writtenGeneration;
+
     /** Writes the file a moment from now, together with whatever else changes until then. */
     private static void saveAsync() {
         if (!saveQueued.compareAndSet(false, true)) return;
@@ -400,14 +404,20 @@ public final class ProfileHistory {
      */
     static void save() {
         Map<String, Entry> copy;
+        long generation;
         synchronized (ProfileHistory.class) {
             if (!dirty || entries == null) return;
             dirty = false;
+            generation = ++copiedGeneration;
             copy = new HashMap<>(entries.size());
             for (Map.Entry<String, Entry> e : entries.entrySet()) copy.put(e.getKey(), copyOf(e.getValue()));
         }
-        // One writer at a time: a write queued later always carries what an earlier one did too.
+        // One writer at a time. The copies are taken before this lock, so a background save that
+        // copied first can still get here after the exit flush: an older copy is never written
+        // over a newer one.
         synchronized (FILES) {
+            if (generation < writtenGeneration) return;
+            writtenGeneration = generation;
             try {
                 AtomicJsonFile.write(file(), GSON.toJson(copy));
             } catch (IOException e) {

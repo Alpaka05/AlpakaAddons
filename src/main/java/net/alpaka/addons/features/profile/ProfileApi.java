@@ -150,7 +150,9 @@ public final class ProfileApi {
     static CompletableFuture<JsonElement> skykingsUser(String uuid, String key) {
         if (!allowed()) return CompletableFuture.failedFuture(new NetworkOff());
         String url = SKYKINGS + "/leaderboard/user?uuid=" + encode(uuid);
-        Claim claim = claim(url, System.currentTimeMillis(), 30 * FRESH_MS, 30 * FRESH_MS);
+        // Kept per key as well: a corrected key must not be handed the running request of the wrong one.
+        String cacheKey = url + "\n" + key;
+        Claim claim = claim(cacheKey, System.currentTimeMillis(), 30 * FRESH_MS, 30 * FRESH_MS);
         CompletableFuture<JsonElement> future = claim.future();
         if (!claim.send()) return future;
         HttpRequest request;
@@ -163,36 +165,36 @@ public final class ProfileApi {
                     .build();
         } catch (RuntimeException bad) {
             // A key with a line break, say, is refused as a header: a failed request, not a stuck one.
-            forget(url, future);
+            forget(cacheKey, future);
             future.completeExceptionally(bad);
             return future;
         }
         keyedClient().sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).whenComplete((response, error) -> {
             if (error != null || response == null) {
-                forget(url, future);
+                forget(cacheKey, future);
                 future.completeExceptionally(error != null ? error : new IllegalStateException("no response"));
                 return;
             }
             int status = response.statusCode();
             if (status / 100 == 3) {
-                forget(url, future);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings answered with a redirect, which isn't followed with your key."));
             } else if (status == 401 || status == 403) {
-                forget(url, future);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings didn't accept the API key."));
             } else if (status == 404) {
                 future.completeExceptionally(new NotFound("SkyKings doesn't track this player."));
             } else if (status == 429) {
-                forget(url, future);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings' request limit is reached; try again in a few minutes."));
             } else if (status / 100 != 2) {
-                forget(url, future);
+                forget(cacheKey, future);
                 future.completeExceptionally(new IllegalStateException("SkyKings answered " + status + "."));
             } else {
                 try {
                     future.complete(JsonParser.parseString(response.body()));
                 } catch (RuntimeException parse) {
-                    forget(url, future);
+                    forget(cacheKey, future);
                     future.completeExceptionally(parse);
                 }
             }

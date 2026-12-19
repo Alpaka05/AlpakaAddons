@@ -175,8 +175,13 @@ final class AlpakaApi {
     }
 
     private static CompletableFuture<JsonElement> get(String path, boolean mayLogInAgain, boolean mayRetry) {
-        return token().thenCompose(t -> send(path, t)).exceptionallyCompose(e -> {
+        // Asked again before every step: Network Features can be switched off while a login or a
+        // retry is still on its way, and nothing may go out after that.
+        if (!ProfileApi.allowed()) return CompletableFuture.failedFuture(new ProfileApi.NetworkOff());
+        return token().thenCompose(t -> ProfileApi.allowed() ? send(path, t)
+                : CompletableFuture.<JsonElement>failedFuture(new ProfileApi.NetworkOff())).exceptionallyCompose(e -> {
             Throwable cause = e instanceof java.util.concurrent.CompletionException && e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof ProfileApi.NetworkOff) return CompletableFuture.failedFuture(cause);
             if (mayLogInAgain && cause instanceof Refused r && r.status == 401) {
                 // The login was refused (its secret changed, or it ran out on the way): once more with a new one.
                 forgetToken();
@@ -254,6 +259,8 @@ final class AlpakaApi {
     });
 
     private static String logIn() {
+        // Queued while Network Features was on; it may have been switched off since.
+        if (!ProfileApi.allowed()) throw new ProfileApi.NetworkOff();
         Minecraft mc = Minecraft.getInstance();
         User user = mc.getUser();
         String accessToken = user.getAccessToken();

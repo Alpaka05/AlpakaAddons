@@ -500,7 +500,9 @@ public final class InventoryBackground {
                     Minecraft.getInstance().getWindow().handle(), filters, start, false);
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("Could not open the file dialog", e);
-            freeDialogMemory();
+            dialogFilters = null;
+            dialogStrings = null;
+            freeDialogMemory(filters, strings);
             dialogOpen = false;
             AlpakaNotifications.send("No File Dialog", "The file dialog could not be opened.");
         }
@@ -533,9 +535,14 @@ public final class InventoryBackground {
         }
         int[] fb = dialogFb;
         int maxSide = dialogMaxSide;
-        // SDL reads the filters and the start folder only until it calls back. Freed on the render
-        // thread; schedule() always queues, so not while this may still run there (the Mac).
-        Minecraft.getInstance().schedule(InventoryBackground::freeDialogMemory);
+        // SDL reads the filters and the start folder only until it calls back. Taken out of the
+        // fields now, before the next dialog may fill them, and freed on the render thread;
+        // schedule() always queues, so not while this may still run there (the Mac).
+        SDL_DialogFileFilter.Buffer filters = dialogFilters;
+        List<ByteBuffer> strings = dialogStrings;
+        dialogFilters = null;
+        dialogStrings = null;
+        Minecraft.getInstance().schedule(() -> freeDialogMemory(filters, strings));
         if (picked == null) {
             dialogOpen = false;
             return;
@@ -552,11 +559,7 @@ public final class InventoryBackground {
         thread.start();
     }
 
-    private static void freeDialogMemory() {
-        SDL_DialogFileFilter.Buffer filters = dialogFilters;
-        List<ByteBuffer> strings = dialogStrings;
-        dialogFilters = null;
-        dialogStrings = null;
+    private static void freeDialogMemory(SDL_DialogFileFilter.Buffer filters, List<ByteBuffer> strings) {
         if (filters != null) filters.free();
         if (strings != null) strings.forEach(MemoryUtil::memFree);
     }

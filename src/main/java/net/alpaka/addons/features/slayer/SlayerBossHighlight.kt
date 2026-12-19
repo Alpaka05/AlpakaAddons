@@ -98,6 +98,8 @@ object SlayerBossHighlight {
 
     private fun tick(mc: Minecraft) {
         targets.clear()
+        // Emptied first, so no early return keeps the last world's mobs in it.
+        mobs.clear()
         solverTarget = AlphaChiefSolver.targetId()
         val cfg = AlpakaConfig.instance
         if (!cfg.slayerBossHighlightEnabled || !SlayerQuestDetector.inBossFight) {
@@ -117,7 +119,6 @@ object SlayerBossHighlight {
             rescanOwned(level, player)
         }
 
-        mobs.clear()
         SlayerBossEntityTracker.bossMob(level)?.let { mobs.add(it) }
         for (id in ownedMobIds) {
             val mob = level.getEntity(id) as? LivingEntity ?: continue

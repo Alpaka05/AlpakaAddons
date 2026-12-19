@@ -30,8 +30,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -354,10 +352,11 @@ public final class StoragePreviewFeature {
     /** The file's content, or an empty object when there is none or it cannot be read. */
     private static JsonObject readFile() {
         File f = storageFile();
-        if (!f.isFile()) return new JsonObject();
         String json;
         try {
-            json = Files.readString(f.toPath(), StandardCharsets.UTF_8);
+            // Also clears temporary files a write killed half way left behind.
+            json = AtomicJsonFile.read(f);
+            if (json == null) return new JsonObject();
         } catch (IOException e) {
             // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
             // where it is, and not written this session, so the next page closed cannot replace

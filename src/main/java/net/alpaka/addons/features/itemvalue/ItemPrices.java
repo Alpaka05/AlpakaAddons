@@ -213,7 +213,8 @@ public final class ItemPrices {
 
     /** Asks the list's other address after its first failed; after that, the list failed. */
     private static <T> void failOrFallBack(Source<T> source, String url, Parser<T> parser, String why) {
-        if (url.equals(source.url) && source.fallbackUrl != null) {
+        // Not when Network Features was switched off while the first request was on its way.
+        if (AlpakaConfig.instance.allowApiCalls && url.equals(source.url) && source.fallbackUrl != null) {
             AlpakaAddons.LOGGER.debug("Could not load {} from {} ({}); trying {}", source.what, url, why, source.fallbackUrl);
             fetch(source, source.fallbackUrl, parser);
             return;

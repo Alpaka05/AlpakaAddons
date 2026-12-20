@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.dungeonmap
 
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -136,6 +137,12 @@ class DungeonMapCalibration {
         samples = 0
         misses = 0
     }
+
+    /** The grid as it stands, for the debug command. */
+    fun describe(): String = String.format(Locale.ROOT,
+        "scale %.3f · room %d px · first room at %d, %d · %s · marker readings %d · ready %s",
+        scale, roomSize, startX, startY, if (hasRooms) "from the entrance" else "entrance not measured",
+        samples, if (ready) "yes" else "no")
 
     fun reset() {
         scale = 0.0

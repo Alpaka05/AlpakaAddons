@@ -2,8 +2,10 @@ package net.alpaka.addons.features.dungeonmap
 
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
+import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
+import net.alpaka.addons.features.slayer.SlayerDropTracker
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
@@ -12,8 +14,11 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
+import java.util.Locale
 
 /**
  * Wither and blood doors during the clear: red while nobody has the key, green once the team has
@@ -22,10 +27,36 @@ import net.minecraft.network.chat.Component
  * Which doors are wither or blood doors comes from the Magical Map, which draws them black and
  * red between two rooms; whether the team holds a key comes from the chat. Fill and outline are
  * drawn through walls, so the next door can be found from anywhere in the room.
+ *
+ * `/alpakadebug doors` prints what the feature reads, for a door that is not marked.
  */
 object DoorHighlight {
     /** A door between two cells, by its block in the middle of the doorway at floor height. */
     class Door(val x: Int, val z: Int, val blood: Boolean)
+
+    /** The gap between two neighbouring cells: its middle on the map, and the doorway's middle in the world. */
+    internal class Gap(val px: Int, val py: Int, val worldX: Int, val worldZ: Int)
+
+    /**
+     * What a door's blocks have shown so far. A door counts as opened once it was seen closed and
+     * then stayed empty for [OPEN_CHECKS] checks in a row: a single read of air, or a door the map
+     * places where there never was one, does not drop it for the rest of the run.
+     */
+    internal class Watch {
+        var closedSeen = false
+            private set
+        private var emptyChecks = 0
+
+        /** One look at the loaded doorway; true once the door has been opened. */
+        fun update(empty: Boolean): Boolean {
+            if (!empty) {
+                closedSeen = true
+                emptyChecks = 0
+                return false
+            }
+            return closedSeen && ++emptyChecks >= OPEN_CHECKS
+        }
+    }
 
     // "[MVP+] Name has obtained Wither Key!", "A Wither Key was picked up!", "Name opened a WITHER door!"
     private val KEY = Regex("""^(?:(?:\[[^\]]+] )?\w{1,16} has obtained|A) (Wither|Blood) Key(?: was picked up)?!?$""")
@@ -33,6 +64,11 @@ object DoorHighlight {
     private const val BLOOD_OPENED = "The BLOOD DOOR has been opened!"
     private const val FLOOR = 69
     private const val LINE_WIDTH = 3.5f
+    private const val WITHER_INK = 119
+    private const val BLOOD_INK = 18
+    /** Pixels of a 3x3 sample that must show a door's color; one stray pixel is no door. */
+    private const val MIN_HITS = 2
+    private const val OPEN_CHECKS = 2
 
     var doors: List<Door> = emptyList()
         private set
@@ -43,6 +79,7 @@ object DoorHighlight {
     private var mapRevision = -1
     /** Doors seen open, so a map that still draws one does not bring it back. */
     private val opened = HashSet<Long>()
+    private val watches = HashMap<Long, Watch>()
     private var ticks = 0
 
     @JvmStatic
@@ -103,37 +140,74 @@ object DoorHighlight {
         val level = mc.level ?: return
         val pos = BlockPos.MutableBlockPos()
         doors = doors.filter { door ->
-            // An unloaded door is kept for later; an opened one is air.
-            val open = level.chunkSource.hasChunk(door.x shr 4, door.z shr 4) &&
-                level.getBlockState(pos.set(door.x, FLOOR + 1, door.z)).isAir
-            if (open) opened += BlockPos.asLong(door.x, 0, door.z)
+            // An unloaded door is kept for later.
+            if (!level.chunkSource.hasChunk(door.x shr 4, door.z shr 4)) return@filter true
+            val key = BlockPos.asLong(door.x, 0, door.z)
+            val open = watches.getOrPut(key, ::Watch).update(doorwayEmpty(level, door.x, door.z, pos))
+            if (open) opened += key
             !open
         }
     }
 
     /**
-     * The wither and blood doors on the map: the middle of the gap between two neighbouring cells,
-     * if Hypixel drew it black (119) or blood red (18) there.
+     * Whether the doorway's middle column is air at head and chest height. Those two blocks are
+     * inside the door whether it starts at the floor or one block above it, and free once it opened.
+     */
+    private fun doorwayEmpty(level: ClientLevel, x: Int, z: Int, pos: BlockPos.MutableBlockPos): Boolean =
+        level.getBlockState(pos.set(x, FLOOR + 1, z)).isAir && level.getBlockState(pos.set(x, FLOOR + 2, z)).isAir
+
+    /**
+     * The wither and blood doors on the map: a gap between two neighbouring cells that Hypixel drew
+     * black (119) or blood red (18). The 3x3 pixels around the gap's middle are read rather than
+     * the middle alone, so a grid a pixel off still finds the door; all of them lie inside the gap.
      */
     internal fun find(colors: ByteArray?, calibration: DungeonMapCalibration): List<Door> {
         if (colors == null || !calibration.ready) return emptyList()
         val result = ArrayList<Door>()
-        fun check(px: Float, py: Float, worldX: Int, worldZ: Int) {
-            val x = px.toInt()
-            val y = py.toInt()
-            if (x !in 0 until DungeonMapPixels.SIDE || y !in 0 until DungeonMapPixels.SIDE) return
-            when (colors[y * DungeonMapPixels.SIDE + x].toInt() and 255) {
-                119 -> result += Door(worldX, worldZ, false)
-                18 -> result += Door(worldX, worldZ, true)
+        for (gap in gaps(calibration)) {
+            when (doorInk(sample(colors, gap))) {
+                WITHER_INK -> result += Door(gap.worldX, gap.worldZ, false)
+                BLOOD_INK -> result += Door(gap.worldX, gap.worldZ, true)
             }
         }
+        return result
+    }
+
+    /** Every gap of the 6x6 room grid, on the map and in the world. */
+    internal fun gaps(calibration: DungeonMapCalibration): List<Gap> {
+        val result = ArrayList<Gap>(60)
         for (z in 0 until 6) for (x in 0 until 6) {
             val worldX = DungeonRooms.cellCenter(x)
             val worldZ = DungeonRooms.cellCenter(z)
-            if (x < 5) check((calibration.cellX(x) + calibration.cellX(x + 1)) / 2f, calibration.cellY(z), worldX + 16, worldZ)
-            if (z < 5) check(calibration.cellX(x), (calibration.cellY(z) + calibration.cellY(z + 1)) / 2f, worldX, worldZ + 16)
+            if (x < 5) {
+                val px = (calibration.cellX(x) + calibration.cellX(x + 1)) / 2f
+                result += Gap(px.toInt(), calibration.cellY(z).toInt(), worldX + 16, worldZ)
+            }
+            if (z < 5) {
+                val py = (calibration.cellY(z) + calibration.cellY(z + 1)) / 2f
+                result += Gap(calibration.cellX(x).toInt(), py.toInt(), worldX, worldZ + 16)
+            }
         }
         return result
+    }
+
+    /** The 3x3 map colors around a gap's middle, row by row; -1 off the map. */
+    internal fun sample(colors: ByteArray, gap: Gap): IntArray = IntArray(9) { i ->
+        val x = gap.px + i % 3 - 1
+        val y = gap.py + i / 3 - 1
+        if (x !in 0 until DungeonMapPixels.SIDE || y !in 0 until DungeonMapPixels.SIDE) -1
+        else colors[y * DungeonMapPixels.SIDE + x].toInt() and 255
+    }
+
+    /** The door color most of a sample shows, if at least [MIN_HITS] pixels show it; otherwise 0. */
+    internal fun doorInk(sample: IntArray): Int {
+        val wither = sample.count { it == WITHER_INK }
+        val blood = sample.count { it == BLOOD_INK }
+        return when {
+            wither >= MIN_HITS && wither >= blood -> WITHER_INK
+            blood >= MIN_HITS -> BLOOD_INK
+            else -> 0
+        }
     }
 
     private fun submit(context: LevelRenderContext) {
@@ -221,5 +295,66 @@ object DoorHighlight {
         bloodKey = false
         mapRevision = -1
         opened.clear()
+        watches.clear()
     }
+
+    /**
+     * `/alpakadebug doors`: what the feature reads, in chat, and every gap of the grid in the log.
+     * Worked out now, whether or not the option is on; it only reads the map and blocks.
+     */
+    @JvmStatic
+    fun printDebug() {
+        val mc = Minecraft.getInstance()
+        val player = mc.player ?: return
+        val level = mc.level ?: return
+        val cfg = AlpakaConfig.instance
+        say("§6--- Door Highlight ---")
+        say("§7Option §f${yes(cfg.dungeonDoorHighlight)}§7 · SkyBlock §f${yes(SkyblockUtils.isOnSkyblock())}" +
+            "§7 · floor §f${DungeonState.floor ?: "none"}§7 · boss room §f${yes(inBossRoom())}")
+        val snapshot = DungeonMapFeature.snapshot
+        val calibration = DungeonMapFeature.calibration
+        val colors = snapshot.colors
+        say("§7Map: " + if (colors == null) "§cnot read" else "§frevision ${snapshot.revision}")
+        say("§7Grid: §f${calibration.describe()}")
+        say("§7Keys: wither §f$witherKeys§7 · blood §f${yes(bloodKey)}")
+        val found = find(colors, calibration)
+        say("§7On the map §f${found.size}§7 · marked §f${doors.size}§7 · opened §f${opened.size}")
+        val pos = BlockPos.MutableBlockPos()
+        for (door in found) {
+            val key = BlockPos.asLong(door.x, 0, door.z)
+            val state = when {
+                key in opened -> "§aopened"
+                doors.any { it.x == door.x && it.z == door.z } -> "§cmarked"
+                else -> "§enot marked yet"
+            }
+            val seen = if (watches[key]?.closedSeen == true) "seen closed" else "not seen closed"
+            say("§7 ${if (door.blood) "Blood" else "Wither"} §f${door.x}, ${door.z}§7 · $state§7 · $seen · ${column(level, door.x, door.z, pos)}")
+        }
+        if (colors == null || !calibration.ready) return
+        val gaps = gaps(calibration)
+        // The gap the player stands nearest, pixel by pixel: what is read for the door in front of them.
+        val near = gaps.minBy { (it.worldX - player.x) * (it.worldX - player.x) + (it.worldZ - player.z) * (it.worldZ - player.z) }
+        say("§7Nearest gap §f${near.worldX}, ${near.worldZ}§7 at map §f${near.px}, ${near.py}§7: §f" +
+            pixels(sample(colors, near)) + "§7 · " + column(level, near.worldX, near.worldZ, pos))
+        AlpakaAddons.LOGGER.info("[door highlight] grid: {}", calibration.describe())
+        for (gap in gaps) {
+            AlpakaAddons.LOGGER.info("[door highlight] gap {}, {} at map {}, {}: {} | {}", gap.worldX, gap.worldZ,
+                gap.px, gap.py, pixels(sample(colors, gap)), column(level, gap.worldX, gap.worldZ, pos))
+        }
+        say("§7All 60 gaps are in the log (\"[door highlight]\").")
+    }
+
+    private fun pixels(sample: IntArray) = sample.toList().chunked(3).joinToString(" / ") { it.joinToString(" ") }
+
+    /** The doorway's middle column from the floor up, as block ids; "unloaded" before its chunk arrived. */
+    private fun column(level: ClientLevel, x: Int, z: Int, pos: BlockPos.MutableBlockPos): String {
+        if (!level.chunkSource.hasChunk(x shr 4, z shr 4)) return "unloaded"
+        return (FLOOR until FLOOR + 4).joinToString(" ") { y ->
+            BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.set(x, y, z)).block).path
+        }.let { String.format(Locale.ROOT, "y %d-%d: %s", FLOOR, FLOOR + 3, it) }
+    }
+
+    private fun yes(value: Boolean) = if (value) "yes" else "no"
+
+    private fun say(text: String) = SlayerDropTracker.sendModMessage(text)
 }

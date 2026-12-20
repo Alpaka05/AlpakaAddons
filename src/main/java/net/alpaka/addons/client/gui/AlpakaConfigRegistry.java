@@ -2600,12 +2600,19 @@ public class AlpakaConfigRegistry {
                 val -> PickaxeCooldownFeature.STYLE_NAMES[Math.round(val)],
                 "pickaxe cooldown style ring circle bar progress shape").choices(PickaxeCooldownFeature.STYLE_NAMES));
 
-        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_color", "Color",
-                "The color of the ring or bar.",
+        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_color", "Cooldown Color",
+                "The color of the ring or bar while it fills up.",
                 ConfigCategory.SKYBLOCK,
                 c -> c.pickaxeCooldownColor,
                 v -> { AlpakaConfig.instance.pickaxeCooldownColor = v; AlpakaConfig.save(); },
-                "pickaxe cooldown color ring bar"));
+                "pickaxe cooldown color ring bar filling"));
+
+        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_ready_color", "Ready Color",
+                "The color of the full ring or bar, once the ability can be used.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.pickaxeCooldownReadyColor,
+                v -> { AlpakaConfig.instance.pickaxeCooldownReadyColor = v; AlpakaConfig.save(); },
+                "pickaxe cooldown ready color full available green ring bar"));
 
         OPTIONS.add(new ConfigOption("pickaxe_cooldown_thickness", "Thickness",
                 "How thick the ring or bar is.",

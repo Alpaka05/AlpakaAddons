@@ -138,7 +138,7 @@ public final class PickaxeCooldownFeature {
             meshScale = scale;
         }
         mesh.reset();
-        int color = cfg.pickaxeCooldownColor;
+        int color = progress >= 1.0f ? cfg.pickaxeCooldownReadyColor : cfg.pickaxeCooldownColor;
         float thickness = Math.clamp(cfg.pickaxeCooldownThickness, MIN_THICKNESS, MAX_THICKNESS);
         // Vanilla draws the 15 pixel crosshair at ((width - 15) / 2, (height - 15) / 2).
         float cx = (graphics.guiWidth() - 15) / 2 + 7.5f;

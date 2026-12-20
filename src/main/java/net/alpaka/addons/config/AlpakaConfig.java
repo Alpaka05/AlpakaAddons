@@ -515,7 +515,10 @@ public class AlpakaConfig {
     public boolean pickaxeCooldownEnabled = false;
     /** 0 = ring around the crosshair, 1 = bar under it. */
     public int pickaxeCooldownStyle = 0;
+    /** While the cooldown runs. */
     public int pickaxeCooldownColor = 0xFF55FFFF;
+    /** Once the ability is ready and the ring or bar is full. */
+    public int pickaxeCooldownReadyColor = 0xFF55FF55;
     /** How thick the ring or bar is, in GUI pixels. */
     public float pickaxeCooldownThickness = 1.5f;
     /** Only while a pickaxe, drill or gauntlet is in hand. */

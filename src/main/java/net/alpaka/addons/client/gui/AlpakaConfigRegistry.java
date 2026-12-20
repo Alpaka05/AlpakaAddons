@@ -7,6 +7,7 @@ import net.alpaka.addons.features.inventorybackground.InventoryBackground;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.damagetags.CustomDamageTagFeature;
 import net.alpaka.addons.features.etherwarp.EtherwarpOverlayFeature;
+import net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature;
 import net.alpaka.addons.features.inventoryhud.InventoryHudVisibility;
 import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
@@ -2582,6 +2583,52 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.ragnarockEnabled,
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown", "Pickaxe Cooldown",
+                "Shows your pickaxe ability's cooldown at the crosshair: full when it is ready, filling up again after you use it.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownEnabled,
+                v -> { AlpakaConfig.instance.pickaxeCooldownEnabled = v; AlpakaConfig.save(); },
+                "pickaxe ability cooldown mining speed boost pickobulus maniac miner gemstone infusion sheer force anomalous desire hotm heart of the mountain drill gauntlet timer ring circle bar crosshair"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_style", "Style",
+                "A ring around the crosshair, or a short bar under it.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.pickaxeCooldownStyle,
+                v -> { AlpakaConfig.instance.pickaxeCooldownStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (PickaxeCooldownFeature.STYLE_NAMES.length - 1),
+                val -> PickaxeCooldownFeature.STYLE_NAMES[Math.round(val)],
+                "pickaxe cooldown style ring circle bar progress shape").choices(PickaxeCooldownFeature.STYLE_NAMES));
+
+        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_color", "Color",
+                "The color of the ring or bar.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.pickaxeCooldownColor,
+                v -> { AlpakaConfig.instance.pickaxeCooldownColor = v; AlpakaConfig.save(); },
+                "pickaxe cooldown color ring bar"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_thickness", "Thickness",
+                "How thick the ring or bar is.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownThickness,
+                v -> { AlpakaConfig.instance.pickaxeCooldownThickness = v; AlpakaConfig.save(); },
+                PickaxeCooldownFeature.MIN_THICKNESS, PickaxeCooldownFeature.MAX_THICKNESS,
+                val -> String.format(Locale.ROOT, "%.1f px", val),
+                "pickaxe cooldown thickness width size ring bar px pixels"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_only_holding", "Only While Holding a Tool",
+                "Shows it only while a pickaxe, drill or gauntlet is in your hand.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownOnlyHolding,
+                v -> { AlpakaConfig.instance.pickaxeCooldownOnlyHolding = v; AlpakaConfig.save(); },
+                "pickaxe cooldown holding hand tool drill gauntlet hide"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_notify", "Notify When Ready",
+                "Sends a notification the moment the ability can be used again.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownNotify,
+                v -> { AlpakaConfig.instance.pickaxeCooldownNotify = v; AlpakaConfig.save(); },
+                "pickaxe cooldown notification notify ready available alert"));
 
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 

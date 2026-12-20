@@ -511,6 +511,17 @@ public class AlpakaConfig {
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
+    /** The pickaxe ability's cooldown as a ring around the crosshair or a bar under it; see PickaxeCooldownFeature. */
+    public boolean pickaxeCooldownEnabled = false;
+    /** 0 = ring around the crosshair, 1 = bar under it. */
+    public int pickaxeCooldownStyle = 0;
+    public int pickaxeCooldownColor = 0xFF55FFFF;
+    /** How thick the ring or bar is, in GUI pixels. */
+    public float pickaxeCooldownThickness = 1.5f;
+    /** Only while a pickaxe, drill or gauntlet is in hand. */
+    public boolean pickaxeCooldownOnlyHolding = true;
+    /** A notice the moment the ability is ready again. */
+    public boolean pickaxeCooldownNotify = false;
 
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
@@ -1997,6 +2008,7 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.pickaxeCooldownEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;

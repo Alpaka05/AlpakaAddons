@@ -243,4 +243,34 @@ class RoutesTest {
         WaypointStore.groups.add(WaypointGroup("Ruby 2"))
         assertEquals("Ruby 3", WaypointStore.freeName("Ruby"))
     }
+
+    @Test
+    fun `a moved stop takes its new place and the next stop stays the same waypoint`() {
+        val stops = route.waypoints.toList()
+        Routes.setTarget(route, 1)
+        // Stop 1 dragged behind stop 4: the next stop, the old stop 2, is now the first.
+        assertTrue(Routes.move(route, 0, 3))
+        assertEquals(listOf(stops[1], stops[2], stops[3], stops[0], stops[4]), route.waypoints)
+        assertSame(stops[1], route.waypoints[Routes.target(route)])
+        // The next stop itself moved to the end: it stays the next one.
+        assertTrue(Routes.move(route, 0, 4))
+        assertSame(stops[1], route.waypoints[Routes.target(route)])
+        assertEquals(4, Routes.target(route))
+        // To its own place, or from nowhere: nothing moves.
+        assertFalse(Routes.move(route, 2, 2))
+        assertFalse(Routes.move(route, 7, 0))
+        // A place past the end is the last one.
+        assertTrue(Routes.move(route, 0, 99))
+        assertSame(stops[2], route.waypoints.last())
+    }
+
+    @Test
+    fun `moving a stop of a route not yet settled leaves it following the nearest stop`() {
+        val stops = route.waypoints.toList()
+        assertTrue(Routes.move(route, 4, 0))
+        assertSame(stops[4], route.waypoints[0])
+        // Next to the old stop 4, which is now stop 5: that is the next stop.
+        Routes.advance(route, 33.0, 65.0, 8.0, 3.0)
+        assertSame(stops[3], route.waypoints[Routes.target(route)])
+    }
 }

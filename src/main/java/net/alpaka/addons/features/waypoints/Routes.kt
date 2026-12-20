@@ -46,6 +46,23 @@ object Routes {
         setTarget(group, target(group) + by)
     }
 
+    /**
+     * Moves waypoint [from] of the group to place [to], counted in the list without it. A route's
+     * next stop stays the same waypoint wherever it ends up, so reordering the stops in the menu
+     * does not send the player elsewhere. False when nothing moved.
+     */
+    @JvmStatic
+    fun move(group: WaypointGroup, from: Int, to: Int): Boolean {
+        val points = group.waypoints
+        if (from !in points.indices) return false
+        val dest = to.coerceIn(0, points.size - 1)
+        if (dest == from) return false
+        val next = if (group in targets) points[target(group)] else null
+        points.add(dest, points.removeAt(from))
+        if (next != null) targets[group] = points.indexOfFirst { it === next }
+        return true
+    }
+
     /** Every route picks up again at the stop nearest to the player. */
     @JvmStatic
     fun reset() {

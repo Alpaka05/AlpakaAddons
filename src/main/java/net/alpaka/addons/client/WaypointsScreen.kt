@@ -148,6 +148,9 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
                 add(Kind.POINT, i, ITEM_H); y += ITEM_GAP
             }
             add(Kind.ADD_POINT, 0, ITEM_H)
+            // The dragged row's room stays at the end, so a list scrolled to its end does not
+            // jump by a row the moment the drag begins.
+            if (dragging) y += ITEM_H + ITEM_GAP
         }
         y += 4
         rows = list
@@ -354,7 +357,7 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
             if (next) ModernGuiUtils.getAccentColor() else AlpakaStyle.TEXT_MUTED, false)
 
         val fieldY = y + (row.height - FIELD_H) / 2
-        drawField(graphics, pointNameX(x), fieldY, pointNameW(x, w), waypoint.name, if (group.route) "Stop ${row.index + 1}" else "Name",
+        drawField(graphics, pointNameX(x), fieldY, pointNameW(x, w), waypoint.name, if (group.route) "Stop ${shownNumber(row.index)}" else "Name",
             Cell(Kind.POINT, row.index, 0), inList && inside(mouseX, mouseY, pointNameX(x), fieldY, pointNameW(x, w), FIELD_H))
         for (column in 1..3) {
             val cx = coordX(x, w, column)

@@ -375,21 +375,18 @@ public final class DevScreenshotTour {
             new Stop("waypoints-17-menu-stop-added", () -> click(waypointsMenu().devPoint("add", 0, "left")), () -> true, 20),
             // Stop 1 dragged by its grip below stop 3: held in mid-drag (the row follows the
             // cursor, the others make room and renumber), then dropped; the next stop stays the same.
-            new Stop(null, () -> {
-                waypointsLog("menu: stop 2 deleted, one added");
-                scroll(0.5, 0.5, 20);
-            }, () -> true, 20),
+            // The list stays scrolled to its end, where every stop is in view and the cursor is
+            // away from the edges, which would scroll it on.
             new Stop("waypoints-17a-menu-stop-dragging", () -> {
+                waypointsLog("menu: stop 2 deleted, one added");
                 int[] grip = waypointsMenu().devPoint("point", 0, "grip");
-                int[] below = waypointsMenu().devPoint("point", 2, "grip");
+                // Taken out, stop 1 leaves its room: the cursor where stop 2 was is below stop 3.
+                int[] below = waypointsMenu().devPoint("point", 1, "grip");
                 press(grip);
                 dragTo(grip[0], grip[1] + 6);
                 dragTo(below[0], below[1] + 4);
             }, () -> true, 10),
-            new Stop("waypoints-17b-menu-stop-dropped", () -> {
-                int[] below = waypointsMenu().devPoint("point", 2, "grip");
-                release(below[0], below[1] + 4);
-            }, () -> true, 10),
+            new Stop("waypoints-17b-menu-stop-dropped", DevScreenshotTour::releaseWhereDragged, () -> true, 10),
             new Stop("waypoints-18-menu-back", () -> {
                 waypointsLog("menu: stop 1 dragged below stop 3");
                 key(InputConstants.KEY_ESCAPE, 0);
@@ -1536,10 +1533,20 @@ public final class DevScreenshotTour {
         click(point);
     }
 
+    /** Where the held left button was moved last; the drop lets go there. */
+    private static final double[] lastDrag = new double[2];
+
     /** The held left button moved to a point. */
     private static void dragTo(double x, double y) {
+        lastDrag[0] = x;
+        lastDrag[1] = y;
         moveCursor(x, y);
         screen().mouseDragged(leftAt(x, y), 0, 0);
+    }
+
+    /** The held left button let go where it was moved last. */
+    private static void releaseWhereDragged() {
+        release(lastDrag[0], lastDrag[1]);
     }
 
     /** The held left button let go at a point. */

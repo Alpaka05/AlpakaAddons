@@ -177,24 +177,25 @@ object DropGallery {
     }
 
     /**
-     * The RNG meter was full and gave its item: always kept. The drop line usually comes first and
-     * is taken again with what it said; a meter item from a dungeon chest has no drop line.
+     * The RNG meter was full and gave its item: always kept. The drop line usually comes first: that
+     * drop then becomes the meter's, whether it waits for its picture or was not worth one. A meter
+     * item from a dungeon chest has no drop line.
      */
     private fun onMeter(line: String, meter: GalleryLines.RngMeter) {
         val now = System.currentTimeMillis()
         val key = meter.item.lowercase(Locale.ROOT)
-        val before = passed.remove(key)?.takeIf { now - it.atMs <= METER_MEMORY_MS }?.moment
         val detail = "RNG Meter · ${meter.source}"
+        val stillWanted = { wanted { it.dropGalleryDrops } }
+        // Waiting already: changed in place, so the Minimum Value can no longer turn it away.
+        if (GalleryCapture.amend(momentKey(MomentKind.DROP, key)) { it.with(detail, stillWanted) }) return
+        val before = passed.remove(key)?.takeIf { now - it.atMs <= METER_MEMORY_MS }?.moment
         val moment = if (before != null) {
-            Moment(before.kind, before.title, detail, itemId = before.itemId, value = before.value,
-                timeMs = before.timeMs, island = before.island, line = before.line,
-                stillWanted = { wanted { it.dropGalleryDrops } }, valueLater = before.valueLater,
-                itemLater = before.itemLater)
+            before.with(detail, stillWanted)
         } else {
             var id: String? = null
             val idNow = { id ?: meterId(meter.item).also { id = it } }
             Moment(MomentKind.DROP, meter.item, detail, itemId = idNow(), island = islandNow(), line = line.trim(),
-                stillWanted = { wanted { it.dropGalleryDrops } },
+                stillWanted = stillWanted,
                 valueLater = { ItemPrices.quote(idNow())?.price() }, itemLater = idNow)
         }
         take(moment, key)
@@ -221,11 +222,13 @@ object DropGallery {
     private fun take(moment: Moment, key: String = moment.title.lowercase(Locale.ROOT)) {
         val now = System.currentTimeMillis()
         recent.entries.removeIf { now - it.value > REPEAT_MS }
-        val full = moment.kind.id + ":" + key
+        val full = momentKey(moment.kind, key)
         if (full in recent) return
         recent[full] = now
-        GalleryCapture.request(moment)
+        GalleryCapture.request(full, moment)
     }
+
+    private fun momentKey(kind: MomentKind, key: String): String = kind.id + ":" + key
 
     /** Whether the gallery and the moment's own switch are still on when the picture is due. */
     private inline fun wanted(switch: (AlpakaConfig) -> Boolean): Boolean {

@@ -36,7 +36,11 @@ class Moment(
     val stillWanted: () -> Boolean = { true },
     val valueLater: () -> Double? = { null },
     val itemLater: () -> String? = { null },
-)
+) {
+    /** The same moment, told differently and kept for another reason. */
+    fun with(detail: String, stillWanted: () -> Boolean): Moment =
+        Moment(kind, title, detail, itemId, icon, value, timeMs, island, line, stillWanted, valueLater, itemLater)
+}
 
 /**
  * Takes the gallery's pictures, a moment after the moment itself: once the chat line is on screen
@@ -69,7 +73,7 @@ object GalleryCapture {
     /** Between two pictures, so moments that come together are not one blur of the same frame. */
     private const val SPACING_NANOS = 400_000_000L
 
-    /** How many moments wait at most: a flood of lines (a mod replaying chat) takes no more. */
+    /** How many moments wait at most, against a mod replaying chat. */
     private const val QUEUE_MAX = 4
 
     /** How many pictures may be on their way to disk at once; each holds the whole frame in memory. */
@@ -78,10 +82,8 @@ object GalleryCapture {
     /** How long a picture without the HUD waits for the frame that leaves the HUD out. */
     private const val WORLD_FRAME_WAIT_NANOS = 1_000_000_000L
 
-    private class Pending(val moment: Moment, val atNanos: Long)
-
-    private val queue = ArrayDeque<Pending>()
-    private var armed: Pending? = null
+    private val queue = MomentQueue(QUEUE_MAX)
+    private var armed: MomentQueue.Waiting? = null
     private var armedAtNanos = 0L
     private var lastShotNanos = 0L
     private val inFlight = AtomicInteger()
@@ -96,9 +98,9 @@ object GalleryCapture {
     /** The last "Saved" notice, sent away when the next moment comes so it is not in its picture. */
     private var noticeId = 0L
 
-    fun request(moment: Moment) {
-        if (queue.size >= QUEUE_MAX) return
-        queue.addLast(Pending(moment, System.nanoTime()))
+    /** Asks for a picture of [moment]; [key] names it for [amend]. */
+    fun request(key: String, moment: Moment) {
+        if (!queue.add(key, moment, System.nanoTime())) return
         // It slides out in a quarter of a second, long before the picture is taken.
         if (noticeId != 0L) {
             AlpakaNotifications.dismiss(noticeId)
@@ -106,8 +108,11 @@ object GalleryCapture {
         }
     }
 
+    /** Changes the moment [key] while it waits for its picture; false when it is not waiting. */
+    fun amend(key: String, change: (Moment) -> Moment): Boolean = queue.amend(key, change)
+
     /** Whether a picture is waiting or on its way, for the tour and the notice. */
-    fun busy(): Boolean = queue.isNotEmpty() || armed != null || inFlight.get() > 0
+    fun busy(): Boolean = !queue.isEmpty() || armed != null || inFlight.get() > 0
 
     /** Every client tick: takes the next picture once its moment has settled. */
     fun tick(mc: Minecraft) {
@@ -130,7 +135,7 @@ object GalleryCapture {
             grab(mc.gameRenderer.mainRenderTarget(), waiting, true)
             return
         }
-        val head = queue.firstOrNull() ?: return
+        val head = queue.first() ?: return
         if (now - lastShotNanos < SPACING_NANOS || inFlight.get() >= IN_FLIGHT_MAX) return
         val waited = now - head.atNanos
         if (waited < MIN_DELAY_NANOS) return
@@ -170,7 +175,7 @@ object GalleryCapture {
      * buffer; once that is done, the render thread copies the buffer into memory of its own in one
      * go, which is all it spends on the picture.
      */
-    private fun grab(target: RenderTarget, pending: Pending, hud: Boolean) {
+    private fun grab(target: RenderTarget, pending: MomentQueue.Waiting, hud: Boolean) {
         // The getter: the field of the same name is protected.
         val texture = target.getColorTexture() ?: return
         val width = target.width

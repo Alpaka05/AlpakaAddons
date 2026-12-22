@@ -1,7 +1,9 @@
 package net.alpaka.addons.features.minimap
 
 import net.minecraft.core.BlockPos
+import net.minecraft.world.level.block.AbstractChestBlock
 import net.minecraft.world.level.block.LeavesBlock
+import net.minecraft.world.level.block.StainedGlassBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.LevelChunkSection
@@ -61,9 +63,13 @@ class ChunkScanner : ColumnSource {
         return section.getBlockState(x, y and 15, z)
     }
 
+    /** Whether the scan is an underground one, which does not tell chests and gemstones apart from the floor. */
+    private var underground = false
+
     override fun color(y: Int): Int {
         val state = state(y) ?: return 0
         if (state.isAir) return 0
+        if (underground && state.block is StainedGlassBlock) return Column.STONE_COLOR
         return state.getMapColor(chunk ?: return 0, pos.set(baseX + x, y, baseZ + z)).id
     }
 
@@ -74,7 +80,10 @@ class ChunkScanner : ColumnSource {
         return fluid.createLegacyBlock().getMapColor(chunk ?: return 0, pos.set(baseX + x, y, baseZ + z)).id
     }
 
-    override fun solid(y: Int): Boolean = state(y)?.isSolid == true
+    override fun solid(y: Int): Boolean {
+        val state = state(y) ?: return false
+        return state.isSolid && !(underground && state.block is AbstractChestBlock<*>)
+    }
 
     override fun roof(y: Int): Boolean {
         val state = state(y) ?: return false
@@ -103,9 +112,10 @@ class ChunkScanner : ColumnSource {
         release()
     }
 
-    private fun scanColumn(view: Int): Int =
-        if (view == Column.SURFACE) Column.surface(this, top)
-        else Column.underground(this, view + UNDERGROUND_START)
+    private fun scanColumn(view: Int): Int {
+        underground = view != Column.SURFACE
+        return if (underground) Column.underground(this, view + UNDERGROUND_START) else Column.surface(this, top)
+    }
 
     companion object {
         /**

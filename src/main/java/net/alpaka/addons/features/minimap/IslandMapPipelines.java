@@ -1,14 +1,20 @@
 package net.alpaka.addons.features.minimap;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.alpaka.addons.mixin.RenderPipelinesAccessor;
 import net.minecraft.resources.Identifier;
 
 /**
- * The map's own render pipeline: the island drawn from the ring texture into a quad, cut to a
- * circle or a rounded square. See {@link IslandMapRenderState} and the shaders
- * {@code core/island_map}.
+ * The map's own render pipelines: the island drawn from the ring texture into a quad, cut to a
+ * circle or a rounded square (see {@link IslandMapRenderState} and the shaders
+ * {@code core/island_map}), and the blocks of the 3D map ({@link VoxelPicture},
+ * {@code core/island_voxels}).
  *
  * Built on vanilla's textured GUI snippet, so it blends and targets the GUI like every other GUI
  * pipeline. Registered through vanilla's registry at client start, before the shader manager
@@ -16,11 +22,13 @@ import net.minecraft.resources.Identifier;
  */
 public final class IslandMapPipelines {
     private static RenderPipeline map;
+    private static RenderPipeline voxels;
 
     private IslandMapPipelines() {}
 
     public static void init() {
         map();
+        voxels();
     }
 
     public static RenderPipeline map() {
@@ -34,5 +42,29 @@ public final class IslandMapPipelines {
                             .build());
         }
         return map;
+    }
+
+    /**
+     * The 3D map's: colored rectangles in space, nearer ones hiding those behind, into a picture of
+     * the map's own ({@link VoxelPicture}). No blending: every face is solid.
+     */
+    public static RenderPipeline voxels() {
+        if (voxels == null) {
+            voxels = RenderPipelinesAccessor.alpaka$register(
+                    RenderPipeline.builder()
+                            .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/island_voxels"))
+                            .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/island_voxels"))
+                            .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/island_voxels"))
+                            .withBindGroupLayout(BindGroupLayout.builder()
+                                    .withUniform("IslandCamera", UniformType.UNIFORM_BUFFER)
+                                    .build())
+                            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                            .withColorTargetState(ColorTargetState.DEFAULT)
+                            .withDepthStencilState(DepthStencilState.DEFAULT)
+                            .withCull(true)
+                            .build());
+        }
+        return voxels;
     }
 }

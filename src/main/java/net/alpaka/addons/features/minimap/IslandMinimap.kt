@@ -22,15 +22,17 @@ import net.minecraft.world.level.chunk.status.ChunkStatus
  * Island Minimap: a map of the island around the player, drawn from the chunks the game has
  * loaded, the way a vanilla map colors them.
  *
- * Only terrain and the player's own markers are on it: no entities, no other players, no mobs.
- * Everything comes from blocks the client already has.
+ * Only terrain, the player's own markers and, on the full map, the places of NPCs from a list
+ * ([NpcLocations]) are on it: no entities, no other players, no mobs. The terrain comes from blocks
+ * the client already has.
  *
  * The work is spread out so a frame never pays for it: a chunk is scanned when it arrives and a
  * column when a block in it changes ([ScanQueue]), a little each tick within [BUDGET_NANOS],
  * nearest first; what changed goes into the ring texture ([MapTexture]) once per frame, a bounded
  * number of tiles at a time. Drawing the map is then one quad. What the map knows is capped by
  * the ring ([TileRing]) and forgotten on every change of island, and the texture is given back
- * whenever the map is off.
+ * whenever the map is off. The full map in 3D ([IslandMapScreen]) has its own copy of the island,
+ * [VoxelIsland], fed from here with the same chunks.
  *
  * Not in dungeons, where the Dungeon Map shows the floor.
  */
@@ -49,6 +51,8 @@ object IslandMinimap {
     @JvmField var devForce = false
 
     private var active = false
+    /** Whether the full map is open. */
+    private var mapOpen = false
     private var level: ClientLevel? = null
     private var island: String? = null
     private var ticks = 0
@@ -73,7 +77,10 @@ object IslandMinimap {
         ZOOM_KEY = key("key.alpaka.island_minimap_zoom")
         ClientChunkEvents.CHUNK_LOAD.register { loaded, chunk -> chunkLoaded(loaded, chunk) }
         ClientChunkEvents.CHUNK_UNLOAD.register { unloaded, chunk ->
-            if (active && unloaded === level) queue.removeChunk(ScanQueue.key(chunk.pos.x(), chunk.pos.z()))
+            if (active && unloaded === level) {
+                queue.removeChunk(ScanQueue.key(chunk.pos.x(), chunk.pos.z()))
+                VoxelIsland.chunkUnloaded(chunk.pos.x(), chunk.pos.z())
+            }
         }
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
     }
@@ -110,11 +117,71 @@ object IslandMinimap {
     @JvmStatic
     fun blockChanged(changed: ClientLevel, pos: BlockPos) {
         if (!active || changed !== level) return
+        VoxelIsland.blockChanged(pos.x, pos.z)
         if (ring.get(pos.x shr 4, pos.z shr 4) != null) queue.addColumn(pos.x, pos.z)
     }
 
     private fun chunkLoaded(loaded: ClientLevel, chunk: LevelChunk) {
-        if (active && loaded === level) queue.addChunk(chunk.pos.x(), chunk.pos.z())
+        if (!active || loaded !== level) return
+        queue.addChunk(chunk.pos.x(), chunk.pos.z())
+        VoxelIsland.chunkLoaded(chunk.pos.x(), chunk.pos.z())
+    }
+
+    /** The full map opened or closed. While it is open the 3D island is kept up to date underground too. */
+    fun setMapOpen(open: Boolean) {
+        mapOpen = open
+        val current = level
+        val player = Minecraft.getInstance().player
+        val requeue = VoxelIsland.setOpen(open)
+        if (!active || current == null || player == null) return
+        if (open && !VoxelIsland.running()) startVoxels(current, player)
+        else if (requeue) recut(current, player)
+    }
+
+    /** A frame of the full map in 3D: chunks go to it and come back faster than once a tick. */
+    fun voxelFrame() {
+        val player = Minecraft.getInstance().player ?: return
+        if (active) VoxelIsland.work(Mth.floor(player.x) shr 4, Mth.floor(player.z) shr 4)
+    }
+
+    /** Keeps the 3D island going while the map is in 3D, or open, where a click turns it 3D. */
+    private fun voxels(current: ClientLevel, player: Player) {
+        val wanted = (AlpakaConfig.instance.islandMinimapFull3d || mapOpen) && !VoxelPicture.failed()
+        if (!wanted) {
+            VoxelIsland.stop()
+            return
+        }
+        if (!VoxelIsland.running()) startVoxels(current, player)
+        else if (mapOpen && VoxelIsland.drifted(Mth.floor(player.y))) recut(current, player)
+        VoxelIsland.tick()
+        VoxelIsland.work(Mth.floor(player.x) shr 4, Mth.floor(player.z) shr 4)
+    }
+
+    private fun startVoxels(current: ClientLevel, player: Player) {
+        VoxelIsland.start(current, voxelCut(current, player), Mth.floor(player.y))
+        sweep(current, player, VoxelIsland::chunkLoaded)
+    }
+
+    /** Underground, cuts the 3D island at the player's height; what is there stays until each chunk is done. */
+    private fun recut(current: ClientLevel, player: Player) {
+        VoxelIsland.cutAt(voxelCut(current, player), Mth.floor(player.y))
+        sweep(current, player, VoxelIsland::chunkLoaded)
+    }
+
+    /** Where the 3D island is cut: nowhere from the sky, at the ceiling over the player underground. */
+    private fun voxelCut(current: ClientLevel, player: Player): Int {
+        if (chooser.view == Column.SURFACE) return Column.SURFACE
+        val feet = Mth.floor(player.y)
+        val x = Mth.floor(player.x)
+        val z = Mth.floor(player.z)
+        var ceiling = feet + 2
+        chunkAt(current, x shr 4, z shr 4)?.let { chunk ->
+            scanner.chunk(chunk)
+            scanner.column(x and 15, z and 15)
+            while (ceiling < feet + VoxelIsland.CEILING_REACH && !scanner.roof(ceiling)) ceiling++
+            scanner.release()
+        }
+        return VoxelIsland.cutFor(feet, ceiling)
     }
 
     private fun tick(mc: Minecraft) {
@@ -146,6 +213,7 @@ object IslandMinimap {
         }
         if (ticks % ROOF_EVERY == 0) chooseView(current, player, false)
         work(current, player)
+        voxels(current, player)
     }
 
     /** Starts over on a new island or in a new world: nothing of the last one is kept. */
@@ -171,6 +239,7 @@ object IslandMinimap {
         chooser.reset()
         scanner.release()
         MapTexture.release()
+        VoxelIsland.stop()
     }
 
     /**
@@ -190,7 +259,9 @@ object IslandMinimap {
                 queue.clear()
                 MapTexture.clear()
             }
-            sweep(current, player)
+            sweep(current, player, queue::addChunk)
+            // Begun anew by [voxels], cut for the new view.
+            VoxelIsland.stop()
         } else {
             val loaded = ArrayList<MapTile>()
             ring.forEach { if (chunkAt(current, it.chunkX, it.chunkZ) != null) loaded.add(it) }
@@ -215,13 +286,13 @@ object IslandMinimap {
         return covered >= ROOF_NEEDED
     }
 
-    /** Queues every chunk the game holds around the player: those loaded before the map started. */
-    private fun sweep(current: ClientLevel, player: Player) {
+    /** Hands [queue] every chunk the game holds around the player: those loaded before the map started. */
+    private inline fun sweep(current: ClientLevel, player: Player, queue: (Int, Int) -> Unit) {
         val reach = Minecraft.getInstance().options.renderDistance().get() + 3
         val cx = Mth.floor(player.x) shr 4
         val cz = Mth.floor(player.z) shr 4
         for (x in cx - reach..cx + reach) for (z in cz - reach..cz + reach) {
-            if (chunkAt(current, x, z) != null) queue.addChunk(x, z)
+            if (chunkAt(current, x, z) != null) queue(x, z)
         }
     }
 

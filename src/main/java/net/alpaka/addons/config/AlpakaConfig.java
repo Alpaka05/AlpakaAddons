@@ -1128,6 +1128,10 @@ public class AlpakaConfig {
     /** Under a roof, the level the player stands on instead of the roof. */
     public boolean islandMinimapUnderground = true;
     public boolean islandMinimapWaypoints = true;
+    /** The full map in 3D; off, it is flat like the minimap. */
+    public boolean islandMinimapFull3d = true;
+    /** NPCs on the full map. */
+    public boolean islandMinimapNpcs = true;
     public boolean islandMinimapDirections = true;
     /** The island and zone under the map. */
     public boolean islandMinimapLocation = true;

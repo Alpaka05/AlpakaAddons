@@ -14,7 +14,7 @@ import kotlin.math.abs
  * Where a map lies on the screen and what it shows, so the HUD and the full map place their marks
  * the same way. Screen positions are in the units of the pose the map is drawn under.
  */
-class MapView {
+open class MapView {
     /** The world position at the map's middle. */
     @JvmField var centerX = 0.0
     @JvmField var centerZ = 0.0
@@ -34,9 +34,15 @@ class MapView {
     @JvmField var shaped = false
     @JvmField var round = false
 
-    /** The screen position of the world position [x], [z], relative to the map's middle, into [out]. */
-    fun offset(x: Double, z: Double, out: FloatArray) =
+    /**
+     * The screen position of the world position [x], [y], [z], relative to the map's middle, into [out].
+     * False for one that has no place on the map; a flat map, where the height does not matter, has one
+     * for every position.
+     */
+    open fun offset(x: Double, y: Double, z: Double, out: FloatArray): Boolean {
         MapGeometry.toScreen(x - centerX, z - centerZ, turn, scale, out)
+        return true
+    }
 
     /** Whether the point [x], [y] (relative to the middle) is on the map, [inset] units in from its edge. */
     fun shows(x: Float, y: Float, inset: Float): Boolean =
@@ -110,8 +116,8 @@ object MapMarks {
 
     private fun line(sink: AlpakaGuiElementSink, pose: Matrix3x2fc, toScreen: Float, scissor: ScreenRectangle?,
                      view: MapView, from: Waypoint, to: Waypoint, halfWidth: Float, color: Int) {
-        view.offset(from.x + 0.5, from.z + 0.5, a)
-        view.offset(to.x + 0.5, to.z + 0.5, b)
+        if (!view.offset(from.x + 0.5, from.y + 0.5, from.z + 0.5, a) ||
+            !view.offset(to.x + 0.5, to.y + 0.5, to.z + 0.5, b)) return
         val ax: Float
         val ay: Float
         val bx: Float
@@ -132,7 +138,7 @@ object MapMarks {
     /** A waypoint's dot with a dark ring; [keep] holds it on the minimap's rim when it lies beyond. */
     private fun dot(sink: AlpakaGuiElementSink, pose: Matrix3x2fc, toScreen: Float, scissor: ScreenRectangle?,
                     view: MapView, waypoint: Waypoint, radius: Float, unit: Float, color: Int, keep: Boolean) {
-        view.offset(waypoint.x + 0.5, waypoint.z + 0.5, a)
+        if (!view.offset(waypoint.x + 0.5, waypoint.y + 0.5, waypoint.z + 0.5, a)) return
         var x = a[0]
         var y = a[1]
         val ring = radius + 0.8f * unit
@@ -144,7 +150,14 @@ object MapMarks {
         }
         val cx = view.originX + x
         val cy = view.originY + y
-        sink.`alpaka$submitElement`(MapMarkRenderState(pose, cx, cy, cx, cy, ring, EDGE, toScreen, scissor))
+        dot(sink, pose, toScreen, scissor, cx, cy, radius, unit, color)
+    }
+
+    /** A dot at [cx], [cy] with its dark ring. */
+    @JvmStatic
+    fun dot(sink: AlpakaGuiElementSink, pose: Matrix3x2fc, toScreen: Float, scissor: ScreenRectangle?,
+            cx: Float, cy: Float, radius: Float, unit: Float, color: Int) {
+        sink.`alpaka$submitElement`(MapMarkRenderState(pose, cx, cy, cx, cy, radius + 0.8f * unit, EDGE, toScreen, scissor))
         sink.`alpaka$submitElement`(MapMarkRenderState(pose, cx, cy, cx, cy, radius, color, toScreen, scissor))
     }
 }

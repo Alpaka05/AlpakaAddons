@@ -3820,14 +3820,14 @@ public class AlpakaConfigRegistry {
     /** Island Minimap, after the Waypoints it shows; its Blur and Smooth Font come with the other HUDs' at the end. */
     private static void registerIslandMinimapOptions() {
         OPTIONS.add(new ConfigOption("island_minimap", "Island Minimap",
-                "A map of the island around you, drawn from the blocks the game has loaded: the terrain, your waypoints and routes, and no players or mobs. Not in dungeons, which have the Dungeon Map.",
+                "A map of the island around you, drawn from the blocks the game has loaded: the terrain, your waypoints and routes, and no players or mobs. The full map shows the island in 3D, with its NPCs. Not in dungeons, which have the Dungeon Map.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.islandMinimapEnabled,
                 v -> { AlpakaConfig.instance.islandMinimapEnabled = v; AlpakaConfig.save(); },
-                "island minimap mini map map radar overview terrain hub mines crystal hollows navigation compass hud full map world map"));
+                "island minimap mini map map radar overview terrain hub mines crystal hollows navigation compass hud full map world map 3d voxel npc"));
 
         OPTIONS.add(ConfigOption.keybind("island_minimap_key", "Key",
-                "Opens the full map of the island: drag to move it, scroll to zoom. Unbound by default.",
+                "Opens the full map of the island: drag to move it, right-drag to turn it, scroll to zoom. Unbound by default.",
                 ConfigCategory.SKYBLOCK,
                 () -> net.alpaka.addons.features.minimap.IslandMinimap.MAP_KEY,
                 "island minimap full map big map world map open"));
@@ -3879,6 +3879,20 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.islandMinimapWaypoints,
                 v -> { AlpakaConfig.instance.islandMinimapWaypoints = v; AlpakaConfig.save(); },
                 "island minimap waypoints routes stops markers"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_3d", "Full Map in 3D",
+                "Shows the full map as a model of the island you can turn. Off, it is flat like the minimap; a button on the map switches too.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapFull3d,
+                v -> { AlpakaConfig.instance.islandMinimapFull3d = v; AlpakaConfig.save(); },
+                "island minimap 3d voxel full map model blocks turn rotate flat"));
+
+        OPTIONS.add(new ConfigOption("island_minimap_npcs", "Show NPCs on Full Map",
+                "The places of the island's NPCs, with their names once you zoom in. They come from a list, so an NPC that moved or is new can be missing.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.islandMinimapNpcs,
+                v -> { AlpakaConfig.instance.islandMinimapNpcs = v; AlpakaConfig.save(); },
+                "island minimap npc npcs characters villagers locations names full map"));
 
         OPTIONS.add(new ConfigOption("island_minimap_directions", "Show Directions",
                 "N, E, S and W on the map's rim.", ConfigCategory.SKYBLOCK,

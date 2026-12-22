@@ -112,7 +112,7 @@ class MapGeometryTest {
         view.turn = MapGeometry.turn(45f, true)
         view.scale = 1.5f
         val point = FloatArray(2)
-        view.offset(110.0, -30.0, point)
+        view.offset(110.0, 64.0, -30.0, point)
         view.world(point[0], point[1], world)
         assertEquals(110.0, world[0], 1e-3)
         assertEquals(-30.0, world[1], 1e-3)

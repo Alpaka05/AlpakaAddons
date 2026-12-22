@@ -373,8 +373,22 @@ public final class DevScreenshotTour {
                 scroll(0.5, 0.5, -20);
             }, () -> true, 20),
             new Stop("waypoints-17-menu-stop-added", () -> click(waypointsMenu().devPoint("add", 0, "left")), () -> true, 20),
-            new Stop("waypoints-18-menu-back", () -> {
+            // Stop 1 dragged by its grip below stop 3: held in mid-drag (the row follows the
+            // cursor, the others make room and renumber), then dropped; the next stop stays the same.
+            // The list stays scrolled to its end, where every stop is in view and the cursor is
+            // away from the edges, which would scroll it on.
+            new Stop("waypoints-17a-menu-stop-dragging", () -> {
                 waypointsLog("menu: stop 2 deleted, one added");
+                int[] grip = waypointsMenu().devPoint("point", 0, "grip");
+                // Taken out, stop 1 leaves its room: the cursor where stop 2 was is below stop 3.
+                int[] below = waypointsMenu().devPoint("point", 1, "grip");
+                press(grip);
+                dragTo(grip[0], grip[1] + 6);
+                dragTo(below[0], below[1] + 4);
+            }, () -> true, 10),
+            new Stop("waypoints-17b-menu-stop-dropped", DevScreenshotTour::releaseWhereDragged, () -> true, 10),
+            new Stop("waypoints-18-menu-back", () -> {
+                waypointsLog("menu: stop 1 dragged below stop 3");
                 key(InputConstants.KEY_ESCAPE, 0);
             }, () -> true, 10),
             new Stop(null, () -> {
@@ -1487,6 +1501,58 @@ public final class DevScreenshotTour {
     private static void click(int[] point) {
         screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(point[0], point[1],
                 new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0)), false);
+    }
+
+    /**
+     * The cursor put at a point of the GUI, as the window reports it to screens while drawing; a
+     * drag draws where the mouse is, not where the events said it was.
+     */
+    private static void moveCursor(double x, double y) {
+        Minecraft mc = Minecraft.getInstance();
+        com.mojang.blaze3d.platform.Window window = mc.getWindow();
+        try {
+            java.lang.reflect.Field xpos = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            xpos.setAccessible(true);
+            ypos.setAccessible(true);
+            xpos.setDouble(mc.mouseHandler, x * window.getScreenWidth() / window.getGuiScaledWidth());
+            ypos.setDouble(mc.mouseHandler, y * window.getScreenHeight() / window.getGuiScaledHeight());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static net.minecraft.client.input.MouseButtonEvent leftAt(double x, double y) {
+        return new net.minecraft.client.input.MouseButtonEvent(x, y,
+                new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0));
+    }
+
+    /** The left button pressed at a point and held, with the cursor there. */
+    private static void press(int[] point) {
+        moveCursor(point[0], point[1]);
+        click(point);
+    }
+
+    /** Where the held left button was moved last; the drop lets go there. */
+    private static final double[] lastDrag = new double[2];
+
+    /** The held left button moved to a point. */
+    private static void dragTo(double x, double y) {
+        lastDrag[0] = x;
+        lastDrag[1] = y;
+        moveCursor(x, y);
+        screen().mouseDragged(leftAt(x, y), 0, 0);
+    }
+
+    /** The held left button let go where it was moved last. */
+    private static void releaseWhereDragged() {
+        release(lastDrag[0], lastDrag[1]);
+    }
+
+    /** The held left button let go at a point. */
+    private static void release(double x, double y) {
+        moveCursor(x, y);
+        screen().mouseReleased(leftAt(x, y));
     }
 
     /** What clicking the config row of the action with this id does, on the config screen that is open. */

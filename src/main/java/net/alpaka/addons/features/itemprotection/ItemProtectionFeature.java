@@ -8,6 +8,8 @@ import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.AlpakaPrefix;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.alpaka.addons.utils.TextInputFocus;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -59,13 +61,43 @@ public final class ItemProtectionFeature {
     private static final int LOCK_HOLE = 0xFF5C3B00;
     private static final int LOCK_SHADOW = 0xC0000000;
 
+    /** The menu and mouse button of a key press kept from the menu, whose release is kept from it too. */
+    private static Screen swallowedIn = null;
+    private static int swallowedButton = -1;
+
     public static void register() {
         KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.item_protection", InputConstants.Type.KEYBOARD,
                 InputConstants.UNKNOWN.getValue(), AlpakaKeyCategory.CATEGORY));
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !KEY.matches(event) || !keyPressed(s));
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !KEY.matchesMouse(event) || !keyPressed(s));
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+                if (!KEY.matchesMouse(event) || !keyPressed(s)) return true;
+                swallowedIn = s;
+                swallowedButton = event.button();
+                return false;
+            });
+            // The key on a mouse button: its release is kept from the menu too, which never saw the
+            // press; a release on its own would put a carried item down in the slot under the mouse.
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+                if (s != swallowedIn || event.button() != swallowedButton) return true;
+                swallowedIn = null;
+                swallowedButton = -1;
+                return false;
+            });
+            ScreenEvents.remove(screen).register(s -> {
+                if (s == swallowedIn) swallowedIn = null;
+            });
+        });
+        // A list that couldn't be read leaves every item unprotected: read it on joining and say so
+        // in chat, instead of the player finding out when a weapon is sold.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (enabled()) ProtectedItems.count();
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null) return;
+            String problem = ProtectedItems.takeProblem();
+            if (problem != null) message(Component.literal(problem).withStyle(ChatFormatting.RED));
         });
     }
 
@@ -99,6 +131,9 @@ public final class ItemProtectionFeature {
             text.append(Component.literal("Protected ").withStyle(ChatFormatting.GREEN));
             text.append(stack.getHoverName());
             text.append(Component.literal(". It can't be dropped, sold or salvaged now.").withStyle(ChatFormatting.GRAY));
+            if (!ProtectedItems.saving()) {
+                text.append(Component.literal(" Not saved: the protected items list couldn't be read.").withStyle(ChatFormatting.RED));
+            }
         } else {
             text.append(Component.literal("Removed the protection from ").withStyle(ChatFormatting.YELLOW));
             text.append(stack.getHoverName());
@@ -163,10 +198,14 @@ public final class ItemProtectionFeature {
         return false;
     }
 
-    /** Menus known by their title: Trades, Salvage and the Auction House's (which puts it up for sale). */
+    /**
+     * Menus known by their title: Trades, Salvage, the Auction House's (which puts it up for sale)
+     * and the trade with another player, titled "You", a run of spaces and the other player's name.
+     */
     static boolean takesItems(String title) {
         String t = title.trim();
-        return t.equals("Trades") || t.startsWith("Salvage") || t.contains("Auction");
+        // Trimming only touches the ends, so the spaces between "You" and the name are still there.
+        return t.equals("Trades") || t.startsWith("Salvage") || t.contains("Auction") || t.startsWith("You    ");
     }
 
     static boolean isShopSlot(String name, java.util.List<String> lore) {

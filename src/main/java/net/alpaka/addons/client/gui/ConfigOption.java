@@ -38,6 +38,8 @@ public class ConfigOption {
         private final String label;
         private final Supplier<Boolean> getter;
         private final Consumer<Boolean> setter;
+        private float toggleProgress = -1.0f;
+        private final float[] toggleSpring = new float[2];
 
         public ToggleEntry(String label, Supplier<Boolean> getter, Consumer<Boolean> setter) {
             this.label = label;
@@ -49,6 +51,24 @@ public class ConfigOption {
         public boolean get() { return getter != null && getter.get(); }
         public void toggle() {
             if (setter != null) setter.accept(!get());
+        }
+
+        /** Where this entry's toggle knob is drawn, 0 (off) to 1 (on); the real state until first updated. */
+        public float getToggleProgress() {
+            return toggleProgress < 0.0f ? (get() ? 1.0f : 0.0f) : toggleProgress;
+        }
+
+        public void updateToggleProgress(float deltaSec) {
+            float target = get() ? 1.0f : 0.0f;
+            if (toggleProgress < 0.0f) {
+                toggleProgress = target;
+                toggleSpring[0] = target;
+                toggleSpring[1] = 0.0f;
+                return;
+            }
+            toggleSpring[0] = toggleProgress;
+            MenuAnimations.spring(toggleSpring, target, deltaSec, 195.0f, 20.5f, MenuAnimations.current());
+            toggleProgress = toggleSpring[0];
         }
     }
 
@@ -86,8 +106,9 @@ public class ConfigOption {
 
     // Animation & Hover state tracking
     private float hoverProgress = 0.0f;
-    /** 0..1 knob position of a BOOLEAN option, easing toward its state; -1 until first drawn. */
+    /** 0..1 knob position of a BOOLEAN option, springing toward its state; -1 until first drawn. */
     private float toggleProgress = -1.0f;
+    private final float[] toggleSpring = new float[2];
 
     // Header constructor
     public ConfigOption(String title, ConfigCategory category) {
@@ -623,7 +644,15 @@ public class ConfigOption {
 
     public void updateToggleProgress(float deltaSec) {
         float target = getBool() ? 1.0f : 0.0f;
-        toggleProgress = toggleProgress < 0.0f ? target : PloppAnimation.interpolate(toggleProgress, target, deltaSec, 12.0f);
+        if (toggleProgress < 0.0f) {
+            toggleProgress = target;
+            toggleSpring[0] = target;
+            toggleSpring[1] = 0.0f;
+            return;
+        }
+        toggleSpring[0] = toggleProgress;
+        MenuAnimations.spring(toggleSpring, target, deltaSec, 195.0f, 20.5f, MenuAnimations.current());
+        toggleProgress = toggleSpring[0];
     }
 
 
@@ -686,9 +715,16 @@ public class ConfigOption {
     public String getShownText() {
         String text = getText();
         if (!secret || text.isEmpty()) return text;
+        // Drawn every frame; the mask only changes with the text.
+        if (text.equals(shownTextFor)) return shownText;
         String end = text.length() > 8 ? text.substring(text.length() - 4) : "";
-        return "•".repeat(Math.min(10, text.length() - end.length())) + end;
+        shownText = "•".repeat(Math.min(10, text.length() - end.length())) + end;
+        shownTextFor = text;
+        return shownText;
     }
+
+    private String shownTextFor;
+    private String shownText;
 
     /**
      * What the field shows while the text is being edited: for a secret, one dot for each hidden

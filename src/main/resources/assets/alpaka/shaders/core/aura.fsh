@@ -71,10 +71,13 @@ vec4 cloud() {
     if (r2 >= 1.0) {
         discard;
     }
-    // GameTime runs from 0 to 1 over a Minecraft day of 20 minutes; this makes it seconds.
-    float t = GameTime * 1200.0;
+    // GameTime runs from 0 to 1 over a Minecraft day of 20 minutes and then starts over. The noise
+    // drifts round a circle once in that time rather than along a line, so it is back where it
+    // started when GameTime wraps and the clouds never jump. The radii keep the old straight drift's
+    // speed (0.058 and 0.081 noise units a second).
+    float turn = GameTime * 6.2831853;
     vec2 offset = vec2(seed * 7.13, seed * 3.71);
-    float edge = fbm2(q * 1.7 + offset + vec2(t * 0.05, t * 0.03));
+    float edge = fbm2(q * 1.7 + offset + 11.1 * vec2(cos(turn), sin(turn)));
     float shape = r2 + (edge - 0.5) * 0.95;
     float density = 1.0 - smoothstep(0.42, 0.98, shape);
     if (density <= 0.002) {
@@ -83,7 +86,7 @@ vec4 cloud() {
     float bulge = sqrt(max(0.0, 1.0 - r2));
     vec3 normal = normalize(vec3(q.x, q.y, bulge));
     float light = dot(normal, normalize(vec3(0.25, 0.85, 0.45))) * 0.5 + 0.5;
-    float detail = fbm2(q * 4.3 + offset * 1.3 + vec2(-t * 0.07, t * 0.04));
+    float detail = fbm2(q * 4.3 + offset * 1.3 + 15.4 * vec2(-sin(turn + 1.0), cos(turn + 1.0)));
     float shade = 0.5 + 0.6 * light + 0.35 * (detail - 0.5);
     vec3 color = vertexColor.rgb * shade + vec3(0.1) * (1.0 - density) * light;
     float alpha = density * vertexColor.a;

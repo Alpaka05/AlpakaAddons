@@ -248,7 +248,7 @@ public final class ChatPromptsFeature {
 
     private static void send(ClickEvent click) {
         if (click instanceof ClickEvent.RunCommand run) {
-            Outbound.command(run.command().substring(1), Outbound.Cause.KEY_PRESS);
+            Outbound.clickAction(net.minecraft.commands.Commands.trimOptionalPrefix(run.command()), Outbound.Cause.KEY_PRESS);
         } else if (click instanceof ClickEvent.Custom custom) {
             Outbound.dialogueResponse(custom, Outbound.Cause.KEY_PRESS);
         }

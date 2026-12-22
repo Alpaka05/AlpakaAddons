@@ -41,9 +41,15 @@ import java.util.Optional
  * folder, appended to fight by fight.
  *
  * It only reads what the server sent this client and only while the sidebar says one of our Blaze
- * bosses is up. To be removed again once the timer exists.
+ * bosses is up. It writes private messages too, so it stays off for players: it only runs in the dev
+ * environment or with `-Dalpaka.bvlog=true`. To be removed again once the timer exists.
  */
 object BurningVengeanceLog {
+
+    /** Read once; the sound hooks return on it before doing anything else. */
+    @JvmField
+    val ENABLED: Boolean = FabricLoader.getInstance().isDevelopmentEnvironment
+        || System.getProperty("alpaka.bvlog") == "true"
 
     /** How far from the player name tags are read, in blocks. The boss and its demons stay close. */
     private const val RADIUS = 16.0
@@ -83,6 +89,7 @@ object BurningVengeanceLog {
 
     @JvmStatic
     fun register() {
+        if (!ENABLED) return
         ClientTickEvents.END_CLIENT_TICK.register { onTick(it) }
         ClientReceiveMessageEvents.GAME.register { message, overlay -> onMessage(message, overlay) }
         ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay -> onMessage(message, overlay) }

@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.client.StartupNotices;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.AtomicJsonFile;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
@@ -29,14 +30,14 @@ import net.minecraft.world.item.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -93,6 +94,16 @@ public final class StoragePreviewFeature {
      * Profiles are decoded from it once a registry is at hand.
      */
     private static JsonObject fileData = null;
+    /**
+     * The file being read by the writer thread since the player joined a server, so the first
+     * preview does not read and parse it on the render thread; null when no read was started.
+     */
+    private static Future<JsonObject> fileRead = null;
+    /**
+     * The file is there but could neither be read nor moved aside: writing now would replace it.
+     * Set on the writer thread when the read ran there, so volatile.
+     */
+    private static volatile boolean readFailed = false;
 
     /** For the screenshot tour, which is not on SkyBlock: the pages to show instead of a profile's. */
     private static Map<String, List<ItemStack>> devPages = null;
@@ -112,6 +123,7 @@ public final class StoragePreviewFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> preload());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leavePage());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> onStopping());
         ClientTooltipComponentCallback.EVENT.register(StoragePreviewFeature::clientComponent);
@@ -304,21 +316,70 @@ public final class StoragePreviewFeature {
         return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME).toFile();
     }
 
+    /**
+     * Starts reading the file on the writer thread, once, when the feature is on. Its single thread
+     * also keeps the read ahead of any write.
+     */
+    private static void preload() {
+        if (fileData != null || fileRead != null || !isEnabled()) return;
+        try {
+            fileRead = WRITER.submit(StoragePreviewFeature::readFile);
+        } catch (RejectedExecutionException stopped) {
+            // The game is closing; file() reads it itself if it is still asked for.
+        }
+    }
+
     private static JsonObject file() {
         if (fileData == null) {
-            fileData = new JsonObject();
-            File f = storageFile();
-            if (f.isFile()) {
+            Future<JsonObject> read = fileRead;
+            fileRead = null;
+            JsonObject data = null;
+            if (read != null) {
                 try {
-                    fileData = JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
-                } catch (IOException | RuntimeException e) {
-                    // Moved aside, so the next save does not replace what may still be recovered by hand.
-                    AlpakaAddons.LOGGER.warn("Could not read {}, starting with no storage previews", FILE_NAME, e);
-                    AtomicJsonFile.quarantine(f);
+                    data = read.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    AlpakaAddons.LOGGER.warn("Could not read {} in the background", FILE_NAME, e.getCause());
                 }
             }
+            // Read here when no read was started, or it did not finish: readFile never throws.
+            fileData = data != null ? data : readFile();
         }
         return fileData;
+    }
+
+    /** The file's content, or an empty object when there is none or it cannot be read. */
+    private static JsonObject readFile() {
+        File f = storageFile();
+        byte[] bytes;
+        try {
+            // Also clears temporary files a write killed half way left behind.
+            bytes = AtomicJsonFile.readBytes(f);
+            if (bytes == null) return new JsonObject();
+        } catch (IOException e) {
+            // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
+            // where it is, and not written this session, so the next page closed cannot replace
+            // every other page and profile in it.
+            readFailed = true;
+            AlpakaAddons.LOGGER.warn("Could not read {}; storage previews are not saved this session", FILE_NAME, e);
+            StartupNotices.fileProblem("Your storage preview file couldn't be read, so changes this session aren't saved. Restart the game to try again.");
+            return new JsonObject();
+        }
+        try {
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            return JsonParser.parseString(AtomicJsonFile.text(bytes)).getAsJsonObject();
+        } catch (RuntimeException e) {
+            // Moved aside, so the next save does not replace what may still be recovered by hand.
+            File aside = AtomicJsonFile.quarantine(f);
+            if (aside == null) readFailed = true;
+            AlpakaAddons.LOGGER.warn("Could not parse {}, starting with no storage previews (old file kept as {})",
+                    FILE_NAME, aside, e);
+            StartupNotices.fileProblem(aside != null
+                    ? "Your storage preview file was damaged, so previews start empty; open your storage pages to fill them again."
+                    : "Your storage preview file is damaged, so changes this session aren't saved.");
+            return new JsonObject();
+        }
     }
 
     /**
@@ -330,8 +391,11 @@ public final class StoragePreviewFeature {
      * rather than one that cannot be read.
      */
     private static void save() {
+        JsonObject data = file();
+        // Already logged when the file couldn't be read.
+        if (readFailed) return;
         JsonObject snapshot = new JsonObject();
-        for (Map.Entry<String, JsonElement> entry : file().entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : data.entrySet()) {
             if (entry.getValue() instanceof JsonObject profile) {
                 JsonObject copy = new JsonObject();
                 for (Map.Entry<String, JsonElement> page : profile.entrySet()) copy.add(page.getKey(), page.getValue());

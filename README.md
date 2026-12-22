@@ -6,7 +6,7 @@
 
 **A client-side Fabric mod for Hypixel SkyBlock: slayer and dungeon helpers, prices, a better chat and a cleaner look.**
 
-[![Latest release](https://img.shields.io/github/v/release/Alpaka05/AlpakaAddons?label=release&color=29B6B2)](https://github.com/Alpaka05/AlpakaAddons/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Alpaka05/AlpakaAddons?include_prereleases&label=release&color=29B6B2)](https://github.com/Alpaka05/AlpakaAddons/releases)
 [![Build](https://github.com/Alpaka05/AlpakaAddons/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Alpaka05/AlpakaAddons/actions/workflows/build.yml)
 ![Minecraft 26.3](https://img.shields.io/badge/Minecraft-26.3-8A6FDF)
 ![Fabric](https://img.shields.io/badge/loader-Fabric-DBB47E)
@@ -14,7 +14,7 @@
 
 <img src="docs/readme/demo.gif" alt="Opening the config with /aa, browsing its pages, switching a feature on and searching" width="100%">
 
-**[Download](https://github.com/Alpaka05/AlpakaAddons/releases/latest)** · [Screenshots](#screenshots) · [Features](#features) · [Fair Play](#fair-play)
+**[Download](https://github.com/Alpaka05/AlpakaAddons/releases)** · [Screenshots](#screenshots) · [Features](#features) · [Fair Play](#fair-play)
 
 </div>
 
@@ -27,14 +27,14 @@ Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel 
 - **Prices:** what an item or a whole chest is worth, with price history, and a Profile Dashboard for any player.
 - **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
-- **Fresh Menus:** a new main menu, pause menu and config, all in one consistent style.
+- **A Fresh Config:** every setting in one menu, with four themes.
 
 Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it helps anywhere in SkyBlock, and some of it everywhere in Minecraft.
 
 ## Getting Started
 
-1. **Install:** you need [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api), [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) and Java 25. Download the latest `alpaka-<version>-mc26.3.jar` from [Releases](https://github.com/Alpaka05/AlpakaAddons/releases/latest) and put it in your `mods` folder. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
-2. **Set up:** type `/aa` in-game to open the config. Every feature has its own switch and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in.
+1. **Install:** you need [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api), [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) and Java 25. Download the newest `alpaka-<version>-mc26.3.jar` from [Releases](https://github.com/Alpaka05/AlpakaAddons/releases) and put it in your `mods` folder. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
+2. **Set up:** type `/aa` in-game to open the config. Every feature has its own switch and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in. Prices, the Profile Dashboard and the update check need **Network Features**, which is off until you switch it on under General.
 3. **Arrange your HUD:** `/alpakahud` opens the HUD editor, where you can move and resize every overlay.
 
 ## Screenshots
@@ -52,7 +52,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 </tr>
 <tr>
 <td><img src="docs/readme/rare-drop.jpg" alt="A rare drop flying onto the screen"><br><b>Rare Drop Animation:</b> a rare drop flies onto your screen in a golden glow. Only you see it.</td>
-<td><img src="docs/readme/main-menu.jpg" alt="The main menu"><br><b>Main Menu:</b> one click to Hypixel, with its live player count and what's new in the mod.</td>
+<td></td>
 </tr>
 </table>
 
@@ -75,7 +75,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Dungeon Map:** the map during the clear and a map of the boss arena, with room names, puzzles and your teammates.
 - **Leap Menu:** the Spirit Leap menu as one big button per teammate, with head, name and class.
-- **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** and **Device Solvers** for F7 and M7. They only draw; `/alpakaterminal` lets you practice terminals anywhere.
+- **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** in three styles and **Device Solvers** for F7 and M7. They never click for you. By default the Terminal Solvers ignore clicks made right after a terminal opens or within 50 ms of the last one. `/alpakaterminal` lets you practice terminals anywhere.
 - **Door Highlight**, **Starred Mobs Highlight** and **Teammate Class Glow**.
 
 </details>
@@ -99,9 +99,11 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
 - **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
-- **Message Filter:** hides the Hypixel spam you pick.
+- **Message Filter:** hides the messages your own filters match.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
+- **Chat Bubbles:** every message in a bubble of its own, colored by its channel.
+- **Chat Heads:** a player's head in front of their messages while they are in your lobby.
 - **Copy Chat**, **Chat Mentions**, **Custom Guild Tag** and a **Bridge Bot Formatter** that shows relayed Discord messages as `[Discord]`.
 
 </details>
@@ -110,15 +112,16 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 <summary><b>HUD & Interface</b></summary>
 
 - **Inventory HUD:** your 27 inventory slots on screen, as a frosted panel or a chest.
-- **Player Model HUD:** a small 3D version of yourself on screen, with your active pet.
+- **Player Model HUD:** a small 3D version of yourself on screen, with your active pet and equipment.
+- **SkyBlock Inventory:** your equipment beside the player in the inventory, and your pet in the offhand slot.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
 - **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
 - **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
 - **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
-- **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and adjustable container background opacity.
-- **Custom Main Menu** with a live Hypixel player count, a **Custom Pause Menu**, and four menu themes.
+- **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and **Container Background**, which can show your own picture behind menus.
+- Four menu themes for the config and its windows.
 
 </details>
 
@@ -149,8 +152,11 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Command Wheel:** a radial menu for your favorite commands, sorted into pages.
 - **Command Shortcuts:** short aliases such as `/v` for `/visit`, and keys that run a command.
 - **Inventory Buttons:** your own buttons around the inventory and every menu.
+- **Waypoints:** your own waypoints and routes on any island, walked stop by stop. Imports waypoints from Coleweight, Skytils and SoopyV2.
 - **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
-- **Item Protection:** protect an item so it can't be dropped, sold or salvaged by accident.
+- **Item Protection:** protect an item so it can't be dropped, sold, traded, auctioned or salvaged by accident.
+- **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
+- **Ragnarock:** the cast countdown under your crosshair instead of in the action bar.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
 - **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns and a low-HP heartbeat.
 
@@ -168,6 +174,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 | `/alpakastats folder <path>` | Moves your stats to another folder. `folder default` moves them back. |
 | `/alpakapreset <1-3>` | Loads a viewmodel preset. `save <1-3>` saves the current settings. |
 | `/alpakaterminal [terminal]` | Opens a practice terminal. Nothing is sent while you practice. |
+| `/awp` (also `/alpakawaypoints`) | Opens the Waypoints menu. `/awp help` lists adding, routes, import and export. |
 
 Every key, such as **Zoom**, **Chat Peek**, **Command Wheel** or **Item Value**, is set in the config, right under the feature it belongs to.
 
@@ -177,7 +184,7 @@ Alpaka Addons runs entirely on your client and follows the [Hypixel rules](https
 
 **Not affiliated with Hypixel.** Alpaka Addons is a fan-made mod. It is not affiliated with, endorsed by or associated with Hypixel Inc. or Mojang.
 
-**Chat and commands.** The mod sends a chat message or command only when you act: pressing Enter in chat, pressing the party-accept key, clicking a button in one of its windows or picking a command on the command wheel. Each of those sends exactly one command. Share buttons only fill your chat box, so you read the message and send it yourself. Every outgoing command goes through one place in the code, and a test fails the build if anything else tries to send one. Three things send without a click, each only while you have it switched on:
+**Chat and commands.** The mod sends a chat message or command only when you act: pressing Enter in chat, pressing a key that answers a prompt or runs a command of yours, clicking a button, a slot or a chat line, or picking a command on the command wheel. Each of those sends exactly one command. Share buttons only fill your chat box, so you read the message and send it yourself. Every outgoing command goes through one place in the code, and a test fails the build if anything else tries to send one. Three things send without a click, each only while you have it switched on:
 
 - **Quick Join** sends `/skyblock` once after you join Hypixel (off by default).
 - **Auto Answer** replies in party chat when a party member asks for something like `!tps` (off by default, at most once every two seconds).
@@ -191,17 +198,16 @@ When a server offers a resource pack, the mod's pack cache answers it the way Mi
 - the item data of your own items, for overlays such as Etherwarp and Item Value
 - the contents of menus, and only once you have opened them yourself
 
-**What it contacts.** With "Allow Network Features" on (it can be turned off in General), the mod asks these services. Each request is made because you opened something or because the feature needs it right then. None of them gets your Minecraft login.
+**What it contacts.** With "Network Features" on (off by default, under General), the mod asks these services. Each request is made because you opened something or because the feature needs it right then. None of them gets your Minecraft login.
 
 - **Hypixel's public API** (api.hypixel.net): the current mayor, for slayer XP; the list of SkyBlock items, collections, skills and Bingo dates, for icons and the Profile Dashboard; Bazaar prices when the AlpakaAddons API can't be reached. These need no key and send nothing about you.
-- **The Hypixel server's status**, for the player count on the main menu.
 - **SkyCofl** (sky.coflnet.com): auction prices and price history, for Item Value, its price graph and the Auction House price suggestions. Requests name the item, never you.
 - **The NotEnoughUpdates repository** on GitHub: item looks, pet heads and the lists behind the Bestiary, Museum, skill trees and rabbits.
-- **The AlpakaAddons API** (api.alpaka.yt), the mod's own server (its code is in `backend/`). For prices it hands out the Bazaar's, Hypixel's public list cut down to what the mod reads, without a login. When you open the Profile Dashboard on a player, it asks Hypixel's API for that player's profile with a key that stays on that server, and answers only with what the dashboard shows of the player you look up, by name or UUID. To log in, the API hands out a one-time id, the game tells Mojang's session server that you join a server with that id, the way joining any server works, and the API asks Mojang whether you did. Your access token only goes to Mojang, never to the API. The login lasts 12 hours and is kept in `config/alpaka-api-login.json`; once you have used the dashboard, the mod renews it in the background when the game starts, so the dashboard opens without waiting for it. The API keeps its answers for an hour (your own profile for 10 minutes) and nothing about who asked for what; it is reached through Cloudflare, which sees your address and the request like any website's host. Your own profile's last look is kept in `config/alpaka-profile-cache/` and shown at once the next time you open the dashboard, while the new one loads.
+- **The AlpakaAddons API** (api.alpaka.yt), the mod's own server (its code is in `backend/`). For prices it hands out the Bazaar's, Hypixel's public list cut down to what the mod reads, without a login. When you open the Profile Dashboard on a player, it asks Hypixel's API for that player's profile with a key that stays on that server, and answers only with what the dashboard shows of the player you look up, by name or UUID, including whether they are online and where. To log in, the API hands out a one-time id, the game tells Mojang's session server that you join a server with that id, the way joining any server works, and the API asks Mojang whether you did. Your access token only goes to Mojang, never to the API. The login lasts 12 hours and is kept in `config/alpaka-api-login.json`; once you have used the dashboard, the mod renews it in the background when the game starts, so the dashboard opens without waiting for it. The API keeps its answers for up to an hour (your own profile for 10 minutes) and nothing about who asked for what; it is reached through Cloudflare, which sees your address and the request like any website's host. Your own profile's last look is kept in `config/alpaka-profile-cache/` and shown at once the next time you open the dashboard, while the new one loads.
 - **For the Profile Dashboard's graphs**, only when you open it on a player: **Soopy** (api.soopy.dev) for the profile's history, and **SkyKings** (api.skykings.net) only if you entered your own SkyKings key. They are asked for the player you look up, by UUID.
 - **GitHub**, with "Update Check" on: once per start, whether a newer release is out. Only after you click Install and confirm does it download that release's jar from GitHub, check it against GitHub's checksum and swap it in when you close the game.
 
-Player heads load their skins from Mojang, as everywhere in Minecraft. With "Allow Network Features" off, the mod makes none of these requests.
+Player heads load their skins from Mojang, as everywhere in Minecraft. With "Network Features" off, the mod makes none of these requests.
 
 **Guardrails.**
 
@@ -218,7 +224,7 @@ Found a bug or have an idea? Open an [issue](https://github.com/Alpaka05/AlpakaA
 ./gradlew build -Pdeploy_target=none
 ```
 
-The jar ends up in `build/libs`. The AlpakaAddons API behind the Profile Dashboard's Rift page is a build of its own in `backend/`: `./gradlew -p backend build`. `deploy_target` in `gradle.properties` can also copy it straight into a Modrinth App or OneClient profile.
+The jar ends up in `build/libs`. The AlpakaAddons API behind the Profile Dashboard is a build of its own in `backend/`: `./gradlew -p backend build`. `deploy_target` in `gradle.properties` can also copy it straight into a Modrinth App or OneClient profile.
 
 ### Versions
 
@@ -231,4 +237,4 @@ git tag 1.4.0 && git push origin 1.4.0
 
 Raise the middle number for a release with new features (1.3.0 → 1.4.0), the last one for a release that only fixes bugs (1.3.0 → 1.3.1).
 
-A branch working towards the next major version sets `version_line` in `gradle.properties` (`version_line=2.0.0` for the 2.0 line). Its builds are then named for that version, `2.0.0-alpha+134.0de331d`, until a tag of it exists. Test builds handed out before the release are tagged as betas on that branch, `2.0.0-beta.1`, and published as GitHub pre-releases; only players already on a pre-release are told about them. `2.0.0` itself is tagged on `main` once it is ready, and `version_line` can then be removed.
+A branch working towards the next major version sets `version_line` in `gradle.properties` (`version_line=2.0.0` for the 2.0 line). Its builds are then named for that version, `2.0.0-alpha+134.0de331d`, until a tag of it exists. Test builds handed out before the release are tagged as betas on that branch, `2.0.0-beta.1`, and published as GitHub pre-releases; only players already on a pre-release, or with Update Stream set to Pre-Releases, are told about them. `2.0.0` itself is tagged on `main` once it is ready, and `version_line` can then be removed.

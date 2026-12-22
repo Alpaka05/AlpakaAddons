@@ -140,6 +140,20 @@ skill). In short:
 - Ask before anything hard to undo that this file doesn't already allow: force-pushing, deleting
   branches or releases, adding or upgrading a dependency, changing CI.
 
+## New features: no overlap with SkyHanni
+
+Alpaka does not do what SkyHanni already does; most players run both. Before you suggest or build a
+new feature, or grow an existing one into new ground, check that SkyHanni has nothing like it:
+
+- Look in SkyHanni's current `beta`, not in memory: `git -C ~/SkyHanni fetch upstream`, then search
+  `upstream/beta`'s `docs/FEATURES.md` and its sources (`git grep -i <words> upstream/beta -- src docs`)
+  for the idea under a few names.
+- If SkyHanni has it or something close, drop the idea, or name the overlap plainly and ask the
+  maintainer before going on. A different look for the same information is still an overlap.
+- Feature ideas you hand the maintainer are only ones that passed this check; say what you searched.
+- Fixes and polish of features Alpaka already has, and the mod's own menus and style, are not
+  affected.
+
 ## Where a new config option goes
 
 `ConfigTree` builds the config menu as sidebar page → feature → settings from the registry
@@ -171,8 +185,7 @@ skill). In short:
   it to the nearest multiple of 16 and fit the spacing around the item, not the item to the spacing.
 - Every window opened from the config uses `AlpakaStyle` (header height `AlpakaStyle.HEADER_H`),
   and every dangerous action asks through the one `AlpakaConfirmScreen`
-  (`ConfigOption.confirm(...)`). The pause and main menu keep their glass style (`MenuStyle`), HUD
-  text keeps its Hypixel colours.
+  (`ConfigOption.confirm(...)`). HUD text keeps its Hypixel colours.
 - Comments explain why, in plain sentences; match the surrounding code.
 - Release notes: English, sections **New** / **Changed** / **Fixed**, one short bullet per item, no
   explanations.

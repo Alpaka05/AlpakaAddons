@@ -429,4 +429,24 @@ class WaterBoardPlanTest {
         }
         assertEquals(7, plan.remaining());
     }
+
+    @Test
+    void theMarksAreKeptUntilThePlanOrTheTickChanges() {
+        WaterBoardPlan plan = standard(1, "012");
+        List<Mark> ready = plan.marks(0);
+        // Before the water the time says nothing: the same marks, not new ones.
+        assertTrue(ready == plan.marks(500));
+        // A flip at the same moment still shows at once.
+        plan.observedFlip(GOLD, 500, 0);
+        assertFalse(ready == plan.marks(500));
+        assertEquals(List.of("quartz: #1 Flip | #6 10.0s", "diamond: #2 Flip", "terracotta: #3 Flip",
+                "water: #4 Wait", "emerald: #5 7.9s"), labels(plan, 500));
+
+        for (WaterBoardLever lever : List.of(QUARTZ, DIAMOND, TERRACOTTA)) plan.observedFlip(lever, 500, 0);
+        plan.ownFlip(WATER, 1000, false);
+        List<Mark> running = plan.marks(1000);
+        assertTrue(running == plan.marks(1000));
+        assertEquals(List.of("emerald: #1 7.9s", "quartz: #2 10.0s"), labels(plan, 1000));
+        assertEquals(List.of("emerald: #1 7.8s", "quartz: #2 9.9s"), labels(plan, 1002));
+    }
 }

@@ -421,6 +421,9 @@ public final class ChestValuePanel {
             panelW = 0;
             hits.clear();
             heldButton = -1;
+            // A drag cut off by the key: its release is no longer the panel's, so it would follow
+            // the mouse for good once shown again.
+            dragging = false;
         }
     }
 
@@ -431,6 +434,7 @@ public final class ChestValuePanel {
             panelW = 0;
             hits.clear();
             heldButton = -1;
+            dragging = false;
         }
     }
 

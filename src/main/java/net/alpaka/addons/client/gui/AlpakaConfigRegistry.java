@@ -7,6 +7,7 @@ import net.alpaka.addons.features.inventorybackground.InventoryBackground;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
 import net.alpaka.addons.features.damagetags.CustomDamageTagFeature;
 import net.alpaka.addons.features.etherwarp.EtherwarpOverlayFeature;
+import net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature;
 import net.alpaka.addons.features.inventoryhud.InventoryHudVisibility;
 import net.alpaka.addons.features.cosmetics.AuraFeature;
 import net.alpaka.addons.features.nametag.CustomNameTagFeature;
@@ -60,7 +61,7 @@ public class AlpakaConfigRegistry {
         // and whether they replace vanilla's, the one place HUDs are arranged, and the way back out
         // of everything.
         OPTIONS.add(new ConfigOption("allow_api_calls", "Network Features",
-                "Lets the mod go online for the mayor's slayer XP buff, the main menu's player count, the update check, SkyCofl's price history and the Profile Dashboard.",
+                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history and the Profile Dashboard.",
                 ConfigCategory.GENERAL,
                 () -> AlpakaConfig.instance.allowApiCalls,
                 v -> { AlpakaConfig.instance.allowApiCalls = v; AlpakaConfig.save(); },
@@ -163,6 +164,15 @@ public class AlpakaConfigRegistry {
                 val -> AlpakaStyle.THEME_NAMES[Math.round(val)],
                 "menu theme look mode dark light white bright oled black amoled night day appearance gui colors alpaka cappuccino coffee brown espresso mocha warm").choices(AlpakaStyle.THEME_NAMES));
 
+        OPTIONS.add(new ConfigOption("menu_animations", "Menu Animations",
+                "Smooth transitions in the config and other Alpaka menus: Off snaps immediately, Fast is snappier, Smooth eases gently.",
+                ConfigCategory.GENERAL,
+                () -> (float) MenuAnimations.Mode.of(AlpakaConfig.instance.menuAnimations).menuIndex(),
+                v -> { AlpakaConfig.instance.menuAnimations = MenuAnimations.Mode.MENU_ORDER[Math.round(v)].ordinal(); AlpakaConfig.save(); },
+                0.0f, (float) (MenuAnimations.NAMES.length - 1),
+                val -> MenuAnimations.NAMES[Math.round(val)],
+                "menu animations off fast smooth motion transitions ease slide fade gui config design").choices(MenuAnimations.NAMES));
+
         // How the HUDs look, chat and scoreboard included: main switches for the blurred panel and
         // the menu font, and the one blur strength they share. Each HUD's own switches sit in its
         // settings; see registerHudStyleToggles.
@@ -197,44 +207,24 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.menuAccentColor = v; AlpakaConfig.save(); },
                 "menu accent color theme custom picker border highlight gui teal gold cyan red green blue"));
 
-        OPTIONS.add(new ConfigOption("custom_escape_menu", "Custom Pause Menu",
-                "Replaces the pause menu with the Alpaka one.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customEscapeMenuEnabled,
-                v -> { AlpakaConfig.instance.customEscapeMenuEnabled = v; AlpakaConfig.save(); },
-                "custom escape menu pause screen esc button design visuals alpaka-styled"));
+        // Setup & Reset: the onboarding again and the two big switches, one feature with three buttons.
+        // Disable All Features stays last: it is the one a player is least likely to want.
+        OPTIONS.add(new ConfigOption("Setup & Reset", ConfigCategory.GENERAL));
 
-        OPTIONS.add(new ConfigOption("custom_main_menu", "Custom Main Menu",
-                "Replaces the main menu with the Alpaka one.",
+        OPTIONS.add(new ConfigOption("show_onboarding", "Show Onboarding",
+                "Opens the welcome and setup steps again.",
                 ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuEnabled,
-                v -> { AlpakaConfig.instance.customMainMenuEnabled = v; AlpakaConfig.save(); },
-                "custom main menu title screen hypixel start launch background GUI hypixel-themed"));
-
-        OPTIONS.add(new ConfigOption("custom_main_menu_parallax", "Main Menu Parallax",
-                "The custom main menu's background drifts and moves with the mouse. Off keeps it still.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuParallax,
-                v -> { AlpakaConfig.instance.customMainMenuParallax = v; AlpakaConfig.save(); },
-                "custom main menu parallax background mouse move motion depth effect title screen"));
-
-        OPTIONS.add(new ConfigOption("custom_main_menu_particles", "Inventory Particles in Main Menu",
-                "Shows your Inventory Particles behind the custom main menu too.",
-                ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuParticles,
-                v -> { AlpakaConfig.instance.customMainMenuParticles = v; AlpakaConfig.save(); },
-                "custom main menu inventory particles snow rain fireflies cherry petals leaves glyphs ash title screen hide"));
-
-        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
-                "Turns off every feature of the mod, after asking first.",
-                ConfigCategory.GENERAL,
-                "Disable All Features",
-                parent -> AlpakaConfig.instance.disableAllFeatures(),
-                "disable all features turn off reset everywhere confirm prompt disables confirmation")
-                .confirm("Disable All Features",
-                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
-                                + "were on is not remembered. This cannot be undone.",
-                        "Disable All", true));
+                "Show Onboarding",
+                parent -> {
+                    // The onboarding ends in the mod's menu. Pressed in OneConfig's menu, that is a
+                    // fresh one, which goes back to OneConfig when it is closed.
+                    net.alpaka.addons.client.AlpakaConfigScreen menu =
+                            parent instanceof net.alpaka.addons.client.AlpakaConfigScreen own
+                                    ? own : new net.alpaka.addons.client.AlpakaConfigScreen(parent);
+                    net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                            new net.alpaka.addons.client.onboarding.OnboardingScreen(menu));
+                },
+                "onboarding welcome setup intro tour start again first time theme animations recommended fresh"));
 
         OPTIONS.add(new ConfigOption("reset_all_settings", "Reset All Settings",
                 "Puts every setting of the mod back to its default, after asking first.",
@@ -251,14 +241,16 @@ public class AlpakaConfigRegistry {
                                 + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
                         "Reset All", true));
 
-        // A setting of Custom Main Menu (ConfigTree.PARENTS), registered here rather than right
-        // under it so it does not collide with the other main menu settings added there.
-        OPTIONS.add(new ConfigOption("custom_main_menu_whats_new", "What's New Card",
-                "Shows the newest release's changes at the top right of the custom main menu. Needs Network Features.",
+        OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
+                "Turns off every feature of the mod, after asking first.",
                 ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.customMainMenuWhatsNew,
-                v -> { AlpakaConfig.instance.customMainMenuWhatsNew = v; AlpakaConfig.save(); },
-                "custom main menu what's new whats new release notes changelog changes update card news"));
+                "Disable All Features",
+                parent -> AlpakaConfig.instance.disableAllFeatures(),
+                "disable all features turn off reset everywhere confirm prompt disables confirmation")
+                .confirm("Disable All Features",
+                        "Turns off every feature of Alpaka Addons. Their settings stay, but which features "
+                                + "were on is not remembered. This cannot be undone.",
+                        "Disable All", true));
 
         // --- 1. VISUALS & RENDERING ---
 
@@ -714,12 +706,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.skyblockInventoryHideRecipeBook = v; AlpakaConfig.save(); },
                 "recipe book button green hide remove crafting recipes"));
 
-        OPTIONS.add(new ConfigOption("skyblock_inventory_hide_crafting", "Hide Crafting Grid",
-                "Removes the small 2x2 crafting grid. It stays while something is in it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.skyblockInventoryHideCrafting,
-                v -> { AlpakaConfig.instance.skyblockInventoryHideCrafting = v; AlpakaConfig.save(); },
-                "crafting grid 2x2 small craft hide remove result slot"));
 
         OPTIONS.add(new ConfigOption("wide_health_bar", "Wide Health Bar",
                 "Hides the hunger and armor bars and joins both heart rows into one long row.",
@@ -976,7 +962,7 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.chatTabsKeepAfterClose = v; AlpakaConfig.save(); },
                 "chat tabs keep remember filter hud close stay"));
 
-        OPTIONS.add(new ConfigOption("chat_tabs_guild_only", "Guild Chat Only In Guild Tab",
+        OPTIONS.add(new ConfigOption("chat_tabs_guild_only", "Guild Chat Only in Guild Tab",
                 "Guild messages show on the Guild tab only, not on All.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.chatTabsGuildOnlyInGuildTab,
@@ -2267,25 +2253,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudPauseOutsideArea = v; AlpakaConfig.save(); },
                 "slayer session pause outside area zone leave region timer stop pause session outside slayer area"));
 
-        OPTIONS.add(new ConfigOption("World Age", ConfigCategory.SKYBLOCK));
-
-
-        OPTIONS.add(new ConfigOption("world_age_join_message_enabled", "World Age on Join",
-                "Shows the world's age in your chat when you join a server, and whether you were there recently.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.worldAgeJoinMessageEnabled,
-                v -> { AlpakaConfig.instance.worldAgeJoinMessageEnabled = v; AlpakaConfig.save(); },
-                "world age server join chat message notification alert day time server age join message posts"));
-
-
-        OPTIONS.add(new ConfigOption("world_age_recent_threshold", "Recent Visit Window",
-                "How recently you must have visited to be told about it.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.worldAgeRecentThresholdSec,
-                v -> { AlpakaConfig.instance.worldAgeRecentThresholdSec = Math.round(v); AlpakaConfig.save(); },
-                10.0f, 300.0f, AlpakaConfigRegistry::formatDuration,
-                "world age recent visit threshold window seconds time minutes slider"));
-
         OPTIONS.add(new ConfigOption("Party", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("player_requests", "Player Requests",
@@ -2373,7 +2340,7 @@ public class AlpakaConfigRegistry {
                 "party commands chat !warp !w !tps !ping !fps !pt !transfer !allinvite !coords !kick !f7 !m7 odin skyhanni prompt y n"));
 
         OPTIONS.add(new ConfigOption("party_commands_auto_answer", "Auto Answer",
-                "Info and fun commands like !tps, !ping or !dice are answered in party chat right away, without the Y/N prompt. Leader commands like !warp or !kick always ask.",
+                "Info and fun commands like !tps, !ping or !dice are answered in party chat right away, without the Y/N prompt: the mod then sends party chat on its own. Leader commands like !warp or !kick always ask.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.partyCommandsAutoAnswer,
                 v -> { AlpakaConfig.instance.partyCommandsAutoAnswer = v; AlpakaConfig.save(); },
@@ -2621,6 +2588,59 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.ragnarockEnabled,
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown", "Pickaxe Cooldown",
+                "Shows your pickaxe ability's cooldown at the crosshair: full when it is ready, filling up again after you use it.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownEnabled,
+                v -> { AlpakaConfig.instance.pickaxeCooldownEnabled = v; AlpakaConfig.save(); },
+                "pickaxe ability cooldown mining speed boost pickobulus maniac miner gemstone infusion sheer force anomalous desire hotm heart of the mountain drill gauntlet timer ring circle bar crosshair"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_style", "Style",
+                "A ring around the crosshair, or a short bar under it.",
+                ConfigCategory.SKYBLOCK,
+                () -> (float) AlpakaConfig.instance.pickaxeCooldownStyle,
+                v -> { AlpakaConfig.instance.pickaxeCooldownStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (PickaxeCooldownFeature.STYLE_NAMES.length - 1),
+                val -> PickaxeCooldownFeature.STYLE_NAMES[Math.round(val)],
+                "pickaxe cooldown style ring circle bar progress shape").choices(PickaxeCooldownFeature.STYLE_NAMES));
+
+        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_color", "Cooldown Color",
+                "The color of the ring or bar while it fills up.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.pickaxeCooldownColor,
+                v -> { AlpakaConfig.instance.pickaxeCooldownColor = v; AlpakaConfig.save(); },
+                "pickaxe cooldown color ring bar filling"));
+
+        OPTIONS.add(ConfigOption.color("pickaxe_cooldown_ready_color", "Ready Color",
+                "The color of the full ring or bar, once the ability can be used.",
+                ConfigCategory.SKYBLOCK,
+                c -> c.pickaxeCooldownReadyColor,
+                v -> { AlpakaConfig.instance.pickaxeCooldownReadyColor = v; AlpakaConfig.save(); },
+                "pickaxe cooldown ready color full available green ring bar"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_thickness", "Thickness",
+                "How thick the ring or bar is.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownThickness,
+                v -> { AlpakaConfig.instance.pickaxeCooldownThickness = v; AlpakaConfig.save(); },
+                PickaxeCooldownFeature.MIN_THICKNESS, PickaxeCooldownFeature.MAX_THICKNESS,
+                val -> String.format(Locale.ROOT, "%.1f px", val),
+                "pickaxe cooldown thickness width size ring bar px pixels"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_only_holding", "Only While Holding a Tool",
+                "Shows it only while a pickaxe, drill or gauntlet is in your hand.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownOnlyHolding,
+                v -> { AlpakaConfig.instance.pickaxeCooldownOnlyHolding = v; AlpakaConfig.save(); },
+                "pickaxe cooldown holding hand tool drill gauntlet hide"));
+
+        OPTIONS.add(new ConfigOption("pickaxe_cooldown_notify", "Notify When Ready",
+                "Sends a notification the moment the ability can be used again.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.pickaxeCooldownNotify,
+                v -> { AlpakaConfig.instance.pickaxeCooldownNotify = v; AlpakaConfig.save(); },
+                "pickaxe cooldown notification notify ready available alert"));
 
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
@@ -3450,7 +3470,7 @@ public class AlpakaConfigRegistry {
                         toggle("Three Weirdos", c -> c.solveThreeWeirdos, (c, v) -> c.solveThreeWeirdos = v),
                         toggle("Quiz", c -> c.solveQuiz, (c, v) -> c.solveQuiz = v),
                         toggle("Tic Tac Toe", c -> c.solveTicTacToe, (c, v) -> c.solveTicTacToe = v),
-                        toggle("Higher Or Lower", c -> c.solveHigherOrLower, (c, v) -> c.solveHigherOrLower = v),
+                        toggle("Higher or Lower", c -> c.solveHigherOrLower, (c, v) -> c.solveHigherOrLower = v),
                         toggle("Creeper Beams", c -> c.solveCreeperBeams, (c, v) -> c.solveCreeperBeams = v),
                         toggle("Teleport Maze", c -> c.solveTeleportMaze, (c, v) -> c.solveTeleportMaze = v),
                         toggle("Water Board", c -> c.solveWaterBoard, (c, v) -> c.solveWaterBoard = v),
@@ -3999,14 +4019,5 @@ public class AlpakaConfigRegistry {
             net.alpaka.addons.AlpakaAddons.LOGGER.warn("Brought {} setting(s) back into their slider's range", changed);
         }
         return changed;
-    }
-
-    /** How many non-header options a category holds for the current search term. */
-    public static int countOptions(ConfigCategory category, String searchQuery) {
-        int count = 0;
-        for (ConfigOption option : getOptions(category, searchQuery)) {
-            if (option.getType() != ConfigOption.Type.HEADER) count++;
-        }
-        return count;
     }
 }

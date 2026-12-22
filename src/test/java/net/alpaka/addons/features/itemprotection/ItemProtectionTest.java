@@ -7,6 +7,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ItemProtectionTest {
@@ -17,6 +18,10 @@ class ItemProtectionTest {
         assertTrue(ItemProtectionFeature.takesItems("Salvage Item"));
         assertTrue(ItemProtectionFeature.takesItems("Create BIN Auction"));
         assertTrue(ItemProtectionFeature.takesItems("Co-op Auction House"));
+        assertTrue(ItemProtectionFeature.takesItems("You                  Steve"));
+        assertTrue(ItemProtectionFeature.takesItems("  You                  Steve  "));
+        assertFalse(ItemProtectionFeature.takesItems("Your Bags"));
+        assertFalse(ItemProtectionFeature.takesItems("You Died"));
         assertFalse(ItemProtectionFeature.takesItems("Ender Chest (1/9)"));
         assertFalse(ItemProtectionFeature.takesItems("Storage"));
         assertFalse(ItemProtectionFeature.takesItems("Wardrobe (1/2)"));
@@ -45,5 +50,14 @@ class ItemProtectionTest {
         Set<String> uuids = Set.of("a1b2c3d4-0000-4000-8000-000000000001");
         assertEquals(uuids, ProtectedItems.parse(ProtectedItems.serialize(uuids)));
         assertEquals(Set.of(), ProtectedItems.parse("{}"));
+    }
+
+    @Test
+    void brokenStoreThrowsInsteadOfReadingAsEmpty() {
+        // An empty list would be saved over the file at the next toggle; a throw gets it moved aside.
+        assertThrows(RuntimeException.class, () -> ProtectedItems.parse(""));
+        assertThrows(RuntimeException.class, () -> ProtectedItems.parse("[]"));
+        assertThrows(RuntimeException.class, () -> ProtectedItems.parse("{\"uuids\":[\"a1b2"));
+        assertThrows(RuntimeException.class, () -> ProtectedItems.parse("{\"uuids\":\"a1b2\"}"));
     }
 }

@@ -20,6 +20,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,6 +30,8 @@ import kotlin.math.min
  *
  * A group is switched on and off, renamed, recolored and deleted in the list; opening it shows its
  * island, whether it is a route, and its waypoints with their coordinates, all edited in place.
+ * The grip at the left of a waypoint drags it to another place, which is how a route's stops are
+ * put in a new order.
  * Import reads what Coleweight, Skytils or SoopyV2 put on the clipboard. Drawn with [AlpakaStyle],
  * like the Command Shortcuts editor.
  */
@@ -57,6 +60,17 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
 
     private var islandPickerOpen = false
     private var pickerScroll = 0
+
+    // Dragging a waypoint by its grip. A press on the grip arms it; it becomes a drag once the mouse
+    // has moved a little, so a plain click on the grip moves nothing.
+    /** The waypoint pressed on, by its place in the group, or -1. */
+    private var pressIndex = -1
+    private var pressX = 0.0
+    private var pressY = 0.0
+    private var dragging = false
+    private var dragGrabOffsetY = 0
+    /** Where the dragged waypoint would land: its place in the list without it. */
+    private var dropIndex = -1
 
     private var scrollY = 0.0
     private var targetScrollY = 0.0
@@ -128,8 +142,15 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
             add(Kind.TARGET, 0, ITEM_H, "Add New Waypoints Here")
             y += SECTION_GAP
             add(Kind.SECTION, 0, SECTION_H, if (group.route) "Stops (${group.waypoints.size})" else "Waypoints (${group.waypoints.size})")
-            for (i in group.waypoints.indices) { add(Kind.POINT, i, ITEM_H); y += ITEM_GAP }
+            // While a waypoint is dragged it is left out, so the list closes up around it.
+            for (i in group.waypoints.indices) {
+                if (dragging && i == pressIndex) continue
+                add(Kind.POINT, i, ITEM_H); y += ITEM_GAP
+            }
             add(Kind.ADD_POINT, 0, ITEM_H)
+            // The dragged row's room stays at the end, so a list scrolled to its end does not
+            // jump by a row the moment the drag begins.
+            if (dragging) y += ITEM_H + ITEM_GAP
         }
         y += 4
         rows = list
@@ -153,7 +174,8 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         }
     }
     private fun coordW(column: Int) = if (column == 2) Y_W else COORD_W
-    private fun pointNameX(rowX: Int) = rowX + NUMBER_W + 3
+    private fun numberX(rowX: Int) = rowX + GRIP_W
+    private fun pointNameX(rowX: Int) = numberX(rowX) + NUMBER_W + 3
     private fun pointNameW(rowX: Int, rowW: Int) = coordX(rowX, rowW, 1) - 3 - pointNameX(rowX)
 
     private fun controlRight(rowX: Int, rowW: Int) = rowX + rowW - 4
@@ -194,12 +216,17 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         AlpakaStyle.button(graphics, this.font, rightBtnX(f), by, HEADER_BTN_W, AlpakaStyle.BUTTON_H,
             if (group == null) "Done" else "Back", inside(mouseX, mouseY, rightBtnX(f), by, HEADER_BTN_W, AlpakaStyle.BUTTON_H), ButtonKind.PRIMARY)
 
+        if (dragging && (group == null || pressIndex !in group.waypoints.indices)) endDrag()
         buildRows()
         maxScrollY = max(0.0, (contentHeight - f.listH).toDouble())
+        if (dragging) {
+            autoScroll(f, mouseY, deltaSec)
+            updateDropTarget(f, mouseY)
+        }
         targetScrollY = targetScrollY.coerceIn(0.0, maxScrollY)
         scrollY += (targetScrollY - scrollY) * min(1.0, deltaSec * 14.0)
 
-        val inList = !islandPickerOpen && inside(mouseX, mouseY, f.listX, f.listY, f.listW, f.listH)
+        val inList = !islandPickerOpen && !dragging && inside(mouseX, mouseY, f.listX, f.listY, f.listW, f.listH)
         graphics.enableScissor(f.listX, f.listY, f.listX + f.listW, f.listY + f.listH)
         val rowX = f.listX
         val rowW = f.listW
@@ -224,9 +251,16 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
                 else -> drawSettingRow(graphics, row, group ?: continue, rowX, y, rowW, mouseX, mouseY, inList, hovered)
             }
         }
+        // Where the dragged waypoint would go: an accent line between the rows.
+        if (dragging) {
+            val markerY = dropMarkerY()
+            if (markerY >= 0) ModernGuiUtils.drawRoundedRect(graphics, rowX + 4, f.listY + markerY - scrollY.toInt(), rowW - 8, 2, 1,
+                ModernGuiUtils.getAccentColor())
+        }
         AlpakaStyle.scrollFades(graphics, f.listX, f.listY, f.listW, f.listH, scrollY > 0.5, scrollY < maxScrollY - 0.5)
         graphics.disableScissor()
 
+        if (dragging && group != null) drawDragged(graphics, f, group, mouseY)
         if (islandPickerOpen && group != null) drawIslandPicker(graphics, f, group, mouseX, mouseY)
 
         AlpakaStyle.endOpen(graphics, pushed)
@@ -312,14 +346,18 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         val group = detail ?: return
         val waypoint = group.waypoints.getOrNull(row.index) ?: return
         rowBackground(graphics, x, y, w, row.height, hovered)
+        if (group.waypoints.size > 1) {
+            val onGrip = inList && inside(mouseX, mouseY, x, y, GRIP_W, row.height)
+            drawGrip(graphics, x, y, row.height, if (onGrip) AlpakaStyle.TEXT else if (hovered) AlpakaStyle.TEXT_MUTED else AlpakaStyle.DIVIDER)
+        }
         // A route's next stop carries the accent; a click on a number makes that stop the next one.
         val next = group.route && Routes.target(group) == row.index
-        val number = (row.index + 1).toString()
-        graphics.text(this.font, GuiFont.text(number), x + NUMBER_W - GuiFont.width(this.font, number), y + (row.height - 8) / 2,
+        val number = shownNumber(row.index).toString()
+        graphics.text(this.font, GuiFont.text(number), numberX(x) + NUMBER_W - GuiFont.width(this.font, number), y + (row.height - 8) / 2,
             if (next) ModernGuiUtils.getAccentColor() else AlpakaStyle.TEXT_MUTED, false)
 
         val fieldY = y + (row.height - FIELD_H) / 2
-        drawField(graphics, pointNameX(x), fieldY, pointNameW(x, w), waypoint.name, if (group.route) "Stop ${row.index + 1}" else "Name",
+        drawField(graphics, pointNameX(x), fieldY, pointNameW(x, w), waypoint.name, if (group.route) "Stop ${shownNumber(row.index)}" else "Name",
             Cell(Kind.POINT, row.index, 0), inList && inside(mouseX, mouseY, pointNameX(x), fieldY, pointNameW(x, w), FIELD_H))
         for (column in 1..3) {
             val cx = coordX(x, w, column)
@@ -329,6 +367,89 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         }
         val btnY = y + (row.height - SMALL_BTN) / 2
         AlpakaStyle.trashButton(graphics, delX(x, w), btnY, SMALL_BTN, inList && inside(mouseX, mouseY, delX(x, w), btnY, SMALL_BTN, SMALL_BTN))
+    }
+
+    /** Three short lines, the usual sign for "drag here", as the Command Wheel editor has them. */
+    private fun drawGrip(graphics: GuiGraphicsExtractor, x: Int, y: Int, h: Int, color: Int) {
+        for (k in 0..2) ModernGuiUtils.drawRect(graphics, x + 5, y + h / 2 - 3 + k * 3, 6, 1, color)
+    }
+
+    /**
+     * The number a waypoint shows: its place in the group, and while one is dragged the place it
+     * will have once it is dropped where the marker is, so the numbers already read as they will be.
+     */
+    private fun shownNumber(index: Int): Int {
+        if (!dragging) return index + 1
+        val place = if (index > pressIndex) index - 1 else index
+        return if (place >= dropIndex) place + 2 else place + 1
+    }
+
+    // ------------------------------------------------------------------- drag
+
+    /** The place before the first waypoint row whose middle lies below the mouse. */
+    private fun updateDropTarget(f: Frame, mouseY: Int) {
+        val contentY = mouseY - f.listY + scrollY.toInt()
+        dropIndex = rows.count { it.kind == Kind.POINT && it.y + it.height / 2 < contentY }
+    }
+
+    /** The y (relative to the content) of the line that marks [dropIndex], or -1. */
+    private fun dropMarkerY(): Int {
+        var y = -1
+        var seen = 0
+        for (row in rows) {
+            if (row.kind == Kind.SECTION) y = row.y + row.height - 1
+            if (row.kind != Kind.POINT) continue
+            if (seen == dropIndex) return row.y - ITEM_GAP / 2 - 1
+            seen++
+            y = row.y + row.height + ITEM_GAP / 2 - 1
+        }
+        return y
+    }
+
+    /**
+     * Held near the top or bottom edge of the list, a drag scrolls it, faster the closer to the
+     * edge: a route has a hundred stops and more, far more than the window shows.
+     */
+    private fun autoScroll(f: Frame, mouseY: Int, deltaSec: Float) {
+        val top = f.listY + AUTO_SCROLL_EDGE - mouseY
+        val bottom = mouseY - (f.listY + f.listH - AUTO_SCROLL_EDGE)
+        val depth = when {
+            top > 0 -> -min(top, AUTO_SCROLL_EDGE * 2)
+            bottom > 0 -> min(bottom, AUTO_SCROLL_EDGE * 2)
+            else -> return
+        }
+        // Straight to the new place, past the smoothing: eased, the list would only creep along.
+        scrollY = (scrollY + depth.toDouble() / AUTO_SCROLL_EDGE * AUTO_SCROLL_SPEED * deltaSec).coerceIn(0.0, maxScrollY)
+        targetScrollY = scrollY
+    }
+
+    /** The dragged waypoint follows the mouse as a copy of its row, kept within the list. */
+    private fun drawDragged(graphics: GuiGraphicsExtractor, f: Frame, group: WaypointGroup, mouseY: Int) {
+        val waypoint = group.waypoints.getOrNull(pressIndex) ?: return
+        val x = f.listX
+        val w = f.listW
+        val y = (mouseY - dragGrabOffsetY).coerceIn(f.listY, f.listY + f.listH - ITEM_H)
+        val accent = ModernGuiUtils.getAccentColor()
+        ModernGuiUtils.drawPanelShadow(graphics, x, y, w, ITEM_H, AlpakaStyle.CARD_RADIUS, 0.8f)
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, ITEM_H, AlpakaStyle.CARD_RADIUS, AlpakaStyle.ROW_SELECTED)
+        ModernGuiUtils.drawRoundedOutline(graphics, x, y, w, ITEM_H, AlpakaStyle.CARD_RADIUS, AlpakaStyle.accentDim())
+        drawGrip(graphics, x, y, ITEM_H, accent)
+        val textY = y + (ITEM_H - 8) / 2
+        val number = (dropIndex + 1).toString()
+        graphics.text(this.font, GuiFont.text(number), numberX(x) + NUMBER_W - GuiFont.width(this.font, number), textY, accent, false)
+        val name = waypoint.name.ifEmpty { if (group.route) "Stop ${dropIndex + 1}" else "" }
+        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, name, pointNameW(x, w) - 4)),
+            pointNameX(x) + 4, textY, if (waypoint.name.isEmpty()) AlpakaStyle.TEXT_MUTED else AlpakaStyle.TEXT, false)
+        for (column in 1..3) {
+            val value = when (column) { 1 -> waypoint.x; 2 -> waypoint.y; else -> waypoint.z }.toString()
+            graphics.text(this.font, GuiFont.text(value), coordX(x, w, column) + 4, textY, AlpakaStyle.TEXT_SOFT, false)
+        }
+    }
+
+    private fun endDrag() {
+        pressIndex = -1
+        dragging = false
+        dropIndex = -1
     }
 
     /** A text cell: the caret and selection while it is edited. */
@@ -471,7 +592,14 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
                     WaypointStore.target = if (WaypointStore.target === group) null else group
                     WaypointStore.changed()
                 }
-                Kind.POINT -> if (group != null) clickPointRow(group, row, rowX, rowW, fieldY, btnY, mouseX, mouseY, event.x())
+                Kind.POINT -> if (group != null) {
+                    if (mouseX < numberX(rowX) && group.waypoints.size > 1) {
+                        pressIndex = row.index
+                        pressX = event.x()
+                        pressY = event.y()
+                        dragGrabOffsetY = mouseY - y
+                    } else clickPointRow(group, row, rowX, rowW, fieldY, btnY, mouseX, mouseY, event.x())
+                }
                 Kind.ADD_POINT -> if (group != null) {
                     playPloppSound()
                     val pos = WaypointsFeature.standingOn()
@@ -522,7 +650,7 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
                 group.waypoints.removeAt(row.index)
                 WaypointStore.changed()
             }
-            mouseX < pointNameX(rowX) - 1 -> if (group.route) {
+            mouseX in numberX(rowX) until pointNameX(rowX) - 1 -> if (group.route) {
                 playPloppSound()
                 Routes.setTarget(group, row.index)
             }
@@ -654,6 +782,11 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        // Escape drops a dragged waypoint back where it was.
+        if (pressIndex >= 0) {
+            if (event.key() == InputConstants.KEY_ESCAPE) endDrag()
+            return true
+        }
         if (islandPickerOpen) {
             if (event.key() == InputConstants.KEY_ESCAPE) islandPickerOpen = false
             return true
@@ -690,6 +823,27 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         return super.keyPressed(event)
     }
 
+    override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
+        if (pressIndex >= 0) {
+            if (!dragging && (abs(event.x() - pressX) > DRAG_THRESHOLD || abs(event.y() - pressY) > DRAG_THRESHOLD)) dragging = true
+            return true
+        }
+        return super.mouseDragged(event, deltaX, deltaY)
+    }
+
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        if (event.button() == MouseButtons.LEFT && pressIndex >= 0) {
+            val group = detail
+            if (dragging && group != null && dropIndex >= 0 && Routes.move(group, pressIndex, dropIndex)) {
+                playPloppSound()
+                WaypointStore.changed()
+            }
+            endDrag()
+            return true
+        }
+        return super.mouseReleased(event)
+    }
+
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
         if (scrollY == 0.0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
         if (islandPickerOpen) {
@@ -705,6 +859,7 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
     }
 
     override fun removed() {
+        endDrag()
         endEditing()
         super.removed()
     }
@@ -736,7 +891,8 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
             }
             "open" -> openX(x, w) + SMALL_BTN / 2
             "delete" -> delX(x, w) + SMALL_BTN / 2
-            "number" -> x + NUMBER_W / 2
+            "grip" -> x + GRIP_W / 2
+            "number" -> numberX(x) + NUMBER_W / 2
             "x" -> coordX(x, w, 1) + COORD_W / 2
             "y" -> coordX(x, w, 2) + Y_W / 2
             "z" -> coordX(x, w, 3) + COORD_W / 2
@@ -783,6 +939,13 @@ class WaypointsScreen(private val parent: Screen?) : Screen(GuiFont.text("Waypoi
         private const val INFO_W = 82
         private const val CONTROL_W = 150
         private const val NUMBER_W = 20
+        /** The grip a waypoint is dragged by, left of its number. */
+        private const val GRIP_W = 14
+        /** How far the mouse moves on the grip before the press becomes a drag. */
+        private const val DRAG_THRESHOLD = 4.0
+        /** How close to the list's edge a drag starts scrolling it, and how fast it goes at the edge, per second. */
+        private const val AUTO_SCROLL_EDGE = 16
+        private const val AUTO_SCROLL_SPEED = 320.0
         private const val COORD_W = 42
         private const val Y_W = 32
         private const val PICKER_PAD = 4

@@ -18,7 +18,8 @@ import net.minecraft.network.chat.Component
  * writes chat as `<sender>: <message>`, so the first colon-space splits the two, and the name has
  * to be on the right of it. That single rule covers the three cases worth getting right:
  *
- *  - the player's own messages carry their name on the left, and never notify;
+ *  - the player's own messages carry their name on the left, and never notify; nor does the
+ *    echo of a private message they sent (`To <who>: ...`), which names the receiver there;
  *  - a line without a sender at all - joins, deaths, the server talking - is not a mention;
  *  - being mentioned mid-sentence is, however the sentence is punctuated.
  *
@@ -88,6 +89,9 @@ object MentionNotifier {
         // Our own line: the name sits in the sender block of everything we say, so without this
         // every message the player sends would notify them about themselves.
         if (speakerOf(sender).equals(name, ignoreCase = true)) return false
+        // Our own private message, echoed back: "To [MVP+] Foo: hey <name>" names who it went to,
+        // not who wrote it, so it would read as Foo mentioning the player.
+        if (sender.trimStart().startsWith("To ")) return false
         return namePattern(name).containsMatchIn(body)
     }
 

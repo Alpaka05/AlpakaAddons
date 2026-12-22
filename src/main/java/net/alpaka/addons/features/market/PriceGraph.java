@@ -182,19 +182,12 @@ public final class PriceGraph {
         }
 
         // The plot, with its scale on the right and the range's ends below.
+        // scale() already pads the range; padding it a second time here left the lines squeezed into
+        // the middle of the plot.
         double[] scale = points == memoPoints ? memoScale : scale(points);
         if (scale == null) return;
         double min = scale[0];
         double max = scale[1];
-        if (max - min < max * 0.002) {
-            double pad = Math.max(1, max * 0.01);
-            min -= pad;
-            max += pad;
-        }
-        double span = max - min;
-        min -= span * 0.08;
-        max += span * 0.08;
-        if (min < 0) min = 0;
 
         String maxLabel = Coins.compact(max);
         String minLabel = Coins.compact(min);

@@ -158,6 +158,12 @@ public final class WaterBoardPlan {
     private final int[] lastTaken = new int[WaterBoardLever.values().length];
     /** Water changes during the run that were not the plan's; any at all means the run is off its plan. */
     private int offPlanWater = 0;
+    /** Counts every change to the queues, the phase or the clock; {@link #marks} is cached against it. */
+    private int changes = 0;
+    /** The last {@link #marks} answer, for {@code marksChanges} and {@code marksNow}; null before any. */
+    private List<Mark> cachedMarks = null;
+    private int marksChanges = 0;
+    private long marksNow = 0L;
 
     private WaterBoardPlan() {
         for (WaterBoardLever lever : WaterBoardLever.values()) queues.put(lever, new ArrayDeque<>());
@@ -257,6 +263,7 @@ public final class WaterBoardPlan {
 
     /** A board lever's flip: the next step if it is due, otherwise a step to undo it. */
     private Applied applyLever(WaterBoardLever lever, long now) {
+        changes++;
         ArrayDeque<Step> queue = queues.get(lever);
         Step head = queue.peekFirst();
         int elapsed = (int) Math.max(0L, now - startTick);
@@ -289,6 +296,7 @@ public final class WaterBoardPlan {
 
     /** The water lever's flip: before the run it starts the clock at {@code start}, during it switches the water. */
     private Applied applyWater(long now, long start, boolean estimate) {
+        changes++;
         ArrayDeque<Step> queue = queues.get(WaterBoardLever.WATER);
         if (phase == Phase.READY) {
             Step head = queue.peekFirst();
@@ -311,6 +319,7 @@ public final class WaterBoardPlan {
     }
 
     private void undo(Applied applied) {
+        changes++;
         ArrayDeque<Step> queue = queues.get(applied.lever());
         switch (applied.op()) {
             case POP -> {
@@ -420,6 +429,17 @@ public final class WaterBoardPlan {
      * order, never on the time, so nothing changes color at the moment a flip is due.
      */
     public List<Mark> marks(long now) {
+        // Drawn every frame, but the labels only change with the plan or, while running, with the
+        // tick: before the water nothing in them depends on the time.
+        long at = phase == Phase.READY ? Long.MIN_VALUE : now;
+        if (cachedMarks != null && marksChanges == changes && marksNow == at) return cachedMarks;
+        cachedMarks = List.copyOf(computeMarks(now));
+        marksChanges = changes;
+        marksNow = at;
+        return cachedMarks;
+    }
+
+    private List<Mark> computeMarks(long now) {
         List<Step> order = order();
         Map<Step, Integer> numbers = new IdentityHashMap<>();
         for (int i = 0; i < order.size(); i++) numbers.put(order.get(i), i + 1);

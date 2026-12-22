@@ -1943,7 +1943,7 @@ public final class DevScreenshotTour {
 
     /** Puts the player at a place of the room, looking along the room's own yaw. */
     private static void secretsStand(int x, int z, int yaw, int pitch) {
-        secretsCommand("tp @a " + (SECRETS_CORNER - x) + ".5 70 " + (SECRETS_CORNER - z) + ".5 " + (yaw + 180) + " " + pitch);
+        secretsCommand("tp @a " + (SECRETS_CORNER - x + 0.5) + " 70 " + (SECRETS_CORNER - z + 0.5) + " " + (yaw + 180) + " " + pitch);
     }
 
     private static void secretsFill(int x0, int y0, int z0, int x1, int y1, int z1, String block) {
@@ -1964,9 +1964,9 @@ public final class DevScreenshotTour {
         secretsFill(5, 70, 18, 5, 70, 18, "cracked_stone_bricks");
         secretsFill(6, 70, 25, 6, 70, 25, "chest");
         secretsFill(17, 70, 13, 17, 70, 13, "wither_skeleton_skull");
-        secretsCommand("summon bat " + (SECRETS_CORNER - 16) + ".5 72 " + (SECRETS_CORNER - 41) + ".5 {NoAI:1b}");
-        secretsCommand("summon item " + (SECRETS_CORNER - 20) + ".5 70 " + (SECRETS_CORNER - 46)
-                + ".5 {Item:{id:\"ender_pearl\",count:1},PickupDelay:32767}");
+        secretsCommand("summon bat " + (SECRETS_CORNER - 16 + 0.5) + " 72 " + (SECRETS_CORNER - 41 + 0.5) + " {NoAI:1b}");
+        secretsCommand("summon item " + (SECRETS_CORNER - 20 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
+                + " {Item:{id:\"ender_pearl\",count:1},PickupDelay:32767}");
         secretsCommand("scoreboard objectives add tour dummy \"SKYBLOCK\"");
         secretsCommand("scoreboard objectives setdisplay sidebar tour");
         secretsCommand("scoreboard players set tour tour 1");

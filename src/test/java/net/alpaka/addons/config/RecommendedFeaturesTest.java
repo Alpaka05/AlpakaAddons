@@ -26,12 +26,14 @@ class RecommendedFeaturesTest {
         int start = source.indexOf("public void " + method + "()");
         assertTrue(start >= 0, method + " not found");
         int end = source.indexOf("\n    }\n", start);
+        assertTrue(end >= 0, "end of " + method + " not found");
         return source.substring(start, end);
     }
 
     @Test
     void onlyTurnsOnFeatureSwitches() throws IOException {
-        String source = Files.readString(SOURCE);
+        // Git on Windows may check the source out with CRLF, and body() looks for a bare line feed.
+        String source = Files.readString(SOURCE).replace("\r\n", "\n");
         Set<String> disabled = new HashSet<>();
         Matcher all = ASSIGNMENT.matcher(body(source, "disableAllFeatures"));
         while (all.find()) disabled.add(all.group(1));

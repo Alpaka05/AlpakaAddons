@@ -2,9 +2,11 @@ package net.alpaka.addons.features.waypoints
 
 import com.google.gson.GsonBuilder
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.client.StartupNotices
 import net.alpaka.addons.config.AtomicJsonFile
 import net.fabricmc.loader.api.FabricLoader
 import java.io.File
+import java.io.IOException
 
 /** One marked block. A waypoint without a name of its own shows its number in a route. */
 class Waypoint(
@@ -62,6 +64,13 @@ object WaypointStore {
 
     private var file: File? = null
 
+    /**
+     * The file is there but could neither be read nor moved aside: saving now would replace every
+     * route in it with what this session added.
+     */
+    @Volatile
+    private var readFailed = false
+
     private fun file(): File =
         file ?: FabricLoader.getInstance().configDir.resolve("alpaka-waypoints.json").toFile().also { file = it }
 
@@ -71,20 +80,39 @@ object WaypointStore {
         file = other
         groups = ArrayList()
         target = null
+        readFailed = false
     }
 
     @JvmStatic
     fun load() {
         val source = file()
+        readFailed = false
+        val bytes = try {
+            AtomicJsonFile.readBytes(source) ?: return
+        } catch (e: IOException) {
+            // Unreadable but maybe intact (locked by a virus scanner or a cloud client, say): left
+            // where it is, and not saved this session, so the next edit cannot replace every route.
+            readFailed = true
+            AlpakaAddons.LOGGER.warn("Could not read the waypoints; they are not saved this session", e)
+            StartupNotices.fileProblem("Your waypoints file couldn't be read, so changes this session aren't saved. Restart the game to try again.")
+            return
+        }
         try {
-            val json = AtomicJsonFile.read(source) ?: return
-            val saved = GSON.fromJson(json, Saved::class.java) ?: return
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            val saved = GSON.fromJson(AtomicJsonFile.text(bytes), Saved::class.java) ?: return
             groups = sanitize(saved.groups)
             target = groups.getOrNull(saved.target)
-        } catch (e: Exception) {
+        } catch (e: RuntimeException) {
             // Kept aside rather than overwritten by the next save: it may hold hours of route building.
             val aside = AtomicJsonFile.quarantine(source)
-            AlpakaAddons.LOGGER.warn("Could not read the waypoints; the file was moved to {}", aside, e)
+            if (aside == null) {
+                readFailed = true
+                AlpakaAddons.LOGGER.warn("Could not parse the waypoints, nor move the file aside; they are not saved this session", e)
+                StartupNotices.fileProblem("Your waypoints file is damaged, so changes this session aren't saved.")
+            } else {
+                AlpakaAddons.LOGGER.warn("Could not parse the waypoints; the file was moved to {}", aside, e)
+                StartupNotices.fileProblem("Your waypoints file was damaged, so you start with none. The old file was kept as ${aside.name}.")
+            }
         }
     }
 
@@ -109,6 +137,8 @@ object WaypointStore {
     @JvmStatic
     fun changed() {
         if (target != null && target !in groups) target = null
+        // Already logged when the file couldn't be read.
+        if (readFailed) return
         val saved = Saved()
         saved.groups = groups
         saved.target = groups.indexOf(target)

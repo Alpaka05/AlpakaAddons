@@ -25,7 +25,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -60,7 +59,8 @@ public final class ServerPackCache {
     /** Whether the packs in {@link #loaded} came from Hypixel, i.e. are the ones this feature keeps. */
     private static volatile boolean loadedAreHypixel;
     /** Packs Hypixel sent on the current connection; see {@link #onUncachedPush}. */
-    private static final Set<UUID> sentThisConnection = new HashSet<>();
+    // Cleared on the connector thread when a connection is set up, read and filled on the client thread.
+    private static final Set<UUID> sentThisConnection = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Noted on the main thread when a connection starts; the pack source learns of it on another. */
     private static volatile boolean connectingToHypixel;
     private static volatile boolean connectedToHypixel;

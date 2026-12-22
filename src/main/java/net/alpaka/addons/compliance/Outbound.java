@@ -105,6 +105,28 @@ public final class Outbound {
      * are removed first, so a hand-edited config cannot slip them in.
      */
     public static boolean command(String command, Cause cause) {
+        return command(command, cause, false);
+    }
+
+    /**
+     * Sends a command a chat line's click action carries, for a click on that line or a key on its
+     * prompt. The server wrote it, so it goes the way vanilla sends a clicked command: checked first,
+     * and one that would be signed with the player's chat key, doesn't parse or needs permissions
+     * is only sent once the player confirms it in vanilla's window.
+     */
+    public static boolean clickAction(String command, Cause cause) {
+        if (cause != Cause.CHAT_CLICK && cause != Cause.KEY_PRESS) return false;
+        return command(command, cause, true);
+    }
+
+    /** True while {@link #clickAction} hands a command to vanilla; see ClientPacketListenerKeepScreenMixin. */
+    private static boolean sendingClickAction = false;
+
+    public static boolean sendingClickAction() {
+        return sendingClickAction;
+    }
+
+    private static boolean command(String command, Cause cause, boolean fromServer) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.connection == null || command == null) return false;
         String cleaned = StringUtil.filterText(command).trim();
@@ -123,7 +145,16 @@ public final class Outbound {
         lastSentAtMs = now;
 
         AlpakaAddons.LOGGER.debug("Sending /{} ({})", cleaned, cause);
-        mc.player.connection.sendCommand(cleaned);
+        if (fromServer) {
+            sendingClickAction = true;
+            try {
+                mc.player.connection.sendUnattendedCommand(cleaned, mc.gui.screen());
+            } finally {
+                sendingClickAction = false;
+            }
+        } else {
+            mc.player.connection.sendCommand(cleaned);
+        }
         return true;
     }
 

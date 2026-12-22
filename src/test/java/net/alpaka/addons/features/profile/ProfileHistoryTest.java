@@ -120,6 +120,24 @@ class ProfileHistoryTest {
                 "a:1", own, "m:1", first, "n:1", later, "n:2", laterOtherProfile)));
     }
 
+    @Test
+    void aDamagedFileLosesOnlyItsIncompleteParts() {
+        Map<String, ProfileHistory.Entry> loaded = ProfileHistory.parse("""
+                {"a:1": {"player": "Alpakaa", "points": [null, {"t": 5}, {"t": 6, "m": {"purse": 1.0}}]},
+                 "b:1": null,
+                 "c:1": {"player": "Marfy_"}}
+                """);
+        // An entry without points is only empty (Entry starts with an empty list); a null one is gone.
+        assertEquals(java.util.Set.of("a:1", "c:1"), loaded.keySet());
+        assertTrue(loaded.get("c:1").points.isEmpty());
+        List<ProfileHistory.Snapshot> points = loaded.get("a:1").points;
+        assertEquals(1, points.size());
+        assertEquals(6, points.get(0).t());
+        // What used to throw on the snapshots that are gone now.
+        ProfileHistory.prune(loaded, 10);
+        assertEquals("1", ProfileHistory.lastProfile(loaded, "alpakaa"));
+    }
+
     private static ProfileHistory.Entry entry(String player, long t, long searchedAt) {
         ProfileHistory.Entry e = new ProfileHistory.Entry();
         e.player = player;

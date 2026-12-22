@@ -4,11 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.client.hud.HudEditorScreen;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.features.mainmenu.CustomMainMenuScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
@@ -72,7 +72,29 @@ public final class DevScreenshotTour {
         }, () -> open[0] != null && open[0].devReady(), 30);
     }
 
-    private static final List<Stop> STOPS = "leap-menu".equals(System.getenv(ENV)) ? List.of(
+    /** The onboarding on top, or null. */
+    private static net.alpaka.addons.client.onboarding.OnboardingScreen onboarding() {
+        return Minecraft.getInstance().gui.screen() instanceof net.alpaka.addons.client.onboarding.OnboardingScreen o ? o : null;
+    }
+
+    private static final List<Stop> STOPS = "onboarding".equals(System.getenv(ENV)) ? List.of(
+            // The onboarding as a new player meets it: the config menu opened with none seen yet
+            // hands over, the stars give way round the mouse, the steps turn, and Finish hands back.
+            new Stop("onboarding-0-fade-in", () -> {
+                AlpakaConfig.instance.onboardingVersion = 0;
+                placeMouse(0.5, 0.5);
+                Minecraft.getInstance().gui.setScreen(new AlpakaConfigScreen(null));
+            }, () -> true, 8),
+            new Stop("onboarding-1-welcome", () -> {}, () -> onboarding() != null, 40),
+            new Stop("onboarding-2-hole", () -> placeMouse(0.3, 0.35), () -> true, 30),
+            new Stop("onboarding-3-hole-moved", () -> placeMouse(0.72, 0.6), () -> true, 4),
+            new Stop("onboarding-4-hole-settled", () -> {}, () -> true, 30),
+            new Stop("onboarding-5-look", () -> onboarding().devNext(), () -> true, 24),
+            new Stop("onboarding-6-features", () -> onboarding().devNext(), () -> true, 24),
+            new Stop("onboarding-7-leaving", () -> onboarding().devNext(), () -> true, 6),
+            new Stop("onboarding-8-takeover", () -> {}, () -> true, 6),
+            new Stop("onboarding-9-config", () -> {}, () -> true, 40)
+    ) : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))
@@ -351,8 +373,22 @@ public final class DevScreenshotTour {
                 scroll(0.5, 0.5, -20);
             }, () -> true, 20),
             new Stop("waypoints-17-menu-stop-added", () -> click(waypointsMenu().devPoint("add", 0, "left")), () -> true, 20),
-            new Stop("waypoints-18-menu-back", () -> {
+            // Stop 1 dragged by its grip below stop 3: held in mid-drag (the row follows the
+            // cursor, the others make room and renumber), then dropped; the next stop stays the same.
+            // The list stays scrolled to its end, where every stop is in view and the cursor is
+            // away from the edges, which would scroll it on.
+            new Stop("waypoints-17a-menu-stop-dragging", () -> {
                 waypointsLog("menu: stop 2 deleted, one added");
+                int[] grip = waypointsMenu().devPoint("point", 0, "grip");
+                // Taken out, stop 1 leaves its room: the cursor where stop 2 was is below stop 3.
+                int[] below = waypointsMenu().devPoint("point", 1, "grip");
+                press(grip);
+                dragTo(grip[0], grip[1] + 6);
+                dragTo(below[0], below[1] + 4);
+            }, () -> true, 10),
+            new Stop("waypoints-17b-menu-stop-dropped", DevScreenshotTour::releaseWhereDragged, () -> true, 10),
+            new Stop("waypoints-18-menu-back", () -> {
+                waypointsLog("menu: stop 1 dragged below stop 3");
                 key(InputConstants.KEY_ESCAPE, 0);
             }, () -> true, 10),
             new Stop(null, () -> {
@@ -467,16 +503,6 @@ public final class DevScreenshotTour {
             new Stop("rare-drop-effects-menu-valuable", () -> {}, () -> true, 42),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
     ) : List.of(
-            // With the mouse in the top-right corner, so the avatar visibly looks up and towards it.
-            new Stop("main-menu", () -> {
-                Minecraft.getInstance().gui.setScreen(new CustomMainMenuScreen());
-                placeMouse(0.95, 0.05);
-            }, () -> true, 30),
-            // The mouse moved down to the left, over the card: the avatar turns to look at it.
-            new Stop("main-menu-look-left", () -> placeMouse(0.2, 0.75), () -> true, 30),
-            new Stop("look-far-left", () -> placeMouse(0.0, 0.5), () -> true, 30),
-            // A moment into the entrance: the card springing in, the avatar half materialised.
-            new Stop("main-menu-opening", () -> Minecraft.getInstance().gui.setScreen(new CustomMainMenuScreen()), () -> true, 9),
             screen("config", () -> new AlpakaConfigScreen(null, "")),
             screen("config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("config-chat-peek-key", () -> AlpakaConfigScreen.openOn("Chat", "Chat Peek")),
@@ -493,7 +519,7 @@ public final class DevScreenshotTour {
             screen("config-hud-style", () -> AlpakaConfigScreen.openOn("Design", "HUD Style")),
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
-            screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             screen("config-sounds", () -> AlpakaConfigScreen.openOn("Sounds", "Hotbar Scroll Sound")),
             screen("config-notification", () -> AlpakaConfigScreen.openOn("Main", "Notifications")),
             new Stop("config-notification-test", () -> net.alpaka.addons.features.notification.AlpakaNotifications.send("Test Notification",
@@ -502,6 +528,7 @@ public final class DevScreenshotTour {
             screen("config-slayer", () -> AlpakaConfigScreen.openOn("Slayer", "Share Buttons on RNG Drops")),
             screen("config-tooltips", () -> AlpakaConfigScreen.openOn("Interface", "Scrollable Tooltips")),
             screen("config-menu-font", () -> AlpakaConfigScreen.openOn("Design", "Menu Font").withChoiceOpen()),
+            screen("config-menu-animations", () -> AlpakaConfigScreen.openOn("Design", "Menu Animations").withChoiceOpen()),
             screen("config-world", () -> AlpakaConfigScreen.openOn("World", "Block Overlay")),
             screen("config-world-clutter", () -> AlpakaConfigScreen.openOn("World", "Hide Visual Clutter")),
             screen("config-dungeon", () -> AlpakaConfigScreen.openOn("Dungeon", "Solvers")),
@@ -526,7 +553,7 @@ public final class DevScreenshotTour {
             screen("color-picker-gradient", () -> new ColorPickerScreen(null, "Name Tag Color", 0xFF55FFFF, 0xFF55FFFF, color -> {},
                     new ColorPickerScreen.ChromaSpec(new net.alpaka.addons.config.Chroma(), new net.alpaka.addons.config.Chroma(), true),
                     new ColorPickerScreen.GradientSpec(0xFFFF55FF, 0xFFFF55FF, true, true, (on, end) -> {}))),
-            screen("wheel-editor", () -> new CommandWheelConfigScreen(new CustomMainMenuScreen())),
+            screen("wheel-editor", () -> new CommandWheelConfigScreen(new TitleScreen())),
             new Stop("shortcuts-editor", () -> {
                 AlpakaConfig.instance.commandAliases = new java.util.ArrayList<>(List.of(
                         new AlpakaConfig.CommandAlias("/v", "/visit"),
@@ -535,7 +562,7 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.commandKeyShortcuts = new java.util.ArrayList<>(List.of(
                         new AlpakaConfig.KeyShortcut("key.keyboard.y", 0, "/sb menu"),
                         new AlpakaConfig.KeyShortcut("key.keyboard.h", 2, "/warp hub")));
-                Minecraft.getInstance().gui.setScreen(new CommandShortcutsConfigScreen(new CustomMainMenuScreen()));
+                Minecraft.getInstance().gui.setScreen(new CommandShortcutsConfigScreen(new TitleScreen()));
             }, () -> true, 30),
             screen("config-shortcuts", () -> AlpakaConfigScreen.openOn("Main", "Command Shortcuts")),
             screen("hud-editor", () -> {
@@ -571,8 +598,8 @@ public final class DevScreenshotTour {
             screen("theme-light-config", () -> AlpakaConfigScreen.openOn("Design", "Menu Theme").withChoiceOpen()),
             screen("theme-light-config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("theme-light-color-picker", () -> new ColorPickerScreen(null, "Accent Color", 0xFF29B6B2, 0xFF00E5FF, color -> {})),
-            screen("theme-light-wheel-editor", () -> new CommandWheelConfigScreen(new CustomMainMenuScreen())),
-            screen("theme-light-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("theme-light-wheel-editor", () -> new CommandWheelConfigScreen(new TitleScreen())),
+            screen("theme-light-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("theme-light-confirm-dialog", () -> trigger("reset_all_settings"), () -> true, 30),
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.OLED), () -> true, 1),
@@ -585,7 +612,7 @@ public final class DevScreenshotTour {
             screen("theme-alpaka-config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
             screen("theme-alpaka-color-picker", () -> new ColorPickerScreen(null, "Accent Color", 0xFF29B6B2, 0xFF00E5FF, color -> {})),
             screen("theme-alpaka-config-main", () -> AlpakaConfigScreen.openOn("Main", "Network Features")),
-            screen("theme-alpaka-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("theme-alpaka-confirm-config", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("theme-alpaka-confirm-dialog", () -> trigger("reset_all_settings"), () -> true, 30),
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.DARK), () -> true, 1),
@@ -594,22 +621,22 @@ public final class DevScreenshotTour {
                 java.util.List<java.util.List<String>> pages = new java.util.ArrayList<>();
                 for (int i = 1; i <= 14; i++) pages.add(new java.util.ArrayList<>(java.util.List.of("/page" + i)));
                 AlpakaConfig.instance.commandWheelPages = pages;
-                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new CustomMainMenuScreen()));
+                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new TitleScreen()));
             }, () -> true, 20),
             new Stop("wheel-editor-page-picker-many-open", () -> click(((CommandWheelConfigScreen) screen()).devPagePickerPoint()),
                     () -> true, 20),
             new Stop(null, () -> AlpakaConfig.instance.commandWheelPages = null, () -> true, 1),
             // The quick commands' page list, open above its field.
-            screen("wheel-editor-page-picker-closed", () -> new CommandWheelConfigScreen(new CustomMainMenuScreen())),
+            screen("wheel-editor-page-picker-closed", () -> new CommandWheelConfigScreen(new TitleScreen())),
             new Stop("wheel-editor-page-picker", () -> click(((CommandWheelConfigScreen) screen()).devPagePickerPoint()),
                     () -> true, 20),
             // Every action that asks first, through the one dialog: opened the way a player opens it,
             // from its row in the config or its button, and Cancel taking them back unchanged.
-            screen("confirm-config-disable-all", () -> AlpakaConfigScreen.openOn("Main", "Disable All Features")),
+            screen("confirm-config-disable-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("confirm-dialog-disable-all", () -> trigger("disable_all_features"), () -> true, 30),
             new Stop("confirm-cancel-back-to-config", () -> click(((AlpakaConfirmScreen) screen()).devCancelPoint()),
                     () -> true, 30),
-            screen("confirm-config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Reset All Settings")),
+            screen("confirm-config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),
             new Stop("confirm-dialog-reset-all", () -> trigger("reset_all_settings"), () -> true, 30),
             screen("confirm-config-viewmodel-reset", () -> AlpakaConfigScreen.openOn("Viewmodel", "Reset Viewmodel Settings")),
             new Stop("confirm-dialog-viewmodel-reset", () -> trigger("item_viewmodel_reset"), () -> true, 30),
@@ -649,7 +676,7 @@ public final class DevScreenshotTour {
                 java.util.List<java.util.List<String>> pages = new java.util.ArrayList<>();
                 pages.add(new java.util.ArrayList<>(java.util.List.of("/hub")));
                 AlpakaConfig.instance.commandWheelPages = pages;
-                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new CustomMainMenuScreen()));
+                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new TitleScreen()));
             }, () -> true, 30),
             new Stop(null, () -> {
                 click(((CommandWheelConfigScreen) screen()).devInputPoint(0.5));
@@ -666,7 +693,7 @@ public final class DevScreenshotTour {
                 java.util.List<java.util.List<String>> pages = new java.util.ArrayList<>();
                 pages.add(new java.util.ArrayList<>(java.util.List.of("/tour-own-command", "/hub")));
                 AlpakaConfig.instance.commandWheelPages = pages;
-                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new CustomMainMenuScreen()));
+                Minecraft.getInstance().gui.setScreen(new CommandWheelConfigScreen(new TitleScreen()));
             }, () -> true, 30),
             new Stop("confirm-dialog-quick-commands", () -> click(((CommandWheelConfigScreen) screen()).devResetPoint()),
                     () -> true, 30),
@@ -979,7 +1006,7 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
             // SkyBlock Inventory: vanilla with the recipe book open first, then with the equipment
-            // column (the belt empty, the gloves not seen yet) and without book and crafting grid.
+            // column (the belt empty, the gloves not seen yet) and without the recipe book.
             new Stop(null, () -> setGameMode(net.minecraft.world.level.GameType.SURVIVAL), () -> true, 10),
             new Stop("skyblock-inventory-off", () -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -1073,22 +1100,6 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             // Every HUD on its blurred panel and in the menu font, a notice in the corner.
             new Stop("hud-style", DevScreenshotTour::hudStyle, () -> true, 20),
-            screen("pause-menu", net.alpaka.addons.features.escapemenu.CustomPauseScreen::new),
-            new Stop("pause-wiki-dialog", () -> click(((net.alpaka.addons.features.escapemenu.CustomPauseScreen) screen())
-                    .devWikiPoint()), () -> true, 30),
-            new Stop("pause-after-wiki-cancel", () -> click(((AlpakaConfirmScreen) screen()).devCancelPoint()), () -> true, 5),
-            // Leaving asks through the same dialog; Cancel brings the menu straight back, without
-            // its entrance - three ticks would catch it mid-way if it replayed.
-            new Stop("confirm-dialog-leave", () -> click(((net.alpaka.addons.features.escapemenu.CustomPauseScreen) screen())
-                    .devLeavePoint()), () -> true, 30),
-            new Stop("confirm-pause-after-cancel", () -> click(((AlpakaConfirmScreen) screen()).devCancelPoint()),
-                    () -> true, 3),
-            // The Friends overlay over the pause menu, opened as the Friends key (O) opens it: it
-            // draws the menu as its backdrop and then blurs itself, so the menu must not blur too.
-            new Stop("pause-menu-friends", () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.gui.setScreen(new net.minecraft.client.gui.screens.friends.FriendsOverlayScreen(mc.gui.screen()));
-            }, () -> true, 30),
             // The HUD editor with the world age HUD dragged away: Reset All asks, Cancel leaves it
             // where it is, and confirming puts every HUD back.
             new Stop("confirm-hud-editor-moved", () -> {
@@ -1444,14 +1455,7 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 1),
             new Stop("rare-drop-over-menu", () -> {}, () -> true, 40),
-            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
-            // Last, as it ends the world: confirming the leave dialog leaves for the title screen
-            // rather than going back to the pause menu.
-            screen("confirm-pause-before-leaving", net.alpaka.addons.features.escapemenu.CustomPauseScreen::new),
-            new Stop("confirm-dialog-leave-for-real", () -> click(((net.alpaka.addons.features.escapemenu.CustomPauseScreen) screen())
-                    .devLeavePoint()), () -> true, 10),
-            new Stop("confirm-left-world", () -> click(((AlpakaConfirmScreen) screen()).devConfirmPoint()),
-                    () -> Minecraft.getInstance().level == null, 40)
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5)
     );
 
     private static net.minecraft.client.gui.screens.Screen screen() {
@@ -1497,6 +1501,58 @@ public final class DevScreenshotTour {
     private static void click(int[] point) {
         screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(point[0], point[1],
                 new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0)), false);
+    }
+
+    /**
+     * The cursor put at a point of the GUI, as the window reports it to screens while drawing; a
+     * drag draws where the mouse is, not where the events said it was.
+     */
+    private static void moveCursor(double x, double y) {
+        Minecraft mc = Minecraft.getInstance();
+        com.mojang.blaze3d.platform.Window window = mc.getWindow();
+        try {
+            java.lang.reflect.Field xpos = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            xpos.setAccessible(true);
+            ypos.setAccessible(true);
+            xpos.setDouble(mc.mouseHandler, x * window.getScreenWidth() / window.getGuiScaledWidth());
+            ypos.setDouble(mc.mouseHandler, y * window.getScreenHeight() / window.getGuiScaledHeight());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static net.minecraft.client.input.MouseButtonEvent leftAt(double x, double y) {
+        return new net.minecraft.client.input.MouseButtonEvent(x, y,
+                new net.minecraft.client.input.MouseButtonInfo(net.alpaka.addons.utils.MouseButtons.LEFT, 0));
+    }
+
+    /** The left button pressed at a point and held, with the cursor there. */
+    private static void press(int[] point) {
+        moveCursor(point[0], point[1]);
+        click(point);
+    }
+
+    /** Where the held left button was moved last; the drop lets go there. */
+    private static final double[] lastDrag = new double[2];
+
+    /** The held left button moved to a point. */
+    private static void dragTo(double x, double y) {
+        lastDrag[0] = x;
+        lastDrag[1] = y;
+        moveCursor(x, y);
+        screen().mouseDragged(leftAt(x, y), 0, 0);
+    }
+
+    /** The held left button let go where it was moved last. */
+    private static void releaseWhereDragged() {
+        release(lastDrag[0], lastDrag[1]);
+    }
+
+    /** The held left button let go at a point. */
+    private static void release(double x, double y) {
+        moveCursor(x, y);
+        screen().mouseReleased(leftAt(x, y));
     }
 
     /** What clicking the config row of the action with this id does, on the config screen that is open. */
@@ -1678,6 +1734,15 @@ public final class DevScreenshotTour {
      * Only in the dev client: the variable alone could be set on a player's machine, and the tour
      * opens screens, presses keys and quits the game.
      */
+    /**
+     * Whether the tour keeps the onboarding from taking over the config menu: always while it runs,
+     * except in its own "onboarding" part.
+     */
+    public static boolean holdsOnboardingBack() {
+        String env = System.getenv(ENV);
+        return env != null && !"onboarding".equals(env);
+    }
+
     public static void register() {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment()) return;
         if (System.getenv(ENV) == null) return;
@@ -1776,7 +1841,7 @@ public final class DevScreenshotTour {
         LevelSettings settings = new LevelSettings("Alpaka Tour", GameType.CREATIVE,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false),
-                WorldPresets::createTestWorldDimensions, new CustomMainMenuScreen());
+                WorldPresets::createTestWorldDimensions, new TitleScreen());
     }
 
     /** Where the Waypoints tour starts: the block the player's feet are in. */

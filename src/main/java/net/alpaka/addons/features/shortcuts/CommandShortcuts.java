@@ -29,6 +29,9 @@ import java.util.Locale;
  * A key shortcut runs its command when its key is pressed with exactly its modifiers held and no
  * screen is open; the press is taken, so nothing else bound to the key fires as well. Both go out
  * through {@link Outbound}, as the direct result of Enter or a key press.
+ *
+ * An alias works wherever the player gives a command, not only in chat: a key shortcut or a
+ * Command Wheel entry that names an alias sends what the alias stands for (see {@link #resolve}).
  */
 public final class CommandShortcuts {
 
@@ -93,6 +96,19 @@ public final class CommandShortcuts {
     }
 
     /**
+     * The command to send for one the player set up elsewhere (a key shortcut, a Command Wheel
+     * entry), without its slash: what its alias stands for when its first word is one, else the
+     * command itself. The game only sends commands to the server, so an alias left as it is would
+     * come back as an unknown command.
+     */
+    public static String resolve(String command) {
+        String cleaned = cleanCommand(command);
+        if (!AlpakaConfig.instance.commandShortcutsEnabled) return cleaned;
+        String expanded = expand(cleaned, aliases());
+        return expanded == null ? cleaned : expanded;
+    }
+
+    /**
      * What a command stands for, without its slash, or null when its first word is no alias.
      * The first word is compared without regard to case; the rest is kept as typed.
      */
@@ -145,7 +161,7 @@ public final class CommandShortcuts {
         String key = InputConstants.getKey(event).getName();
         KeyShortcut hit = find(shortcuts, key, storedModifiers(event.modifiers()));
         if (hit == null) return false;
-        if (!repeat) Outbound.command(cleanCommand(hit.command), Outbound.Cause.KEY_PRESS);
+        if (!repeat) Outbound.command(resolve(hit.command), Outbound.Cause.KEY_PRESS);
         return true;
     }
 

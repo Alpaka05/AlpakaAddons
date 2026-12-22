@@ -55,6 +55,8 @@ public final class TerminalPractice {
     private long startedMs;
     private long solvedAtMs = -1L;
     private boolean newBest = false;
+    /** A new best is in the config but not written to disk yet; see {@link #saveBests}. */
+    private boolean bestsUnsaved = false;
 
     private record Delayed(int slot, int button, long dueMs) {}
 
@@ -196,12 +198,24 @@ public final class TerminalPractice {
         if (best == null || time < best) {
             newBest = best != null;
             bests().put(key, time);
-            AlpakaConfig.save();
+            // Solving can happen inside a frame (a click held back by the simulated ping lands in
+            // update), so the file is written when this window closes instead.
+            bestsUnsaved = true;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), newBest ? 2.0f : 1.5f, 0.6f));
         }
+    }
+
+    /**
+     * Writes a new best to disk. Called when a practice window goes away: for the next terminal,
+     * or when the player closes it or leaves the game.
+     */
+    void saveBests() {
+        if (!bestsUnsaved) return;
+        bestsUnsaved = false;
+        AlpakaConfig.save();
     }
 
     // ---- Items ----------------------------------------------------------------------------------

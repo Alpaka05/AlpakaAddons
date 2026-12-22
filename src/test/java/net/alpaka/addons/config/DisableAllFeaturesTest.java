@@ -36,7 +36,7 @@ class DisableAllFeaturesTest {
      */
     private static final Set<String> SWITCHES = Set.of(
             // General
-            "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
+            "allowApiCalls", "updateNotificationsEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
@@ -52,8 +52,8 @@ class DisableAllFeaturesTest {
             // SkyBlock
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
-            "slayerHudEnabled", "worldAgeJoinMessageEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
-            "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled",
+            "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
+            "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
@@ -61,7 +61,7 @@ class DisableAllFeaturesTest {
             "dungeonDoorHighlight",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
-            "rareDropAnimationEnabled", "teleportWarpEnabled",
+            "rareDropAnimationEnabled",
             // Utility and sounds
             "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
@@ -101,8 +101,6 @@ class DisableAllFeaturesTest {
             // Wide Health Bar, Always Sprint, Price History
             "wideHealthBarCentered", "wideHealthBarAbsorption", "alwaysSprintIgnoreGarden",
             "marketPriceHistoryRange",
-            // Teleport Effects
-            "teleportWarpEtherwarp", "teleportWarpStyle", "teleportWarpScreenEffect", "teleportWarpSmooth",
             // Chest Value: whether it shows, and how
             "chestValueShown", "chestValueIncludeInventory", "chestValueSide", "chestValueSort",
             "chestValueX", "chestValueY",
@@ -125,7 +123,7 @@ class DisableAllFeaturesTest {
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Values
-            "menuFont", "menuAccentColor", "containerBgOpacity"
+            "menuFont", "menuAnimations", "menuAccentColor", "containerBgOpacity"
     );
 
     /** Field name to the value disableAllFeatures assigns it, in source order. */

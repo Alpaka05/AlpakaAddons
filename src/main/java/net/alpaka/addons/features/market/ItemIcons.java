@@ -339,6 +339,8 @@ public final class ItemIcons {
                             AlpakaAddons.LOGGER.warn("Could not load Hypixel's item list ({})",
                                     error != null ? error.toString() : "HTTP " + (response == null ? "?" : response.statusCode()));
                             retryAt = System.currentTimeMillis() + 120_000L;
+                            // An error page is not read; its stream is closed so the connection goes back.
+                            if (response != null) response.body().close();
                             return;
                         }
                         boolean gzip = response.headers().firstValue("Content-Encoding").map(e -> e.contains("gzip")).orElse(false);

@@ -9,6 +9,17 @@ import org.junit.jupiter.api.Test
 class MinibossAlertTest {
 
     @Test
+    fun currentSpawnLineNamesTheMiniboss() {
+        // Hypixel's wording since December 2026, copied from the game log.
+        assertEquals("Kindleheart Demon", MinibossAlert.spawnedName("MINIBOSS! A Kindleheart Demon spawned!"))
+        assertEquals("Burningsoul Demon", MinibossAlert.spawnedName("§c§lMINIBOSS! §r§eA §r§5Burningsoul Demon §r§espawned!"))
+        assertEquals("Atoned Revenant", MinibossAlert.spawnedName("MINIBOSS! An Atoned Revenant spawned!"))
+        // The boss line looks alike but is no miniboss.
+        assertNull(MinibossAlert.spawnedName("SLAYER BOSS! The Inferno Demonlord IV spawned!"))
+        assertNull(MinibossAlert.spawnedName("[MVP+] Someone: MINIBOSS! A Sven Alpha spawned!"))
+    }
+
+    @Test
     fun ownSpawnLineNamesTheMiniboss() {
         assertEquals("Sven Alpha", MinibossAlert.spawnedName("SLAYER MINI-BOSS Sven Alpha has spawned!"))
         assertEquals("Atoned Revenant", MinibossAlert.spawnedName("§c§lSLAYER MINI-BOSS §r§5Atoned Revenant §r§chas spawned!"))

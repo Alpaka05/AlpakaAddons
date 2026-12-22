@@ -30,6 +30,7 @@ public final class ChestValueFeature {
     private ChestValueFeature() {}
 
     public static KeyMapping KEY;
+    private static final net.alpaka.addons.client.gui.SwallowedRelease RELEASE = new net.alpaka.addons.client.gui.SwallowedRelease();
 
     public static void register() {
         KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.chest_value", InputConstants.Type.KEYBOARD,
@@ -38,13 +39,21 @@ public final class ChestValueFeature {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !KEY.matches(event) || !keyPressed(s));
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                if (KEY.matchesMouse(event)) return !keyPressed(s);
+                if (KEY.matchesMouse(event)) {
+                    if (!keyPressed(s)) return true;
+                    RELEASE.swallowed(s, event.button());
+                    return false;
+                }
                 return !ChestValuePanel.mouseClicked(s, event.x(), event.y(), event.button());
             });
-            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !ChestValuePanel.mouseReleased(event.button()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
+                    !RELEASE.takes(s, event.button()) && !ChestValuePanel.mouseReleased(event.button()));
             ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) -> !ChestValuePanel.mouseDragged(event.button()));
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h, v) -> !ChestValuePanel.mouseScrolled(s, mx, my, v));
-            ScreenEvents.remove(screen).register(ChestValuePanel::screenRemoved);
+            ScreenEvents.remove(screen).register(s -> {
+                RELEASE.removed(s);
+                ChestValuePanel.screenRemoved(s);
+            });
         });
         // Outside a menu the key is an ordinary key mapping.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 
-import net.alpaka.addons.features.worldage.WorldAgeFeature;
 
 public class AlpakaClient implements ClientModInitializer {
     @Override
@@ -47,7 +46,6 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
-        net.alpaka.addons.features.teleportwarp.TeleportWarpFeature.init();
         CustomSoundFeature.register();
         net.alpaka.addons.client.gui.TypedTextInput.register();
         SessionLifecycle.register();
@@ -56,6 +54,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.slayer.SmolderingPolarization.register();
         net.alpaka.addons.features.slayer.HamRadio.register();
         net.alpaka.addons.features.slayer.MinibossAlert.register();
+        net.alpaka.addons.features.slayer.BurningVengeanceLog.register();
         DevScreenshotTour.register();
         DevClutterBenchmark.register();
         // After the fonts, so cut labels measured with the old glyphs are dropped once the new ones are in.
@@ -123,7 +122,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();
-        WorldAgeFeature.registerEvents();
+        net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.register();
         net.alpaka.addons.features.performance.PerformanceStats.register();
         net.alpaka.addons.features.market.LowestBin.register();
 
@@ -256,6 +255,14 @@ public class AlpakaClient implements ClientModInitializer {
                             return 1;
                         })
                     )
+                )
+                // "/alpakadebug doors": what Door Highlight reads off the map and the doorways, for a
+                // door that is not marked. Only reads and prints locally.
+                .then(ClientCommands.literal("doors")
+                    .executes(context -> {
+                        Minecraft.getInstance().execute(net.alpaka.addons.features.dungeonmap.DoorHighlight::printDebug);
+                        return 1;
+                    })
                 )
                 // "/alpakadebug firepits": runs the fire pit highlight without a Blaze boss, so a
                 // clay block placed in a test world (/setblock) shows how the column looks.
@@ -610,7 +617,7 @@ public class AlpakaClient implements ClientModInitializer {
     private static int openTerminalPractice(TerminalKind kind, int pingMs) {
         Minecraft.getInstance().execute(() -> {
             if (!TerminalPractice.open(kind, pingMs)) {
-                SlayerDropTracker.sendModMessage("§cJoin a world first to practise terminals.");
+                SlayerDropTracker.sendModMessage("§cJoin a world first to practice terminals.");
             }
         });
         return 1;

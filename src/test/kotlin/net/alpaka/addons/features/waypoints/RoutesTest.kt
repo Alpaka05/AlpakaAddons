@@ -177,6 +177,22 @@ class RoutesTest {
         val shown = WaypointRenderer.shown()
         assertEquals(WaypointRenderer.MAX_PER_GROUP, shown.size)
         assertTrue(shown.all { it.x in 370..630 })
+
+        // A step or two does not sort them again; a longer walk does.
+        WaypointRenderer.rebuild("Hub", 502.0, 65.0, 0.0)
+        assertEquals(shown.map { it.x }, WaypointRenderer.shown().map { it.x })
+        WaypointRenderer.rebuild("Hub", 800.0, 65.0, 0.0)
+        assertTrue(WaypointRenderer.shown().all { it.x in 670..999 })
+    }
+
+    @Test
+    fun `far labels show the distance in steps of five metres`() {
+        assertEquals(0, WaypointRenderer.shownMetres(0.4))
+        assertEquals(7, WaypointRenderer.shownMetres(7.9))
+        assertEquals(19, WaypointRenderer.shownMetres(19.99))
+        assertEquals(20, WaypointRenderer.shownMetres(20.0))
+        assertEquals(20, WaypointRenderer.shownMetres(24.9))
+        assertEquals(135, WaypointRenderer.shownMetres(137.2))
     }
 
     @Test
@@ -223,6 +239,20 @@ class RoutesTest {
     }
 
     @Test
+    fun `a file that cannot be read is left alone and never saved over`() {
+        // A directory where the file should be reads like a file locked by another program: it is
+        // there, but reading it fails.
+        val file = File(dir, "alpaka-waypoints.json")
+        assertTrue(file.mkdir())
+        WaypointStore.useFile(file)
+        WaypointStore.load()
+        WaypointStore.groups.add(WaypointGroup("New"))
+        WaypointStore.changed()
+        assertTrue(file.isDirectory)
+        assertFalse(dir.listFiles()!!.any { it.name.contains(".corrupt-") || it.name.endsWith(".tmp") })
+    }
+
+    @Test
     fun `new waypoints go to the target group, else to the island's own`() {
         // The target is a Crystal Hollows route: it takes waypoints there, not in the Hub.
         WaypointStore.target = route
@@ -242,5 +272,35 @@ class RoutesTest {
         assertEquals("ruby 2", WaypointStore.freeName("ruby"))
         WaypointStore.groups.add(WaypointGroup("Ruby 2"))
         assertEquals("Ruby 3", WaypointStore.freeName("Ruby"))
+    }
+
+    @Test
+    fun `a moved stop takes its new place and the next stop stays the same waypoint`() {
+        val stops = route.waypoints.toList()
+        Routes.setTarget(route, 1)
+        // Stop 1 dragged behind stop 4: the next stop, the old stop 2, is now the first.
+        assertTrue(Routes.move(route, 0, 3))
+        assertEquals(listOf(stops[1], stops[2], stops[3], stops[0], stops[4]), route.waypoints)
+        assertSame(stops[1], route.waypoints[Routes.target(route)])
+        // The next stop itself moved to the end: it stays the next one.
+        assertTrue(Routes.move(route, 0, 4))
+        assertSame(stops[1], route.waypoints[Routes.target(route)])
+        assertEquals(4, Routes.target(route))
+        // To its own place, or from nowhere: nothing moves.
+        assertFalse(Routes.move(route, 2, 2))
+        assertFalse(Routes.move(route, 7, 0))
+        // A place past the end is the last one.
+        assertTrue(Routes.move(route, 0, 99))
+        assertSame(stops[2], route.waypoints.last())
+    }
+
+    @Test
+    fun `moving a stop of a route not yet settled leaves it following the nearest stop`() {
+        val stops = route.waypoints.toList()
+        assertTrue(Routes.move(route, 4, 0))
+        assertSame(stops[4], route.waypoints[0])
+        // Next to the old stop 4, which is now stop 5: that is the next stop.
+        Routes.advance(route, 33.0, 65.0, 8.0, 3.0)
+        assertSame(stops[3], route.waypoints[Routes.target(route)])
     }
 }

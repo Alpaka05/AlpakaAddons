@@ -37,8 +37,13 @@ internal object MenuIconScan {
 
     private var ticks = 0
     private var menu: AbstractContainerMenu? = null
-    /** The stacks of [menu] already looked at; Hypixel swaps a stack for a new one when it changes. */
-    private val looked = IdentityHashMap<ItemStack, Unit>()
+    /**
+     * The heads in [menu] already looked at; Hypixel swaps a stack for a new one when it changes.
+     * Only the ones still in the menu are kept (each look fills [lookingAt] and the two swap), so a
+     * menu that stays open while its heads keep changing does not collect every stack it ever had.
+     */
+    private var looked = IdentityHashMap<ItemStack, Unit>()
+    private var lookingAt = IdentityHashMap<ItemStack, Unit>()
 
     private val saveQueued = AtomicBoolean()
     private val files = Executors.newSingleThreadExecutor { r ->
@@ -83,9 +88,13 @@ internal object MenuIconScan {
         for (slot in open.slots) {
             if (slot.container is Inventory) continue
             val stack = slot.item
-            if (!stack.`is`(Items.PLAYER_HEAD) || looked.put(stack, Unit) != null) continue
-            if (see(stack, now)) news = true
+            if (!stack.`is`(Items.PLAYER_HEAD) || lookingAt.put(stack, Unit) != null) continue
+            if (!looked.containsKey(stack) && see(stack, now)) news = true
         }
+        val last = looked
+        looked = lookingAt
+        lookingAt = last
+        lookingAt.clear()
         if (news) saveSoon()
     }
 

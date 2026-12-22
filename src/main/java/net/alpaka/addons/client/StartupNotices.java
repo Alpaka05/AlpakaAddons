@@ -31,10 +31,22 @@ public final class StartupNotices {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
     }
 
+    /**
+     * Says in chat, once a player is in a world, that one of the mod's files couldn't be read and
+     * what that means. Any thread; files are often read in the background.
+     */
+    public static void fileProblem(String message) {
+        FILE_PROBLEMS.add(message);
+    }
+
+    private static final java.util.Queue<String> FILE_PROBLEMS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
     private static void tick() {
-        if (loadNoticeShown && updateNoticeDone) return;
+        if (loadNoticeShown && updateNoticeDone && FILE_PROBLEMS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+
+        for (String problem; (problem = FILE_PROBLEMS.poll()) != null; ) SlayerDropTracker.sendModMessage("§e" + problem);
 
         if (!loadNoticeShown) {
             loadNoticeShown = true;
@@ -58,7 +70,9 @@ public final class StartupNotices {
         String previous = cfg.lastSeenVersion == null ? "" : cfg.lastSeenVersion;
         if (current.equals(previous)) return;
 
-        boolean updated = AlpakaConfig.existedAtStart();
+        // Settings that fell back to the defaults have no last version, which would read as an
+        // update from before 1.2.20; the player hears about the settings file instead.
+        boolean updated = AlpakaConfig.existedAtStart() && !AlpakaConfig.defaultsStandIn();
         cfg.lastSeenVersion = current;
         AlpakaConfig.save();
         if (!updated) return;

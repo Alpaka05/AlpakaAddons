@@ -177,17 +177,17 @@ object WaypointsFeature {
 
     /** A chat line about an added waypoint, with a button behind it that takes the waypoint back. */
     private fun sayWithUndo(message: String, hints: String, token: String) {
-        val player = Minecraft.getInstance().player ?: return
+        if (Minecraft.getInstance().player == null) return
         val event = undoEvent(token)
         devLastUndo = event
-        val line = AlpakaPrefix.prefix().append(Component.literal("§7$message "))
+        val line = Component.literal("§7$message ")
             .append(Component.literal("[Undo]").withStyle { style ->
                 style.withColor(ChatFormatting.AQUA)
                     .withClickEvent(event)
                     .withHoverEvent(HoverEvent.ShowText(Component.literal("Removes this waypoint again")))
             })
         if (hints.isNotEmpty()) line.append(Component.literal("§7$hints"))
-        player.sendSystemMessage(line)
+        AlpakaPrefix.send(line)
     }
 
     /** The route the route keys and commands act on: the target group if it is one shown here, else the first shown. */
@@ -330,8 +330,7 @@ object WaypointsFeature {
         if (Islands.isKnown()) "" else " §8The tab list names no island yet (just after a warp, or with its Area widget off), so it is shown on every island."
 
     private fun say(message: String) {
-        val player = Minecraft.getInstance().player ?: return
-        player.sendSystemMessage(AlpakaPrefix.prefix().append(Component.literal("§7$message")))
+        AlpakaPrefix.send(Component.literal("§7$message"))
     }
 
     // ------------------------------------------------------------------------------------- commands

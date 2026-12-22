@@ -57,6 +57,9 @@ class MentionNotifierTest {
             "Guild > [VIP] Sky [ELITE]: Sky out           | false",
             "Welcome back Sky!                            | false",
             "[MVP+] Someone:                              | false",
+            "To [MVP+] Someone: hey Sky                   | false",
+            "To Someone: Sky?                             | false",
+            "From [MVP+] Someone: hey Sky                 | true",
     })
     void mentionsTheNameAsAWordFromSomebodyElse(String line, boolean mentioned) {
         assertEquals(mentioned, MentionNotifier.mentions(line.strip(), "Sky"), line);

@@ -1243,6 +1243,138 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.dungeonDoorOpenableColor = v; AlpakaConfig.save(); },
                 "dungeon door highlight color openable key"));
 
+        OPTIONS.add(new ConfigOption("Dungeon Secrets", ConfigCategory.DUNGEON));
+        OPTIONS.add(new ConfigOption("dungeon_secrets", "Dungeon Secrets",
+                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack you import. Walls hide the marks.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsEnabled,
+                v -> { AlpakaConfig.instance.dungeonSecretsEnabled = v; AlpakaConfig.save(); },
+                "dungeon secrets secret routes route waypoints chest bat item essence lever superboom etherwarp pearl import json odin dungeon rooms mod"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_packs", "Secret Packs",
+                "The packs your secrets and routes come from: import one from the clipboard, switch it on or off, or delete it. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
+                "Manage Packs",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.SecretPacksScreen(parent)),
+                "dungeon secrets packs import json clipboard file folder routes manage"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_routes", "Follow Routes",
+                "Shows a room's route step by step if a pack has one, and moves on once a secret is found. Off shows every secret of the room at once.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsRoutes,
+                v -> { AlpakaConfig.instance.dungeonSecretsRoutes = v; AlpakaConfig.save(); },
+                "dungeon secrets route follow steps"));
+
+        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_next_key", "Next Step Key",
+                "Skips to the route's next step. Unbound by default.", ConfigCategory.DUNGEON,
+                () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.NEXT_KEY,
+                "dungeon secrets route skip next step"));
+
+        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_previous_key", "Previous Step Key",
+                "Goes back to the route's step before. Unbound by default.", ConfigCategory.DUNGEON,
+                () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.PREVIOUS_KEY,
+                "dungeon secrets route back previous step"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_steps_ahead", "Steps Ahead",
+                "How many steps after the current one a route shows, dimmed.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsStepsAhead,
+                v -> { AlpakaConfig.instance.dungeonSecretsStepsAhead = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 3.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
+                "dungeon secrets route steps ahead look ahead"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_path", "Show Path",
+                "Draws the way to a step's secret as a line.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsPath,
+                v -> { AlpakaConfig.instance.dungeonSecretsPath = v; AlpakaConfig.save(); },
+                "dungeon secrets route path line way"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_kinds", "Shown Marks",
+                "Which kinds of marks are shown. A route always shows the secret it leads to.", ConfigCategory.DUNGEON,
+                java.util.List.of(
+                        toggle("Chests", c -> c.dungeonSecretsShowChests, (c, v) -> c.dungeonSecretsShowChests = v),
+                        toggle("Items", c -> c.dungeonSecretsShowItems, (c, v) -> c.dungeonSecretsShowItems = v),
+                        toggle("Bats", c -> c.dungeonSecretsShowBats, (c, v) -> c.dungeonSecretsShowBats = v),
+                        toggle("Wither Essence and Keys", c -> c.dungeonSecretsShowEssences, (c, v) -> c.dungeonSecretsShowEssences = v),
+                        toggle("Other Secrets", c -> c.dungeonSecretsShowOthers, (c, v) -> c.dungeonSecretsShowOthers = v),
+                        toggle("Levers", c -> c.dungeonSecretsShowLevers, (c, v) -> c.dungeonSecretsShowLevers = v),
+                        toggle("Entrances", c -> c.dungeonSecretsShowEntrances, (c, v) -> c.dungeonSecretsShowEntrances = v),
+                        toggle("Superbooms", c -> c.dungeonSecretsShowSuperbooms, (c, v) -> c.dungeonSecretsShowSuperbooms = v),
+                        toggle("Blocks to Mine", c -> c.dungeonSecretsShowMines, (c, v) -> c.dungeonSecretsShowMines = v),
+                        toggle("Etherwarps", c -> c.dungeonSecretsShowEtherwarps, (c, v) -> c.dungeonSecretsShowEtherwarps = v),
+                        toggle("Pearls", c -> c.dungeonSecretsShowPearls, (c, v) -> c.dungeonSecretsShowPearls = v),
+                        toggle("Fairy Souls", c -> c.dungeonSecretsShowFairySouls, (c, v) -> c.dungeonSecretsShowFairySouls = v)),
+                "dungeon secrets kinds types show hide"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_labels", "Show Labels",
+                "Writes above a mark what it is.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsLabels,
+                v -> { AlpakaConfig.instance.dungeonSecretsLabels = v; AlpakaConfig.save(); },
+                "dungeon secrets label name text"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_label_scale", "Label Size",
+                "How large the labels are.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsLabelScale,
+                v -> { AlpakaConfig.instance.dungeonSecretsLabelScale = v; AlpakaConfig.save(); },
+                0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
+                "dungeon secrets label size scale"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_chest_color", "Chest Color",
+                "Color of chests.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsChestColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsChestColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color chest"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_item_color", "Item Color",
+                "Color of items lying around.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsItemColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsItemColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color item"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_bat_color", "Bat Color",
+                "Color of the places bats come out.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsBatColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsBatColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color bat"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_essence_color", "Essence Color",
+                "Color of wither essences and redstone keys.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsEssenceColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsEssenceColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color essence"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_other_color", "Other Secret Color",
+                "Color of secrets whose kind the pack leaves open.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsOtherColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsOtherColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color other"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_lever_color", "Lever Color",
+                "Color of levers.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsLeverColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsLeverColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color lever"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_superboom_color", "Superboom Color",
+                "Color of walls and crypts to blow up.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsSuperboomColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsSuperboomColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color superboom"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_etherwarp_color", "Etherwarp Color",
+                "Color of the blocks to etherwarp to.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsEtherwarpColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsEtherwarpColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color etherwarp"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_helper_color", "Helper Color",
+                "Color of entrances, blocks to mine, pearl spots and exits.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsHelperColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsHelperColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color helper"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_path_color", "Path Color",
+                "Color of a route's way.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsPathColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsPathColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color path"));
+
         OPTIONS.add(new ConfigOption("Leap Menu", ConfigCategory.DUNGEON));
         OPTIONS.add(new ConfigOption("leap_menu_enabled", "Enable Leap Menu",
                 "Shows the Spirit Leap menu as one big button per teammate, with their head, name and class, colored by class. One click leaps.", ConfigCategory.DUNGEON,

@@ -64,7 +64,8 @@ object DungeonMapFeature {
     }
 
     private fun onActionBar(message: Component) {
-        if (!AlpakaConfig.instance.dungeonMapEnabled || !DungeonState.inDungeon() || DungeonState.inBossRoom) return
+        val cfg = AlpakaConfig.instance
+        if (!cfg.dungeonMapEnabled && !cfg.dungeonSecretsEnabled || !DungeonState.inDungeon() || DungeonState.inBossRoom) return
         DungeonRooms.onActionBar(SkyblockUtils.cleanColor(message.string))
     }
 
@@ -75,8 +76,8 @@ object DungeonMapFeature {
             return
         }
         val cfg = AlpakaConfig.instance
-        // Door Highlight and the Leap Menu read the same map.
-        if (!cfg.dungeonMapEnabled && !cfg.dungeonDoorHighlight && !(cfg.leapMenuEnabled && cfg.leapMenuShowMap)) return
+        // Door Highlight and the Leap Menu read the same map, Dungeon Secrets the same rooms.
+        if (!cfg.dungeonMapEnabled && !cfg.dungeonDoorHighlight && !cfg.dungeonSecretsEnabled && !(cfg.leapMenuEnabled && cfg.leapMenuShowMap)) return
         if (DungeonState.inBossRoom) {
             players = emptyList()
             // The saved map's labels still follow the options.
@@ -88,6 +89,10 @@ object DungeonMapFeature {
             return
         }
         val player = client.player ?: return
+        // Rooms are recognized from loaded chunks, so the scan retries until each one has arrived.
+        // Neither needs the map, so Dungeon Secrets works before the map has been handed out.
+        if (ticks % 20 == 0) client.level?.let(DungeonRooms::scan)
+        DungeonRooms.track(player)
         if (mapId == null || ticks % 20 == 0) findMap(player)
         val id = mapId ?: return
         val data = client.level?.getMapData(id) ?: return
@@ -100,9 +105,6 @@ object DungeonMapFeature {
             party = DungeonParty.read(client)
             for (member in party) if (member.alive) classes[member.name.lowercase()] = member.dungeonClass
         }
-        // Rooms are recognized from loaded chunks, so the scan retries until each one has arrived.
-        if (ticks % 20 == 0) client.level?.let(DungeonRooms::scan)
-        DungeonRooms.track(player)
         updateLabels()
         // Read every tick: markers that wait for the next read arrive late and step unevenly.
         val decorations = data.decorations.toList()

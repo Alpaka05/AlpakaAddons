@@ -58,6 +58,22 @@ object DungeonRooms {
 
     fun found(room: RoomInfo): Int? = found[room.name]
 
+    /** The cells recognized as [room] so far; it is complete once there are [RoomInfo.cells] of them. */
+    fun cellsOf(room: RoomInfo): List<Int> = cells.indices.filter { cells[it] === room }
+
+    /** The height of the roof over [cell]'s center, 0 while nothing is recognized there. */
+    fun roof(cell: Int): Int = roofs[cell]
+
+    /** Every room the table knows, once each. */
+    fun known(): Collection<RoomInfo> = table.values.distinct()
+
+    /** Whether the player is up on the roof over their cell rather than in its room. */
+    fun onRoof(player: Player): Boolean {
+        val x = (player.blockX + 201) shr 5
+        val z = (player.blockZ + 201) shr 5
+        return x in 0..5 && z in 0..5 && player.blockY > roofs[x + z * 6] - 10
+    }
+
     /** The room table, by core. Several cores lead to the same room. */
     fun loadTable(): Map<Int, RoomInfo> {
         val stream = DungeonRooms::class.java.classLoader.getResourceAsStream("assets/alpaka/dungeonmap/rooms.json")

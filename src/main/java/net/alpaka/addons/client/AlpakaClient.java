@@ -94,6 +94,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.shortcuts.CommandShortcuts.register();
         net.alpaka.addons.features.inventorybuttons.InventoryButtonsFeature.register();
         net.alpaka.addons.features.waypoints.WaypointsFeature.register();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.registerKeys();
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();
@@ -111,6 +112,8 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.register();
         // After DungeonState, so a chat line that starts the boss room has been seen by it first.
         net.alpaka.addons.features.dungeon.DungeonSolvers.register();
+        // After DungeonMapFeature, which tells the room the player is in.
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.register();
         net.alpaka.addons.features.leapmenu.LeapMenu.register();
         net.alpaka.addons.features.dungeonmap.DoorHighlight.register();
         net.alpaka.addons.features.notification.MentionNotifier.register();

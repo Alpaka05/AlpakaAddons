@@ -60,6 +60,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.reset();
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();
@@ -79,6 +80,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.reset();
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();

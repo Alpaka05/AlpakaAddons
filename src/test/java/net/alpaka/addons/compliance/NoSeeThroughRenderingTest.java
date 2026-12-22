@@ -35,8 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The dungeon features draw nothing through walls and touch no interaction, read from the compiled
- * classes of {@code features/dungeon} (the solvers), {@code features/dungeonmobs} (Starred Mobs)
- * and {@code features/teammateglow} (Teammate Class Glow).
+ * classes of {@code features/dungeon} (the solvers), {@code features/dungeonmobs} (Starred Mobs),
+ * {@code features/dungeonsecrets} (Dungeon Secrets) and {@code features/teammateglow} (Teammate Class Glow).
  *
  * The solvers promise visual help only: every box, line and label is depth-tested, so a wall hides
  * it like any block, and they never cancel, change or make a click, a use or an attack
@@ -66,6 +66,7 @@ class NoSeeThroughRenderingTest {
     private static final List<String> PACKAGES = List.of(
             "net/alpaka/addons/features/dungeon",
             "net/alpaka/addons/features/dungeonmobs",
+            "net/alpaka/addons/features/dungeonsecrets",
             "net/alpaka/addons/features/teammateglow");
 
     private static final String PACKET = "Lnet/minecraft/network/protocol/Packet;";

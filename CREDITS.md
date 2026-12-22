@@ -27,6 +27,12 @@ and uses its room table, under the BSD 3-Clause License. The licence text ships 
 | --- | --- | --- | --- |
 | `src/main/resources/assets/alpaka/dungeonmap/rooms.json` (read by `features/dungeonmap/DungeonRooms.kt`) | Room names, types, secret counts and center-column cores of all 140 rooms | Odin, `src/main/resources/assets/odin/rooms.json` (commit b412ad1c) | BSD-3-Clause |
 | `src/main/java/net/alpaka/addons/features/dungeonmap/DungeonRooms.kt` | The center-column hash a room is recognized by, and how action bar secret counts are assigned to rooms | Odin, `features/impl/dungeon/map/WorldScan.kt` and `utils/skyblock/ActionBarListener.kt` | BSD-3-Clause |
+| `src/main/java/net/alpaka/addons/features/dungeonsecrets/RoomPlacement.kt` | Which corner of a room of several cells its coordinates start in | Odin's room rotation | BSD-3-Clause |
+
+Dungeon Secrets reads the files of [Secret Routes Mod](https://github.com/yourboykyle/SecretRoutes),
+[Dungeon Rooms Mod](https://github.com/Quantizr/DungeonRoomsMod), Skyblocker and Odin when the player
+imports one. None of their secrets, routes or code is part of the mod: the files belong to their
+authors, and a pack's own copyright line is kept in it and shown in the Secret Packs menu.
 
 ## Sounds
 

@@ -127,7 +127,12 @@ public final class SolverDraw {
      * Left out while Show Labels is off.
      */
     public void label(Vec3 at, String text, int argb, float scale) {
-        if (!SolverColors.labels() || text == null || text.isEmpty()) return;
+        if (SolverColors.labels()) text(at, text, argb, scale);
+    }
+
+    /** A label like {@link #label}, for a feature with a label switch of its own. */
+    public void text(Vec3 at, String text, int argb, float scale) {
+        if (text == null || text.isEmpty()) return;
         if ((argb >>> 24) < MIN_TEXT_ALPHA || scale <= 0.0f || !inside(at)) return;
         labels.add(new Label(at, text, argb, scale));
     }

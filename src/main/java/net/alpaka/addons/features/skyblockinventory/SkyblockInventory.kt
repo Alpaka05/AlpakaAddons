@@ -39,8 +39,6 @@ import java.util.Optional
  *   ([PetMenuItems]) once that has shown it, marked with when it was seen.
  * - The recipe book and its button are gone: SkyBlock crafts in its own menu. The book's state
  *   in vanilla's settings is left as it is, so nothing is sent and it is back off SkyBlock.
- * - The 2x2 crafting grid is gone while it is empty; its slots can then not be clicked either. A
- *   grid with something in it stays, so no item is ever out of reach.
  *
  * Off SkyBlock the inventory is vanilla.
  */
@@ -53,19 +51,6 @@ object SkyblockInventory {
     /** The offhand slot's x in vanilla, and where it goes while the equipment takes its place. */
     private const val OFFHAND_X = 77
     private const val OFFHAND_MOVED_X = 98
-
-    /** The crafting grid, its arrow and the result slot, which are covered while hidden. */
-    private const val CRAFT_LEFT = 96
-    private const val CRAFT_TOP = 16
-    private const val CRAFT_RIGHT = 172
-    private const val CRAFT_BOTTOM = 54
-
-    /**
-     * Plain background rows of the inventory texture right under the crafting area, the same
-     * columns, which are laid over it; a resource pack's own background then still matches.
-     */
-    private const val PLAIN_TOP = 54
-    private const val PLAIN_ROWS = 7
 
     /** The mod's slots: the four equipment slots, necklace to gloves, then the pet. */
     private const val PET = 4
@@ -158,27 +143,11 @@ object SkyblockInventory {
     fun hidesRecipeBook(menu: AbstractContainerMenu?): Boolean =
         menu is InventoryMenu && active() && AlpakaConfig.instance.skyblockInventoryHideRecipeBook
 
-    /** Whether the crafting grid of [screen] is hidden: only while all of it is empty. */
-    @JvmStatic
-    fun hidesCrafting(screen: Screen): Boolean {
-        if (screen !is InventoryScreen) return false
-        if (!active() || !AlpakaConfig.instance.skyblockInventoryHideCrafting) return false
-        val slots = screen.menu.slots
-        for (i in InventoryMenu.RESULT_SLOT until InventoryMenu.CRAFT_SLOT_END) {
-            if (i >= slots.size || slots[i].hasItem()) return false
-        }
-        return true
-    }
-
     /** Whether [slot] of [screen] is left out: drawn, hovered and clicked as if it were not there. */
     @JvmStatic
     fun hidesSlot(screen: AbstractContainerScreen<*>, slot: Slot): Boolean {
         if (screen !is InventoryScreen || slot !== screen.menu.slots.getOrNull(slot.index)) return false
-        return when {
-            slot.index < InventoryMenu.CRAFT_SLOT_END -> hidesCrafting(screen)
-            slot.index == InventoryMenu.SHIELD_SLOT -> wantsPet(screen)
-            else -> false
-        }
+        return slot.index == InventoryMenu.SHIELD_SLOT && wantsPet(screen)
     }
 
     // ---- Offhand --------------------------------------------------------------------------------
@@ -242,7 +211,6 @@ object SkyblockInventory {
 
     private fun extract(screen: InventoryScreen, graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val (left, top) = origin(screen)
-        if (hidesCrafting(screen)) coverCrafting(graphics, left, top)
         if (showsEquipment(screen)) {
             // The column's last slot is vanilla's offhand frame; the offhand (or the pet) gets a
             // frame where it went.
@@ -294,19 +262,6 @@ object SkyblockInventory {
             graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)
         } else {
             graphics.setTooltipForNextFrame(font, equipmentTooltip(hovered, stack), Optional.empty(), mouseX, mouseY, null, true)
-        }
-    }
-
-    private fun coverCrafting(graphics: GuiGraphicsExtractor, left: Int, top: Int) {
-        val width = CRAFT_RIGHT - CRAFT_LEFT
-        var y = CRAFT_TOP
-        while (y < CRAFT_BOTTOM) {
-            val rows = minOf(PLAIN_ROWS, CRAFT_BOTTOM - y)
-            graphics.blit(
-                RenderPipelines.GUI_TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION,
-                left + CRAFT_LEFT, top + y, CRAFT_LEFT.toFloat(), PLAIN_TOP.toFloat(), width, rows, 256, 256,
-            )
-            y += rows
         }
     }
 

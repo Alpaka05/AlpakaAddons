@@ -27,7 +27,7 @@ Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel 
 - **Prices:** what an item or a whole chest is worth, with price history, and a Profile Dashboard for any player.
 - **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
-- **Fresh Menus:** a new main menu, pause menu and config, all in one consistent style.
+- **A Fresh Config:** every setting in one menu, with four themes.
 
 Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it helps anywhere in SkyBlock, and some of it everywhere in Minecraft.
 
@@ -52,7 +52,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 </tr>
 <tr>
 <td><img src="docs/readme/rare-drop.jpg" alt="A rare drop flying onto the screen"><br><b>Rare Drop Animation:</b> a rare drop flies onto your screen in a golden glow. Only you see it.</td>
-<td><img src="docs/readme/main-menu.jpg" alt="The main menu"><br><b>Main Menu:</b> one click to Hypixel, with its live player count and what's new in the mod.</td>
+<td></td>
 </tr>
 </table>
 
@@ -119,7 +119,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
 - **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
 - **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and adjustable container background opacity.
-- **Custom Main Menu** with a live Hypixel player count, a **Custom Pause Menu**, and four menu themes.
+- Four menu themes for the config and its windows.
 
 </details>
 
@@ -196,7 +196,6 @@ When a server offers a resource pack, the mod's pack cache answers it the way Mi
 **What it contacts.** With "Allow Network Features" on (it can be turned off in General), the mod asks these services. Each request is made because you opened something or because the feature needs it right then. None of them gets your Minecraft login.
 
 - **Hypixel's public API** (api.hypixel.net): the current mayor, for slayer XP; the list of SkyBlock items, collections, skills and Bingo dates, for icons and the Profile Dashboard; Bazaar prices when the AlpakaAddons API can't be reached. These need no key and send nothing about you.
-- **The Hypixel server's status**, for the player count on the main menu.
 - **SkyCofl** (sky.coflnet.com): auction prices and price history, for Item Value, its price graph and the Auction House price suggestions. Requests name the item, never you.
 - **The NotEnoughUpdates repository** on GitHub: item looks, pet heads and the lists behind the Bestiary, Museum, skill trees and rabbits.
 - **The AlpakaAddons API** (api.alpaka.yt), the mod's own server (its code is in `backend/`). For prices it hands out the Bazaar's, Hypixel's public list cut down to what the mod reads, without a login. When you open the Profile Dashboard on a player, it asks Hypixel's API for that player's profile with a key that stays on that server, and answers only with what the dashboard shows of the player you look up, by name or UUID. To log in, the API hands out a one-time id, the game tells Mojang's session server that you join a server with that id, the way joining any server works, and the API asks Mojang whether you did. Your access token only goes to Mojang, never to the API. The login lasts 12 hours and is kept in `config/alpaka-api-login.json`; once you have used the dashboard, the mod renews it in the background when the game starts, so the dashboard opens without waiting for it. The API keeps its answers for an hour (your own profile for 10 minutes) and nothing about who asked for what; it is reached through Cloudflare, which sees your address and the request like any website's host. Your own profile's last look is kept in `config/alpaka-profile-cache/` and shown at once the next time you open the dashboard, while the new one loads.

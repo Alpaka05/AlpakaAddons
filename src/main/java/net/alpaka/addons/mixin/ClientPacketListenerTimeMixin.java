@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Time packets, after they are applied on the client thread, for the world age HUD. Only observed;
+ * Time packets, after they are applied on the client thread, for the Performance HUD's day. Only observed;
  * nothing is altered.
  */
 @Mixin(ClientPacketListener.class)

@@ -4,7 +4,6 @@ import net.alpaka.addons.client.gui.GuiFont;
 import net.alpaka.addons.client.gui.HudPanel;
 import net.alpaka.addons.client.hud.VisiblePlacement;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.features.worldage.WorldAgeFeature;
 import net.alpaka.addons.features.worldage.WorldClockTracker;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -51,7 +50,7 @@ public final class PerformanceHudRenderer {
         AlpakaConfig cfg = AlpakaConfig.instance;
         int parts = (cfg.performanceHudShowFps ? 1 : 0) | (cfg.performanceHudShowPing ? 2 : 0) | (cfg.performanceHudShowTps ? 4 : 0)
                 | (cfg.performanceHudShowDay ? 8 : 0);
-        long day = cfg.performanceHudShowDay ? WorldAgeFeature.getWorldDay() : 0L;
+        long day = cfg.performanceHudShowDay ? worldDay() : 0L;
         int fps = cfg.performanceHudShowFps ? PerformanceStats.fps() : 0;
         int ping = cfg.performanceHudShowPing ? PerformanceStats.pingMs() : 0;
         float tps = cfg.performanceHudShowTps ? PerformanceStats.tps() : 0.0f;
@@ -77,7 +76,7 @@ public final class PerformanceHudRenderer {
         MutableComponent line = Component.empty();
         if ((parts & 8) != 0) {
             if (day == WorldClockTracker.UNKNOWN_DAY) part(line, "Day ", DAY, "--", UNKNOWN, Double.NaN, now);
-            else part(line, "Day ", DAY, Long.toString(day), WorldAgeFeature.getDayColor(day), day, now);
+            else part(line, "Day ", DAY, Long.toString(day), dayColor(day), day, now);
         }
         if ((parts & 1) != 0) {
             part(line, "FPS ", FPS, Integer.toString(fps), fps >= 60 ? GOOD : fps >= 30 ? FAIR : POOR, fps, now);
@@ -92,6 +91,17 @@ public final class PerformanceHudRenderer {
                     tenthTps >= 180 ? GOOD : tenthTps >= 150 ? FAIR : POOR, tenthTps, now);
         }
         return line;
+    }
+
+    /** The server's day, or {@link WorldClockTracker#UNKNOWN_DAY}; see {@link WorldClockTracker}. */
+    private static long worldDay() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level == null ? WorldClockTracker.UNKNOWN_DAY : WorldClockTracker.getDay(mc.level);
+    }
+
+    /** Green below day 25, orange to 30, red above. */
+    private static int dayColor(long day) {
+        return day > 30 ? POOR : day >= 25 ? FAIR : GOOD;
     }
 
     private static void part(MutableComponent line, String label, RollingValue rolling, String value, int color,

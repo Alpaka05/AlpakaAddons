@@ -228,7 +228,7 @@ public class AlpakaConfig {
     public boolean minibossAlertEnabled = false;
     /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
     public boolean minibossAlertOthers = false;
-    /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
+    /** Snow over container screens. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
     /** Multiplier on the number of flakes; 1 is the original 105. */
@@ -332,6 +332,8 @@ public class AlpakaConfig {
     public int menuAccentColor = 0xFF29B6B2; // Default teal
     /** Index into {@code AlpakaStyle.Theme}: how the Alpaka menus look. 0 is the dark default. */
     public int menuTheme = 0;
+    /** Index into {@code MenuAnimations.Mode}: Off (0), Smooth (1) or Fast (2). */
+    public int menuAnimations = 1;
     /** The player's own presets in the color picker, ARGB, oldest first; shared by every color option. */
     public java.util.List<Integer> customColorPresets = new java.util.ArrayList<>();
     /** The player's own gradient presets, shown in pickers set to Gradient; oldest first. */
@@ -366,12 +368,6 @@ public class AlpakaConfig {
     public boolean slayerTimerHudSmoothFont = true;
     public boolean performanceHudSmoothFont = true;
     public boolean notificationSmoothFont = true;
-    public boolean customEscapeMenuEnabled = false;
-    public boolean customMainMenuEnabled = false;
-    /** The custom main menu's background, avatar and fireflies shift with the mouse. */
-    public boolean customMainMenuParallax = true;
-    /** Inventory Particles behind the custom main menu as well; off keeps them to container screens. */
-    public boolean customMainMenuParticles = false;
     /** The small player model on the HUD. Off for fresh installs. */
     public boolean playerModelEnabled = false;
     public boolean playerModelOnlyActions = true;
@@ -453,7 +449,7 @@ public class AlpakaConfig {
      * Everything else in this mod works from what the client already has. This is the one setting
      * that lets it reach outside; the README's "What it contacts" lists every service it is used
      * for (Hypixel's public resources and Bazaar, SkyCofl, the NEU repository, the Profile
-     * Dashboard's AlpakaAddons API, Soopy and SkyKings, the main menu's status ping, GitHub releases). Off
+     * Dashboard's AlpakaAddons API, Soopy and SkyKings, GitHub releases). Off
      * means no request is made and nothing derived from one is used. The JSON key keeps its old
      * name.
      */
@@ -462,10 +458,6 @@ public class AlpakaConfig {
     public boolean updateNotificationsEnabled = true;
     /** Which releases the update check offers: 0 full releases only, 1 pre-releases as well (UpdateChecker.STREAM_NAMES). */
     public int updateStream = 0;
-    /** The release whose notes the player last opened from the main menu; its What's New card shows a dot until then. */
-    public String releaseNotesSeen = "";
-    /** The What's New card on the custom main menu, with the newest release's notes. */
-    public boolean customMainMenuWhatsNew = true;
 
     /**
      * Folder holding the slayer record, or empty for this machine's shared default.
@@ -492,6 +484,12 @@ public class AlpakaConfig {
      * Empty in a config written before this field existed. See StartupNotices.
      */
     public String lastSeenVersion = "";
+    /**
+     * The newest onboarding the player has been through (OnboardingScreen.VERSION). 0 in a new
+     * config and in one written before the onboarding existed, so both a fresh install and an
+     * update see it once when the config menu first opens.
+     */
+    public int onboardingVersion = 0;
     public boolean slayerTimerEnabled = false;
     /** Announce each boss's time in chat once it dies. */
     public boolean slayerTimerChatEnabled = true;
@@ -513,12 +511,24 @@ public class AlpakaConfig {
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
+    /** The pickaxe ability's cooldown as a ring around the crosshair or a bar under it; see PickaxeCooldownFeature. */
+    public boolean pickaxeCooldownEnabled = false;
+    /** 0 = ring around the crosshair, 1 = bar under it. */
+    public int pickaxeCooldownStyle = 0;
+    /** While the cooldown runs. */
+    public int pickaxeCooldownColor = 0xFF55FFFF;
+    /** Once the ability is ready and the ring or bar is full. */
+    public int pickaxeCooldownReadyColor = 0xFF55FF55;
+    /** How thick the ring or bar is, in GUI pixels. */
+    public float pickaxeCooldownThickness = 1.5f;
+    /** Only while a pickaxe, drill or gauntlet is in hand. */
+    public boolean pickaxeCooldownOnlyHolding = true;
+    /** A notice the moment the ability is ready again. */
+    public boolean pickaxeCooldownNotify = false;
 
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
-    public boolean worldAgeJoinMessageEnabled = false;
-    public int worldAgeRecentThresholdSec = 60;
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
@@ -825,7 +835,7 @@ public class AlpakaConfig {
     /**
      * How strongly the world is blurred behind the chat, in percent of the full radius. 0 leaves
      * the world sharp behind the tint. The inventory HUD and the command wheel share the chat's
-     * blurred copy of the frame, so they follow it; the main menu keeps its own full blur.
+     * blurred copy of the frame, so they follow it.
      */
     public float chatBlurStrength = 100.0f;
     /** One rounded, blurred panel with a soft shadow behind the scoreboard sidebar; see ScoreboardBlurFeature. */
@@ -937,8 +947,6 @@ public class AlpakaConfig {
     public boolean skyblockInventoryPetSlot = true;
     /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
     public boolean skyblockInventoryHideRecipeBook = true;
-    /** No 2x2 crafting grid while it is empty. */
-    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
@@ -1651,6 +1659,7 @@ public class AlpakaConfig {
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;
+        fresh.onboardingVersion = old.onboardingVersion;
         fresh.configVersion = old.configVersion;
         fresh.menuFontNunitoApplied = true;
         // The keys go back to their defaults too; options.txt is not read again for the old ones.
@@ -2012,21 +2021,19 @@ public class AlpakaConfig {
         this.customSoundZombieRemedy = false;
         this.customSoundSuccessfulHit = false;
         this.muteVanillaSoundsInBlazeSlayer = false;
-        this.customEscapeMenuEnabled = false;
-        this.customMainMenuEnabled = false;
         this.playerModelEnabled = false;
         this.performanceHudEnabled = false;
         this.slayerHudEnabled = false;
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.pickaxeCooldownEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;
         this.chestValueEnabled = false;
         this.priceTooltipEnabled = false;
         this.profileDashboardEnabled = false;
-        this.worldAgeJoinMessageEnabled = false;
         this.onlyCritDamageEnabled = false;
         this.ignoreFillerPanesEnabled = false;
         this.itemProtectionEnabled = false;
@@ -2086,6 +2093,61 @@ public class AlpakaConfig {
         this.terminalSolversEnabled = false;
         this.terminalCustomGui = false;
         this.deviceSolversEnabled = false;
+        save();
+    }
+
+    /**
+     * The onboarding's "Recommended" start: every feature off, then a set that suits most players
+     * switched on - the quiet helpers that are on in a new config, plus the slayer and dungeon
+     * basics. Network Features stay as the player had them, and so does every feature's settings.
+     *
+     * RecommendedFeaturesTest checks that each switch here is one {@link #disableAllFeatures} covers.
+     */
+    public void applyRecommendedFeatures() {
+        boolean network = this.allowApiCalls;
+        disableAllFeatures();
+        this.allowApiCalls = network;
+        // On in a new config.
+        this.updateNotificationsEnabled = true;
+        this.containerBgFadeInEnabled = true;
+        this.stopBlazeSpinning = true;
+        this.ignoreFillerPanesEnabled = true;
+        this.itemProtectionEnabled = true;
+        this.profileDashboardEnabled = true;
+        this.chatSearchEnabled = true;
+        this.chatCopyEnabled = true;
+        this.expandChatHistory = true;
+        this.chatPeekEnabled = true;
+        this.chatInMenusEnabled = true;
+        this.keepCursorPositionEnabled = true;
+        this.scrollableTooltipsEnabled = true;
+        this.storagePreviewEnabled = true;
+        this.skyblockInventoryEnabled = true;
+        // The sounds' own switches, so turning Custom Sounds on later brings them all.
+        this.customSoundButtonClick = true;
+        this.customSoundHotbarScroll = true;
+        this.commandWheelHoverSound = true;
+        this.customSoundRareDrop = true;
+        this.customSoundNotification = true;
+        this.customSoundPlayerHurt = true;
+        this.customSoundInventoryOpenClose = true;
+        this.customSoundLowHpHeartbeat = true;
+        this.customSoundBlazeDeath = true;
+        this.customSoundInventoryClick = true;
+        this.customSoundZombieRemedy = true;
+        this.customSoundSuccessfulHit = true;
+        // Worth having from the start.
+        this.chatHeadsEnabled = true;
+        this.persistentItemNameEnabled = true;
+        this.mentionNotificationEnabled = true;
+        this.rareDropAnimationEnabled = true;
+        this.slayerTimerEnabled = true;
+        this.slayerBossHighlightEnabled = true;
+        this.minibossAlertEnabled = true;
+        this.dungeonMapEnabled = true;
+        this.leapMenuEnabled = true;
+        this.dungeonSolversEnabled = true;
+        this.terminalSolversEnabled = true;
         save();
     }
 

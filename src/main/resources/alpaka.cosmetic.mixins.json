@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "net.alpaka.addons.compat.OptionalHooksPlugin",
   "client": [
-    "InventoryScreenCraftingLabelMixin",
     "AbstractRecipeBookScreenHideMixin",
     "RecipeBookComponentHideMixin",
     "AbstractArrowClutterMixin",
@@ -50,7 +49,6 @@
     "MinecraftFrameMixin",
     "NativeImageFontMixin",
     "ParticleEngineMixin",
-    "PictureInPictureRendererMixin",
     "ScoreboardEntryFontMixin",
     "SoundEngineMixin",
     "SubmitNodeCollectionMixin",

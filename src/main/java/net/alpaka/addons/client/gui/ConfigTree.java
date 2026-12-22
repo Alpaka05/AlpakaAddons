@@ -96,8 +96,7 @@ public final class ConfigTree {
     /** The options that are features of their own. Everything else is a setting of the one before. */
     private static final Set<String> MASTERS = Set.of(
             // General
-            "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_accent_color",
-            "custom_escape_menu", "custom_main_menu", "disable_all_features", "reset_all_settings",
+            "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
             // SkyBlock, kept apart from the list below so it does not collide with other changes there
             "slayer_boss_highlight",
             // Dungeon, kept apart the same way
@@ -124,8 +123,8 @@ public final class ConfigTree {
             "etherwarp_overlay", "etherwarp_sound",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
             "boss_spawn_alert", "miniboss_alert", "slayer_timer", "slayer_hud_enabled",
-            "world_age_join_message_enabled", "player_requests", "npc_prompts", "party_commands",
-            "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "cache_resource_pack",
+            "player_requests", "npc_prompts", "party_commands",
+            "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "pickaxe_cooldown", "cache_resource_pack",
             "ignore_filler_panes", "item_protection",
             "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
             "profile_dashboard",
@@ -143,7 +142,6 @@ public final class ConfigTree {
 
     /** Settings registered away from their feature. */
     private static final Map<String, String> PARENTS = Map.ofEntries(
-            Map.entry("custom_main_menu_whats_new", "custom_main_menu"),
             // The chat's background and font are parts of Better Chat.
             Map.entry("chat_blur", "better_chat"),
             Map.entry("chat_smooth_font", "better_chat"),
@@ -171,7 +169,8 @@ public final class ConfigTree {
             "Viewmodel Presets", "Presets",
             "HUD Style", "HUD Style",
             "Notification Customization", "Notifications",
-            "Scoreboard", "Scoreboard Style"
+            "Scoreboard", "Scoreboard Style",
+            "Setup & Reset", "Setup & Reset"
     );
 
     /** What a feature built from a header is about; it has no master option to take it from. */
@@ -181,7 +180,8 @@ public final class ConfigTree {
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
             "Scoreboard", "The sidebar scoreboard's footer, background and font.",
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
-            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result."
+            "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
+            "Setup & Reset", "Show the onboarding again, put every setting back to its default, or switch every feature off."
     );
 
     /**
@@ -192,8 +192,8 @@ public final class ConfigTree {
     private static final String[][][] LAYOUT = {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
-                            "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "disable_all_features", "reset_all_settings"},
-                    {"Design", "menu_font", "menu_theme", "#HUD Style", "menu_accent_color", "custom_main_menu", "custom_escape_menu"},
+                            "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "#Setup & Reset"},
+                    {"Design", "menu_font", "menu_theme", "menu_animations", "#HUD Style", "menu_accent_color"},
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
                             "custom_sound_notification", "custom_sound_player_hurt", "custom_sound_successful_hit",
@@ -214,7 +214,7 @@ public final class ConfigTree {
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
-                            "world_age_join_message_enabled", "ragnarock", "ignore_filler_panes", "item_protection", "cache_resource_pack",
+                            "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard", "drop_gallery"},
                     {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",

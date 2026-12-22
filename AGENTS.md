@@ -171,8 +171,7 @@ skill). In short:
   it to the nearest multiple of 16 and fit the spacing around the item, not the item to the spacing.
 - Every window opened from the config uses `AlpakaStyle` (header height `AlpakaStyle.HEADER_H`),
   and every dangerous action asks through the one `AlpakaConfirmScreen`
-  (`ConfigOption.confirm(...)`). The pause and main menu keep their glass style (`MenuStyle`), HUD
-  text keeps its Hypixel colours.
+  (`ConfigOption.confirm(...)`). HUD text keeps its Hypixel colours.
 - Comments explain why, in plain sentences; match the surrounding code.
 - Release notes: English, sections **New** / **Changed** / **Fixed**, one short bullet per item, no
   explanations.

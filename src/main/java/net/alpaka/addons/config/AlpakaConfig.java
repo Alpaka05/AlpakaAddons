@@ -9,6 +9,7 @@ import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.File;
+import java.io.IOException;
 
 import net.alpaka.addons.features.slayer.SlayerType;
 import java.util.ArrayList;
@@ -882,9 +883,12 @@ public class AlpakaConfig {
     /** How many chat lines Expand Chat History keeps; vanilla keeps 100. */
     public int chatHistoryLimit = 1000;
 
-    /** How much history the chat keeps right now: the limit above while Expand Chat History is on, else vanilla's 100. */
+    /**
+     * How much history the chat keeps right now: the limit above while Expand Chat History is on,
+     * else vanilla's 100. Capped at the slider's 5000 too, for a hand-edited config.
+     */
     public int chatHistoryLength() {
-        return expandChatHistory ? Math.max(100, chatHistoryLimit) : 100;
+        return expandChatHistory ? Math.max(100, Math.min(5000, chatHistoryLimit)) : 100;
     }
     /** Hold the Chat Peek key to see the whole chat, scrollable, without opening it. */
     public boolean chatPeekEnabled = true;
@@ -1247,6 +1251,15 @@ public class AlpakaConfig {
     public float itemRotationY = 0.0f;
     public float itemRotationZ = 0.0f;
     public float itemSwingSpeed = 1.0f;
+
+    /**
+     * The swing speed inside the slider's 0.1x to 1.5x. A hand-edited config or an old preset can
+     * hold 0 or less, and the swing would then never end.
+     */
+    public static float clampSwingSpeed(float speed) {
+        if (Float.isNaN(speed)) return 1.0f;
+        return Math.max(0.1f, Math.min(1.5f, speed));
+    }
     public boolean itemSwayDisabled = false;
     /** Drops the directional shading from the first-person held item; see HandItemLightingFeature. */
     public boolean itemLightingDisabled = false;
@@ -1386,7 +1399,7 @@ public class AlpakaConfig {
             this.itemRotationX = preset.rotationX;
             this.itemRotationY = preset.rotationY;
             this.itemRotationZ = preset.rotationZ;
-            this.itemSwingSpeed = preset.swingSpeed;
+            this.itemSwingSpeed = clampSwingSpeed(preset.swingSpeed);
             this.itemSwayDisabled = preset.swayDisabled;
             this.itemSwingTranslationDisabled = preset.swingTranslationDisabled;
             this.itemNoEquipEnabled = preset.noEquipEnabled;
@@ -1620,12 +1633,24 @@ public class AlpakaConfig {
      * Taken by {@link #takeLoadNotice()}.
      */
     private static String loadNotice = null;
+    /** alpaka.json was there but couldn't be read at start; nothing is written over it this session. */
+    private static boolean readFailed = false;
 
     /** Whether this start found an existing settings file, as opposed to a fresh install. */
     private static boolean existedAtStart = false;
 
     public static boolean existedAtStart() {
         return existedAtStart;
+    }
+
+    /**
+     * The file was there but neither it nor its backup could be read, so this start runs on the
+     * defaults: what the file said, the last version seen included, is not known.
+     */
+    private static boolean defaultsStandIn = false;
+
+    public static boolean defaultsStandIn() {
+        return defaultsStandIn;
     }
 
     /**
@@ -1660,12 +1685,36 @@ public class AlpakaConfig {
     /** Loads the settings from {@code from}, which later saves go to as well. Used directly by tests. */
     static void load(ConfigStore from) {
         store = from;
+        readFailed = false;
+        defaultsStandIn = false;
         existedAtStart = from.file().exists();
         if (!existedAtStart) {
             instance = new AlpakaConfig();
         } else {
-            AlpakaConfig loaded = read(from.file());
-            if (loaded != null) {
+            String json;
+            try {
+                json = AtomicJsonFile.read(from.file());
+            } catch (IOException e) {
+                json = null;
+                readFailed = true;
+                AlpakaAddons.LOGGER.error("Could not read {}; settings are not saved this session", from.file().getAbsolutePath(), e);
+            } catch (AtomicJsonFile.Undecodable e) {
+                // Bytes that are no UTF-8: damaged, so moved aside and the backup tried, below.
+                json = null;
+                AlpakaAddons.LOGGER.error("{} is not UTF-8", from.file().getAbsolutePath(), e);
+            }
+            AlpakaConfig loaded = readFailed ? null : parse(json, from.file());
+            if (readFailed) {
+                // There but unreadable (locked by a sync tool or a virus scanner, say): it may be
+                // perfectly fine, so it is neither moved aside nor written over. The backup, or the
+                // defaults, only stand in for this session.
+                AlpakaConfig fromBackup = read(from.backup());
+                instance = fromBackup != null ? fromBackup : new AlpakaConfig();
+                defaultsStandIn = fromBackup == null;
+                loadNotice = "§eYour Alpaka Addons settings file couldn't be read, so "
+                        + (fromBackup != null ? "the last good copy is used" : "the defaults are used")
+                        + " for now. Changes this session aren't saved; restart the game to try again.";
+            } else if (loaded != null) {
                 instance = loaded;
                 // A copy of the last file that loaded, taken once per start rather than on every
                 // save: every write is atomic now, so this only has to cover damage from outside.
@@ -1864,15 +1913,38 @@ public class AlpakaConfig {
      * reads it as null, and a malformed one was replaced with defaults without a word.
      */
     private static void recoverUnreadable() {
+        // The backup first: one that is there but can't be read right now (locked by a sync tool,
+        // say) may be the last good copy. Then nothing is moved or written, the defaults only stand
+        // in for this session, and the next start tries again; saving the defaults would make them
+        // the file that loads next time, and that start's backup copy would replace the good one.
+        AlpakaConfig fromBackup;
+        try {
+            fromBackup = parse(AtomicJsonFile.read(store().backup()), store().backup());
+        } catch (AtomicJsonFile.Undecodable e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", store().backup().getAbsolutePath(), e);
+            fromBackup = null;
+        } catch (IOException e) {
+            AlpakaAddons.LOGGER.error("alpaka.json is damaged and its backup can't be read; using defaults, nothing saved this session", e);
+            readFailed = true;
+            instance = new AlpakaConfig();
+            defaultsStandIn = true;
+            loadNotice = "§eYour Alpaka Addons settings file is damaged and its last good copy can't be read right now, so the defaults"
+                    + " are used. Changes this session aren't saved; restart the game to try again.";
+            return;
+        }
         File aside = AtomicJsonFile.quarantine(store().file());
-        AlpakaConfig fromBackup = read(store().backup());
-        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "." : "";
+        // Not even moved aside: still there, the only copy that might be pieced together by hand,
+        // so nothing is written over it this session.
+        if (aside == null) readFailed = true;
+        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "."
+                : " It couldn't be moved aside, so changes this session aren't saved.";
         if (fromBackup != null) {
             instance = fromBackup;
             loadNotice = "§eYour Alpaka Addons settings file was damaged, so the last good copy was restored." + where;
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable; restored the backup.{}", where);
         } else {
             instance = new AlpakaConfig();
+            defaultsStandIn = true;
             loadNotice = "§eYour Alpaka Addons settings file was damaged and there was no backup, so the settings were reset." + where;
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable and no backup could be read; using defaults.{}", where);
         }
@@ -1918,16 +1990,25 @@ public class AlpakaConfig {
         worldAgeHudSmoothFont = null;
     }
 
-    /** The config in {@code file}, or null when it is missing, empty or cannot be parsed. */
+    /** The config in {@code file}, or null when it is missing, empty, unreadable or cannot be parsed. */
     private static AlpakaConfig read(File file) {
         try {
-            String json = AtomicJsonFile.read(file);
+            return parse(AtomicJsonFile.read(file), file);
+        } catch (IOException | AtomicJsonFile.Undecodable e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+            return null;
+        }
+    }
+
+    /** The config in {@code json} read from {@code file}, or null when it is missing, empty or cannot be parsed. */
+    private static AlpakaConfig parse(String json, File file) {
+        try {
             if (json == null || json.isBlank()) return null;
             AlpakaConfig config = GSON.fromJson(json, AlpakaConfig.class);
             if (config != null) config.savedBy131OrLater = hasKey(json, "chatHistoryLimit");
             return config;
-        } catch (Exception e) {
-            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+        } catch (RuntimeException e) {
+            AlpakaAddons.LOGGER.error("Failed to parse {}", file.getAbsolutePath(), e);
             return null;
         }
     }
@@ -2161,6 +2242,8 @@ public class AlpakaConfig {
 
     /** Synchronized: a save from another thread must not interleave with the render thread's. */
     public static synchronized void save() {
+        // The file couldn't be read at start: writing now would replace settings that may be intact.
+        if (readFailed) return;
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

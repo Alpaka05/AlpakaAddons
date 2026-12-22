@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Hands the sounds the server plays to {@link BurningVengeanceLog}, which only writes them down
  * during a Blaze boss fight. After the thread check, like ClientPacketListenerMixin, so each sound
- * is seen once and on the client thread. Optional: without it the log just has no sounds.
+ * is seen once and on the client thread. Optional: without it the log just has no sounds. Off
+ * (and free) unless the log is switched on, see {@link BurningVengeanceLog#ENABLED}.
  */
 @Mixin(ClientPacketListener.class)
 public class ClientPacketListenerSoundLogMixin {
@@ -24,6 +25,7 @@ public class ClientPacketListenerSoundLogMixin {
                     shift = At.Shift.AFTER)
     )
     private void alpaka$logSound(ClientboundSoundPacket packet, CallbackInfo ci) {
+        if (!BurningVengeanceLog.ENABLED) return;
         BurningVengeanceLog.onSound(packet);
     }
 
@@ -34,6 +36,7 @@ public class ClientPacketListenerSoundLogMixin {
                     shift = At.Shift.AFTER)
     )
     private void alpaka$logEntitySound(ClientboundSoundEntityPacket packet, CallbackInfo ci) {
+        if (!BurningVengeanceLog.ENABLED) return;
         BurningVengeanceLog.onEntitySound(packet);
     }
 }

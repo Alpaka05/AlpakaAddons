@@ -89,6 +89,11 @@ public final class PriceHistory {
     }
 
     private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
+    /**
+     * Each entry holds a whole price history, and every item and range looked at adds one; past
+     * this many the cache starts over, as AveragePrice's does.
+     */
+    private static final int MAX_ENTRIES = 128;
 
     private static HttpClient client;
 
@@ -103,6 +108,7 @@ public final class PriceHistory {
      */
     public static Result get(MarketKind kind, String tag, Range range) {
         String key = kind + "|" + tag + "|" + range;
+        if (CACHE.size() > MAX_ENTRIES && !CACHE.containsKey(key)) CACHE.clear();
         Entry entry = CACHE.computeIfAbsent(key, k -> new Entry());
         long now = System.currentTimeMillis();
         boolean due = !entry.everAnswered

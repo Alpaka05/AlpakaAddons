@@ -105,4 +105,36 @@ class EditableTextTest {
         assertEquals(2, edit.getSelectionStart());
         assertEquals(4, edit.getSelectionEnd());
     }
+
+    @Test
+    void emojiIsOneStepForCaretAndDelete() {
+        String emoji = new String(Character.toChars(0x1F999));
+        EditableText edit = field("a" + emoji + "b");
+        edit.keyPressed(LEFT, false, false);
+        edit.keyPressed(LEFT, false, false);
+        assertEquals(1, edit.getCaret());
+        edit.keyPressed(RIGHT, false, false);
+        assertEquals(3, edit.getCaret());
+        edit.keyPressed(BACKSPACE, false, false);
+        assertEquals("ab", edit.getText());
+        assertEquals(1, edit.getCaret());
+        edit.setText("a" + emoji);
+        edit.keyPressed(HOME, false, false);
+        edit.keyPressed(RIGHT, false, false);
+        edit.keyPressed(InputConstants.KEY_DELETE, false, false);
+        assertEquals("a", edit.getText());
+    }
+
+    @Test
+    void maxLengthNeverHalvesAnEmoji() {
+        String emoji = new String(Character.toChars(0x1F999));
+        EditableText edit = new EditableText(3);
+        edit.setText("ab" + emoji);
+        assertEquals("ab", edit.getText());
+        edit.setText("ab");
+        type(edit, emoji);
+        assertEquals("ab", edit.getText());
+        type(edit, "c");
+        assertEquals("abc", edit.getText());
+    }
 }

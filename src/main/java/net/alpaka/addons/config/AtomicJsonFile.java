@@ -4,6 +4,9 @@ import net.alpaka.addons.AlpakaAddons;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
@@ -26,11 +29,46 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AtomicJsonFile {
     private AtomicJsonFile() {}
 
-    /** The file's text, or null when it does not exist. */
+    /**
+     * The file's text, or null when it does not exist. Throws IOException when it can't be read at
+     * all, which every store takes as "maybe intact, leave it alone", and {@link Undecodable} when
+     * its bytes are no UTF-8, which is damage like any JSON error. Stores that tell the two apart read
+     * with {@link #readBytes} and decode inside their parse step with {@link #text}.
+     */
     public static String read(File file) throws IOException {
+        byte[] bytes = readBytes(file);
+        return bytes == null ? null : text(bytes);
+    }
+
+    /** The file's bytes, or null when it does not exist; also clears what a killed write left. */
+    public static byte[] readBytes(File file) throws IOException {
         removeStrayTemps(file);
         if (!file.exists()) return null;
-        return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        return Files.readAllBytes(file.toPath());
+    }
+
+    /**
+     * The bytes as UTF-8. Bytes that are no UTF-8 (a write cut off inside a character, an editor
+     * that saved Latin-1) throw rather than turn into U+FFFD: replaced quietly, the next save would
+     * write the loss into the file and, a start later, into its backup.
+     */
+    public static String text(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            throw new Undecodable(e);
+        }
+    }
+
+    /** The file's bytes are no UTF-8: damaged, like JSON that doesn't parse. */
+    public static final class Undecodable extends com.google.gson.JsonParseException {
+        Undecodable(CharacterCodingException cause) {
+            super("the file is not UTF-8", cause);
+        }
     }
 
     /**

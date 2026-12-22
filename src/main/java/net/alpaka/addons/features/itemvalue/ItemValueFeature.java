@@ -33,6 +33,8 @@ public final class ItemValueFeature {
 
     public static KeyMapping KEY;
 
+    private static final net.alpaka.addons.client.gui.SwallowedRelease RELEASE = new net.alpaka.addons.client.gui.SwallowedRelease();
+
     public static void register() {
         KEY = AlpakaKeyBinds.register(new KeyMapping("key.alpaka.item_value", InputConstants.Type.KEYBOARD,
                 InputConstants.UNKNOWN.getValue(), AlpakaKeyCategory.CATEGORY));
@@ -48,13 +50,21 @@ public final class ItemValueFeature {
                 return true;
             });
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                if (KEY.matchesMouse(event)) return !keyPressed(s);
+                if (KEY.matchesMouse(event)) {
+                    if (!keyPressed(s)) return true;
+                    RELEASE.swallowed(s, event.button());
+                    return false;
+                }
                 return !ItemValuePopup.mouseClicked(s, event.x(), event.y(), event.button());
             });
-            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !ItemValuePopup.mouseReleased(event.button()));
-            ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) -> !ItemValuePopup.mouseDragged(event.button()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
+                    !RELEASE.takes(s, event.button()) && !ItemValuePopup.mouseReleased(s, event.button()));
+            ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) -> !ItemValuePopup.mouseDragged(s, event.button()));
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h, v) -> !ItemValuePopup.mouseScrolled(s, mx, my, v));
-            ScreenEvents.remove(screen).register(ItemValuePopup::screenRemoved);
+            ScreenEvents.remove(screen).register(s -> {
+                RELEASE.removed(s);
+                ItemValuePopup.screenRemoved(s);
+            });
         });
     }
 

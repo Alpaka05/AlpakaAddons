@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
+import net.alpaka.addons.client.StartupNotices;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
 import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.alpaka.addons.features.slayer.SlayerType;
@@ -15,7 +16,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 
@@ -344,7 +347,7 @@ public class AlpakaStats {
     }
 
     /** Whether the record's folder can be used right now; see {@link Store#check()}. */
-    private enum Presence { READY, NO_FOLDER, NO_FILE }
+    private enum Presence { READY, NO_FOLDER, NO_FILE, UNREADABLE }
 
     /**
      * The folder the record goes to, taken on the game thread so that checking and using it can
@@ -372,22 +375,62 @@ public class AlpakaStats {
     /** What looking for the record found: the record (null for none) and the layout it was in. */
     private record Loaded(Presence presence, AlpakaStats stats, boolean fromFile, int schema) {}
 
-    /** A read that failed outright counts as a folder that is not there, so nothing is written over it. */
-    private static final Loaded UNREADABLE = new Loaded(Presence.NO_FOLDER, null, false, 1);
+    /**
+     * A read that failed outright (a locked file, a cloud placeholder that didn't come down): the
+     * record is waited for like a missing folder, so nothing is written over a file that may be fine.
+     */
+    private static final Loaded UNREADABLE = new Loaded(Presence.UNREADABLE, null, false, 1);
+
+    /** What the player is told when the record can't be read at start; set by {@link #readStore}. */
+    private static volatile String unreadableNotice = "Your slayer stats file can't be read right now, so the stats show nothing yet. "
+            + "Nothing is written over it; kills are kept and added once it can be read.";
+
+    /** Whether the failed read was logged in full already; only {@link #WRITER} reads it. */
+    private static boolean unreadableLogged = false;
 
     /** Reads the record from its folder; touches nothing but the files, so it runs on {@link #WRITER}. */
     private static Loaded readStore(Store store) {
         Presence presence = store.check();
         if (presence != Presence.READY) return new Loaded(presence, null, false, 1);
         migrateLegacy(store.file());
-        OnDisk read = read(store.file());
-        boolean fromFile = read != null;
-        if (read == null) {
-            // A record that now lives in a folder something else may be syncing can be caught
-            // half-written. The backup is the last copy that parsed, which beats starting over.
-            read = read(new File(store.directory(), BACKUP_NAME));
-            if (read != null) AlpakaAddons.LOGGER.warn("Slayer stats were unreadable; fell back to the backup");
+        OnDisk read;
+        File reading = store.file();
+        boolean damaged = false;
+        try {
+            read = read(reading);
+            if (read == null) {
+                // A record that now lives in a folder something else may be syncing can be caught
+                // half-written. The backup is the last copy that parsed, which beats starting over.
+                // The damaged file itself is moved aside by the first write (see writeMerged). A
+                // backup that can't be read is waited for like the file: starting empty would
+                // let the next writes replace it as well.
+                damaged = store.file().length() > 0;
+                reading = new File(store.directory(), BACKUP_NAME);
+                read = read(reading);
+                if (read != null) AlpakaAddons.LOGGER.warn("Slayer stats were unreadable; fell back to the backup");
+                if (damaged) {
+                    StartupNotices.fileProblem(read != null
+                            ? "Your slayer stats file is damaged, so its last good copy is used."
+                            : "Your slayer stats file is damaged and there is no good copy, so the stats start over.");
+                }
+            }
+        } catch (java.io.IOException e) {
+            unreadableNotice = damaged
+                    ? "Your slayer stats file is damaged and its last good copy can't be read right now, so the stats show nothing yet. "
+                            + "Nothing is written over either; kills are kept and added once the copy can be read."
+                    : "Your slayer stats file can't be read right now, so the stats show nothing yet. "
+                            + "Nothing is written over it; kills are kept and added once it can be read.";
+            // Looked for every couple of seconds while it stays unreadable: the whole trace once.
+            if (unreadableLogged) {
+                AlpakaAddons.LOGGER.debug("Still can't read the slayer stats in {}: {}", reading.getAbsolutePath(), e.toString());
+            } else {
+                unreadableLogged = true;
+                AlpakaAddons.LOGGER.warn("Could not read the slayer stats in {}", reading.getAbsolutePath(), e);
+            }
+            return UNREADABLE;
         }
+        unreadableLogged = false;
+        boolean fromFile = store.file().equals(reading) && read != null;
         return read == null
                 ? new Loaded(Presence.READY, null, false, 1)
                 : new Loaded(Presence.READY, read.stats(), fromFile, read.schema());
@@ -417,8 +460,12 @@ public class AlpakaStats {
             // starting from zero is what made a whole history look wiped. Wait instead.
             awaitingStore = true;
             awaitingPresence = result.presence();
-            AlpakaAddons.LOGGER.warn("Slayer stats folder {} or its file is not there yet (drive not mounted or still syncing?); "
+            AlpakaAddons.LOGGER.warn("Slayer stats folder {} or its file is not there yet or can't be read (drive not mounted or still syncing?); "
                     + "waiting for it before reading or writing the record", directory().getAbsolutePath());
+            if (result.presence() == Presence.UNREADABLE) {
+                // Said once in game, not first at the next kill: until then the stats show nothing.
+                StartupNotices.fileProblem(unreadableNotice);
+            }
             return;
         }
         awaitingStore = false;
@@ -438,11 +485,12 @@ public class AlpakaStats {
     }
 
     /**
-     * True while the record could not be read at start-up because its folder was not there.
+     * True while the record could not be read at start-up: its folder was not there, the drive
+     * did not answer, or the file is there but can't be read.
      *
-     * Only ever set for a folder the player chose: the default folder is created on demand and its
-     * absence just means first use, but a chosen folder existed when it was chosen (the command checks),
-     * so its absence means the drive behind it has not come up yet. While this is set nothing is
+     * A missing folder only counts for a folder the player chose: the default folder is created on
+     * demand and its absence just means first use, but a chosen folder existed when it was chosen (the
+     * command checks), so its absence means the drive behind it has not come up yet. While this is set nothing is
      * written, so a missing drive can never be "fixed" by a fresh empty record appearing on it, and
      * kills made in the meantime stay in memory until the folder shows up - or, at quit, go into
      * {@link #unsavedFile()}.
@@ -516,6 +564,7 @@ public class AlpakaStats {
             return;
         }
 
+        boolean wasUnreadable = awaitingPresence == Presence.UNREADABLE;
         AlpakaStats session = instance;
         instance = new AlpakaStats();
         apply(result);
@@ -523,7 +572,8 @@ public class AlpakaStats {
         int folded = foldInto(instance, session);
         AlpakaAddons.LOGGER.info("Slayer stats folder {} is available now; loaded the record and folded {} kills from this session into it",
                 directory().getAbsolutePath(), folded);
-        SlayerDropTracker.sendModMessage("§aSlayer stats folder is available again; the record was loaded"
+        SlayerDropTracker.sendModMessage((wasUnreadable ? "§aThe slayer stats file can be read again" : "§aSlayer stats folder is available again")
+                + "; the record was loaded"
                 + (folded > 0 ? " and §f" + folded + "§a kills from this session were added." : "."));
         markDirty();
     }
@@ -561,6 +611,12 @@ public class AlpakaStats {
         long now = System.currentTimeMillis();
         if (now - lastStoreMissingNoticeMs < SAVE_FAILURE_NOTICE_INTERVAL_MS) return;
         lastStoreMissingNoticeMs = now;
+        if (presence == Presence.UNREADABLE) {
+            AlpakaAddons.LOGGER.warn("Slayer stats not saved: {} still can't be read", file().getAbsolutePath());
+            SlayerDropTracker.sendModMessage("§eThe slayer stats file can't be read: §f" + file().getAbsolutePath());
+            SlayerDropTracker.sendModMessage("§7Nothing is written over it. Kills are kept in memory and written as soon as it can be read again.");
+            return;
+        }
         boolean folderThere = presence == Presence.NO_FILE;
         AlpakaAddons.LOGGER.warn("Slayer stats not saved: {} is still not there", (folderThere ? file() : directory()).getAbsolutePath());
         if (folderThere) {
@@ -629,15 +685,21 @@ public class AlpakaStats {
         }
     }
 
-    /** Reads a record file; null when it is missing, empty or does not parse. */
-    private static OnDisk read(File file) {
+    /**
+     * Reads a record file; null when it is missing, empty or does not parse. A file that is there
+     * but can't be read throws instead: it may be perfectly fine, and must not count as no file.
+     */
+    private static OnDisk read(File file) throws java.io.IOException {
+        byte[] bytes = AtomicJsonFile.readBytes(file);
+        if (bytes == null || bytes.length == 0) return null;
         try {
-            String text = AtomicJsonFile.read(file);
-            if (text == null || text.isBlank()) return null;
+            // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+            String text = AtomicJsonFile.text(bytes);
+            if (text.isBlank()) return null;
             JsonObject json = JsonParser.parseString(text).getAsJsonObject();
             AlpakaStats stats = parse(json);
             return stats == null ? null : new OnDisk(stats, json);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             AlpakaAddons.LOGGER.error("Failed to load stats from {}", file.getAbsolutePath(), e);
             return null;
         }
@@ -646,7 +708,12 @@ public class AlpakaStats {
     /** The record in {@code json}, leaving out the slayers this version does not know (see StatsMerge#knownOnly). */
     private static AlpakaStats parse(JsonObject json) {
         AlpakaStats stats = GSON.fromJson(StatsMerge.knownOnly(json), AlpakaStats.class);
-        if (stats != null && stats.accounts == null) stats.accounts = new HashMap<>();
+        if (stats == null) return null;
+        if (stats.accounts == null) stats.accounts = new HashMap<>();
+        // A hand-edited or half-merged file can hold a null where a map or a slayer's record goes;
+        // Gson keeps it, and the HUD would throw on it every frame. Nulls in maps are dropped, null
+        // fields get their defaults, as alpaka.json's are.
+        ConfigSanitizer.sanitize(stats, new AlpakaStats());
         return stats;
     }
 
@@ -693,17 +760,30 @@ public class AlpakaStats {
      */
     private static void writeUnsaved() {
         String override = AlpakaConfig.instance.statsDirectory;
-        // Without a chosen folder it was the default folder itself that did not answer.
-        if (override == null || override.isBlank()) return;
+        // Without a chosen folder, a record still waited for means the default folder itself did
+        // not answer, and the file would go there too. A record file that only couldn't be read,
+        // or writes that failed, leave a folder that answers.
+        boolean defaultFolder = override == null || override.isBlank();
+        if (defaultFolder && awaitingStore && awaitingPresence != Presence.UNREADABLE) return;
         File file = unsavedFile();
         try {
             JsonObject unsaved = null;
+            // Earlier sessions not folded in yet may be in the file: one that can't be read, or is
+            // damaged and can't be moved aside, is not written over; this session goes beside it.
+            boolean beside = false;
             try {
-                String text = AtomicJsonFile.read(file);
-                if (text != null && !text.isBlank()) unsaved = JsonParser.parseString(text).getAsJsonObject();
-            } catch (Exception unreadable) {
-                AtomicJsonFile.quarantine(file);
+                byte[] bytes = AtomicJsonFile.readBytes(file);
+                if (bytes != null && bytes.length > 0) {
+                    try {
+                        unsaved = JsonParser.parseString(AtomicJsonFile.text(bytes)).getAsJsonObject();
+                    } catch (RuntimeException damaged) {
+                        beside = AtomicJsonFile.quarantine(file) == null;
+                    }
+                }
+            } catch (java.io.IOException unreadable) {
+                beside = true;
             }
+            if (beside) file = new File(defaultDirectory(), UNSAVED_BESIDE_PREFIX + System.currentTimeMillis() + ".json");
             if (unsaved == null) unsaved = new JsonObject();
             JsonArray sessions = unsaved.has("sessions") && unsaved.get("sessions").isJsonArray()
                     ? unsaved.getAsJsonArray("sessions") : new JsonArray();
@@ -725,51 +805,94 @@ public class AlpakaStats {
     /**
      * Folds what earlier sessions left in {@link #unsavedFile()} into the record, once.
      *
-     * The file is moved aside (as {@code .folded}) before it is read, so two instances starting
-     * together cannot both add the same kills; the moved copy stays for recovering by hand.
+     * The file is moved aside (as {@code .folded-<time>}) before it is read, so two instances
+     * starting together cannot both add the same kills; the moved copy stays for recovering by hand,
+     * also for the moment between folding and the next save. It is not folded in again by itself:
+     * kills only this session held would then be counted twice.
      */
     private static void foldUnsaved() {
-        File file = unsavedFile();
+        List<JsonObject> entries = new ArrayList<>();
+        taken(unsavedFile(), entries);
+        // Sessions written beside a file that couldn't be written over; see writeUnsaved.
+        File[] beside = defaultDirectory().listFiles((dir, name) -> name.startsWith(UNSAVED_BESIDE_PREFIX) && name.endsWith(".json"));
+        if (beside != null) {
+            java.util.Arrays.sort(beside);
+            for (File file : beside) taken(file, entries);
+        }
+        if (entries.isEmpty()) return;
+        // Whole records first, then the kills sessions only added: a whole record merged afterwards
+        // would be taken as the higher count and drop kills added before it.
+        int kills = 0;
+        int sessions = 0;
+        for (boolean sessionOnly : new boolean[] {false, true}) {
+            for (JsonObject entry : entries) {
+                // One by one, so a damaged entry costs only itself.
+                try {
+                    boolean added = entry.has("sessionOnly") && entry.get("sessionOnly").getAsBoolean();
+                    if (added != sessionOnly) continue;
+                    AlpakaStats record = parse(entry.getAsJsonObject("record"));
+                    if (record == null) continue;
+                    if (added) {
+                        kills += foldInto(instance, record);
+                    } else {
+                        StatsMerge.mergeFromDisk(instance, record, "", UNKNOWN_PROFILE);
+                    }
+                    sessions++;
+                } catch (Exception e) {
+                    AlpakaAddons.LOGGER.error("Skipped a damaged unsaved slayer stats entry", e);
+                }
+            }
+        }
+        if (sessions == 0) return;
+        AlpakaAddons.LOGGER.info("Folded {} unsaved session(s) ({} added kills) into the slayer record", sessions, kills);
+        QUEUED_NOTICES.add("§aSlayer stats the game could not save when it last closed were added to the record"
+                + (kills > 0 ? " (§f" + kills + "§a kills)." : "."));
+        markDirty();
+    }
+
+    private static final String UNSAVED_BESIDE_PREFIX = "alpaka-stats.unsaved-";
+
+    /** Takes an unsaved-sessions file for folding in and adds its entries; see {@link #foldUnsaved()}. */
+    private static void taken(File file, List<JsonObject> into) {
         if (!file.isFile()) return;
-        File folded = new File(file.getPath() + ".folded");
+        // A name of its own each time: an earlier folded copy, which may be the only one left of
+        // its kills, is never replaced.
+        File folded = new File(file.getPath() + ".folded-" + System.currentTimeMillis());
         try {
-            java.nio.file.Files.move(file.toPath(), folded.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            java.nio.file.Files.move(file.toPath(), folded.toPath());
         } catch (Exception e) {
             // Another instance took it first, or it cannot be moved; left for the next start.
             return;
         }
         JsonArray entries;
         try {
-            entries = JsonParser.parseString(AtomicJsonFile.read(folded)).getAsJsonObject().getAsJsonArray("sessions");
+            byte[] bytes = AtomicJsonFile.readBytes(folded);
+            entries = JsonParser.parseString(AtomicJsonFile.text(bytes)).getAsJsonObject().getAsJsonArray("sessions");
+        } catch (java.io.IOException e) {
+            // Taken but not readable right now: put back under a name the next start folds in.
+            // A name no other file has, or the move would fail and leave it folded for good.
+            long stamp = System.currentTimeMillis();
+            File back = new File(folded.getParentFile(), UNSAVED_BESIDE_PREFIX + stamp + ".json");
+            for (int n = 1; back.exists(); n++) back = new File(folded.getParentFile(), UNSAVED_BESIDE_PREFIX + stamp + "-" + n + ".json");
+            try {
+                java.nio.file.Files.move(folded.toPath(), back.toPath());
+                AlpakaAddons.LOGGER.warn("Could not read the unsaved slayer stats in {}; tried again next start", folded.getAbsolutePath(), e);
+            } catch (Exception moveBack) {
+                AlpakaAddons.LOGGER.error("Could not read the unsaved slayer stats in {}", folded.getAbsolutePath(), e);
+                QUEUED_NOTICES.add("§eSlayer stats the game could not save when it last closed couldn't be read back. "
+                        + "§7They are kept in §f" + folded.getAbsolutePath());
+            }
+            return;
         } catch (Exception e) {
             AlpakaAddons.LOGGER.error("Could not read the unsaved slayer stats in {}", folded.getAbsolutePath(), e);
+            QUEUED_NOTICES.add("§eSlayer stats the game could not save when it last closed couldn't be read back. "
+                    + "§7They are kept in §f" + folded.getAbsolutePath());
             return;
         }
         if (entries == null) return;
-        int kills = 0;
-        int sessions = 0;
         for (JsonElement element : entries) {
-            // One by one, so a damaged entry costs only itself.
-            try {
-                JsonObject entry = element.getAsJsonObject();
-                AlpakaStats record = parse(entry.getAsJsonObject("record"));
-                if (record == null) continue;
-                if (entry.has("sessionOnly") && entry.get("sessionOnly").getAsBoolean()) {
-                    kills += foldInto(instance, record);
-                } else {
-                    StatsMerge.mergeFromDisk(instance, record, "", UNKNOWN_PROFILE);
-                }
-                sessions++;
-            } catch (Exception e) {
-                AlpakaAddons.LOGGER.error("Skipped a damaged entry in {}", folded.getAbsolutePath(), e);
-            }
+            if (element != null && element.isJsonObject()) into.add(element.getAsJsonObject());
         }
-        if (sessions == 0) return;
-        AlpakaAddons.LOGGER.info("Folded {} unsaved session(s) ({} added kills) from {} into the slayer record",
-                sessions, kills, folded.getAbsolutePath());
-        QUEUED_NOTICES.add("§aSlayer stats the game could not save when it last closed were added to the record"
-                + (kills > 0 ? " (§f" + kills + "§a kills)." : "."));
-        markDirty();
     }
 
     private static boolean dirty = false;
@@ -980,13 +1103,25 @@ public class AlpakaStats {
      * mod added - fields, slayers - means nothing to this one, and a plain typed write dropped it.
      * An older copy of the mod on a second launcher wiped the per-tier bests that way.
      */
-    private static OnDisk writeMerged(File file, AlpakaStats record, String account) throws java.io.IOException {
+    static OnDisk writeMerged(File file, AlpakaStats record, String account) throws java.io.IOException {
         File dir = file.getAbsoluteFile().getParentFile();
         if (dir != null && !dir.isDirectory()) java.nio.file.Files.createDirectories(dir.toPath());
 
         try (java.nio.channels.FileChannel channel = openLock(dir);
              java.nio.channels.FileLock lock = channel == null ? null : tryLock(channel)) {
+            // Unreadable throws, so the save fails and is tried again rather than written blind.
             OnDisk onDisk = read(file);
+            if (onDisk == null && file.length() > 0) {
+                // There but damaged: kept aside for piecing together by hand before the record
+                // takes its place, and if it can't be moved, nothing is written over it.
+                // Read before the move: an unreadable backup stops the write like the file would.
+                boolean backup = read(new File(dir, BACKUP_NAME)) != null;
+                File aside = AtomicJsonFile.quarantine(file);
+                if (aside == null) throw new java.io.IOException("The damaged slayer stats file couldn't be moved aside");
+                AlpakaAddons.LOGGER.warn("Kept the damaged slayer stats file as {} ({})", aside.getName(),
+                        backup ? "the record goes on from its last good copy" : "there was no good copy");
+                StartupNotices.fileProblem("The damaged slayer stats file was kept as " + aside.getName() + ".");
+            }
             StatsMerge.mergeFromDisk(record, onDisk == null ? null : onDisk.stats(), account, UNKNOWN_PROFILE);
             record.schemaVersion = SCHEMA_VERSION;
             JsonObject out = GSON.toJsonTree(record).getAsJsonObject();

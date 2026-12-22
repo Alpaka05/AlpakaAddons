@@ -609,7 +609,7 @@ public class AlpakaClient implements ClientModInitializer {
     private static int openTerminalPractice(TerminalKind kind, int pingMs) {
         Minecraft.getInstance().execute(() -> {
             if (!TerminalPractice.open(kind, pingMs)) {
-                SlayerDropTracker.sendModMessage("§cJoin a world first to practise terminals.");
+                SlayerDropTracker.sendModMessage("§cJoin a world first to practice terminals.");
             }
         });
         return 1;

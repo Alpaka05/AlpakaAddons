@@ -55,6 +55,8 @@ public final class MenuChatFeature {
     private static boolean swallowCharacters;
     /** The mouse buttons whose press the chat took, so their drag and release stay the chat's. */
     private static int heldButtons;
+    /** The screen the held buttons were pressed in. */
+    private static Screen heldIn = null;
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -198,7 +200,11 @@ public final class MenuChatFeature {
                 && !container.getMenu().getCarried().isEmpty()
                 && ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot() == null
                 && overChatBox(event.x(), event.y(), screen.width, screen.height);
-        if (taken) heldButtons |= buttonBit(event);
+        if (taken) {
+            if (heldIn != screen) heldButtons = 0;
+            heldIn = screen;
+            heldButtons |= buttonBit(event);
+        }
         return taken;
     }
 
@@ -227,8 +233,13 @@ public final class MenuChatFeature {
      */
     public static boolean onMouseReleased(Screen screen, MouseButtonEvent event) {
         int bit = buttonBit(event);
-        boolean held = (heldButtons & bit) != 0;
+        // Only in the menu the press came in: a release that never arrived (the menu closed while
+        // the button was down) must not take the first one in a later screen.
+        boolean held = screen == heldIn && (heldButtons & bit) != 0;
+        if (screen != heldIn) heldButtons = 0;
         heldButtons &= ~bit;
+        // Nothing held keeps no screen, which would otherwise hold a closed menu in memory.
+        if (heldButtons == 0) heldIn = null;
         // Still the chat's when the chat closed meanwhile: the press was never the menu's.
         if (isOpenOver(screen)) chat.mouseReleased(event);
         return held;
@@ -236,7 +247,7 @@ public final class MenuChatFeature {
 
     /** A drag, the chat's when the press that started it was. */
     public static boolean onMouseDragged(Screen screen, MouseButtonEvent event, double dx, double dy) {
-        if ((heldButtons & buttonBit(event)) == 0 || !isOpenOver(screen)) return false;
+        if (screen != heldIn || (heldButtons & buttonBit(event)) == 0 || !isOpenOver(screen)) return false;
         chat.mouseDragged(event, dx, dy);
         return true;
     }

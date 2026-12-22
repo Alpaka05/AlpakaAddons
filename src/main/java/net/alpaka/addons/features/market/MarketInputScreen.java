@@ -867,7 +867,8 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
     @Override
     public boolean charTyped(CharacterEvent event) {
         if (!event.isAllowedChatCharacter()) return false;
-        for (char c : Character.toChars(event.codepoint())) edit(() -> input.insert(c));
+        // The whole code point at once: an emoji is two chars, and half of one must never be inserted.
+        edit(() -> input.insert(event.codepoint()));
         return true;
     }
 

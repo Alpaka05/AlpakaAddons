@@ -988,7 +988,7 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = false;
                 AlpakaConfig.instance.itemGlowChroma.enabled = false;
                 AlpakaConfig.instance.itemGlowSize = 0.0f;
-                AlpakaConfig.instance.itemGlowOutlineThickness = 0.35f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = false;
             }, () -> true, 5),
             new Stop("enchant-glow-outline-smooth", () -> AlpakaConfig.instance.itemGlowOutlineStyle = 1, () -> true, 5),
@@ -999,7 +999,7 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("enchant-glow-block", () -> {
                 glowSword(false, 0);
-                AlpakaConfig.instance.itemGlowOutlineThickness = 0.35f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = true;
                 holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
             }, () -> true, 30),

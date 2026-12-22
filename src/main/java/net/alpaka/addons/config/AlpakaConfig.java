@@ -1303,7 +1303,7 @@ public class AlpakaConfig {
     public int itemGlowOutlineColor = 0xFFD7B4FF;
     public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
     /** Outline width in the item's own pixels (a sixteenth of the item); 0 draws none. */
-    public float itemGlowOutlineThickness = 0.35f;
+    public float itemGlowOutlineThickness = 0.3f;
     /** 0: square steps and corners on the item's own pixels. 1: rounded corners. */
     public int itemGlowOutlineStyle = 0;
     public int itemGlowHaloColor = 0xFFCDB8FF;

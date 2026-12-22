@@ -256,6 +256,14 @@ public class AlpakaClient implements ClientModInitializer {
                         })
                     )
                 )
+                // "/alpakadebug doors": what Door Highlight reads off the map and the doorways, for a
+                // door that is not marked. Only reads and prints locally.
+                .then(ClientCommands.literal("doors")
+                    .executes(context -> {
+                        Minecraft.getInstance().execute(net.alpaka.addons.features.dungeonmap.DoorHighlight::printDebug);
+                        return 1;
+                    })
+                )
                 // "/alpakadebug firepits": runs the fire pit highlight without a Blaze boss, so a
                 // clay block placed in a test world (/setblock) shows how the column looks.
                 .then(ClientCommands.literal("firepits")

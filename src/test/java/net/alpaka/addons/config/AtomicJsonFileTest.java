@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AtomicJsonFileTest {
@@ -41,6 +42,19 @@ class AtomicJsonFileTest {
         assertFalse(stale.exists(), "a temporary file older than a minute is from a killed write");
         assertTrue(fresh.exists(), "a recent one may belong to a write still going on");
         assertTrue(other.exists(), "only names write() makes are touched");
+    }
+
+    @Test
+    void bytesThatAreNoUtf8CountAsDamageNotAsAnUnreadableFile() throws Exception {
+        // An editor that saved Latin-1, or a write cut off inside a character: not an IOException,
+        // which every store takes as "leave it alone and stop saving", and no quiet U+FFFD either,
+        // which the next save would write into the file for good.
+        File file = dir.resolve("alpaka.json").toFile();
+        byte[] bytes = {'{', '"', 'a', '"', ':', '"', (byte) 0xC3, '(', '"', '}'};
+        java.nio.file.Files.write(file.toPath(), bytes);
+        assertThrows(AtomicJsonFile.Undecodable.class, () -> AtomicJsonFile.read(file));
+        assertArrayEquals(bytes, AtomicJsonFile.readBytes(file));
+        assertEquals("{\"a\":\"\u00e4\"}", AtomicJsonFile.text("{\"a\":\"\u00e4\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     @Test

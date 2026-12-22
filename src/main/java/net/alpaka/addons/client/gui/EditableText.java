@@ -20,7 +20,8 @@ import net.minecraft.client.input.KeyEvent;
  *
  * Positions are indices into {@link #text}, from 0 to its length. {@link #caret} is where typing
  * lands; {@link #anchor} is where the current selection started, and equals the caret when nothing
- * is selected.
+ * is selected. The caret steps, deletes and cuts by whole code points, so an emoji typed through
+ * SDL's text input is never split into half a surrogate pair.
  */
 public final class EditableText {
 
@@ -107,11 +108,12 @@ public final class EditableText {
     }
 
     private boolean insertString(String insertion, Edit kind) {
-        if (filter != null) {
-            StringBuilder kept = new StringBuilder();
-            insertion.codePoints().filter(filter).forEach(kept::appendCodePoint);
-            insertion = kept.toString();
-        }
+        // Without a filter every printable character may go in; control characters from a paste
+        // (an escape or another control code) would only show as boxes.
+        IntPredicate allowed = filter != null ? filter : cp -> !Character.isISOControl(cp);
+        StringBuilder kept = new StringBuilder(insertion.length());
+        insertion.codePoints().filter(allowed).forEach(kept::appendCodePoint);
+        insertion = kept.toString();
         if (insertion.isEmpty()) return false;
         String before = text.substring(0, getSelectionStart());
         String after = text.substring(getSelectionEnd());
@@ -120,7 +122,8 @@ public final class EditableText {
         // typing over a full field's selection has to be allowed to succeed.
         int room = maxLength - (before.length() + after.length());
         if (room <= 0) return false;
-        String toInsert = insertion.length() > room ? insertion.substring(0, room) : insertion;
+        String toInsert = cut(insertion, room);
+        if (toInsert.isEmpty()) return false;
 
         remember(kind);
         text = before + toInsert + after;
@@ -215,7 +218,7 @@ public final class EditableText {
                     remember(Edit.DELETE);
                     deleteSelection();
                 } else if (caret > 0) {
-                    int from = line ? 0 : word ? previousWord(caret) : caret - 1;
+                    int from = line ? 0 : word ? previousWord(caret) : previousPoint(caret);
                     remember(Edit.DELETE);
                     text = text.substring(0, from) + text.substring(caret);
                     moveCaret(from, false);
@@ -226,7 +229,7 @@ public final class EditableText {
                     remember(Edit.DELETE);
                     deleteSelection();
                 } else if (caret < text.length()) {
-                    int to = line ? text.length() : word ? nextWord(caret) : caret + 1;
+                    int to = line ? text.length() : word ? nextWord(caret) : nextPoint(caret);
                     remember(Edit.DELETE);
                     text = text.substring(0, caret) + text.substring(to);
                 }
@@ -239,13 +242,13 @@ public final class EditableText {
                 // stepping on from wherever it happened to be, which is the usual behaviour.
                 if (line) moveCaret(0, shift);
                 else if (hasSelection() && !shift && !word) moveCaret(getSelectionStart(), false);
-                else moveCaret(word ? previousWord(caret) : Math.max(0, caret - 1), shift);
+                else moveCaret(word ? previousWord(caret) : previousPoint(caret), shift);
                 return true;
             case KEY_RIGHT:
                 lastEdit = Edit.NONE;
                 if (line) moveCaret(text.length(), shift);
                 else if (hasSelection() && !shift && !word) moveCaret(getSelectionEnd(), false);
-                else moveCaret(word ? nextWord(caret) : Math.min(text.length(), caret + 1), shift);
+                else moveCaret(word ? nextWord(caret) : nextPoint(caret), shift);
                 return true;
             case KEY_HOME:
                 lastEdit = Edit.NONE;
@@ -282,6 +285,7 @@ public final class EditableText {
         int best = 0;
         int bestDistance = Math.abs(x);
         for (int i = 1; i <= text.length(); i++) {
+            if (splitsPair(text, i)) continue;
             int distance = Math.abs(measure.applyAsInt(text.substring(0, i)) - x);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -388,7 +392,35 @@ public final class EditableText {
     }
 
     private String trimToMax(String value) {
-        return value.length() > maxLength ? value.substring(0, maxLength) : value;
+        return cut(value, maxLength);
+    }
+
+    /** The position one code point to the left of {@code from}. */
+    private int previousPoint(int from) {
+        if (from <= 0) return 0;
+        return splitsPair(text, from - 1) ? from - 2 : from - 1;
+    }
+
+    /** The position one code point to the right of {@code from}. */
+    private int nextPoint(int from) {
+        int length = text.length();
+        if (from >= length) return length;
+        return splitsPair(text, from + 1) ? from + 2 : from + 1;
+    }
+
+    /** At most {@code max} chars of {@code value}, one fewer if the cut would halve a surrogate pair. */
+    private static String cut(String value, int max) {
+        if (value.length() <= max) return value;
+        int end = Math.max(0, max);
+        if (splitsPair(value, end)) end--;
+        return value.substring(0, end);
+    }
+
+    /** Whether a position falls between the two halves of a surrogate pair. */
+    private static boolean splitsPair(String value, int index) {
+        return index > 0 && index < value.length()
+                && Character.isHighSurrogate(value.charAt(index - 1))
+                && Character.isLowSurrogate(value.charAt(index));
     }
 
     // The keys this field knows, by vanilla's numbers. The letters run in one block from A, which

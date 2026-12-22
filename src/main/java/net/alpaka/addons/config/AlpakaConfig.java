@@ -9,6 +9,7 @@ import net.alpaka.addons.client.gui.AlpakaStyle;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.File;
+import java.io.IOException;
 
 import net.alpaka.addons.features.slayer.SlayerType;
 import java.util.ArrayList;
@@ -228,7 +229,7 @@ public class AlpakaConfig {
     public boolean minibossAlertEnabled = false;
     /** Whether {@link #minibossAlertEnabled} also names minibosses other players spawn nearby. */
     public boolean minibossAlertOthers = false;
-    /** Snow over container screens and the main menu. Off for fresh installs; it is seasonal decoration. */
+    /** Snow over container screens. Off for fresh installs; it is seasonal decoration. */
     public boolean inventorySnowEnabled = false;
     public float inventorySnowSpeed = 1.0f;
     /** Multiplier on the number of flakes; 1 is the original 105. */
@@ -332,6 +333,8 @@ public class AlpakaConfig {
     public int menuAccentColor = 0xFF29B6B2; // Default teal
     /** Index into {@code AlpakaStyle.Theme}: how the Alpaka menus look. 0 is the dark default. */
     public int menuTheme = 0;
+    /** Index into {@code MenuAnimations.Mode}: Off (0), Smooth (1) or Fast (2). */
+    public int menuAnimations = 1;
     /** The player's own presets in the color picker, ARGB, oldest first; shared by every color option. */
     public java.util.List<Integer> customColorPresets = new java.util.ArrayList<>();
     /** The player's own gradient presets, shown in pickers set to Gradient; oldest first. */
@@ -366,12 +369,6 @@ public class AlpakaConfig {
     public boolean slayerTimerHudSmoothFont = true;
     public boolean performanceHudSmoothFont = true;
     public boolean notificationSmoothFont = true;
-    public boolean customEscapeMenuEnabled = false;
-    public boolean customMainMenuEnabled = false;
-    /** The custom main menu's background, avatar and fireflies shift with the mouse. */
-    public boolean customMainMenuParallax = true;
-    /** Inventory Particles behind the custom main menu as well; off keeps them to container screens. */
-    public boolean customMainMenuParticles = false;
     /** The small player model on the HUD. Off for fresh installs. */
     public boolean playerModelEnabled = false;
     public boolean playerModelOnlyActions = true;
@@ -453,7 +450,7 @@ public class AlpakaConfig {
      * Everything else in this mod works from what the client already has. This is the one setting
      * that lets it reach outside; the README's "What it contacts" lists every service it is used
      * for (Hypixel's public resources and Bazaar, SkyCofl, the NEU repository, the Profile
-     * Dashboard's AlpakaAddons API, Soopy and SkyKings, the main menu's status ping, GitHub releases). Off
+     * Dashboard's AlpakaAddons API, Soopy and SkyKings, GitHub releases). Off
      * means no request is made and nothing derived from one is used. The JSON key keeps its old
      * name.
      */
@@ -462,10 +459,6 @@ public class AlpakaConfig {
     public boolean updateNotificationsEnabled = true;
     /** Which releases the update check offers: 0 full releases only, 1 pre-releases as well (UpdateChecker.STREAM_NAMES). */
     public int updateStream = 0;
-    /** The release whose notes the player last opened from the main menu; its What's New card shows a dot until then. */
-    public String releaseNotesSeen = "";
-    /** The What's New card on the custom main menu, with the newest release's notes. */
-    public boolean customMainMenuWhatsNew = true;
 
     /**
      * Folder holding the slayer record, or empty for this machine's shared default.
@@ -492,6 +485,12 @@ public class AlpakaConfig {
      * Empty in a config written before this field existed. See StartupNotices.
      */
     public String lastSeenVersion = "";
+    /**
+     * The newest onboarding the player has been through (OnboardingScreen.VERSION). 0 in a new
+     * config and in one written before the onboarding existed, so both a fresh install and an
+     * update see it once when the config menu first opens.
+     */
+    public int onboardingVersion = 0;
     public boolean slayerTimerEnabled = false;
     /** Announce each boss's time in chat once it dies. */
     public boolean slayerTimerChatEnabled = true;
@@ -506,6 +505,20 @@ public class AlpakaConfig {
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
+    /** The pickaxe ability's cooldown as a ring around the crosshair or a bar under it; see PickaxeCooldownFeature. */
+    public boolean pickaxeCooldownEnabled = false;
+    /** 0 = ring around the crosshair, 1 = bar under it. */
+    public int pickaxeCooldownStyle = 0;
+    /** While the cooldown runs. */
+    public int pickaxeCooldownColor = 0xFF55FFFF;
+    /** Once the ability is ready and the ring or bar is full. */
+    public int pickaxeCooldownReadyColor = 0xFF55FF55;
+    /** How thick the ring or bar is, in GUI pixels. */
+    public float pickaxeCooldownThickness = 1.5f;
+    /** Only while a pickaxe, drill or gauntlet is in hand. */
+    public boolean pickaxeCooldownOnlyHolding = true;
+    /** A notice the moment the ability is ready again. */
+    public boolean pickaxeCooldownNotify = false;
 
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
@@ -816,7 +829,7 @@ public class AlpakaConfig {
     /**
      * How strongly the world is blurred behind the chat, in percent of the full radius. 0 leaves
      * the world sharp behind the tint. The inventory HUD and the command wheel share the chat's
-     * blurred copy of the frame, so they follow it; the main menu keeps its own full blur.
+     * blurred copy of the frame, so they follow it.
      */
     public float chatBlurStrength = 100.0f;
     /** One rounded, blurred panel with a soft shadow behind the scoreboard sidebar; see ScoreboardBlurFeature. */
@@ -864,9 +877,12 @@ public class AlpakaConfig {
     /** How many chat lines Expand Chat History keeps; vanilla keeps 100. */
     public int chatHistoryLimit = 1000;
 
-    /** How much history the chat keeps right now: the limit above while Expand Chat History is on, else vanilla's 100. */
+    /**
+     * How much history the chat keeps right now: the limit above while Expand Chat History is on,
+     * else vanilla's 100. Capped at the slider's 5000 too, for a hand-edited config.
+     */
     public int chatHistoryLength() {
-        return expandChatHistory ? Math.max(100, chatHistoryLimit) : 100;
+        return expandChatHistory ? Math.max(100, Math.min(5000, chatHistoryLimit)) : 100;
     }
     /** Hold the Chat Peek key to see the whole chat, scrollable, without opening it. */
     public boolean chatPeekEnabled = true;
@@ -929,8 +945,6 @@ public class AlpakaConfig {
     public boolean skyblockInventoryPetSlot = true;
     /** No recipe book and no button for it: SkyBlock crafts in its own menu. */
     public boolean skyblockInventoryHideRecipeBook = true;
-    /** No 2x2 crafting grid while it is empty. */
-    public boolean skyblockInventoryHideCrafting = true;
     /**
      * One long row of twenty hearts in place of the two short ones, the hunger bar and the armor bar,
      * neither of which SkyBlock needs; absorption hearts sit on the row above it.
@@ -1223,6 +1237,15 @@ public class AlpakaConfig {
     public float itemRotationY = 0.0f;
     public float itemRotationZ = 0.0f;
     public float itemSwingSpeed = 1.0f;
+
+    /**
+     * The swing speed inside the slider's 0.1x to 1.5x. A hand-edited config or an old preset can
+     * hold 0 or less, and the swing would then never end.
+     */
+    public static float clampSwingSpeed(float speed) {
+        if (Float.isNaN(speed)) return 1.0f;
+        return Math.max(0.1f, Math.min(1.5f, speed));
+    }
     public boolean itemSwayDisabled = false;
     /** Drops the directional shading from the first-person held item; see HandItemLightingFeature. */
     public boolean itemLightingDisabled = false;
@@ -1362,7 +1385,7 @@ public class AlpakaConfig {
             this.itemRotationX = preset.rotationX;
             this.itemRotationY = preset.rotationY;
             this.itemRotationZ = preset.rotationZ;
-            this.itemSwingSpeed = preset.swingSpeed;
+            this.itemSwingSpeed = clampSwingSpeed(preset.swingSpeed);
             this.itemSwayDisabled = preset.swayDisabled;
             this.itemSwingTranslationDisabled = preset.swingTranslationDisabled;
             this.itemNoEquipEnabled = preset.noEquipEnabled;
@@ -1596,12 +1619,24 @@ public class AlpakaConfig {
      * Taken by {@link #takeLoadNotice()}.
      */
     private static String loadNotice = null;
+    /** alpaka.json was there but couldn't be read at start; nothing is written over it this session. */
+    private static boolean readFailed = false;
 
     /** Whether this start found an existing settings file, as opposed to a fresh install. */
     private static boolean existedAtStart = false;
 
     public static boolean existedAtStart() {
         return existedAtStart;
+    }
+
+    /**
+     * The file was there but neither it nor its backup could be read, so this start runs on the
+     * defaults: what the file said, the last version seen included, is not known.
+     */
+    private static boolean defaultsStandIn = false;
+
+    public static boolean defaultsStandIn() {
+        return defaultsStandIn;
     }
 
     /**
@@ -1619,6 +1654,7 @@ public class AlpakaConfig {
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;
+        fresh.onboardingVersion = old.onboardingVersion;
         fresh.configVersion = old.configVersion;
         fresh.menuFontNunitoApplied = true;
         // The keys go back to their defaults too; options.txt is not read again for the old ones.
@@ -1635,12 +1671,36 @@ public class AlpakaConfig {
     /** Loads the settings from {@code from}, which later saves go to as well. Used directly by tests. */
     static void load(ConfigStore from) {
         store = from;
+        readFailed = false;
+        defaultsStandIn = false;
         existedAtStart = from.file().exists();
         if (!existedAtStart) {
             instance = new AlpakaConfig();
         } else {
-            AlpakaConfig loaded = read(from.file());
-            if (loaded != null) {
+            String json;
+            try {
+                json = AtomicJsonFile.read(from.file());
+            } catch (IOException e) {
+                json = null;
+                readFailed = true;
+                AlpakaAddons.LOGGER.error("Could not read {}; settings are not saved this session", from.file().getAbsolutePath(), e);
+            } catch (AtomicJsonFile.Undecodable e) {
+                // Bytes that are no UTF-8: damaged, so moved aside and the backup tried, below.
+                json = null;
+                AlpakaAddons.LOGGER.error("{} is not UTF-8", from.file().getAbsolutePath(), e);
+            }
+            AlpakaConfig loaded = readFailed ? null : parse(json, from.file());
+            if (readFailed) {
+                // There but unreadable (locked by a sync tool or a virus scanner, say): it may be
+                // perfectly fine, so it is neither moved aside nor written over. The backup, or the
+                // defaults, only stand in for this session.
+                AlpakaConfig fromBackup = read(from.backup());
+                instance = fromBackup != null ? fromBackup : new AlpakaConfig();
+                defaultsStandIn = fromBackup == null;
+                loadNotice = "§eYour Alpaka Addons settings file couldn't be read, so "
+                        + (fromBackup != null ? "the last good copy is used" : "the defaults are used")
+                        + " for now. Changes this session aren't saved; restart the game to try again.";
+            } else if (loaded != null) {
                 instance = loaded;
                 // A copy of the last file that loaded, taken once per start rather than on every
                 // save: every write is atomic now, so this only has to cover damage from outside.
@@ -1856,15 +1916,38 @@ public class AlpakaConfig {
      * reads it as null, and a malformed one was replaced with defaults without a word.
      */
     private static void recoverUnreadable() {
+        // The backup first: one that is there but can't be read right now (locked by a sync tool,
+        // say) may be the last good copy. Then nothing is moved or written, the defaults only stand
+        // in for this session, and the next start tries again; saving the defaults would make them
+        // the file that loads next time, and that start's backup copy would replace the good one.
+        AlpakaConfig fromBackup;
+        try {
+            fromBackup = parse(AtomicJsonFile.read(store().backup()), store().backup());
+        } catch (AtomicJsonFile.Undecodable e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", store().backup().getAbsolutePath(), e);
+            fromBackup = null;
+        } catch (IOException e) {
+            AlpakaAddons.LOGGER.error("alpaka.json is damaged and its backup can't be read; using defaults, nothing saved this session", e);
+            readFailed = true;
+            instance = new AlpakaConfig();
+            defaultsStandIn = true;
+            loadNotice = "§eYour Alpaka Addons settings file is damaged and its last good copy can't be read right now, so the defaults"
+                    + " are used. Changes this session aren't saved; restart the game to try again.";
+            return;
+        }
         File aside = AtomicJsonFile.quarantine(store().file());
-        AlpakaConfig fromBackup = read(store().backup());
-        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "." : "";
+        // Not even moved aside: still there, the only copy that might be pieced together by hand,
+        // so nothing is written over it this session.
+        if (aside == null) readFailed = true;
+        String where = aside != null ? " The damaged file was kept as " + aside.getName() + "."
+                : " It couldn't be moved aside, so changes this session aren't saved.";
         if (fromBackup != null) {
             instance = fromBackup;
             loadNotice = "§eYour Alpaka Addons settings file was damaged, so the last good copy was restored." + where;
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable; restored the backup.{}", where);
         } else {
             instance = new AlpakaConfig();
+            defaultsStandIn = true;
             loadNotice = "§eYour Alpaka Addons settings file was damaged and there was no backup, so the settings were reset." + where;
             AlpakaAddons.LOGGER.warn("alpaka.json was unreadable and no backup could be read; using defaults.{}", where);
         }
@@ -1910,16 +1993,25 @@ public class AlpakaConfig {
         worldAgeHudSmoothFont = null;
     }
 
-    /** The config in {@code file}, or null when it is missing, empty or cannot be parsed. */
+    /** The config in {@code file}, or null when it is missing, empty, unreadable or cannot be parsed. */
     private static AlpakaConfig read(File file) {
         try {
-            String json = AtomicJsonFile.read(file);
+            return parse(AtomicJsonFile.read(file), file);
+        } catch (IOException | AtomicJsonFile.Undecodable e) {
+            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+            return null;
+        }
+    }
+
+    /** The config in {@code json} read from {@code file}, or null when it is missing, empty or cannot be parsed. */
+    private static AlpakaConfig parse(String json, File file) {
+        try {
             if (json == null || json.isBlank()) return null;
             AlpakaConfig config = GSON.fromJson(json, AlpakaConfig.class);
             if (config != null) config.savedBy131OrLater = hasKey(json, "chatHistoryLimit");
             return config;
-        } catch (Exception e) {
-            AlpakaAddons.LOGGER.error("Failed to read {}", file.getAbsolutePath(), e);
+        } catch (RuntimeException e) {
+            AlpakaAddons.LOGGER.error("Failed to parse {}", file.getAbsolutePath(), e);
             return null;
         }
     }
@@ -1997,14 +2089,13 @@ public class AlpakaConfig {
         this.customSoundZombieRemedy = false;
         this.customSoundSuccessfulHit = false;
         this.muteVanillaSoundsInBlazeSlayer = false;
-        this.customEscapeMenuEnabled = false;
-        this.customMainMenuEnabled = false;
         this.playerModelEnabled = false;
         this.performanceHudEnabled = false;
         this.slayerHudEnabled = false;
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.pickaxeCooldownEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.priceTooltipEnabled = false;
@@ -2071,6 +2162,61 @@ public class AlpakaConfig {
     }
 
     /**
+     * The onboarding's "Recommended" start: every feature off, then a set that suits most players
+     * switched on - the quiet helpers that are on in a new config, plus the slayer and dungeon
+     * basics. Network Features stay as the player had them, and so does every feature's settings.
+     *
+     * RecommendedFeaturesTest checks that each switch here is one {@link #disableAllFeatures} covers.
+     */
+    public void applyRecommendedFeatures() {
+        boolean network = this.allowApiCalls;
+        disableAllFeatures();
+        this.allowApiCalls = network;
+        // On in a new config.
+        this.updateNotificationsEnabled = true;
+        this.containerBgFadeInEnabled = true;
+        this.stopBlazeSpinning = true;
+        this.ignoreFillerPanesEnabled = true;
+        this.itemProtectionEnabled = true;
+        this.profileDashboardEnabled = true;
+        this.chatSearchEnabled = true;
+        this.chatCopyEnabled = true;
+        this.expandChatHistory = true;
+        this.chatPeekEnabled = true;
+        this.chatInMenusEnabled = true;
+        this.keepCursorPositionEnabled = true;
+        this.scrollableTooltipsEnabled = true;
+        this.storagePreviewEnabled = true;
+        this.skyblockInventoryEnabled = true;
+        // The sounds' own switches, so turning Custom Sounds on later brings them all.
+        this.customSoundButtonClick = true;
+        this.customSoundHotbarScroll = true;
+        this.commandWheelHoverSound = true;
+        this.customSoundRareDrop = true;
+        this.customSoundNotification = true;
+        this.customSoundPlayerHurt = true;
+        this.customSoundInventoryOpenClose = true;
+        this.customSoundLowHpHeartbeat = true;
+        this.customSoundBlazeDeath = true;
+        this.customSoundInventoryClick = true;
+        this.customSoundZombieRemedy = true;
+        this.customSoundSuccessfulHit = true;
+        // Worth having from the start.
+        this.chatHeadsEnabled = true;
+        this.persistentItemNameEnabled = true;
+        this.mentionNotificationEnabled = true;
+        this.rareDropAnimationEnabled = true;
+        this.slayerTimerEnabled = true;
+        this.slayerBossHighlightEnabled = true;
+        this.minibossAlertEnabled = true;
+        this.dungeonMapEnabled = true;
+        this.leapMenuEnabled = true;
+        this.dungeonSolversEnabled = true;
+        this.terminalSolversEnabled = true;
+        save();
+    }
+
+    /**
      * While set, {@link #save()} only records that a write is due instead of performing it.
      *
      * Every option setter saves, which is right for a click but wrong for a drag: a slider fires its
@@ -2097,6 +2243,8 @@ public class AlpakaConfig {
 
     /** Synchronized: a save from another thread must not interleave with the render thread's. */
     public static synchronized void save() {
+        // The file couldn't be read at start: writing now would replace settings that may be intact.
+        if (readFailed) return;
         if (deferSaves) {
             saveDueAfterDefer = true;
             return;

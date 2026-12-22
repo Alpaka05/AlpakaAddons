@@ -275,6 +275,9 @@ public final class UpdateInstaller {
             if (!target.isAbsolute() || !isGitHub(target)) {
                 throw new IOException("a download from " + target.getHost() + " is not allowed");
             }
+            // Asked again before every hop: Network Features may have been switched off while
+            // the last one was on its way.
+            if (!AlpakaConfig.instance.allowApiCalls) throw new IOException("network features are off");
             Duration left = Duration.ofNanos(deadline - System.nanoTime());
             if (left.isNegative() || left.isZero()) throw new IOException("timed out");
             HttpResponse<InputStream> response;

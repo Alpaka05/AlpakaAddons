@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.shortcuts;
 
+import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.AlpakaConfig.CommandAlias;
 import net.alpaka.addons.config.AlpakaConfig.KeyShortcut;
 import org.junit.jupiter.api.Test;
@@ -73,5 +74,25 @@ class CommandShortcutsTest {
         List<KeyShortcut> list = List.of(new KeyShortcut("", 0, "/sb"), new KeyShortcut("key.keyboard.u", 0, "/"));
         assertNull(CommandShortcuts.find(list, "", 0));
         assertNull(CommandShortcuts.find(list, "key.keyboard.u", 0));
+    }
+
+    @Test
+    void wheelAndKeyCommandsResolveAliases() {
+        AlpakaConfig config = AlpakaConfig.instance;
+        List<CommandAlias> saved = config.commandAliases;
+        boolean enabled = config.commandShortcutsEnabled;
+        try {
+            config.commandAliases = new java.util.ArrayList<>(List.of(new CommandAlias("/blaze", "/warp smoldering")));
+            config.commandShortcutsEnabled = true;
+            assertEquals("warp smoldering", CommandShortcuts.resolve("/blaze"));
+            assertEquals("warp smoldering", CommandShortcuts.resolve(" /Blaze "));
+            // Anything else goes out as it is, without its slash.
+            assertEquals("call maddox", CommandShortcuts.resolve("/call maddox"));
+            config.commandShortcutsEnabled = false;
+            assertEquals("blaze", CommandShortcuts.resolve("/blaze"));
+        } finally {
+            config.commandAliases = saved;
+            config.commandShortcutsEnabled = enabled;
+        }
     }
 }

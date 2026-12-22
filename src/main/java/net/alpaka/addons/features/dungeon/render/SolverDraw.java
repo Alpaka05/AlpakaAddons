@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
@@ -16,7 +17,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Everything the dungeon solvers draw in the world this frame, and the only place that draws it.
@@ -53,6 +56,16 @@ public final class SolverDraw {
     private static final float TEXT_SCALE = 0.025f;
     /** Text below this alpha is drawn opaque by the font, so it is left out instead. */
     private static final int MIN_TEXT_ALPHA = 8;
+
+    /** Past this many cached label texts the cache starts over; a frame only shows a handful. */
+    private static final int MAX_CACHED_TEXTS = 256;
+    /**
+     * Each label text as the font draws it, so the same labels are not turned into a new component
+     * every frame. Countdowns bring new texts all the time, hence the cap. Render thread only.
+     */
+    private static final Map<String, FormattedCharSequence> TEXTS = new HashMap<>();
+    /** The language the cached texts were laid out for; the visual order depends on it. */
+    private static Language textsLanguage = null;
 
     private final List<Fill> fills = new ArrayList<>();
     private final List<Line> lines = new ArrayList<>();
@@ -263,7 +276,7 @@ public final class SolverDraw {
                               CameraRenderState camera) {
         Font font = Minecraft.getInstance().font;
         for (Label label : List.copyOf(labels)) {
-            FormattedCharSequence text = Component.literal(label.text()).getVisualOrderText();
+            FormattedCharSequence text = visualText(label.text());
             float width = font.width(text);
             float scale = TEXT_SCALE * label.scale();
             poseStack.pushPose();
@@ -275,5 +288,19 @@ public final class SolverDraw {
                     LightCoordsUtil.FULL_BRIGHT, label.argb(), 0, 0);
             poseStack.popPose();
         }
+    }
+
+    private static FormattedCharSequence visualText(String text) {
+        Language language = Language.getInstance();
+        if (language != textsLanguage) {
+            TEXTS.clear();
+            textsLanguage = language;
+        }
+        FormattedCharSequence cached = TEXTS.get(text);
+        if (cached != null) return cached;
+        if (TEXTS.size() >= MAX_CACHED_TEXTS) TEXTS.clear();
+        FormattedCharSequence made = Component.literal(text).getVisualOrderText();
+        TEXTS.put(text, made);
+        return made;
     }
 }

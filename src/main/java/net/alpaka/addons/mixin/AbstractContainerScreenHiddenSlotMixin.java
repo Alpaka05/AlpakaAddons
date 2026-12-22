@@ -9,17 +9,16 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * SkyBlock Inventory's hidden crafting grid and offhand: their slots are neither drawn nor found
- * under the mouse, so they cannot be clicked, dragged over or swapped into while their background is
- * covered or the pet sits there. Here and not with the looks, since a hidden slot that still took
- * clicks would move items unseen.
+ * SkyBlock Inventory's hidden offhand: its slot is neither drawn nor found under the mouse, so it
+ * cannot be clicked, dragged over or swapped into while the pet sits there. Here and not with the
+ * looks, since a hidden slot that still took clicks would move items unseen.
  */
 @Mixin(AbstractContainerScreen.class)
-public abstract class AbstractContainerScreenCraftingGridMixin {
+public abstract class AbstractContainerScreenHiddenSlotMixin {
 
     @WrapOperation(method = {"extractSlots", "getHoveredSlot"},
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;isActive()Z"))
-    private boolean alpaka$hideCraftingGrid(Slot slot, Operation<Boolean> original) {
+    private boolean alpaka$hideSlot(Slot slot, Operation<Boolean> original) {
         return original.call(slot) && !SkyblockInventory.hidesSlot((AbstractContainerScreen<?>) (Object) this, slot);
     }
 }

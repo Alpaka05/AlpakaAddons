@@ -36,7 +36,7 @@ class DisableAllFeaturesTest {
      */
     private static final Set<String> SWITCHES = Set.of(
             // General
-            "allowApiCalls", "updateNotificationsEnabled", "customEscapeMenuEnabled", "customMainMenuEnabled",
+            "allowApiCalls", "updateNotificationsEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
@@ -53,7 +53,7 @@ class DisableAllFeaturesTest {
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
             "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled",
-            "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled",
+            "cacheResourcePackEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
@@ -120,7 +120,7 @@ class DisableAllFeaturesTest {
             // Notifications: a channel every feature shares, not a feature of its own
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Values
-            "menuFont", "menuAccentColor", "containerBgOpacity"
+            "menuFont", "menuAnimations", "menuAccentColor", "containerBgOpacity"
     );
 
     /** Field name to the value disableAllFeatures assigns it, in source order. */

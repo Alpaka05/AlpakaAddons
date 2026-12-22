@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.client.StartupNotices
 import net.alpaka.addons.config.AtomicJsonFile
 import net.alpaka.addons.features.playermodel.PetText
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
@@ -20,8 +21,6 @@ import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.item.ItemStack
 import java.io.File
 import java.io.IOException
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -124,7 +123,8 @@ object PetMenuItems {
         entry.add("item", ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(JsonObject()))
         entry.addProperty("level", level)
         entry.addProperty("seen", now)
-        val profileJson = file().getAsJsonObject(profile) ?: JsonObject().also { file().add(profile, it) }
+        // A hand-edited entry that is no object is replaced rather than thrown over.
+        val profileJson = file().get(profile) as? JsonObject ?: JsonObject().also { file().add(profile, it) }
         profileJson.add(key, entry)
         save()
     }
@@ -146,13 +146,22 @@ object PetMenuItems {
             // A damaged or hand-edited entry is left out rather than crashing the inventory.
             val stack = entry.get("item")?.let { ItemStack.OPTIONAL_CODEC.parse(ops, it).result().orElse(null) } ?: continue
             if (stack.isEmpty) continue
-            pets[key] = Seen(stack, entry.get("level")?.asInt ?: -1, entry.get("seen")?.asLong ?: 0L)
+            pets[key] = Seen(stack, number(entry, "level")?.toInt() ?: -1, number(entry, "seen")?.toLong() ?: 0L)
         }
         kept[profile] = pets
         return pets
     }
 
+    /** A number field, or null when it is missing or anything else. */
+    private fun number(entry: JsonObject, name: String): Number? {
+        val value = entry.get(name)
+        return if (value != null && value.isJsonPrimitive && value.asJsonPrimitive.isNumber) value.asNumber else null
+    }
+
     private fun storageFile(): File = FabricLoader.getInstance().configDir.resolve(FILE_NAME).toFile()
+
+    /** The file was there but couldn't be read or moved aside: nothing is written over it this session. */
+    @Volatile private var readFailed = false
 
     private fun file(): JsonObject {
         fileData?.let { return it }
@@ -160,10 +169,29 @@ object PetMenuItems {
         val f = storageFile()
         if (f.isFile) {
             try {
-                data = JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).asJsonObject
-            } catch (e: Exception) {
-                AlpakaAddons.LOGGER.warn("Could not read {}, starting with no pet items", FILE_NAME, e)
-                AtomicJsonFile.quarantine(f)
+                val bytes = AtomicJsonFile.readBytes(f)
+                if (bytes != null && bytes.isNotEmpty()) {
+                    try {
+                        // Decoded here: bytes that are no UTF-8 are damage, like JSON that doesn't parse.
+                        data = JsonParser.parseString(AtomicJsonFile.text(bytes)).asJsonObject
+                    } catch (e: RuntimeException) {
+                        // Moved aside, so the next save does not replace what may still be recovered
+                        // by hand; if it can't be moved, nothing is written over it this session.
+                        AlpakaAddons.LOGGER.warn("Could not read {}, starting with no pet items", FILE_NAME, e)
+                        val aside = AtomicJsonFile.quarantine(f)
+                        if (aside == null) readFailed = true
+                        StartupNotices.fileProblem(
+                            if (aside != null) "Your remembered pet items file was damaged, so it starts empty. The old file was kept as ${aside.name}."
+                            else "Your remembered pet items file is damaged, so changes this session aren't saved."
+                        )
+                    }
+                }
+            } catch (e: IOException) {
+                // There but unreadable (locked by a sync tool, say): it may be fine, so it is left
+                // alone and not written over this session.
+                AlpakaAddons.LOGGER.warn("Could not read {}; it is not saved this session", FILE_NAME, e)
+                readFailed = true
+                StartupNotices.fileProblem("Your remembered pet items file couldn't be read, so changes this session aren't saved. Restart the game to try again.")
             }
         }
         fileData = data
@@ -172,6 +200,9 @@ object PetMenuItems {
 
     /** Writes the file in the background, from a copy. */
     private fun save() {
+        // Read first, so a file that couldn't be read is known before anything is written over it.
+        file()
+        if (readFailed) return
         val snapshot = file().deepCopy()
         val file = storageFile()
         val write = Runnable {

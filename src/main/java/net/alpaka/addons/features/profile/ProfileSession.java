@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -87,10 +88,20 @@ public final class ProfileSession {
     public volatile String skykingsNote;
     /** Whether SkyKings' history of the profile on show has arrived. */
     private volatile boolean skykingsReady;
+    /**
+     * Count the SkyKings requests and Soopy chains begun: an answer to one that another has
+     * followed (a refresh, a new key) is dropped, so an old key's refusal can't overwrite the note
+     * of the new one, and a refresh mid-load doesn't leave two Soopy chains filling the graphs.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger skykingsLoads = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger soopyLoads = new java.util.concurrent.atomic.AtomicInteger();
     /** The key SkyKings was last asked with, "" for none; see {@link #syncSkyKings}. */
     private volatile String skykingsKeyUsed = null;
-    /** Bumped whenever something a graph draws from changes, to drop cached series. */
-    private volatile int version;
+    /**
+     * Bumped whenever something a graph draws from changes, to drop cached series. Atomic: the
+     * HTTP callbacks, the common pool and the render thread all bump it.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger version = new java.util.concurrent.atomic.AtomicInteger();
     /**
      * Guards the graphs' cache only. The render thread asks for series every frame, so it must not
      * wait on the session's own lock, under which a load puts a new profile on show.
@@ -108,7 +119,7 @@ public final class ProfileSession {
 
     /** Goes up whenever something a graph draws from changes, so the dashboard can keep what it worked out from them. */
     public int version() {
-        return version;
+        return version.get();
     }
 
     public ProfileSession(String query, boolean own) {
@@ -158,14 +169,18 @@ public final class ProfileSession {
 
     /** Shows another of the player's profiles. */
     public void switchProfile(String id) {
-        if (id == null || id.equals(profileId) || state == State.LOADING) return;
-        profileId = id;
-        data = null;
-        provisional = false;
-        refreshing = false;
-        forgetProfile();
-        state = State.LOADING;
-        load(id, false);
+        // Under the lock an older answer still on its way sees the new load before it could put
+        // its own profile back.
+        synchronized (this) {
+            if (id == null || id.equals(profileId) || state == State.LOADING) return;
+            profileId = id;
+            data = null;
+            provisional = false;
+            refreshing = false;
+            forgetProfile();
+            state = State.LOADING;
+            load(id, false);
+        }
     }
 
     /** Asks for the profile again; the API then asks Hypixel again unless it just did. */
@@ -205,13 +220,22 @@ public final class ProfileSession {
         CompletableFuture<String> hint = wantedProfile != null || !ProfileApi.allowed() ? CompletableFuture.completedFuture(null)
                 : shown != null ? CompletableFuture.completedFuture(shown) : ProfileHistory.lastProfileAsync(player);
         hint.thenCompose(h -> AlpakaApi.dashboard(player, wantedProfile, h, fresh)).thenCombine(bingo, (first, event) -> {
-            readAccount(HypixelProfile.account(first), event, System.currentTimeMillis());
+            // An answer overtaken by another load (another profile picked meanwhile) changes
+            // nothing: it would put its profile list and choice next to the newer load's data.
+            synchronized (this) {
+                if (loads.get() != load) throw new CancellationException("overtaken");
+                readAccount(HypixelProfile.account(first), event, System.currentTimeMillis());
+            }
             return first;
         }).thenCompose(first -> {
-            // The kept profile on show is no choice of the player's: the API's pick is.
-            String id = wantedProfile != null ? wantedProfile : pickProfile(!provisional);
-            if (id == null) throw new ProfileApi.NotFound(playerName + " has no SkyBlock profiles.");
-            profileId = id;
+            String id;
+            synchronized (this) {
+                if (loads.get() != load) throw new CancellationException("overtaken");
+                // The kept profile on show is no choice of the player's: the API's pick is.
+                id = wantedProfile != null ? wantedProfile : pickProfile(!provisional);
+                if (id == null) throw new ProfileApi.NotFound(playerName + " has no SkyBlock profiles.");
+                profileId = id;
+            }
             // The API answers with the profile the player has selected, which is the one wanted
             // unless that is a Bingo profile no longer shown.
             if (id.equals(Json.str(first, "profile.profile_id"))) return CompletableFuture.completedFuture(first);
@@ -417,7 +441,7 @@ public final class ProfileSession {
             if (own) previousVisit = ProfileHistory.visit(parsed);
         }
         data = parsed;
-        version++;
+        version.incrementAndGet();
     }
 
     private void readAccount(JsonElement account, JsonElement bingoEvent, long now) {
@@ -510,13 +534,14 @@ public final class ProfileSession {
     /** SkyKings' history for the profile on show, when the player set a key. */
     private void loadSkyKings(ProfileData parsed) {
         String key = net.alpaka.addons.config.AlpakaConfig.instance.skykingsApiKey;
+        int load = skykingsLoads.incrementAndGet();
         skykingsKeyUsed = key == null ? "" : key.trim();
         skykingsReady = false;
         if (key == null || key.isBlank()) {
             skykingsNote = null;
             if (!skykingsSeries.isEmpty()) {
                 skykingsSeries = Map.of();
-                version++;
+                version.incrementAndGet();
             }
             return;
         }
@@ -526,7 +551,7 @@ public final class ProfileSession {
         String gameMode = mode;
         skykingsNote = "loading";
         ProfileApi.skykingsUser(parsed.uuid, key.trim()).whenComplete((answer, failure) -> {
-            if (!id.equals(profileId)) return;
+            if (skykingsLoads.get() != load || !id.equals(profileId)) return;
             if (failure != null) {
                 Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
                 skykingsNote = cause.getMessage() == null ? "SkyKings couldn't be reached." : cause.getMessage();
@@ -540,7 +565,7 @@ public final class ProfileSession {
                 skykingsSeries = series;
                 skykingsNote = series.isEmpty() ? "SkyKings has no history of this profile." : null;
                 skykingsReady = !series.isEmpty();
-                version++;
+                version.incrementAndGet();
                 net.alpaka.addons.AlpakaAddons.LOGGER.info("Profile Dashboard: SkyKings history for {} / {}: {} snapshots",
                         playerName, parsed.profileName, series.getOrDefault(Metrics.SB_LEVEL, List.of()).size());
             } catch (RuntimeException e) {
@@ -675,13 +700,14 @@ public final class ProfileSession {
      */
     private void loadSoopyHistory(ProfileData parsed) {
         historyLoading = true;
-        loadSoopyPage(parsed, 0, new ArrayList<>(), System.currentTimeMillis());
+        loadSoopyPage(parsed, soopyLoads.incrementAndGet(), 0, new ArrayList<>(), System.currentTimeMillis());
     }
 
-    private void loadSoopyPage(ProfileData parsed, int page, List<JsonElement> pages, long askedAt) {
+    private void loadSoopyPage(ProfileData parsed, int load, int page, List<JsonElement> pages, long askedAt) {
         String id = parsed.profileId;
         ProfileApi.soopyHistory(parsed.uuid, id, page).whenComplete((answer, failure) -> {
-            if (!id.equals(profileId)) return;
+            // A newer chain sets historyLoading itself.
+            if (soopyLoads.get() != load || !id.equals(profileId)) return;
             boolean more = failure == null && !Json.arr(answer, "data").isEmpty();
             if (more) {
                 pages.add(answer);
@@ -690,10 +716,10 @@ public final class ProfileSession {
                 soopyPages = List.copyOf(pages);
                 soopyAskedAt = askedAt;
                 soopySeries = series;
-                version++;
+                version.incrementAndGet();
             }
             if (more && page + 1 < SOOPY_MAX_PAGES) {
-                loadSoopyPage(parsed, page + 1, pages, askedAt);
+                loadSoopyPage(parsed, load, page + 1, pages, askedAt);
             } else {
                 historyLoading = false;
             }
@@ -838,9 +864,11 @@ public final class ProfileSession {
     }
 
     private List<ProfileHistory.Point> seriesOf(String metric) {
+        // The version first: writers publish the data and then bump it, so data read after the
+        // version is at least as new as that version, and a stale series is never kept under it.
+        int current = version.get();
         ProfileData d = data;
         if (d == null) return List.of();
-        int current = version;
         if (seriesVersion != current) {
             seriesCache.clear();
             rateCache.clear();
@@ -900,14 +928,11 @@ public final class ProfileSession {
             }
             List<ProfileHistory.Point> next = new ArrayList<>(line);
             for (ProfileHistory.Point p : sorted) {
-                ProfileHistory.Point before = null, after = null;
-                for (ProfileHistory.Point q : line) {
-                    if (q.timeMs() <= p.timeMs()) before = q;
-                    else {
-                        after = q;
-                        break;
-                    }
-                }
+                // The line's last point at or before p and its first after it, found by halving:
+                // years of daily points per source, worked out on the render thread.
+                int i = firstAfter(line, p.timeMs());
+                ProfileHistory.Point before = i > 0 ? line.get(i - 1) : null;
+                ProfileHistory.Point after = i < line.size() ? line.get(i) : null;
                 if (before != null && before.timeMs() == p.timeMs()) continue;
                 if (before != null && after != null && after.timeMs() - before.timeMs() <= maxGapMs) continue;
                 double factor = stitchFactor(sorted, before, after, p.timeMs(), maxGapMs);
@@ -946,27 +971,48 @@ public final class ProfileSession {
         return hasLeft ? left : hasRight ? right : Double.NaN;
     }
 
-    /** How far {@code t} is from the nearest point of a series. */
-    private static long distance(List<ProfileHistory.Point> points, long t) {
+    /** How far {@code t} is from the nearest point of a series sorted by time. */
+    static long distance(List<ProfileHistory.Point> points, long t) {
+        int i = firstAtOrAfter(points, t);
         long best = Long.MAX_VALUE;
-        for (ProfileHistory.Point p : points) best = Math.min(best, Math.abs(p.timeMs() - t));
+        if (i < points.size()) best = points.get(i).timeMs() - t;
+        if (i > 0) best = Math.min(best, t - points.get(i - 1).timeMs());
         return best;
     }
 
-    /** A series' value at {@code t}, read along its line; its first or last value outside it. */
+    /** A series' value at {@code t}, read along its line; its first or last value outside it. Sorted by time. */
     static double valueAt(List<ProfileHistory.Point> points, long t) {
         ProfileHistory.Point first = points.get(0), last = points.get(points.size() - 1);
         if (t <= first.timeMs()) return first.value();
         if (t >= last.timeMs()) return last.value();
-        for (int i = 1; i < points.size(); i++) {
-            ProfileHistory.Point b = points.get(i);
-            if (b.timeMs() < t) continue;
-            ProfileHistory.Point a = points.get(i - 1);
-            if (b.timeMs() == a.timeMs()) return b.value();
-            double f = (t - a.timeMs()) / (double) (b.timeMs() - a.timeMs());
-            return a.value() + (b.value() - a.value()) * f;
+        // The first point at or after t; the one before it is earlier than t, as the first is.
+        int i = firstAtOrAfter(points, t);
+        ProfileHistory.Point b = points.get(i), a = points.get(i - 1);
+        if (b.timeMs() == a.timeMs()) return b.value();
+        double f = (t - a.timeMs()) / (double) (b.timeMs() - a.timeMs());
+        return a.value() + (b.value() - a.value()) * f;
+    }
+
+    /** The index of the first point later than {@code t} in a series sorted by time; its size when none is. */
+    static int firstAfter(List<ProfileHistory.Point> points, long t) {
+        int lo = 0, hi = points.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (points.get(mid).timeMs() <= t) lo = mid + 1;
+            else hi = mid;
         }
-        return last.value();
+        return lo;
+    }
+
+    /** The index of the first point at or after {@code t} in a series sorted by time; its size when none is. */
+    static int firstAtOrAfter(List<ProfileHistory.Point> points, long t) {
+        int lo = 0, hi = points.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (points.get(mid).timeMs() < t) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
     }
 
     /** The networth of the profile on show, 0 until it is worked out. */
@@ -1026,22 +1072,26 @@ public final class ProfileSession {
         CompletableFuture.supplyAsync(() -> Networth.of(d.raw, Json.at(loaded, "profile.member.currencies.essence"), held, PRICES, CATALOG))
                 .whenComplete((worth, failure) -> {
                     networthRunning = false;
-                    // What it was made of has changed meanwhile: the next frame starts over.
-                    if (!id.equals(profileId) || worthWanted.get() != wanted) return;
-                    // Not again every frame, whether it worked or not: only once something changes.
-                    worthDone = wanted;
-                    if (failure != null) {
-                        net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't work out the networth", failure);
-                        if (networth == null) networthState = State.FAILED;
-                        return;
-                    }
-                    networth = worth;
-                    networthState = State.READY;
-                    try {
-                        show();
-                        recalibrate();
-                    } catch (RuntimeException e) {
-                        net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't show the networth", e);
+                    // Checked and put on show under the lock a profile switch or a new answer
+                    // takes, so a networth worked out for another profile can't slip in between.
+                    synchronized (this) {
+                        // What it was made of has changed meanwhile: the next frame starts over.
+                        if (!id.equals(profileId) || worthWanted.get() != wanted) return;
+                        // Not again every frame, whether it worked or not: only once something changes.
+                        worthDone = wanted;
+                        if (failure != null) {
+                            net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't work out the networth", failure);
+                            if (networth == null) networthState = State.FAILED;
+                            return;
+                        }
+                        networth = worth;
+                        networthState = State.READY;
+                        try {
+                            show();
+                            recalibrate();
+                        } catch (RuntimeException e) {
+                            net.alpaka.addons.AlpakaAddons.LOGGER.warn("Profile Dashboard: couldn't show the networth", e);
+                        }
                     }
                 });
     }
@@ -1067,7 +1117,7 @@ public final class ProfileSession {
             calibrateSkyKingsNetworth(series, d.networth, System.currentTimeMillis());
             skykingsSeries = series;
         }
-        version++;
+        version.incrementAndGet();
     }
 
     /** The networth's breakdown; null while it is worked out, see {@link #sync}. */

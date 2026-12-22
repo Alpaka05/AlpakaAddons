@@ -44,6 +44,17 @@ public class SlayerDropTracker {
             Pattern.compile("^\\s*YOU COCOONED YOUR SLAYER BOSS\\s*$");
 
     /**
+     * Hypixel's wording since December 2026: {@code "CAUGHT! You cocooned a Kindleheart Demon!"}.
+     * That one is a miniboss; the line for a boss is not confirmed yet, so this only counts when the
+     * name is a slayer boss's own (see {@link #cocoonedBoss}), never a miniboss's.
+     */
+    private static final Pattern CAUGHT_COCOON_PATTERN =
+            Pattern.compile("^\\s*CAUGHT! You cocooned (?:an? |the |your )?(?<name>.+?)!\\s*$");
+
+    /** The tier numeral after a boss name, e.g. the " IV" of "Inferno Demonlord IV". */
+    private static final Pattern BOSS_TIER_SUFFIX = Pattern.compile("\\s+[IVX]+$");
+
+    /**
      * A rare drop. Hypixel's slayer drops put the item in parentheses and use <em>two</em> spaces
      * after "DROP!" - e.g. {@code "VERY RARE DROP!  (High Class Archfiend Dice) +305% ✯ Magic Find"}
      * once color codes are stripped. The previous pattern required exactly one space and no leading
@@ -239,9 +250,9 @@ public class SlayerDropTracker {
             SlayerKillLog.INSTANCE.onBossKilled(killed, killedAtMs, xp);
         }
 
-        // Only signal for a boss spawning: Hypixel never sends a chat announcement for a
-        // regular slayer boss (unlike the Ender Dragon, Arachne, etc.), confirmed against
-        // SkyHanni's own pattern list, which has no such entry for slayer bosses.
+        // A boss spawning, as the sidebar reports it. Hypixel's chat line for it ("SLAYER BOSS! The
+        // Inferno Demonlord IV spawned!", since December 2026) is not used: the sidebar already
+        // covers every spawn, and two sources would need matching up to not count one twice.
         SlayerType spawned = SlayerQuestDetector.INSTANCE.consumeSpawn();
         if (spawned != null) {
             boolean verified = SlayerQuestDetector.INSTANCE.getSpawnVerified();
@@ -293,11 +304,7 @@ public class SlayerDropTracker {
     }
 
     public static void sendModMessage(Component message) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            MutableComponent prefix = AlpakaPrefix.prefix().append(message);
-            mc.player.sendSystemMessage(prefix);
-        }
+        AlpakaPrefix.send(message);
     }
 
     public static void sendModMessage(String message) {
@@ -319,6 +326,11 @@ public class SlayerDropTracker {
         // Also ahead of the tracker's switch: the cocoon alert is its own feature.
         if (BOSS_COCOONED_PATTERN.matcher(string).matches()) {
             SlayerTimer.INSTANCE.onBossCocooned(SlayerQuestDetector.INSTANCE.currentOrRecent());
+            return;
+        }
+        SlayerType cocooned = cocoonedBoss(string);
+        if (cocooned != null) {
+            SlayerTimer.INSTANCE.onBossCocooned(cocooned);
             return;
         }
 
@@ -381,6 +393,29 @@ public class SlayerDropTracker {
             }
             return;
         }
+    }
+
+    /** Whether {@code plain} says the player's slayer boss was cocooned, in either wording. */
+    static boolean isBossCocooned(String plain) {
+        return BOSS_COCOONED_PATTERN.matcher(plain).matches() || cocoonedBoss(plain) != null;
+    }
+
+    /**
+     * The slayer whose boss a {@code "CAUGHT! You cocooned ..."} line names, or null. The name has to
+     * be a boss name exactly, with or without its tier: a miniboss such as "Kindleheart Demon" shares
+     * the line but is no boss, and must not raise the boss alert.
+     */
+    static SlayerType cocoonedBoss(String plain) {
+        if (plain == null || !plain.contains("CAUGHT!")) return null;
+        Matcher m = CAUGHT_COCOON_PATTERN.matcher(plain);
+        if (!m.matches()) return null;
+        String name = BOSS_TIER_SUFFIX.matcher(m.group("name").trim()).replaceFirst("");
+        for (SlayerType type : SlayerType.values()) {
+            for (String boss : type.bossNames) {
+                if (boss.equals(name)) return type;
+            }
+        }
+        return null;
     }
 
     /**

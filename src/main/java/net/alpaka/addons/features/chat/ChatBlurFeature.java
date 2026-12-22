@@ -60,12 +60,11 @@ import org.slf4j.LoggerFactory;
  * ### Resizes
  *
  * The GUI renderer asks each element for its texture while preparing the frame, before anything is
- * drawn. With the blur deferred to the blur point ({@link #captureAfterBackground()}), that is
- * before the blur of this frame exists. So the targets are sized in {@link #captureFrameBeforeGui()},
- * before the elements are prepared, and never replaced later in the frame. Targets that no longer
- * fit are set aside and closed a frame later, and the frame that replaced them draws its panels
- * without blur. Destroying them at the blur point instead, as this once did, left the main menu's
- * glass tabs holding a closed texture, and resizing the window crashed the game.
+ * drawn. So the targets are sized in {@link #captureFrameBeforeGui()}, before the elements are
+ * prepared, and never replaced later in the frame. Targets that no longer fit are set aside and
+ * closed a frame later, and the frame that replaced them draws its panels without blur. Destroying
+ * them later in the frame, as this once did, left panels holding a closed texture, and resizing
+ * the window crashed the game.
  *
  * ### Other passes of the GUI renderer
  *
@@ -122,11 +121,6 @@ public final class ChatBlurFeature {
     private static boolean warned;
     /** Whether the GUI renderer is drawing the frame's own GUI, onto the world, rather than another pass. */
     private static boolean inFramePass;
-
-    // A screen can ask for the copy to be taken after its background strata rather than before
-    // any GUI element: asked during extraction, decided when the frame is drawn.
-    private static boolean captureAfterBackground;
-    private static boolean deferred;
 
     // The extraction in progress: the graphics to submit the panel to, and what the chat's own
     // background pass measured. Vanilla draws one box per line in that pass; with the panel on,
@@ -365,15 +359,14 @@ public final class ChatBlurFeature {
      * Returns whether it gets that; when not, it is drawn as a plain tint ({@link #samples}).
      *
      * It does not when the blur would be 0 pixels wide - Blur Strength at or near 0 - where a plain
-     * tint looks nearly the same: the whole frame used to be copied for it every frame. A screen's own glass
-     * that is blurred after its background ({@link #captureAfterBackground()}) is never left out.
+     * tint looks nearly the same: the whole frame used to be copied for it every frame.
      *
      * Called right before the panel is submitted: a HUD Gnetum is caching is taken out of its cache
      * then, and Gnetum passes that very submission on to the frame's own GUI pass.
      */
     public static boolean request(ScreenRectangle area) {
         if (area == null || area.width() <= 0 || area.height() <= 0) return false;
-        if (!captureAfterBackground && blurRadius(guiScale(), AlpakaConfig.instance.chatBlurStrength) == 0) return false;
+        if (blurRadius(guiScale(), AlpakaConfig.instance.chatBlurStrength) == 0) return false;
         requested = true;
         if (pendingAreas.size() < MAX_AREAS) {
             pendingAreas.add(area);
@@ -390,7 +383,7 @@ public final class ChatBlurFeature {
      * {@link #request(ScreenRectangle)} costs less.
      */
     public static void request() {
-        if (!captureAfterBackground && blurRadius(guiScale(), AlpakaConfig.instance.chatBlurStrength) == 0) return;
+        if (blurRadius(guiScale(), AlpakaConfig.instance.chatBlurStrength) == 0) return;
         requested = true;
         pendingWholeFrame = true;
         GnetumCompat.keepOutOfCache();
@@ -457,18 +450,6 @@ public final class ChatBlurFeature {
         inFramePass = value;
     }
 
-    /**
-     * A screen's background is drawn as GUI elements too - the main menu's panorama overlay, which
-     * resource packs replace with whole backgrounds - and a copy taken before the GUI misses it.
-     * Calling this while extracting, right after {@code graphics.nextStratum()} and
-     * {@code graphics.blurBeforeThisStratum()}, moves this frame's copy to the GUI renderer's blur
-     * point, where the strata before it are already on the frame; vanilla's own blur, which that
-     * marker would otherwise run there, is skipped.
-     */
-    public static void captureAfterBackground() {
-        captureAfterBackground = true;
-    }
-
     /** Called before the GUI renderer prepares the frame's elements: the world is on the frame, nothing of the GUI yet. */
     public static void captureFrameBeforeGui() {
         // Another pass of the GUI renderer, into a target of its own: nothing of the world to copy,
@@ -479,10 +460,6 @@ public final class ChatBlurFeature {
         for (TextureTarget old : PENDING_CLOSE) old.destroyBuffers();
         PENDING_CLOSE.clear();
 
-        // A deferred blur that never reached the blur point leaves the last one stale; draw this
-        // frame's panels without blur rather than sample it.
-        if (deferred) ready = false;
-
         // What this frame's panels asked for; the next frame's extraction starts a list of its own.
         java.util.List<ScreenRectangle> drawn = frameAreas;
         frameAreas = pendingAreas;
@@ -491,11 +468,7 @@ public final class ChatBlurFeature {
         frameWholeFrame = pendingWholeFrame;
         pendingWholeFrame = false;
 
-        deferred = captureAfterBackground;
-        captureAfterBackground = false;
-        // Only a screen's background defers the blur - the main menu's glass - and a menu keeps
-        // the full blur; the strength setting is for the panels over the world.
-        framePlan = DualKawaseBlur.plan(blurRadius(guiScale(), deferred ? 100.0f : AlpakaConfig.instance.chatBlurStrength));
+        framePlan = DualKawaseBlur.plan(blurRadius(guiScale(), AlpakaConfig.instance.chatBlurStrength));
         boolean wanted = requested && (frameWholeFrame || !frameAreas.isEmpty()) && framePlan.levels() > 0;
         long now = System.nanoTime();
         if (wanted) {
@@ -510,7 +483,7 @@ public final class ChatBlurFeature {
                 ready = false;
             }
         }
-        if (!deferred) captureFrame();
+        captureFrame();
     }
 
     /**
@@ -532,17 +505,6 @@ public final class ChatBlurFeature {
                 LOGGER.warn("Could not create the chat blur targets; drawing the chat background without blur", e);
             }
         }
-    }
-
-    /**
-     * Called at the GUI renderer's blur point, between the strata before it and those after.
-     * Returns true when the blur ran here, in which case vanilla's blur is to be skipped.
-     */
-    public static boolean captureAtBlurPoint() {
-        if (!deferred || !inFramePass) return false;
-        deferred = false;
-        captureFrame();
-        return true;
     }
 
     /** Blurs the frame as it is now, if a panel asked for it. */

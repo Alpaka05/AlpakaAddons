@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
+import net.alpaka.addons.compat.IrisCompat;
 import net.alpaka.addons.mixin.RenderPipelinesAccessor;
 import net.alpaka.addons.mixin.RenderTypeInvoker;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -49,6 +50,8 @@ public final class BlockOverlayRenderTypes {
                     .withCull(false)
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                     .build());
+            // Under a shader pack, the program vanilla's debug quads get (IrisCompat).
+            IrisCompat.assignPipeline(pipeline, "BASIC");
             noDepthQuads = RenderTypeInvoker.alpaka$create(
                 "alpaka_block_overlay_no_depth",
                 RenderSetup.builder(pipeline)
@@ -68,6 +71,7 @@ public final class BlockOverlayRenderTypes {
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                     .build());
+            IrisCompat.assignPipeline(pipeline, "LINES");
             noDepthLines = RenderTypeInvoker.alpaka$create(
                 "alpaka_lines_no_depth",
                 RenderSetup.builder(pipeline)

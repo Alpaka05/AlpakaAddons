@@ -92,6 +92,8 @@ class OutboundBytecodeScanTest {
                     "closes the wheel, a screen of its own, when its key is released or a segment clicked"),
             Map.entry("compat/GnetumCompat.resolve",
                     "looks up Gnetum's HUD cache switches; reads and toggles that cache, nothing on the server"),
+            Map.entry("compat/IrisCompat.resolve",
+                    "looks up Iris's API to assign shader programs to the mod's pipelines; drawing only"),
             Map.entry("compat/MacOSInputFixesCompat.resolve",
                     "looks up MacOS Input Fixes' duplicate-key filter; only drops a key press, never makes one"),
             Map.entry("config/ConfigSanitizer.sanitizeField",

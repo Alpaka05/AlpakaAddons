@@ -978,6 +978,7 @@ public class TerminalScreen extends ContainerScreen {
     @Override
     public void removed() {
         input.reset();
+        if (practice != null) practice.saveBests();
         super.removed();
     }
 }

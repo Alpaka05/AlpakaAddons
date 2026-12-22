@@ -20,8 +20,8 @@ import java.util.Optional
 /**
  * A slayer miniboss's name, shown small under the crosshair the moment one spawns.
  *
- * Our own miniboss is announced in chat ("SLAYER MINI-BOSS Sven Alpha has spawned!"), which only
- * the player who spawned it gets; Skyblocker reads the same line. Someone else's shows up only as
+ * Our own miniboss is announced in chat ("MINIBOSS! A Sven Alpha spawned!", before December 2026
+ * "SLAYER MINI-BOSS Sven Alpha has spawned!"), which only the player who spawned it gets. Someone else's shows up only as
  * its name tag, so with [AlpakaConfig.minibossAlertOthers] the armor stands are watched as well, the
  * way SkyHanni and Skyblocker spot minibosses. Our own miniboss has a name tag too: a tag whose
  * chat line comes within [CLAIM_TICKS] is ours and is not announced twice.
@@ -51,7 +51,12 @@ object MinibossAlert {
         "Flare Demon", "Kindleheart Demon", "Burningsoul Demon",
     )
 
-    private val SPAWN_MESSAGE = Regex("^SLAYER MINI-BOSS (.+?) has spawned!$")
+    /**
+     * Our own spawn line, the current one ("MINIBOSS! A Kindleheart Demon spawned!") or the one
+     * Hypixel used until December 2026. Missing the new one left only the name tag, which waits
+     * [CLAIM_TICKS] for a line before it counts, so the alert came a second late.
+     */
+    private val SPAWN_MESSAGE = Regex("^(?:SLAYER MINI-BOSS (.+?) has spawned!|MINIBOSS! (?:An? )?(.+?) spawned!)$")
 
     /** A name tag's health, "45k/500k❤": two numbers that differ mean the mob has been hit. */
     private val HEALTH = Regex("([\\d.,]+[kKmMbB]?)/([\\d.,]+[kKmMbB]?)❤")
@@ -129,7 +134,7 @@ object MinibossAlert {
     @JvmStatic
     fun spawnedName(line: String): String? {
         val match = SPAWN_MESSAGE.find(SkyblockUtils.cleanColor(line).trim()) ?: return null
-        val named = match.groupValues[1].trim()
+        val named = match.groupValues[1].ifEmpty { match.groupValues[2] }.trim()
         return NAMES.firstOrNull { named.contains(it) } ?: named
     }
 

@@ -16,14 +16,13 @@ layout as most players see it.
 | `config.png` | `config-slayer` |
 | `hud-editor.jpg` | `hud-editor-world` |
 | `command-wheel.jpg` | `command-wheel-long` |
-| `main-menu.jpg` | `main-menu` |
 | `rare-drop.jpg` | `rare-drop-show` |
 | `dungeon-map.png` | `dungeon-map-room-labels` (tour mode `dungeon-map`) |
 
 Several picture names can be given at once, separated by commas:
 
 ```bash
-ALPAKA_SCREENSHOT_TOUR=config-slayer,hud-editor-world,command-wheel-long,main-menu,rare-drop-show \
+ALPAKA_SCREENSHOT_TOUR=config-slayer,hud-editor-world,command-wheel-long,rare-drop-show \
   ./gradlew runClient -Pdeploy_target=none -PwindowSize=1920x1080
 ALPAKA_SCREENSHOT_TOUR=dungeon-map ./gradlew runClient -Pdeploy_target=none -PwindowSize=1920x1080
 ```

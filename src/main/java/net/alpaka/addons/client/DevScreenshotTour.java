@@ -973,12 +973,12 @@ public final class DevScreenshotTour {
             // it, then without its glint.
             new Stop("enchant-glow-plain", () -> glowSword(false, 1), () -> true, 30),
             new Stop("enchant-glow-enchanted", () -> glowSword(true, 1), () -> true, 30),
-            new Stop("enchant-glow-no-glint", () -> AlpakaConfig.instance.itemGlowHideGlint = true, () -> true, 5),
+            new Stop("enchant-glow-no-glint", () -> AlpakaConfig.instance.itemGlowNoGlint = true, () -> true, 5),
             // A wide rainbow outline with a wide glow and big, many runes.
             new Stop("enchant-glow-rainbow", () -> {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = true;
                 AlpakaConfig.instance.itemGlowChroma.enabled = true;
-                AlpakaConfig.instance.itemGlowOutlinePixels = 0.75f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.75f;
                 AlpakaConfig.instance.itemGlowSize = 40.0f;
                 AlpakaConfig.instance.itemGlowRuneAmount = 1.0f;
                 AlpakaConfig.instance.itemGlowRuneSize = 3.0f;
@@ -988,22 +988,37 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = false;
                 AlpakaConfig.instance.itemGlowChroma.enabled = false;
                 AlpakaConfig.instance.itemGlowSize = 0.0f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.35f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = false;
             }, () -> true, 5),
             new Stop("enchant-glow-outline-smooth", () -> AlpakaConfig.instance.itemGlowOutlineStyle = 1, () -> true, 5),
             new Stop("enchant-glow-glow-only", () -> {
                 AlpakaConfig.instance.itemGlowOutlineStyle = 0;
-                AlpakaConfig.instance.itemGlowOutlinePixels = 0.0f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.0f;
                 AlpakaConfig.instance.itemGlowSize = 24.0f;
             }, () -> true, 5),
             new Stop("enchant-glow-block", () -> {
                 glowSword(false, 0);
-                AlpakaConfig.instance.itemGlowOutlinePixels = 0.5f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.35f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = true;
                 holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
             }, () -> true, 30),
+            // Shapes with steps, gaps and deep sides at night, where a glow is meant to be seen.
+            new Stop("enchant-glow-night-hoe", () -> {
+                glowSword(false, 0);
+                tourTime("13000");
+                AlpakaConfig.instance.itemLightingDisabled = true;
+                holdItem(net.minecraft.world.item.Items.NETHERITE_HOE);
+            }, () -> true, 30),
+            new Stop("enchant-glow-night-axe", () -> holdItem(net.minecraft.world.item.Items.NETHERITE_AXE), () -> true, 40),
+            new Stop("enchant-glow-night-pickaxe", () -> holdItem(net.minecraft.world.item.Items.DIAMOND_PICKAXE), () -> true, 40),
+            new Stop("enchant-glow-night-sword", () -> holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD), () -> true, 40),
+            new Stop("enchant-glow-night-trident", () -> holdItem(net.minecraft.world.item.Items.TRIDENT), () -> true, 40),
+            new Stop("enchant-glow-night-head", () -> holdItem(net.minecraft.world.item.Items.CREEPER_HEAD), () -> true, 40),
+            new Stop("enchant-glow-night-shield", () -> holdItem(net.minecraft.world.item.Items.SHIELD), () -> true, 40),
             // Mid-swing with Disable Item Lighting.
             new Stop(null, () -> {
+                tourTime("noon");
                 glowSword(true, 0);
                 AlpakaConfig.instance.itemLightingDisabled = true;
             }, () -> true, 30),
@@ -1013,9 +1028,9 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 AlpakaConfig.instance.itemLightingDisabled = false;
                 AlpakaConfig defaults = new AlpakaConfig();
-                AlpakaConfig.instance.itemGlowHideGlint = defaults.itemGlowHideGlint;
+                AlpakaConfig.instance.itemGlowNoGlint = defaults.itemGlowNoGlint;
                 AlpakaConfig.instance.itemGlowSize = defaults.itemGlowSize;
-                AlpakaConfig.instance.itemGlowOutlinePixels = defaults.itemGlowOutlinePixels;
+                AlpakaConfig.instance.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
                 AlpakaConfig.instance.itemGlowRuneAmount = defaults.itemGlowRuneAmount;
                 AlpakaConfig.instance.itemGlowRuneSize = defaults.itemGlowRuneSize;
             }, () -> true, 1),

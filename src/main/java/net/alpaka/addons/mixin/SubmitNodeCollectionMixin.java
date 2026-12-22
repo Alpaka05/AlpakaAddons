@@ -1,15 +1,12 @@
 package net.alpaka.addons.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.alpaka.addons.features.playermodel.PlayerModelRenderer;
 import net.alpaka.addons.features.viewmodel.HandItemLightingFeature;
 import net.alpaka.addons.features.viewmodel.HandItemGlowFeature;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -50,21 +47,17 @@ public class SubmitNodeCollectionMixin {
     }
 
     /*
-     * Enchant Glow's outline: the shifted copies of the hand item's silhouette go into the outline
-     * phase right before the silhouette itself, which is drawn over them (see
-     * HandItemGlowFeature.outlineCopies). Every other submit passes as it is.
+     * Enchant Glow's outline: the silhouette of a hand item, made of quads or a special model, is
+     * drawn again around itself (see HandItemGlowFeature.onSubmitted). The submit itself passes as
+     * it is.
      */
-    @WrapOperation(
-            method = "submitItem",
+    @ModifyArg(
+            method = {"submitItem", "submitModel"},
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/phase/SimpleFeatureRenderPhase;submit(Lnet/minecraft/client/renderer/feature/submit/SubmitNode;)V")
     )
-    private void alpaka$enchantGlowOutline(SimpleFeatureRenderPhase phase, SubmitNode submit, Operation<Void> original) {
-        if (submit instanceof ItemFeatureRenderer.Submit item) {
-            for (ItemFeatureRenderer.Submit copy : HandItemGlowFeature.outlineCopies(item)) {
-                original.call(phase, copy);
-            }
-        }
-        original.call(phase, submit);
+    private SubmitNode alpaka$enchantGlowOutline(SubmitNode submit) {
+        HandItemGlowFeature.onSubmitted(submit);
+        return submit;
     }
 
     /*

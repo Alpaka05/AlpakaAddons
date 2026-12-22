@@ -41,16 +41,16 @@ import java.util.OptionalDouble;
  *
  * <ol>
  *   <li><b>Mask.</b> The hand frame's outline phase, which holds the hand item's silhouette (see
- *       {@link HandItemGlowFeature}), is run into a target of the screen's size: 1 on the item, 0
- *       elsewhere.</li>
- *   <li><b>Blur.</b> The mask goes down four halvings and back up, a dual Kawase blur like the
- *       panels' ({@code blur_down}, {@code blur_up}). The way back up stops at half the screen and
- *       is the glow; the smallest level, a sixteenth of the screen and widest of all, tells where
- *       the item is near at all. Both are a few small passes.</li>
- *   <li><b>Outline.</b> Already in the mask: {@link HandItemGlowFeature#outlineCopies} draws the
- *       item shifted by up to the outline's width in its own pixels into it at half strength,
- *       under the item itself. So the mask is 1 on the item and ½ on the outline around it, which
- *       follows the item's real silhouette, sides included, in steps of its own pixels.</li>
+ *       {@link HandItemGlowFeature}), is run into a target of the screen's size: red is 1 on the
+ *       item and its outline, green on the item alone.</li>
+ *   <li><b>Glow.</b> The mask goes down about six halvings, a dual Kawase blur like the panels'
+ *       ({@code blur_down}), and back up ({@code item_glow_up}), where every level keeps some of
+ *       its own blur under the wider one. That is a bloom: bright at the item and fading out
+ *       long and soft. All of it are a few small passes.</li>
+ *   <li><b>Outline.</b> Already in the mask: {@link HandItemGlowFeature#onSubmitted} draws the
+ *       item shifted by up to the outline's width in every direction, depth included, into it in
+ *       red, under the item itself. So the outline is where the mask is red but not green: the
+ *       silhouette of the item grown as a solid body.</li>
  *   <li><b>Composite.</b> One pass over the frame ({@code item_glow}) adds the glow, the outline
  *       over it and the runes, which are glyphs of the enchanting table's alphabet in cells that
  *       drift upward and show only where the item is near.</li>
@@ -63,8 +63,10 @@ import java.util.OptionalDouble;
 public final class HandItemGlowRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("AlpakaAddons/EnchantGlow");
 
-    /** Four halvings: the widest level is a sixteenth of the frame. */
-    private static final int LEVELS = 4;
+    /** The most halvings, for a frame about 2160 pixels high; one less for each halving of that. */
+    private static final int LEVELS = 7;
+    /** Half floats: the glow's faint far end would show steps in eight bits. */
+    private static final GpuFormat LEVEL_FORMAT = GpuFormat.RGBA16_FLOAT;
     /** {@code ItemGlowConfig}: 8 vec4. */
     private static final int CONFIG_SIZE = 8 * 16;
     /** Targets nobody asked for in this long are let go. */
@@ -89,8 +91,8 @@ public final class HandItemGlowRenderer {
     }
 
     static void init() {
-        down = blur("item_glow_down", "blur_down");
-        up = blur("item_glow_up", "blur_up");
+        down = blur("item_glow_down", "blur_down", Optional.empty());
+        up = blur("item_glow_up", "item_glow_up", Optional.of(BlendFunction.TRANSLUCENT));
         composite = RenderPipelinesAccessor.alpaka$register(
                 RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
                         .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/item_glow"))
@@ -99,7 +101,6 @@ public final class HandItemGlowRenderer {
                         .withBindGroupLayout(BindGroupLayout.builder()
                                 .withUniform("MaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("GlowSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-                                .withUniform("FarSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("RuneSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("ItemGlowConfig", UniformType.UNIFORM_BUFFER)
                                 .build())
@@ -110,7 +111,7 @@ public final class HandItemGlowRenderer {
                         .build());
     }
 
-    private static RenderPipeline blur(String name, String shader) {
+    private static RenderPipeline blur(String name, String shader, Optional<BlendFunction> blend) {
         return RenderPipelinesAccessor.alpaka$register(
                 RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
                         .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/" + name))
@@ -120,7 +121,7 @@ public final class HandItemGlowRenderer {
                                 .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("BlurConfig", UniformType.UNIFORM_BUFFER)
                                 .build())
-                        .withColorTargetState(ColorTargetState.DEFAULT)
+                        .withColorTargetState(new ColorTargetState(blend, LEVEL_FORMAT, ColorTargetState.WRITE_ALL))
                         .build());
     }
 
@@ -153,7 +154,6 @@ public final class HandItemGlowRenderer {
         ensureTargets(main.width, main.height);
         AlpakaConfig cfg = AlpakaConfig.instance;
         float scale = Math.max(0.5f, main.height / 1080.0f);
-        float glowRadius = Mth.clamp(cfg.itemGlowSize, 0.0f, 64.0f) * scale;
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         writeConfig(encoder, cfg, scale);
@@ -167,23 +167,20 @@ public final class HandItemGlowRenderer {
             frame.executeOutline(pass);
         }
 
-        // 2. The blur: down to the glow's level with its spacing, further with the wide one, then
-        // back up from the glow's level.
-        int glowLevels = Mth.clamp(31 - Integer.numberOfLeadingZeros(Math.max(1, Math.round(glowRadius))), 1, LEVELS);
-        float glowOffset = Mth.clamp(glowRadius / (1 << glowLevels), 0.5f, 2.5f);
-        float farOffset = Mth.clamp(2.0f * scale, 0.5f, 3.0f);
+        // 2. The bloom: down through all levels, then back up, each level laid over the next finer one.
+        int count = Mth.clamp((int) Math.round(6.0 + Math.log(scale) / Math.log(2.0)), 4, LEVELS);
+        float size = Mth.clamp(cfg.itemGlowSize, 0.0f, 64.0f);
+        // Without a glow the runes still read it, to stay near the item.
+        float spread = size <= 0.0f ? 0.85f : size / (size + 4.0f);
         GpuTextureView input = mask.getColorTextureView();
-        for (int i = 0; i < LEVELS; i++) {
-            blurPass(encoder, down, input, levels.get(i), linear, i < glowLevels ? glowOffset : farOffset);
+        for (int i = 0; i < count; i++) {
+            blurPass(encoder, down, input, levels.get(i), linear, 0.0f);
             input = levels.get(i).getColorTextureView();
         }
-        input = levels.get(glowLevels - 1).getColorTextureView();
-        for (int i = glowLevels - 2; i >= 0; i--) {
-            blurPass(encoder, up, input, levels.get(i), linear, glowOffset);
-            input = levels.get(i).getColorTextureView();
+        for (int i = count - 2; i >= 0; i--) {
+            blurPass(encoder, up, levels.get(i + 1).getColorTextureView(), levels.get(i), linear, spread);
         }
         GpuTextureView glow = levels.getFirst().getColorTextureView();
-        GpuTextureView far = levels.getLast().getColorTextureView();
 
         // 3. Glow, outline and runes onto the frame.
         GpuTextureView runes = Minecraft.getInstance().getTextureManager().getTexture(RUNES).getTextureView();
@@ -194,30 +191,30 @@ public final class HandItemGlowRenderer {
             pass.setUniform("ItemGlowConfig", config);
             pass.setUniform("MaskSampler", mask.getColorTextureView(), nearest);
             pass.setUniform("GlowSampler", glow, linear);
-            pass.setUniform("FarSampler", far, linear);
             pass.setUniform("RuneSampler", runes, nearest);
             pass.draw(3, 1, 0, 0);
         }
     }
 
     private static void blurPass(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView input,
-                                 TextureTarget target, GpuSampler sampler, float offset) {
+                                 TextureTarget target, GpuSampler sampler, float spread) {
         try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow blur", target.getColorTextureView(), Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("BlurConfig", blurConfig(offset));
+            pass.setUniform("BlurConfig", blurConfig(spread));
             pass.setUniform("InSampler", input, sampler);
             pass.draw(3, 1, 0, 0);
         }
     }
 
-    private static GpuBuffer blurConfig(float offset) {
-        // In sixteenths, so the few offsets in use share their buffers.
-        float key = Math.round(offset * 16.0f) / 16.0f;
+    /** One texel between the blur's samples, and the spread, which {@code blur_down} doesn't read. */
+    private static GpuBuffer blurConfig(float spread) {
+        // In hundredths, so the few spreads in use share their buffers.
+        float key = Math.round(spread * 100.0f) / 100.0f;
         return blurConfigs.computeIfAbsent(key, value -> {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 return RenderSystem.getDevice().createBuffer(() -> "Alpaka item glow blur config",
-                        GpuBuffer.USAGE_UNIFORM, Std140Builder.onStack(stack, 16).putFloat(value).get());
+                        GpuBuffer.USAGE_UNIFORM, Std140Builder.onStack(stack, 16).putFloat(1.0f).putFloat(value).get());
             }
         });
     }
@@ -234,7 +231,8 @@ public final class HandItemGlowRenderer {
         float pulseSpeed = Mth.clamp(cfg.itemGlowPulseSpeed, 0.1f, 3.0f);
         float pulse = 1.0f - Mth.clamp(cfg.itemGlowPulse, 0.0f, 1.0f)
                 * (0.5f - 0.5f * Mth.cos(time * pulseSpeed * Mth.TWO_PI * 0.5f));
-        float glowStrength = Mth.clamp(cfg.itemGlowStrength, 0.0f, 3.0f) * alpha(cfg.itemGlowColor) * pulse;
+        // Size 0 is no glow at all, not the thinnest one the blur can make.
+        float glowStrength = cfg.itemGlowSize <= 0.0f ? 0.0f : Mth.clamp(cfg.itemGlowIntensity, 0.0f, 3.0f) * alpha(cfg.itemGlowHaloColor) * pulse;
         float runeAmount = cfg.itemGlowRunesEnabled ? Mth.clamp(cfg.itemGlowRuneAmount, 0.05f, 1.0f) : 0.0f;
         float runeTexel = Math.max(1.0f, Math.round(Mth.clamp(cfg.itemGlowRuneSize, 1.0f, 4.0f) * scale));
         // One rainbow position is a few pixels of the frame, so a rainbow spans a sensible part of the item.
@@ -243,14 +241,14 @@ public final class HandItemGlowRenderer {
             encoder.writeToBuffer(config.slice(), Std140Builder.onStack(stack, CONFIG_SIZE)
                     .putVec4(rgb(cfg.itemGlowOutlineColor, 16), rgb(cfg.itemGlowOutlineColor, 8), rgb(cfg.itemGlowOutlineColor, 0),
                             alpha(cfg.itemGlowOutlineColor))
-                    .putVec4(rgb(cfg.itemGlowColor, 16), rgb(cfg.itemGlowColor, 8), rgb(cfg.itemGlowColor, 0), glowStrength)
+                    .putVec4(rgb(cfg.itemGlowHaloColor, 16), rgb(cfg.itemGlowHaloColor, 8), rgb(cfg.itemGlowHaloColor, 0), glowStrength)
                     .putVec4(rgb(cfg.itemGlowRuneColor, 16), rgb(cfg.itemGlowRuneColor, 8), rgb(cfg.itemGlowRuneColor, 0),
                             alpha(cfg.itemGlowRuneColor))
                     .putVec4(chroma(cfg.itemGlowOutlineChroma, nowMs, chromaUnit))
                     .putVec4(chroma(cfg.itemGlowChroma, nowMs, chromaUnit))
                     .putVec4(chroma(cfg.itemGlowRuneChroma, nowMs, chromaUnit))
-                    .putVec4(cfg.itemGlowOutlinePixels > 0.0f ? 1.0f : 0.0f, Math.max(4.0f, Math.round(8.0f * scale)),
-                            Mth.clamp(cfg.itemGlowInner, 0.0f, 1.0f) * pulse, time)
+                    .putVec4(cfg.itemGlowOutlineThickness > 0.0f ? 1.0f : 0.0f, Math.max(2.0f, Math.round(5.0f * scale)),
+                            Mth.clamp(cfg.itemGlowInnerLight, 0.0f, 1.0f) * pulse, time)
                     .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f),
                             0.0f)
                     .get());
@@ -280,7 +278,7 @@ public final class HandItemGlowRenderer {
         for (int i = 1; i <= LEVELS; i++) {
             int w = Math.max(1, (width + (1 << i) - 1) >> i);
             int h = Math.max(1, (height + (1 << i) - 1) >> i);
-            levels.add(new TextureTarget("Alpaka item glow 1/" + (1 << i), w, h, format, null));
+            levels.add(new TextureTarget("Alpaka item glow 1/" + (1 << i), w, h, LEVEL_FORMAT, null));
         }
     }
 

@@ -1299,21 +1299,21 @@ public class AlpakaConfig {
     /** 0: every held item. 1: only items with an enchantment glint. */
     public int itemGlowMode = 0;
     /** Leaves vanilla's enchantment glint off the held item. */
-    public boolean itemGlowHideGlint = false;
+    public boolean itemGlowNoGlint = true;
     public int itemGlowOutlineColor = 0xFFD7B4FF;
     public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
     /** Outline width in the item's own pixels (a sixteenth of the item); 0 draws none. */
-    public float itemGlowOutlinePixels = 0.5f;
+    public float itemGlowOutlineThickness = 0.35f;
     /** 0: square steps and corners on the item's own pixels. 1: rounded corners. */
     public int itemGlowOutlineStyle = 0;
-    public int itemGlowColor = 0xFFDCC4FF;
+    public int itemGlowHaloColor = 0xFFCDB8FF;
     public Chroma itemGlowChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
-    /** How far the glow reaches, in pixels of a 1080 pixel high frame; 0 draws none. */
+    /** How much of the glow reaches far out, 0..64; 0 draws none. */
     public float itemGlowSize = 24.0f;
     /** How bright the glow is, 0..3. */
-    public float itemGlowStrength = 1.5f;
+    public float itemGlowIntensity = 1.0f;
     /** Light along the item's own edges, 0..1. */
-    public float itemGlowInner = 0.3f;
+    public float itemGlowInnerLight = 0.0f;
     /** How deep the glow breathes, 0..1 (0 = steady), and how fast. */
     public float itemGlowPulse = 0.3f;
     public float itemGlowPulseSpeed = 1.0f;
@@ -1500,16 +1500,16 @@ public class AlpakaConfig {
         AlpakaConfig defaults = new AlpakaConfig();
         this.itemGlowEnabled = false;
         this.itemGlowMode = defaults.itemGlowMode;
-        this.itemGlowHideGlint = defaults.itemGlowHideGlint;
+        this.itemGlowNoGlint = defaults.itemGlowNoGlint;
         this.itemGlowOutlineColor = defaults.itemGlowOutlineColor;
         this.itemGlowOutlineChroma = defaults.itemGlowOutlineChroma;
-        this.itemGlowOutlinePixels = defaults.itemGlowOutlinePixels;
+        this.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
         this.itemGlowOutlineStyle = defaults.itemGlowOutlineStyle;
-        this.itemGlowColor = defaults.itemGlowColor;
+        this.itemGlowHaloColor = defaults.itemGlowHaloColor;
         this.itemGlowChroma = defaults.itemGlowChroma;
         this.itemGlowSize = defaults.itemGlowSize;
-        this.itemGlowStrength = defaults.itemGlowStrength;
-        this.itemGlowInner = defaults.itemGlowInner;
+        this.itemGlowIntensity = defaults.itemGlowIntensity;
+        this.itemGlowInnerLight = defaults.itemGlowInnerLight;
         this.itemGlowPulse = defaults.itemGlowPulse;
         this.itemGlowPulseSpeed = defaults.itemGlowPulseSpeed;
         this.itemGlowRunesEnabled = defaults.itemGlowRunesEnabled;

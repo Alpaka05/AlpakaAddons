@@ -1688,8 +1688,8 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_enchant_glow_hide_glint", "Hide Enchant Glint",
                 "Leaves the shimmering enchantment glint off the held item, so only the glow shows.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowHideGlint,
-                v -> { AlpakaConfig.instance.itemGlowHideGlint = v; AlpakaConfig.save(); },
+                () -> AlpakaConfig.instance.itemGlowNoGlint,
+                v -> { AlpakaConfig.instance.itemGlowNoGlint = v; AlpakaConfig.save(); },
                 "enchant glow hide glint shimmer foil enchantment remove"));
 
         OPTIONS.add(ConfigOption.color("item_enchant_glow_outline_color", "Outline Color",
@@ -1703,12 +1703,12 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
                 "How thick the outline is, in the item's own pixels, so it grows with the item. Off leaves only the glow.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowOutlinePixels,
-                v -> { AlpakaConfig.instance.itemGlowOutlinePixels = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
+                () -> AlpakaConfig.instance.itemGlowOutlineThickness,
+                v -> { AlpakaConfig.instance.itemGlowOutlineThickness = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 0.0f, 1.5f, val -> {
-                    float w = Math.round(val * 10.0f) / 10.0f;
+                    float w = Math.round(val * 20.0f) / 20.0f;
                     if (w == 0.0f) return "Off";
-                    return String.format(Locale.ROOT, w == Math.rint(w) ? "%.0f" : "%.1f", w)
+                    return new java.math.BigDecimal(String.format(Locale.ROOT, "%.2f", w)).stripTrailingZeros().toPlainString()
                             + (w == 1.0f ? " Item Pixel" : " Item Pixels");
                 },
                 "enchant glow outline width thickness size border"));
@@ -1726,8 +1726,8 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(ConfigOption.color("item_enchant_glow_color", "Glow Color",
                 "The color of the soft glow around the item. Switch on Chroma in the picker for a rainbow.",
                 ConfigCategory.VIEWMODEL,
-                c -> c.itemGlowColor,
-                v -> { AlpakaConfig.instance.itemGlowColor = v; AlpakaConfig.save(); },
+                c -> c.itemGlowHaloColor,
+                v -> { AlpakaConfig.instance.itemGlowHaloColor = v; AlpakaConfig.save(); },
                 "enchant glow halo bloom color purple rainbow chroma")
                 .withChroma(c -> c.itemGlowChroma, true));
 
@@ -1736,22 +1736,22 @@ public class AlpakaConfigRegistry {
                 ConfigCategory.VIEWMODEL,
                 () -> AlpakaConfig.instance.itemGlowSize,
                 v -> { AlpakaConfig.instance.itemGlowSize = (float) Math.round(v); AlpakaConfig.save(); },
-                0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f px", val),
+                0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f", val),
                 "enchant glow size radius reach spread halo bloom"));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_strength", "Glow Strength",
                 "How bright the glow is.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowStrength,
-                v -> { AlpakaConfig.instance.itemGlowStrength = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                () -> AlpakaConfig.instance.itemGlowIntensity,
+                v -> { AlpakaConfig.instance.itemGlowIntensity = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 0.0f, 3.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
                 "enchant glow strength brightness intensity opacity"));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_inner", "Inner Glow",
                 "Lets the glow shine onto the item's own edges as well.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowInner,
-                v -> { AlpakaConfig.instance.itemGlowInner = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                () -> AlpakaConfig.instance.itemGlowInnerLight,
+                v -> { AlpakaConfig.instance.itemGlowInnerLight = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
                 "enchant glow inner inside edge shine rim light"));
 

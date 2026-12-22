@@ -5,9 +5,8 @@
 // the frame with premultiplied alpha. The outline covers what is behind it; the glow mostly adds
 // light, the runes only do. See HandItemGlowRenderer for the passes before this one.
 
-uniform sampler2D MaskSampler;   // 1 on the item, ½ on its outline (HandItemGlowFeature.outlineCopies)
-uniform sampler2D GlowSampler;   // the mask blurred by the glow's size, half the frame's size
-uniform sampler2D FarSampler;    // the mask blurred wide, a sixteenth of the frame's size
+uniform sampler2D MaskSampler;   // red: the item and its outline, green: the item alone (HandItemGlowFeature)
+uniform sampler2D GlowSampler;   // the mask's bloom, about ½ along its edge, half the frame's size
 uniform sampler2D RuneSampler;   // the enchanting table's alphabet (ascii_sga.png)
 
 layout(std140) uniform ItemGlowConfig {
@@ -17,7 +16,7 @@ layout(std140) uniform ItemGlowConfig {
     vec4 OutlineChroma;  // x: on, y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
     vec4 GlowChroma;
     vec4 RuneChroma;
-    vec4 Shape;          // x: outline on, y: widest slit in the outline that is closed (px), z: inner glow, w: time (s)
+    vec4 Shape;          // x: outline on, y: widest gap in the outline that is joined (px), z: inner glow, w: time (s)
     vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed
 };
 
@@ -38,26 +37,24 @@ vec3 hsv2rgb(float h, float s, float v) {
     return v * mix(vec3(1.0), k, s);
 }
 
-bool outlined(ivec2 p, ivec2 size) {
-    return texelFetch(MaskSampler, clamp(p, ivec2(0), size - 1), 0).r >= 0.25;
+bool body(ivec2 p, ivec2 size) {
+    return texelFetch(MaskSampler, clamp(p, ivec2(0), size - 1), 0).r >= 0.5;
 }
 
-// Whether p lies in a narrow slit of the outline: the outline or the item within reach on both
-// sides of it in at least two of four directions. A slit, however it runs, is crossed that way in
-// two directions at least; the inside of a corner only along its diagonal, so corners stay square.
-bool gapBetween(ivec2 p, ivec2 size, int reach) {
-    const ivec2 dirs[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
-    int across = 0;
-    for (int d = 0; d < 4; d++) {
-        bool ahead = false;
-        bool behind = false;
-        for (int k = 1; k <= reach; k++) {
-            ahead = ahead || outlined(p + dirs[d] * k, size);
-            behind = behind || outlined(p - dirs[d] * k, size);
-        }
-        if (ahead && behind) across++;
+// How wide the gap in the outline is that p lies in, along one direction; far more than the widest
+// looked for if there is none.
+int gapAlong(ivec2 p, ivec2 dir, ivec2 size, int widest) {
+    int ahead = 1000;
+    int behind = 1000;
+    for (int k = widest; k >= 1; k--) {
+        if (body(p + dir * k, size)) ahead = k;
+        if (body(p - dir * k, size)) behind = k;
     }
-    return across >= 2;
+    return ahead + behind - 1;
+}
+
+bool hairline(ivec2 p, ivec2 size, int widest) {
+    return min(gapAlong(p, ivec2(1, 0), size, widest), gapAlong(p, ivec2(0, 1), size, widest)) <= widest;
 }
 
 // A color option's color here: its own, or its rainbow running across the screen.
@@ -67,7 +64,7 @@ vec3 tint(vec3 color, vec4 chroma, vec2 p) {
 }
 
 // The runes: a grid of cells drifting upward, some holding a glyph that fades in and out. A glyph
-// only shows where the item is near and not on the item itself.
+// only shows where the item is near, and behind the item and its outline.
 vec4 runes(vec2 p, vec2 size) {
     float amount = Runes.x;
     float texel = Runes.y;
@@ -84,9 +81,8 @@ vec4 runes(vec2 p, vec2 size) {
     if (g.x < 0.0 || g.y < 0.0 || g.x >= glyph || g.y >= glyph) return vec4(0.0);
 
     vec2 center = (id * cell + origin + glyph * 0.5 + vec2(0.0, rise)) / size;
-    float near = texture(FarSampler, center).r;
-    float onItem = texture(GlowSampler, center).r;
-    float show = smoothstep(0.004, 0.03, near) * (1.0 - smoothstep(0.2, 0.4, onItem));
+    float near = texture(GlowSampler, center).r;
+    float show = smoothstep(0.03, 0.10, near) * (1.0 - smoothstep(0.40, 0.50, near));
     if (show <= 0.0) return vec4(0.0);
 
     float life = fract(t * Runes.z * 0.3 + hash12(id + 5.3));
@@ -104,23 +100,25 @@ vec4 runes(vec2 p, vec2 size) {
 void main() {
     vec2 size = vec2(textureSize(MaskSampler, 0));
     vec2 p = texCoord * size;
-    float far = texture(FarSampler, texCoord).r;
-    float m = texture(MaskSampler, texCoord).r;
-    if (far <= 0.0 && m < 0.25) discard;
-
     float g = texture(GlowSampler, texCoord).r;
-    if (m >= 0.75) {
+    vec2 m = texture(MaskSampler, texCoord).rg;
+    if (g < 0.002 && m.r < 0.5) discard;
+
+    if (m.g >= 0.5) {
         // On the item: the inner glow, light along its edges.
         float edge = 1.0 - clamp((g - 0.5) * 2.0, 0.0, 1.0);
         fragColor = vec4(tint(GlowColor.rgb, GlowChroma, p) * edge * Shape.z * GlowColor.a, 0.0);
         return;
     }
 
-    // The glow adds light, and covers a little of what is behind it so its color still shows on
-    // a bright background, where light alone would only turn white.
-    float glow = pow(clamp(g * 2.0, 0.0, 1.0), 1.4) * GlowColor.a;
+    // The glow adds light, and covers what is behind it a little so its color still shows on a
+    // bright background, where light alone would only turn white. It levels off toward the outline
+    // instead of running into full white, inside corners too. The noise hides steps in its fade.
+    float glow = 1.0 - exp(-1.5 * GlowColor.a * g);
+    glow = clamp(glow + (hash12(p) - 0.5) * (1.5 / 255.0), 0.0, 1.0) * step(0.001, GlowColor.a);
     vec3 rgb = tint(GlowColor.rgb, GlowChroma, p) * glow;
-    float alpha = clamp(glow * 0.45, 0.0, 0.6);
+    float alpha = glow * 0.55;
+    float outline = 0.0;
     if (Shape.x > 0.0) {
         // The outline is drawn into the mask already; this only smooths its edge over the
         // neighboring pixels, as a tent of 3x3, so it doesn't stair-step against the world.
@@ -131,21 +129,21 @@ void main() {
             for (int dx = -1; dx <= 1; dx++) {
                 ivec2 s = clamp(ip + ivec2(dx, dy), ivec2(0), isize - 1);
                 float w = (dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0);
-                cover += texelFetch(MaskSampler, s, 0).r >= 0.25 ? w : 0.0;
+                cover += texelFetch(MaskSampler, s, 0).r >= 0.5 ? w : 0.0;
             }
         }
         cover = cover / 16.0;
-        // Where the item has a gap one of its pixels wide, the outline's two sides meet there, but
-        // may leave a hairline between them; close slits that narrow, so the outline stays one band.
-        if (cover < 1.0 && gapBetween(ip, isize, int(Shape.y))) cover = 1.0;
-        float outline = cover * OutlineColor.a;
+        // A gap between two parts of the outline can thin out to a hairline, which reads as a
+        // scratch; where it is that thin the two sides are joined. Wider gaps stay as they are.
+        if (cover < 1.0 && g > 0.25 && hairline(ip, isize, int(Shape.y))) cover = 1.0;
+        outline = cover * OutlineColor.a;
         rgb = tint(OutlineColor.rgb, OutlineChroma, p) * outline + rgb * (1.0 - outline);
         alpha = outline + alpha * (1.0 - outline);
     }
 
     if (Runes.x > 0.0) {
         vec4 rune = runes(p, size);
-        rgb += rune.rgb * rune.a;
+        rgb += rune.rgb * rune.a * (1.0 - outline);
     }
     fragColor = vec4(rgb, alpha);
 }

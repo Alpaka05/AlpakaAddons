@@ -429,7 +429,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
         ItemDisplayContext context = alpaka$sideOf(player, hand) == HumanoidArm.RIGHT
                 ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         HandItemLightingFeature.beginHandItem(entity, context);
-        HandItemGlowFeature.beginHandItem(entity, context);
+        HandItemGlowFeature.beginHandItem(entity, context, collector);
         SwingTrailFeature.beginHandItem(entity, context);
     }
 

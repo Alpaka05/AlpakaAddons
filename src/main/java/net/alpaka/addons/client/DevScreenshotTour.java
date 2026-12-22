@@ -431,6 +431,8 @@ public final class DevScreenshotTour {
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
             new Stop(null, () -> secretsStand(15, 5, 0, 10), () -> true, 60),
             new Stop(null, DevScreenshotTour::secretsBuild, () -> true, 60),
+            // Back up from where they fell before there was a floor.
+            new Stop(null, () -> secretsStand(15, 5, 0, 10), () -> true, 40),
             new Stop("dungeon-secrets-05-step-1", () -> secretsLog("in the room"), () -> true, 20),
             new Stop("dungeon-secrets-06-chest-opened", () -> secretsOpenChest(25, 70, 22), () -> true, 30),
             new Stop("dungeon-secrets-07-step-2", () -> {
@@ -1935,7 +1937,8 @@ public final class DevScreenshotTour {
     private static void secretsCommand(String command) {
         net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null) return;
-        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+        server.execute(() -> server.getCommands().performPrefixedCommand(
+                server.createCommandSourceStack().withSuppressedOutput(), command));
     }
 
     /** Puts the player at a place of the room, looking along the room's own yaw. */

@@ -1267,7 +1267,7 @@ public class AlpakaConfigRegistry {
                 () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.NEXT_KEY,
                 "dungeon secrets route skip next step"));
 
-        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_previous_key", "Previous Step Key",
+        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_previous_key", "Step Back Key",
                 "Goes back to the route's step before. Unbound by default.", ConfigCategory.DUNGEON,
                 () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.PREVIOUS_KEY,
                 "dungeon secrets route back previous step"));

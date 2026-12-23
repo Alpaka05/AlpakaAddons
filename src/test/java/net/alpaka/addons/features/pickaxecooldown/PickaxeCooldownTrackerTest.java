@@ -65,6 +65,30 @@ class PickaxeCooldownTrackerTest {
         assertTrue(t.pollReady(40_000));
     }
 
+    /** The tab list as it really arrives: a hash set, so other widgets' lines sit after the header. */
+    @Test
+    void widgetIsFoundWhereverItsLineIs() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onHeldLore(PICKOBULUS_LORE);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        t.onTabList(List.of(" Pickobulus: 14s", "Powders:", "Pickaxe Ability:", " Ends In: 13h", "Ends in: 16m"), 35_000);
+        assertEquals("Pickobulus", t.abilityName());
+        assertEquals(49_000, t.readyAt());
+        t.onTabList(List.of("Ends in: 15m", "Pickaxe Ability:", " Snowstorm: Available", " Pickobulus: 5s"), 44_100);
+        assertTrue(t.isCooling());
+        assertEquals(49_000, t.readyAt());
+        assertFalse(t.pollReady(48_900));
+        assertTrue(t.pollReady(49_000));
+    }
+
+    @Test
+    void otherWidgetsAreNeverTakenForTheAbility() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onTabList(List.of("Pickaxe Ability:", " Ends In: 13h", " Mithril Miner: 23.3%"), 0);
+        assertFalse(t.knowsAbility());
+        assertFalse(t.isCooling());
+    }
+
     @Test
     void unchangedWidgetLineIsNotANewReading() {
         PickaxeCooldownTracker t = new PickaxeCooldownTracker();
@@ -179,5 +203,27 @@ class PickaxeCooldownTrackerTest {
         assertEquals(1_100, c.read(102, 260, false, 1_260));
         assertEquals(1_100, c.read(103, 1_300, true, 1_300));
         assertEquals(1_150, c.read(104, 1_350, true, 1_350));
+    }
+
+    @Test
+    void morePingsThanTicksDoNotSpeedUpTheClock() {
+        PaceClock c = new PaceClock();
+        c.read(0, 0, true, 0);
+        long value = 0;
+        // 25 pings a second for 48 seconds, read every 10 ms.
+        for (long now = 10; now <= 48_000; now += 10) {
+            long pings = now / 40;
+            value = c.read(pings, pings * 40, true, now);
+            assertTrue(value <= now + PaceClock.MS_PER_TICK, value + " at " + now);
+        }
+        assertTrue(value >= 47_900, "and it does not fall behind: " + value);
+    }
+
+    @Test
+    void pingsHeldUpOnTheWayStillCount() {
+        PaceClock c = new PaceClock();
+        c.read(0, 0, true, 0);
+        assertEquals(50, c.read(0, 0, true, 990));
+        assertEquals(1_000, c.read(20, 1_000, true, 1_000));
     }
 }

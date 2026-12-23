@@ -5,9 +5,6 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /** A chunk of the 3D map: its rectangles, and the heights they lie between. */
 class VoxelMesh(@JvmField val chunkX: Int, @JvmField val chunkZ: Int, @JvmField val quads: LongArray) {
@@ -18,11 +15,11 @@ class VoxelMesh(@JvmField val chunkX: Int, @JvmField val chunkZ: Int, @JvmField 
 }
 
 /**
- * What the 3D map knows of the island: a mesh for each chunk seen, at most as many as the flat map
+ * What the 3D map knows of the island: a mesh for each chunk seen or known beforehand ([KnownMaps]), at most as many as the flat map
  * keeps ([TileRing]) and thrown away at the same moments.
  *
- * A chunk is copied on the game's thread, which costs microseconds, and turned into a mesh on a
- * thread of its own at the lowest priority. That happens once its neighbors had a moment to arrive,
+ * A chunk is copied on the game's thread, which costs microseconds, and turned into a mesh on
+ * [MapWorker]'s thread. That happens once its neighbors had a moment to arrive,
  * since a mesh depends on them, and again some time after its blocks changed.
  *
  * From the sky this runs along while playing, so the map holds everything walked past by the time it
@@ -53,18 +50,11 @@ object VoxelIsland {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, VoxelSnapshot>): Boolean = size > SNAPSHOTS
     }
     private val results = ConcurrentLinkedQueue<Result>()
-    /** One thread, so the mesher's work arrays are never shared; it ends by itself after a while without work. */
-    private val worker by lazy {
-        ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { task ->
-            Thread(task, "Alpaka Island Map").apply {
-                isDaemon = true
-                priority = Thread.MIN_PRIORITY
-            }
-        }.apply { allowCoreThreadTimeOut(true) }
-    }
     private val mesher = VoxelMesher()
 
     private var level: ClientLevel? = null
+    /** The island as it is known beforehand, for the chunks the game has not loaded. */
+    private var land: KnownMaps.Island? = null
     /** Counts up with every start over; read by the worker, which drops what is left of the last one. */
     @Volatile private var generation = 0
     private var inFlight = 0
@@ -97,6 +87,7 @@ object VoxelIsland {
     fun start(current: ClientLevel, newCut: Int, feet: Int) {
         forget()
         level = current
+        land = null
         cut = newCut
         cutFeet = feet
     }
@@ -106,6 +97,7 @@ object VoxelIsland {
         if (level == null) return
         forget()
         level = null
+        land = null
         cut = Column.SURFACE
     }
 
@@ -155,8 +147,16 @@ object VoxelIsland {
         }
     }
 
+    /** Makes every chunk of [island] too, whether the game has it loaded or not. */
+    fun landKnown(island: KnownMaps.Island) {
+        land = island
+        if (!working) return
+        for (key in island.keys()) pending.putIfAbsent(key, ticks)
+    }
+
     fun chunkUnloaded(chunkX: Int, chunkZ: Int) {
-        pending.remove(ScanQueue.key(chunkX, chunkZ))
+        val key = ScanQueue.key(chunkX, chunkZ)
+        if (land?.has(key) != true) pending.remove(key)
     }
 
     fun blockChanged(x: Int, z: Int) {
@@ -215,19 +215,25 @@ object VoxelIsland {
             }
             if (best == ScanQueue.NONE) return
             pending.remove(best)
-            submit(current, best)
+            submit(current, best, chunkX, chunkZ)
         }
     }
 
-    private fun submit(current: ClientLevel, key: Long) {
+    private fun submit(current: ClientLevel, key: Long, playerX: Int, playerZ: Int) {
         val chunkX = ScanQueue.keyX(key)
         val chunkZ = ScanQueue.keyZ(key)
-        if (chunkAt(current, chunkX, chunkZ) == null) return
+        if (chunkAt(current, chunkX, chunkZ) == null) {
+            if (land?.has(key) != true) return
+            // Never in the place of something nearer, should the known land be larger than the map's memory.
+            val there = slots[TileRing.slot(chunkX, chunkZ)]
+            if (there != null && (there.chunkX != chunkX || there.chunkZ != chunkZ) &&
+                ScanQueue.distanceSq(ScanQueue.key(there.chunkX, there.chunkZ), playerX, playerZ) <= ScanQueue.distanceSq(key, playerX, playerZ)) return
+        }
         val around = Array(9) { snapshot(current, chunkX + it % 3 - 1, chunkZ + it / 3 - 1) }
         val madeFor = generation
         val height = cut
         inFlight++
-        worker.execute {
+        MapWorker.execute {
             if (madeFor != generation) return@execute
             val mesh = try {
                 VoxelMesh(chunkX, chunkZ, mesher.mesh(Array(9) { around[it]?.voxels() }, height))
@@ -242,8 +248,9 @@ object VoxelIsland {
     private fun snapshot(current: ClientLevel, chunkX: Int, chunkZ: Int): VoxelSnapshot? {
         val key = ScanQueue.key(chunkX, chunkZ)
         snapshots[key]?.let { return it }
-        val chunk = chunkAt(current, chunkX, chunkZ) ?: return null
-        return VoxelSnapshot(chunk).also { snapshots[key] = it }
+        val chunk = chunkAt(current, chunkX, chunkZ)
+        val made = if (chunk != null) VoxelSnapshot(chunk) else VoxelSnapshot(land?.get(key) ?: return null)
+        return made.also { snapshots[key] = it }
     }
 
     private fun chunkAt(current: ClientLevel, chunkX: Int, chunkZ: Int): LevelChunk? =

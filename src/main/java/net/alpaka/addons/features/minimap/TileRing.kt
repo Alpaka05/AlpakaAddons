@@ -46,6 +46,9 @@ class TileRing {
         return MapTile(chunkX, chunkZ).also { slots[slot] = it }
     }
 
+    /** The tile in the chunk's slot, its own or another chunk's. */
+    fun occupant(chunkX: Int, chunkZ: Int): MapTile? = slots[slot(chunkX, chunkZ)]
+
     /** The tile changed and is drawn again, with the neighbors whose edges are shaded against it. */
     fun changed(chunkX: Int, chunkZ: Int, east: Boolean = true, south: Boolean = true) {
         if (get(chunkX, chunkZ) == null) return

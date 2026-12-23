@@ -30,7 +30,13 @@ object Voxel {
     /** Whether light and a look go through it: air, and the thin covers. */
     @JvmStatic fun open(voxel: Int): Boolean = voxel == AIR || kind(voxel) == COVER
 
-    /** Every block state's voxel, filled as states turn up. Only the mesh worker uses it. */
+    /** Whether it is a chest; the other treasures are gemstones. */
+    @JvmStatic fun isChest(voxel: Int): Boolean = kind(voxel) == TREASURE && color(voxel) == WOOD
+
+    /** The map color of a chest. */
+    private const val WOOD = 13
+
+    /** Every block state's voxel, filled as states turn up. Only [MapWorker]'s thread uses it. */
     private var known = ByteArray(0)
     private var asked = BooleanArray(0)
 
@@ -77,12 +83,14 @@ class VoxelChunk(@JvmField val minY: Int, @JvmField val data: ByteArray) {
  * A chunk's blocks as they were when it was taken, for the mesh worker: the copy is made on the
  * game's thread, which costs microseconds, and read into voxels on the worker's.
  */
-class VoxelSnapshot(chunk: LevelChunk) {
-    private var states: Array<PalettedContainer<BlockState>?>?
+class VoxelSnapshot private constructor(private var states: Array<PalettedContainer<BlockState>?>?, private var packed: ByteArray?) {
     private var minSection = 0
     private var voxels: VoxelChunk? = null
 
-    init {
+    /** A chunk the game does not have loaded but the map knows ([KnownMaps]). */
+    constructor(packed: ByteArray) : this(null, packed)
+
+    constructor(chunk: LevelChunk) : this(null, null) {
         val sections = chunk.sections
         val first = sections.indexOfFirst { !it.hasOnlyAir() }
         val last = sections.indexOfLast { !it.hasOnlyAir() }
@@ -98,6 +106,10 @@ class VoxelSnapshot(chunk: LevelChunk) {
     /** The voxels, read on the first call; only the worker calls this. */
     fun voxels(): VoxelChunk {
         voxels?.let { return it }
+        packed?.let { known ->
+            packed = null
+            return PackedChunk.unpack(known).also { voxels = it }
+        }
         val copied = states!!
         val data = ByteArray(copied.size * 4096)
         for ((section, container) in copied.withIndex()) {

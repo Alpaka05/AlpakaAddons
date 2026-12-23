@@ -635,6 +635,16 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         this.minecraft?.gui?.setScreen(this.parent)
     }
 
+    /** For the screenshot tour: the map moved to a place, as by dragging it there. */
+    fun devGo(x: Double, y: Double, z: Double) {
+        following = false
+        centerX = x
+        centerZ = z
+        camera.x = x
+        camera.y = y
+        camera.z = z
+    }
+
     /** For the screenshot tour: the model turned, tipped and at another distance, all in radians and blocks. */
     fun devLook(yaw: Float, pitch: Float, blocksHigh: Double) {
         camera.yaw = yaw

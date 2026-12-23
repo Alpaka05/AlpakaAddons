@@ -407,7 +407,7 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
     ) : "island-minimap".equals(System.getenv(ENV)) ? List.of(
-            // Island Minimap in a generated world passing for the Hub: the settings, the HUD round and
+            // Island Minimap in a generated world passing for a private island: the settings, the HUD round and
             // turning with the view, square and north up, the full map in 3D (as it opens, turned and
             // tipped, from close up) and flat, the HUD editor, and underground in a dug-out tunnel
             // cross, with wool walled into the rock that must not show, on the HUD and in 3D.
@@ -457,6 +457,32 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.minimap.NpcLocations.devInstead = null;
+                net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
+                net.alpaka.addons.features.waypoints.Islands.devOverride(null);
+            }, () -> true, 5)
+    ) : "island-maps".equals(System.getenv(ENV)) ? List.of(
+            // The islands as they are known beforehand, seen from far outside them, where the game has
+            // none of their chunks: maps that ship with the mod, and one remembered from having been there.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> islandMapsGo("Lotus Atoll", false), () -> true, 160),
+            new Stop("island-maps-01-walked", () -> islandMapAtStart(), () -> true, 40),
+            // Away before the island changes, so the start is not taken for a part of the next one.
+            new Stop(null, DevScreenshotTour::islandMapsLeave, () -> true, 120),
+            new Stop(null, () -> islandMapsGo("Hub", true), () -> true, 160),
+            new Stop("island-maps-02-hub", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 200),
+            new Stop("island-maps-03-hub-village", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 40),
+            new Stop("island-maps-04-hub-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 40),
+            new Stop(null, () -> islandMapsGo("Crimson Isle", true), () -> true, 120),
+            new Stop("island-maps-05-crimson-isle", () -> islandMap(true, -360, 90, -740, 20, 45, 700), () -> true, 300),
+            new Stop(null, () -> islandMapsGo("Lotus Atoll", true), () -> true, 120),
+            new Stop("island-maps-06-remembered", () -> islandMapAtStart(), () -> true, 60),
+            new Stop(null, DevScreenshotTour::islandMapsUnderground, () -> true, 160),
+            new Stop("island-maps-07-dwarven-mines", () -> islandMap(true, -10, 200, -60, 25, 48, 300), () -> true, 200),
+            new Stop("island-maps-08-dwarven-mines-close", () -> islandMap(true, 0, 200, -110, -35, 48, 100), () -> true, 40),
+            new Stop("island-maps-09-dwarven-mines-flat", () -> islandMap(false, -10, 200, -90, 0, 0, 0), () -> true, 40),
+            new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
@@ -1968,7 +1994,7 @@ public final class DevScreenshotTour {
     private static net.minecraft.core.BlockPos minimapBase = net.minecraft.core.BlockPos.ZERO;
 
     /**
-     * The map on, in a world passing for the Hub, with waypoints and a route of the tour's own around
+     * The map on, in a world passing for a private island, which is never known beforehand, with waypoints and a route of the tour's own around
      * the player, who looks south-south-west. The tour's world is flat sand, so a village, a stepped
      * hill with trees and a pond are put into it to show colors, slopes and water depth.
      */
@@ -1977,7 +2003,7 @@ public final class DevScreenshotTour {
         java.io.File file = new java.io.File(mc.gameDirectory, "screenshots/alpaka-minimap-tour.json");
         file.delete();
         net.alpaka.addons.features.waypoints.WaypointStore.useFile(file);
-        net.alpaka.addons.features.waypoints.Islands.devOverride("Hub");
+        net.alpaka.addons.features.waypoints.Islands.devOverride("Private Island");
         net.alpaka.addons.features.minimap.IslandMinimap.devForce = true;
         AlpakaConfig cfg = AlpakaConfig.instance;
         cfg.islandMinimapEnabled = true;
@@ -1991,11 +2017,11 @@ public final class DevScreenshotTour {
         minimapBase = mc.player.blockPosition();
         net.minecraft.core.BlockPos b = minimapBase;
         net.alpaka.addons.features.waypoints.WaypointGroup spots =
-                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Spots", "Hub", false, 0xFFFFC857);
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Spots", "Private Island", false, 0xFFFFC857);
         spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() + 20, b.getY(), b.getZ() - 14, "Bank"));
         spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() - 26, b.getY(), b.getZ() + 8, "Forge"));
         net.alpaka.addons.features.waypoints.WaypointGroup route =
-                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Route", "Hub", true, 0xFF4FC3F7);
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Route", "Private Island", true, 0xFF4FC3F7);
         int[][] stops = {{-18, -18}, {10, -30}, {34, -6}, {24, 26}, {-8, 34}, {-30, 10}};
         for (int[] stop : stops) {
             route.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(b.getX() + stop[0], b.getY(), b.getZ() + stop[1], ""));
@@ -2005,7 +2031,7 @@ public final class DevScreenshotTour {
         net.alpaka.addons.features.waypoints.WaypointStore.changed();
         cfg.islandMinimapFull3d = true;
         cfg.islandMinimapNpcs = true;
-        // The Hub's NPCs stand at the Hub's coordinates; these stand around the player.
+        // The list has none for a private island; these stand around the player.
         net.alpaka.addons.features.minimap.NpcLocations.devInstead = List.of(
                 new net.alpaka.addons.features.minimap.Npc("Banker", b.getX() + 16, b.getY(), b.getZ() - 20),
                 new net.alpaka.addons.features.minimap.Npc("Auction Master", b.getX() + 6, b.getY(), b.getZ() + 12),
@@ -2050,6 +2076,58 @@ public final class DevScreenshotTour {
         };
         for (String fill : fills) minimapCommand(fill);
         minimapCommand(String.format(java.util.Locale.ROOT, "tp @a %.1f %d %.1f 180 10", x + 0.5, y, z + 0.5));
+    }
+
+    /** How far outside the islands the player stands, where the map keeps none of their chunks. */
+    private static final int ISLAND_MAPS_X = 5520;
+    private static final int ISLAND_MAPS_Z = 5888;
+
+    /** On {@code island}: at the tour's start, which gets a village, or far outside of what is known of it. */
+    private static void islandMapsGo(String island, boolean outside) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(null);
+        if (!outside) {
+            minimapBase = mc.player.blockPosition();
+            net.alpaka.addons.features.minimap.IslandMinimap.devForce = true;
+            AlpakaConfig cfg = AlpakaConfig.instance;
+            cfg.islandMinimapEnabled = true;
+            cfg.islandMinimapFull3d = true;
+            cfg.islandMinimapNpcs = true;
+            cfg.inventoryHudEnabled = false;
+            mc.options.renderDistance().set(6);
+            minimapCommand("time set day");
+            minimapCommand("place structure minecraft:village_plains %d %d %d".formatted(
+                    minimapBase.getX(), minimapBase.getY(), minimapBase.getZ()));
+        }
+        net.alpaka.addons.features.waypoints.Islands.devOverride(island);
+    }
+
+    private static void islandMapsLeave() {
+        Minecraft.getInstance().gui.setScreen(null);
+        minimapCommand("tp @a %d %d %d 0 20".formatted(ISLAND_MAPS_X, minimapBase.getY(), ISLAND_MAPS_Z));
+    }
+
+    /** In the Dwarven Mines, in a room of stone at the height of their village, so the map goes underground. */
+    private static void islandMapsUnderground() {
+        islandMapsGo("Dwarven Mines", true);
+        int x = ISLAND_MAPS_X;
+        int z = ISLAND_MAPS_Z;
+        minimapCommand("fill %d 199 %d %d 206 %d stone".formatted(x - 7, z - 7, x + 7, z + 7));
+        minimapCommand("fill %d 200 %d %d 203 %d air".formatted(x - 5, z - 5, x + 5, z + 5));
+        minimapCommand("tp @a %d 200 %d 0 20".formatted(x, z));
+    }
+
+    private static void islandMapAtStart() {
+        islandMap(true, minimapBase.getX(), minimapBase.getY(), minimapBase.getZ(), 30, 40, 130);
+    }
+
+    /** The full map opened at a place, in 3D as {@link #minimapLook} has it, or flat. */
+    private static void islandMap(boolean model, double x, double y, double z, double yaw, double pitch, double blocksHigh) {
+        AlpakaConfig.instance.islandMinimapFull3d = model;
+        net.alpaka.addons.features.minimap.IslandMapScreen map = new net.alpaka.addons.features.minimap.IslandMapScreen(null);
+        Minecraft.getInstance().gui.setScreen(map);
+        if (model) minimapLook(yaw, pitch, blocksHigh);
+        map.devGo(x, y, z);
     }
 
     /** The open 3D map turned to {@code yaw}, tipped to {@code pitch} degrees, {@code blocksHigh} blocks high. */

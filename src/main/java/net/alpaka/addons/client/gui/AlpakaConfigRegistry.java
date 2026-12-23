@@ -3820,7 +3820,7 @@ public class AlpakaConfigRegistry {
     /** Island Minimap, after the Waypoints it shows; its Blur and Smooth Font come with the other HUDs' at the end. */
     private static void registerIslandMinimapOptions() {
         OPTIONS.add(new ConfigOption("island_minimap", "Island Minimap",
-                "A map of the island around you, drawn from the blocks the game has loaded: the terrain, your waypoints and routes, and no players or mobs. The full map shows the island in 3D, with its NPCs. Not in dungeons, which have the Dungeon Map.",
+                "A map of the island around you: the terrain, your waypoints and routes, and no players or mobs. The full map shows the island in 3D, with its NPCs. Most islands are there as a whole from the start, the others are remembered as you walk them. Not in dungeons, which have the Dungeon Map.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.islandMinimapEnabled,
                 v -> { AlpakaConfig.instance.islandMinimapEnabled = v; AlpakaConfig.save(); },

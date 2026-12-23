@@ -8,6 +8,7 @@ import net.alpaka.addons.features.waypoints.Islands
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
@@ -24,7 +25,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus
  *
  * Only terrain, the player's own markers and, on the full map, the places of NPCs from a list
  * ([NpcLocations]) are on it: no entities, no other players, no mobs. The terrain comes from blocks
- * the client already has.
+ * the client already has, and where it has none from a map of the island made beforehand ([KnownMaps]).
  *
  * The work is spread out so a frame never pays for it: a chunk is scanned when it arrives and a
  * column when a block in it changes ([ScanQueue]), a little each tick within [BUDGET_NANOS],
@@ -45,6 +46,13 @@ object IslandMinimap {
 
     private val queue = ScanQueue()
     private val scanner = ChunkScanner()
+    private val packedScanner = PackedScanner()
+    /** The island as it is known beforehand, once that is read. */
+    private var land: KnownMaps.Island? = null
+    /** Chunks that arrived and are not yet compared with what is known of the island. */
+    private val unread = LinkedHashSet<Long>()
+    /** The tick the island got its name in. */
+    private var namedAt = 0
     private val chooser = ViewChooser()
 
     /** For the screenshot tour, which has no SkyBlock scoreboard: runs the map in singleplayer. */
@@ -66,6 +74,14 @@ object IslandMinimap {
     private const val UPLOADS_PER_FRAME = 64
     /** How often the roof over the player is looked at, in ticks. */
     private const val ROOF_EVERY = 4
+    /** How many chunks each tick are copied to be remembered, and how often what is new is saved, in ticks. */
+    private const val REMEMBER_PER_TICK = 6
+    /**
+     * How long the island has to have had its name before its chunks are remembered, in ticks: the tab list
+     * can name the last island for a moment after a change, and what is remembered under it would stay there.
+     */
+    private const val REMEMBER_AFTER = 100
+    private const val SAVE_EVERY = 1200
     /** The roof is looked for over the player and this many blocks to each side. */
     private const val ROOF_SPREAD = 3
     /** How many of the five places looked at must be under a roof for the map to go underground. */
@@ -78,11 +94,14 @@ object IslandMinimap {
         ClientChunkEvents.CHUNK_LOAD.register { loaded, chunk -> chunkLoaded(loaded, chunk) }
         ClientChunkEvents.CHUNK_UNLOAD.register { unloaded, chunk ->
             if (active && unloaded === level) {
-                queue.removeChunk(ScanQueue.key(chunk.pos.x(), chunk.pos.z()))
+                val key = ScanQueue.key(chunk.pos.x(), chunk.pos.z())
+                if (land?.has(key) != true) queue.removeChunk(key)
+                unread.remove(key)
                 VoxelIsland.chunkUnloaded(chunk.pos.x(), chunk.pos.z())
             }
         }
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
+        ClientLifecycleEvents.CLIENT_STOPPING.register { KnownMaps.stopping() }
     }
 
     /** Unbound until the player picks a key, like every key of the mod. */
@@ -124,6 +143,7 @@ object IslandMinimap {
     private fun chunkLoaded(loaded: ClientLevel, chunk: LevelChunk) {
         if (!active || loaded !== level) return
         queue.addChunk(chunk.pos.x(), chunk.pos.z())
+        unread.add(ScanQueue.key(chunk.pos.x(), chunk.pos.z()))
         VoxelIsland.chunkLoaded(chunk.pos.x(), chunk.pos.z())
     }
 
@@ -160,12 +180,14 @@ object IslandMinimap {
     private fun startVoxels(current: ClientLevel, player: Player) {
         VoxelIsland.start(current, voxelCut(current, player), Mth.floor(player.y))
         sweep(current, player, VoxelIsland::chunkLoaded)
+        land?.let(VoxelIsland::landKnown)
     }
 
     /** Underground, cuts the 3D island at the player's height; what is there stays until each chunk is done. */
     private fun recut(current: ClientLevel, player: Player) {
         VoxelIsland.cutAt(voxelCut(current, player), Mth.floor(player.y))
         sweep(current, player, VoxelIsland::chunkLoaded)
+        land?.let(VoxelIsland::landKnown)
     }
 
     /** Where the 3D island is cut: nowhere from the sky, at the ceiling over the player underground. */
@@ -201,7 +223,12 @@ object IslandMinimap {
         // A known island that turns into another without a new world is a new island all the same.
         val name = Islands.current().takeIf { Islands.isKnown() && it != Islands.EVERYWHERE }
         if (!active || current !== level || name != null && island != null && name != island) start(current, player)
-        if (name != null) island = name
+        if (name != null) {
+            if (island == null) namedAt = ticks
+            island = name
+            if (land == null) KnownMaps.open(name)?.let(::landKnown)
+        }
+        remember(current)
         if (ticks % 10 == 0 && cfg.islandMinimapLocation) zone = MapLocation.zone(SkyblockUtils.getSidebarLines())
 
         if (mc.gui.screen() == null) {
@@ -226,7 +253,43 @@ object IslandMinimap {
         queue.clear()
         MapTexture.clear()
         chooser.reset()
+        forgetLand()
+        sweep(current, player) { x, z -> unread.add(ScanQueue.key(x, z)) }
         chooseView(current, player, true)
+    }
+
+    private fun forgetLand() {
+        land = null
+        unread.clear()
+        KnownMaps.close()
+    }
+
+    /** What is known of the island beforehand has been read: all of it goes onto the map. */
+    private fun landKnown(known: KnownMaps.Island) {
+        land = known
+        queueLand()
+        if (VoxelIsland.running()) VoxelIsland.landKnown(known)
+    }
+
+    private fun queueLand() {
+        for (key in land?.keys() ?: return) queue.addChunk(ScanQueue.keyX(key), ScanQueue.keyZ(key))
+    }
+
+    /** Compares the chunks that arrived with what is known of the island, a few each tick, and keeps what is new. */
+    private fun remember(current: ClientLevel) {
+        val known = land ?: return
+        if (ticks % SAVE_EVERY == 0) KnownMaps.save()
+        if (ticks - namedAt < REMEMBER_AFTER) return
+        val waiting = unread.iterator()
+        var left = REMEMBER_PER_TICK
+        while (left > 0 && waiting.hasNext()) {
+            val key = waiting.next()
+            waiting.remove()
+            val chunk = chunkAt(current, ScanQueue.keyX(key), ScanQueue.keyZ(key)) ?: continue
+            val snapshot = VoxelSnapshot(chunk)
+            MapWorker.execute { known.saw(key, PackedChunk.pack(snapshot.voxels())) }
+            left--
+        }
     }
 
     private fun stop() {
@@ -238,6 +301,7 @@ object IslandMinimap {
         queue.clear()
         chooser.reset()
         scanner.release()
+        forgetLand()
         MapTexture.release()
         VoxelIsland.stop()
     }
@@ -245,7 +309,7 @@ object IslandMinimap {
     /**
      * Looks at the roof over the player and switches between the sky and the underground view
      * when [ViewChooser] says so. Going under or out from under a roof forgets the map, which was
-     * of the other view; a new height underground scans the loaded chunks again, nearest first,
+     * of the other view; a new height underground scans every chunk there is to read again, nearest first,
      * while the old picture stays until each is done.
      */
     private fun chooseView(current: ClientLevel, player: Player, fresh: Boolean) {
@@ -260,12 +324,15 @@ object IslandMinimap {
                 MapTexture.clear()
             }
             sweep(current, player, queue::addChunk)
+            queueLand()
             // Begun anew by [voxels], cut for the new view.
             VoxelIsland.stop()
         } else {
-            val loaded = ArrayList<MapTile>()
-            ring.forEach { if (chunkAt(current, it.chunkX, it.chunkZ) != null) loaded.add(it) }
-            for (tile in loaded) queue.addChunk(tile.chunkX, tile.chunkZ)
+            val readable = ArrayList<MapTile>()
+            ring.forEach {
+                if (chunkAt(current, it.chunkX, it.chunkZ) != null || land?.has(ScanQueue.key(it.chunkX, it.chunkZ)) == true) readable.add(it)
+            }
+            for (tile in readable) queue.addChunk(tile.chunkX, tile.chunkZ)
         }
     }
 
@@ -320,8 +387,17 @@ object IslandMinimap {
             if (key == ScanQueue.NONE) break
             val chunkX = ScanQueue.keyX(key)
             val chunkZ = ScanQueue.keyZ(key)
-            val chunk = chunkAt(current, chunkX, chunkZ) ?: continue
-            scanner.scan(chunk, ring.claim(chunkX, chunkZ), view)
+            val chunk = chunkAt(current, chunkX, chunkZ)
+            if (chunk != null) {
+                scanner.scan(chunk, ring.claim(chunkX, chunkZ), view)
+            } else {
+                val packed = land?.get(key) ?: continue
+                // Never in the place of something nearer, should the known land be larger than the ring.
+                val there = ring.occupant(chunkX, chunkZ)
+                if (there != null && (there.chunkX != chunkX || there.chunkZ != chunkZ) &&
+                    ScanQueue.distanceSq(ScanQueue.key(there.chunkX, there.chunkZ), px, pz) <= ScanQueue.distanceSq(key, px, pz)) continue
+                packedScanner.scan(packed, ring.claim(chunkX, chunkZ), view)
+            }
             ring.changed(chunkX, chunkZ)
             done++
         }

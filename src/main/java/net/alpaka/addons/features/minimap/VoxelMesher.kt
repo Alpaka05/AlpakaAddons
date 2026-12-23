@@ -147,7 +147,7 @@ class VoxelMesher {
                 if (skipped > Column.MAX_CEILING || y - skipped < 0) continue
                 for (i in 0 until skipped) voxels[(y - i) * AREA + column] = 0
                 // Chests are not there underground, over the whole height looked at.
-                for (i in 0..y) if (isChest(voxel(i * AREA + column))) voxels[i * AREA + column] = 0
+                for (i in 0..y) if (Voxel.isChest(voxel(i * AREA + column))) voxels[i * AREA + column] = 0
             }
             while (y >= 0 && Voxel.open(voxel(y * AREA + column))) {
                 seen[y * AREA + column] = 0
@@ -158,7 +158,6 @@ class VoxelMesher {
     }
 
     private fun isRock(voxel: Int): Boolean = !Voxel.open(voxel) && Voxel.kind(voxel) != Voxel.FLUID
-    private fun isChest(voxel: Int): Boolean = Voxel.kind(voxel) == Voxel.TREASURE && Voxel.color(voxel) == WOOD
 
     /** Spreads the seen air sideways and under things, [SPREAD] steps far. */
     private fun spread() {
@@ -368,7 +367,5 @@ class VoxelMesher {
         private const val SIDE = 16 + 2 * BORDER
         private const val AREA = SIDE * SIDE
         private const val UNSEEN: Byte = Byte.MAX_VALUE
-        /** The map color of a chest. */
-        private const val WOOD = 13
     }
 }

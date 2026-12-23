@@ -8,17 +8,23 @@ import net.alpaka.addons.features.viewmodel.HandInThirdPerson;
 import net.alpaka.addons.features.viewmodel.HandItemGlowRenderer;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.CameraType;
 import org.joml.Matrix4fc;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
+    /** What the hand is projected with. */
+    @Shadow @Final private Projection hudProjection;
+
     /**
      * Whether the hand is drawn. Wrapped rather than redirected, so a camera mod that hooks the same
      * check still gets its say.
@@ -50,7 +56,7 @@ public class GameRendererMixin {
         )
     )
     private void alpaka$enchantGlow(FeatureRenderDispatcher.PreparedFrame frame, Operation<Void> original) {
-        HandItemGlowRenderer.afterHand(frame);
+        HandItemGlowRenderer.afterHand(frame, hudProjection);
         original.call(frame);
     }
 

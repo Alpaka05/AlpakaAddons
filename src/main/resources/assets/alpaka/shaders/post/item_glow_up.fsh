@@ -19,13 +19,13 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     // Half a texel of the target, which is twice the input's size.
     vec2 h = Offset * 0.5 / vec2(textureSize(InSampler, 0));
-    float sum = texture(InSampler, texCoord + vec2(-2.0 * h.x, 0.0)).r;
-    sum += texture(InSampler, texCoord + vec2(-h.x, h.y)).r * 2.0;
-    sum += texture(InSampler, texCoord + vec2(0.0, 2.0 * h.y)).r;
-    sum += texture(InSampler, texCoord + vec2(h.x, h.y)).r * 2.0;
-    sum += texture(InSampler, texCoord + vec2(2.0 * h.x, 0.0)).r;
-    sum += texture(InSampler, texCoord + vec2(h.x, -h.y)).r * 2.0;
-    sum += texture(InSampler, texCoord + vec2(0.0, -2.0 * h.y)).r;
-    sum += texture(InSampler, texCoord + vec2(-h.x, -h.y)).r * 2.0;
-    fragColor = vec4(vec3(sum / 12.0), Spread);
+    vec3 sum = texture(InSampler, texCoord + vec2(-2.0 * h.x, 0.0)).rgb;
+    sum += texture(InSampler, texCoord + vec2(-h.x, h.y)).rgb * 2.0;
+    sum += texture(InSampler, texCoord + vec2(0.0, 2.0 * h.y)).rgb;
+    sum += texture(InSampler, texCoord + vec2(h.x, h.y)).rgb * 2.0;
+    sum += texture(InSampler, texCoord + vec2(2.0 * h.x, 0.0)).rgb;
+    sum += texture(InSampler, texCoord + vec2(h.x, -h.y)).rgb * 2.0;
+    sum += texture(InSampler, texCoord + vec2(0.0, -2.0 * h.y)).rgb;
+    sum += texture(InSampler, texCoord + vec2(-h.x, -h.y)).rgb * 2.0;
+    fragColor = vec4(sum / 12.0, Spread);
 }

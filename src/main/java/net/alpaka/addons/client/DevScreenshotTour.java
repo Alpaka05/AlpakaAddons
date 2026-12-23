@@ -1016,6 +1016,78 @@ public final class DevScreenshotTour {
             new Stop("enchant-glow-night-trident", () -> holdItem(net.minecraft.world.item.Items.TRIDENT), () -> true, 40),
             new Stop("enchant-glow-night-head", () -> holdItem(net.minecraft.world.item.Items.CREEPER_HEAD), () -> true, 40),
             new Stop("enchant-glow-night-shield", () -> holdItem(net.minecraft.world.item.Items.SHIELD), () -> true, 40),
+            // The shimmer frozen on its way over a sword, then on other shapes, and the rarity colors: one
+            // on each hand, only the glow, and everything.
+            new Stop("enchant-glow-shimmer-1", () -> {
+                glowSword(false, 0);
+                tourTime("noon");
+                AlpakaConfig.instance.itemLightingDisabled = true;
+                AlpakaConfig.instance.itemGlowRunesEnabled = false;
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.25);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-2", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-3", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.65);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-4", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(1.0);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-smooth", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
+                AlpakaConfig.instance.itemGlowOutlineStyle = 1;
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-pickaxe", () -> {
+                AlpakaConfig.instance.itemGlowOutlineStyle = 0;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-trident", () -> {
+                holdItem(net.minecraft.world.item.Items.TRIDENT);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-block", () -> {
+                holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-head", () -> {
+                holdItem(net.minecraft.world.item.Items.CREEPER_HEAD);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-shield", () -> {
+                holdItem(net.minecraft.world.item.Items.SHIELD);
+            }, () -> true, 40),
+            // Running: the first sweep after taking an item in hand.
+            new Stop("enchant-glow-shimmer-running-1", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(-1.0);
+                holdItem(net.minecraft.world.item.Items.NETHERITE_AXE);
+            }, () -> true, 19),
+            new Stop("enchant-glow-shimmer-running-2", () -> {}, () -> true, 3),
+            new Stop("enchant-glow-shimmer-running-3", () -> {}, () -> true, 3),
+            screen("enchant-glow-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Enchant Glow")),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
+            new Stop("enchant-glow-rarity-off", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.4);
+                AlpakaConfig.instance.itemGlowRunesEnabled = true;
+                holdRarity("LEGENDARY DUNGEON SWORD", "a MYTHIC BOW a");
+            }, () -> true, 40),
+            new Stop("enchant-glow-rarity-glow", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 1;
+            }, () -> true, 3),
+            new Stop("enchant-glow-rarity-outline", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 2;
+                tourTime("13000");
+            }, () -> true, 20),
+            new Stop("enchant-glow-rarity-everything", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 3;
+            }, () -> true, 3),
+            new Stop("enchant-glow-rarity-divine", () -> {
+                holdRarity("DIVINE SWORD", null);
+            }, () -> true, 40),
+            new Stop("enchant-glow-rarity-none", () -> {
+                holdRarity(null, null);
+            }, () -> true, 40),
+            new Stop(null, () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(-1.0);
+                AlpakaConfig.instance.itemGlowRarity = 0;
+            }, () -> true, 25),
             // Mid-swing with Disable Item Lighting.
             new Stop(null, () -> {
                 tourTime("noon");
@@ -1623,6 +1695,29 @@ public final class DevScreenshotTour {
             net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) return;
             player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(item));
+        });
+    }
+
+    /** A sword in the main hand and a bow in the off hand, each with that rarity line in its lore; null for none. */
+    private static void holdRarity(String mainLine, String offLine) {
+        Minecraft mc = Minecraft.getInstance();
+        java.util.UUID id = mc.player.getUUID();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            if (mainLine != null) sword.set(net.minecraft.core.component.DataComponents.LORE,
+                    new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Damage: +260"), Component.literal(mainLine))));
+            net.minecraft.world.item.ItemStack bow = net.minecraft.world.item.ItemStack.EMPTY;
+            if (offLine != null) {
+                bow = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW);
+                bow.set(net.minecraft.core.component.DataComponents.LORE,
+                        new net.minecraft.world.item.component.ItemLore(List.of(Component.literal(offLine))));
+            }
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, bow);
         });
     }
 

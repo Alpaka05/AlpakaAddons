@@ -5,19 +5,24 @@
 // the frame with premultiplied alpha. The outline covers what is behind it; the glow mostly adds
 // light, the runes only do. See HandItemGlowRenderer for the passes before this one.
 
-uniform sampler2D MaskSampler;   // red: the item and its outline, green: the item alone (HandItemGlowFeature)
+uniform sampler2D MaskSampler;   // red: the items and their outlines, green: the items alone, blue: the off hand's (HandItemGlowFeature)
 uniform sampler2D GlowSampler;   // the mask's bloom, about ½ along its edge, half the frame's size
 uniform sampler2D RuneSampler;   // the enchanting table's alphabet (ascii_sga.png)
 
 layout(std140) uniform ItemGlowConfig {
-    vec4 OutlineColor;   // rgb; a: opacity
-    vec4 GlowColor;      // rgb; a: strength, with the pulse
-    vec4 RuneColor;      // rgb; a: opacity
-    vec4 OutlineChroma;  // x: on, y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
+    vec4 OutlineColor[2];  // for the main and the off hand's item. rgb; a: opacity
+    vec4 GlowColor[2];     // rgb; a: strength, with the pulse
+    vec4 RuneColor[2];     // rgb; a: opacity
+    vec4 OutlineChroma;  // x: on for the main (1), the off hand (2) or both (3), y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
     vec4 GlowChroma;
     vec4 RuneChroma;
     vec4 Shape;          // x: outline on, y: widest gap in the outline that is joined (px), z: inner glow, w: time (s)
     vec4 Runes;          // x: amount (0 = off), y: pixels per glyph texel, z: speed
+    vec4 ShimmerColor;   // rgb; a: opacity
+    vec4 Shimmer;        // x: half the band's width (item px), y: strength on the item, z: pixels per star texel
+    vec4 ToItem[6];      // per hand, 3 columns: frame pixel to item pixels. w: band on, steps per item pixel, -
+    vec4 Band[2];        // per hand, xy: the way it runs, z: how far it is (item px)
+    vec4 Stars[8];       // xy: middle (px), z: size (0..1), w: brightness
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -57,10 +62,60 @@ bool hairline(ivec2 p, ivec2 size, int widest) {
     return min(gapAlong(p, ivec2(1, 0), size, widest), gapAlong(p, ivec2(0, 1), size, widest)) <= widest;
 }
 
-// A color option's color here: its own, or its rainbow running across the screen.
-vec3 tint(vec3 color, vec4 chroma, vec2 p) {
-    if (chroma.x < 0.5) return color;
-    return hsv2rgb(fract((p.x + p.y) / chroma.z - chroma.y), chroma.w, 1.0);
+// A color option's color here: its own for each hand, or its rainbow running across the screen.
+// offhand (0..1) is how much of what is lit here belongs to the off hand's item.
+vec3 tint(vec4 colors[2], vec4 chroma, vec2 p, float offhand) {
+    vec3 mainColor = colors[0].rgb;
+    vec3 offColor = colors[1].rgb;
+    if (chroma.x > 0.5) {
+        vec3 rainbow = hsv2rgb(fract((p.x + p.y) / chroma.z - chroma.y), chroma.w, 1.0);
+        if (chroma.x != 2.0) mainColor = rainbow;
+        if (chroma.x != 1.0) offColor = rainbow;
+    }
+    return mix(mainColor, offColor, offhand);
+}
+
+// How much of the off hand's item is in the light here; a texel of the mask or of its bloom.
+float offhandShare(vec3 light) {
+    return light.r > 0.0 ? clamp(light.b / light.r, 0.0, 1.0) : 0.0;
+}
+
+// The band of light on a hand's item, 0..1: taken back to the item, and there to the middle of the
+// pixel of its texture it lies in, so the band lights whole pixels one after the other.
+float band(vec2 p, int hand) {
+    int at = hand * 3;
+    if (ToItem[at].w < 0.5) return 0.0;
+    vec3 h = mat3(ToItem[at].xyz, ToItem[at + 1].xyz, ToItem[at + 2].xyz) * vec3(p, 1.0);
+    vec2 on = h.xy / h.z;
+    float steps = ToItem[at + 1].w;
+    if (steps > 0.0) on = (floor(on * steps) + 0.5) / steps;
+    float away = abs(dot(on, Band[hand].xy) - Band[hand].z);
+    return 1.0 - smoothstep(0.45, 1.0, away / Shimmer.x);
+}
+
+// The stars, drawn in square texels: a cross that tapers off, with short diagonals.
+float stars(vec2 p) {
+    float light = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec4 star = Stars[i];
+        if (star.w <= 0.0) continue;
+        vec2 t = abs(floor((p - star.xy) / Shimmer.z + 0.5));
+        float reach = floor(star.z * 7.0 + 0.5);
+        float far = max(t.x, t.y);
+        if (far > reach) continue;
+        float shape = 0.0;
+        if (t.x + t.y <= 1.0) shape = 1.0;
+        else if (min(t.x, t.y) == 0.0) shape = 1.0 - 0.75 * far / (reach + 1.0);
+        else if (t.x == t.y && far <= floor(reach * 0.5)) shape = 0.75 - 0.5 * far / (reach + 1.0);
+        light = max(light, shape * star.w);
+    }
+    return light;
+}
+
+// The stars over a premultiplied color.
+vec4 withStars(vec4 color, vec2 p) {
+    float star = stars(p) * ShimmerColor.a;
+    return color * (1.0 - star) + vec4(ShimmerColor.rgb * star, star);
 }
 
 // The runes: a grid of cells drifting upward, some holding a glyph that fades in and out. A glyph
@@ -81,7 +136,8 @@ vec4 runes(vec2 p, vec2 size) {
     if (g.x < 0.0 || g.y < 0.0 || g.x >= glyph || g.y >= glyph) return vec4(0.0);
 
     vec2 center = (id * cell + origin + glyph * 0.5 + vec2(0.0, rise)) / size;
-    float near = texture(GlowSampler, center).r;
+    vec3 light = texture(GlowSampler, center).rgb;
+    float near = light.r;
     float show = smoothstep(0.03, 0.10, near) * (1.0 - smoothstep(0.40, 0.50, near));
     if (show <= 0.0) return vec4(0.0);
 
@@ -93,30 +149,35 @@ vec4 runes(vec2 p, vec2 size) {
     vec2 cellOrigin = vec2(float(c % 16), float(c / 16)) * 8.0;
     vec2 tx = floor(g / texel);
     vec2 uv = (cellOrigin + vec2(tx.x, 7.0 - tx.y) + 0.5) / vec2(textureSize(RuneSampler, 0));
-    float a = texture(RuneSampler, uv).a * show * fade * RuneColor.a;
-    return vec4(tint(RuneColor.rgb, RuneChroma, p), a);
+    float a = texture(RuneSampler, uv).a * show * fade * RuneColor[0].a;
+    return vec4(tint(RuneColor, RuneChroma, p, offhandShare(light)), a);
 }
 
 void main() {
     vec2 size = vec2(textureSize(MaskSampler, 0));
     vec2 p = texCoord * size;
-    float g = texture(GlowSampler, texCoord).r;
-    vec2 m = texture(MaskSampler, texCoord).rg;
+    vec3 bloom = texture(GlowSampler, texCoord).rgb;
+    float g = bloom.r;
+    vec3 m = texture(MaskSampler, texCoord).rgb;
     if (g < 0.002 && m.r < 0.5) discard;
 
     if (m.g >= 0.5) {
-        // On the item: the inner glow, light along its edges.
+        // On the item: the inner glow, light along its edges, and the shimmer, which covers a part of it.
         float edge = 1.0 - clamp((g - 0.5) * 2.0, 0.0, 1.0);
-        fragColor = vec4(tint(GlowColor.rgb, GlowChroma, p) * edge * Shape.z * GlowColor.a, 0.0);
+        vec3 inner = tint(GlowColor, GlowChroma, p, m.b) * edge * Shape.z * GlowColor[0].a;
+        float shine = band(p, m.b >= 0.5 ? 1 : 0) * Shimmer.y * ShimmerColor.a;
+        fragColor = withStars(vec4(inner * (1.0 - shine) + ShimmerColor.rgb * shine, shine), p);
         return;
     }
 
     // The glow adds light, and covers what is behind it a little so its color still shows on a
     // bright background, where light alone would only turn white. It levels off toward the outline
     // instead of running into full white, inside corners too. The noise hides steps in its fade.
-    float glow = 1.0 - exp(-1.5 * GlowColor.a * g);
-    glow = clamp(glow + (hash12(p) - 0.5) * (1.5 / 255.0), 0.0, 1.0) * step(0.001, GlowColor.a);
-    vec3 rgb = tint(GlowColor.rgb, GlowChroma, p) * glow;
+    float strength = GlowColor[0].a;
+    float offhand = offhandShare(bloom);
+    float glow = 1.0 - exp(-1.5 * strength * g);
+    glow = clamp(glow + (hash12(p) - 0.5) * (1.5 / 255.0), 0.0, 1.0) * step(0.001, strength);
+    vec3 rgb = tint(GlowColor, GlowChroma, p, offhand) * glow;
     float alpha = glow * 0.55;
     float outline = 0.0;
     if (Shape.x > 0.0) {
@@ -136,8 +197,14 @@ void main() {
         // A gap between two parts of the outline can thin out to a hairline, which reads as a
         // scratch; where it is that thin the two sides are joined. Wider gaps stay as they are.
         if (cover < 1.0 && g > 0.25 && hairline(ip, isize, int(Shape.y))) cover = 1.0;
-        outline = cover * OutlineColor.a;
-        rgb = tint(OutlineColor.rgb, OutlineChroma, p) * outline + rgb * (1.0 - outline);
+        outline = cover * OutlineColor[0].a;
+        if (outline > 0.0) {
+            // Its smoothed edge is just outside the mask; what is lit there is the nearer item's.
+            float owner = m.r >= 0.5 ? m.b : step(0.5, offhand);
+            float shine = band(p, owner >= 0.5 ? 1 : 0) * ShimmerColor.a;
+            vec3 color = mix(tint(OutlineColor, OutlineChroma, p, owner), ShimmerColor.rgb, shine);
+            rgb = color * outline + rgb * (1.0 - outline);
+        }
         alpha = outline + alpha * (1.0 - outline);
     }
 
@@ -145,5 +212,5 @@ void main() {
         vec4 rune = runes(p, size);
         rgb += rune.rgb * rune.a * (1.0 - outline);
     }
-    fragColor = vec4(rgb, alpha);
+    fragColor = withStars(vec4(rgb, alpha), p);
 }

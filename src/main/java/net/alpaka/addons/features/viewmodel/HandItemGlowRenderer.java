@@ -20,10 +20,13 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.Chroma;
 import net.alpaka.addons.mixin.RenderPipelinesAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
@@ -52,8 +55,9 @@ import java.util.OptionalDouble;
  *       red, under the item itself. So the outline is where the mask is red but not green: the
  *       silhouette of the item grown as a solid body.</li>
  *   <li><b>Composite.</b> One pass over the frame ({@code item_glow}) adds the glow, the outline
- *       over it and the runes, which are glyphs of the enchanting table's alphabet in cells that
- *       drift upward and show only where the item is near.</li>
+ *       over it, the shimmer ({@link HandItemShimmer}) and the runes, which are glyphs of the
+ *       enchanting table's alphabet in cells that drift upward and show only where the item is
+ *       near. Each hand's item has its own colors here; the mask's blue tells the two apart.</li>
  * </ol>
  *
  * Every pass leaves out the parts of the screen far from the item early, so a small item costs
@@ -67,8 +71,9 @@ public final class HandItemGlowRenderer {
     private static final int LEVELS = 7;
     /** Half floats: the glow's faint far end would show steps in eight bits. */
     private static final GpuFormat LEVEL_FORMAT = GpuFormat.RGBA16_FLOAT;
-    /** {@code ItemGlowConfig}: 8 vec4. */
-    private static final int CONFIG_SIZE = 8 * 16;
+    private static final int HANDS = 2;
+    /** {@code ItemGlowConfig}: 11 vec4 for both hands' colors and the settings, 2 for the shimmer, then 8 more for each hand's. */
+    private static final int CONFIG_SIZE = (13 + HANDS * (4 + HandItemShimmer.STARS)) * 16;
     /** Targets nobody asked for in this long are let go. */
     private static final long RELEASE_AFTER_NANOS = 5_000_000_000L;
     private static final Identifier RUNES = Identifier.withDefaultNamespace("textures/font/ascii_sga.png");
@@ -129,7 +134,7 @@ public final class HandItemGlowRenderer {
      * Called right after the hand's frame was drawn, before that frame is closed: its outline phase
      * still holds the hand item's silhouette.
      */
-    public static void afterHand(FeatureRenderDispatcher.PreparedFrame frame) {
+    public static void afterHand(FeatureRenderDispatcher.PreparedFrame frame, Projection projection) {
         for (TextureTarget target : retired) target.destroyBuffers();
         retired.clear();
         long now = System.nanoTime();
@@ -140,7 +145,7 @@ public final class HandItemGlowRenderer {
         }
         lastUsedNanos = now;
         try {
-            draw(frame, Minecraft.getInstance().gameRenderer.mainRenderTarget());
+            draw(frame, projection, Minecraft.getInstance().gameRenderer.mainRenderTarget());
         } catch (RuntimeException e) {
             if (!warned) {
                 warned = true;
@@ -149,13 +154,14 @@ public final class HandItemGlowRenderer {
         }
     }
 
-    private static void draw(FeatureRenderDispatcher.PreparedFrame frame, RenderTarget main) {
+    private static void draw(FeatureRenderDispatcher.PreparedFrame frame, Projection projection, RenderTarget main) {
         if (main.width <= 0 || main.height <= 0) return;
         ensureTargets(main.width, main.height);
         AlpakaConfig cfg = AlpakaConfig.instance;
         float scale = Math.max(0.5f, main.height / 1080.0f);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        updateShimmer(cfg, projection, main.width, main.height);
         writeConfig(encoder, cfg, scale);
         GpuSampler linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -219,6 +225,24 @@ public final class HandItemGlowRenderer {
         });
     }
 
+    /** Where the band of light is on each hand's item; the poses were collected while the hand was submitted. */
+    private static void updateShimmer(AlpakaConfig cfg, Projection projection, int width, int height) {
+        if (!cfg.itemGlowShimmerEnabled) return;
+        Matrix4f project = projection.getMatrix(new Matrix4f());
+        Matrix4f view = new Matrix4f(RenderSystem.getModelViewStack());
+        long now = System.nanoTime();
+        for (int hand = 0; hand < HANDS; hand++) {
+            HandItemGlowFeature.shimmer(hand).update(project, view, width, height, now,
+                    shimmerWidth(cfg), Mth.clamp(cfg.itemGlowShimmerSpeed, 0.25f, 3.0f), Mth.clamp(cfg.itemGlowShimmerPause, 0.5f, 10.0f),
+                    cfg.itemGlowOutlineStyle != HandItemGlowFeature.OUTLINE_SMOOTH);
+        }
+    }
+
+    /** From the band's middle to where it has faded out. */
+    private static float shimmerWidth(AlpakaConfig cfg) {
+        return Mth.clamp(cfg.itemGlowShimmerWidth, 1.0f, 12.0f) * 0.5f + 0.5f;
+    }
+
     /** The settings as the shaders read them; see {@code ItemGlowConfig} in {@code item_glow.fsh}. */
     private static void writeConfig(CommandEncoder encoder, AlpakaConfig cfg, float scale) {
         if (config == null) {
@@ -237,21 +261,59 @@ public final class HandItemGlowRenderer {
         float runeTexel = Math.max(1.0f, Math.round(Mth.clamp(cfg.itemGlowRuneSize, 1.0f, 4.0f) * scale));
         // One rainbow position is a few pixels of the frame, so a rainbow spans a sensible part of the item.
         float chromaUnit = 3.0f * scale;
+        // The item's rarity replaces a color, its rainbow included.
+        int[] outline = new int[HANDS], halo = new int[HANDS], runes = new int[HANDS];
+        for (int hand = 0; hand < HANDS; hand++) {
+            int rarity = HandItemGlowFeature.rarityColor(hand);
+            int mode = rarity == 0 ? 0 : cfg.itemGlowRarity;
+            halo[hand] = mode >= HandItemGlowFeature.RARITY_GLOW ? rarity : 0;
+            outline[hand] = mode >= HandItemGlowFeature.RARITY_OUTLINE ? rarity : 0;
+            runes[hand] = mode >= HandItemGlowFeature.RARITY_RUNES ? rarity : 0;
+        }
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            encoder.writeToBuffer(config.slice(), Std140Builder.onStack(stack, CONFIG_SIZE)
-                    .putVec4(rgb(cfg.itemGlowOutlineColor, 16), rgb(cfg.itemGlowOutlineColor, 8), rgb(cfg.itemGlowOutlineColor, 0),
-                            alpha(cfg.itemGlowOutlineColor))
-                    .putVec4(rgb(cfg.itemGlowHaloColor, 16), rgb(cfg.itemGlowHaloColor, 8), rgb(cfg.itemGlowHaloColor, 0), glowStrength)
-                    .putVec4(rgb(cfg.itemGlowRuneColor, 16), rgb(cfg.itemGlowRuneColor, 8), rgb(cfg.itemGlowRuneColor, 0),
-                            alpha(cfg.itemGlowRuneColor))
-                    .putVec4(chroma(cfg.itemGlowOutlineChroma, nowMs, chromaUnit))
-                    .putVec4(chroma(cfg.itemGlowChroma, nowMs, chromaUnit))
-                    .putVec4(chroma(cfg.itemGlowRuneChroma, nowMs, chromaUnit))
+            Std140Builder out = Std140Builder.onStack(stack, CONFIG_SIZE);
+            putColors(out, cfg.itemGlowOutlineColor, outline, alpha(cfg.itemGlowOutlineColor));
+            putColors(out, cfg.itemGlowHaloColor, halo, glowStrength);
+            putColors(out, cfg.itemGlowRuneColor, runes, alpha(cfg.itemGlowRuneColor));
+            out.putVec4(chroma(cfg.itemGlowOutlineChroma, outline, nowMs, chromaUnit))
+                    .putVec4(chroma(cfg.itemGlowChroma, halo, nowMs, chromaUnit))
+                    .putVec4(chroma(cfg.itemGlowRuneChroma, runes, nowMs, chromaUnit))
                     .putVec4(cfg.itemGlowOutlineThickness > 0.0f ? 1.0f : 0.0f, Math.max(2.0f, Math.round(5.0f * scale)),
                             Mth.clamp(cfg.itemGlowInnerLight, 0.0f, 1.0f) * pulse, time)
-                    .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f),
-                            0.0f)
-                    .get());
+                    .putVec4(runeAmount, runeTexel, Mth.clamp(cfg.itemGlowRuneSpeed, 0.25f, 3.0f), 0.0f);
+            putShimmer(out, cfg, scale);
+            encoder.writeToBuffer(config.slice(), out.get());
+        }
+    }
+
+    /** One color for each hand: its item's rarity where that is not 0, else the setting. */
+    private static void putColors(Std140Builder out, int color, int[] rarity, float w) {
+        for (int hand = 0; hand < HANDS; hand++) {
+            int c = rarity[hand] != 0 ? rarity[hand] : color;
+            out.putVec4(rgb(c, 16), rgb(c, 8), rgb(c, 0), w);
+        }
+    }
+
+    private static void putShimmer(Std140Builder out, AlpakaConfig cfg, float scale) {
+        int color = cfg.itemGlowShimmerColor;
+        boolean on = cfg.itemGlowShimmerEnabled;
+        out.putVec4(rgb(color, 16), rgb(color, 8), rgb(color, 0), alpha(color));
+        out.putVec4(shimmerWidth(cfg), Mth.clamp(cfg.itemGlowShimmerOnItem, 0.0f, 1.0f), Math.max(1.0f, Math.round(4.0f * scale)), 0.0f);
+        for (int hand = 0; hand < HANDS; hand++) {
+            HandItemShimmer shimmer = HandItemGlowFeature.shimmer(hand);
+            Matrix3f m = shimmer.toItem;
+            out.putVec4(m.m00, m.m01, m.m02, on && shimmer.sweeping ? 1.0f : 0.0f);
+            out.putVec4(m.m10, m.m11, m.m12, shimmer.grid);
+            out.putVec4(m.m20, m.m21, m.m22, 0.0f);
+        }
+        for (int hand = 0; hand < HANDS; hand++) {
+            HandItemShimmer shimmer = HandItemGlowFeature.shimmer(hand);
+            out.putVec4(shimmer.dirX, shimmer.dirY, shimmer.at, 0.0f);
+        }
+        for (int hand = 0; hand < HANDS; hand++) {
+            for (Vector4f star : HandItemGlowFeature.shimmer(hand).stars) {
+                out.putVec4(star.x, star.y, star.z, on && cfg.itemGlowShimmerStars ? star.w : 0.0f);
+            }
         }
     }
 
@@ -263,11 +325,15 @@ public final class HandItemGlowRenderer {
         return (argb >>> 24) / 255.0f;
     }
 
-    /** A rainbow for the shader: on, how far it has moved, frame pixels per rainbow, saturation. */
-    private static Vector4f chroma(Chroma chroma, long nowMs, float unit) {
+    /**
+     * A rainbow for the shader: the hands it is on for (1 main, 2 off, 3 both), how far it has moved,
+     * frame pixels per rainbow, saturation. A hand whose item has a rarity color there gets none.
+     */
+    private static Vector4f chroma(Chroma chroma, int[] rarity, long nowMs, float unit) {
         if (chroma == null || !chroma.enabled) return new Vector4f(0.0f);
+        float hands = (rarity[0] == 0 ? 1.0f : 0.0f) + (rarity[1] == 0 ? 2.0f : 0.0f);
         double shift = chroma.shift(nowMs);
-        return new Vector4f(1.0f, (float) (shift - Math.floor(shift)), chroma.size() * unit, chroma.saturation01());
+        return new Vector4f(hands, (float) (shift - Math.floor(shift)), chroma.size() * unit, chroma.saturation01());
     }
 
     private static void ensureTargets(int width, int height) {

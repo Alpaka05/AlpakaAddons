@@ -1669,7 +1669,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Enchant Glow", ConfigCategory.VIEWMODEL));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow", "Enchant Glow",
-                "Draws an outline, a soft glow and drifting enchanting runes around the held item.",
+                "Draws an outline, a soft glow, a shimmer and drifting enchanting runes around the held item.",
                 ConfigCategory.VIEWMODEL,
                 () -> AlpakaConfig.instance.itemGlowEnabled,
                 v -> { AlpakaConfig.instance.itemGlowEnabled = v; AlpakaConfig.save(); },
@@ -1691,6 +1691,16 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.itemGlowNoGlint,
                 v -> { AlpakaConfig.instance.itemGlowNoGlint = v; AlpakaConfig.save(); },
                 "enchant glow hide glint shimmer foil enchantment remove"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rarity", "Rarity Color",
+                "Colors the effect like the item's SkyBlock rarity, gold for Legendary for example, instead of the colors below. Items without a rarity keep those.",
+                ConfigCategory.VIEWMODEL,
+                () -> (float) AlpakaConfig.instance.itemGlowRarity,
+                v -> { AlpakaConfig.instance.itemGlowRarity = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES[Math.round(val)],
+                "enchant glow rarity color tier common uncommon rare epic legendary mythic divine special skyblock automatic")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES));
 
         OPTIONS.add(ConfigOption.color("item_enchant_glow_outline_color", "Outline Color",
                 "The color of the outline around the item. Switch on Chroma in the picker for a rainbow.",
@@ -1770,6 +1780,59 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.itemGlowPulseSpeed = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
                 0.1f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
                 "enchant glow pulse speed fast slow animation"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer", "Shimmer",
+                "A band of light runs over the item and its outline every few seconds.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerEnabled,
+                v -> { AlpakaConfig.instance.itemGlowShimmerEnabled = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light animation"));
+
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_shimmer_color", "Shimmer Color",
+                "The color of the band of light and its stars.",
+                ConfigCategory.VIEWMODEL,
+                c -> c.itemGlowShimmerColor,
+                v -> { AlpakaConfig.instance.itemGlowShimmerColor = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light color white stars"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_item", "Shimmer on Item",
+                "How strongly the band shows on the item itself. Off keeps it to the outline.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerOnItem,
+                v -> { AlpakaConfig.instance.itemGlowShimmerOnItem = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow shimmer sheen shine sweep band light item strength opacity outline only"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_width", "Shimmer Width",
+                "How wide the band is, in the item's own pixels.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerWidth,
+                v -> { AlpakaConfig.instance.itemGlowShimmerWidth = (float) Math.round(v); AlpakaConfig.save(); },
+                1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f", val) + (Math.round(val) == 1 ? " Item Pixel" : " Item Pixels"),
+                "enchant glow shimmer sheen shine sweep band light width thick thin size"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_speed", "Shimmer Speed",
+                "How fast the band runs over the item.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerSpeed,
+                v -> { AlpakaConfig.instance.itemGlowShimmerSpeed = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.25f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
+                "enchant glow shimmer sheen shine sweep band light speed fast slow"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_pause", "Shimmer Pause",
+                "How long it takes until the band comes again.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerPause,
+                v -> { AlpakaConfig.instance.itemGlowShimmerPause = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
+                0.5f, 10.0f, val -> String.format(Locale.ROOT, "%.1f s", val),
+                "enchant glow shimmer sheen shine sweep band light pause delay interval often rare"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_stars", "Shimmer Stars",
+                "Little stars light up along the item's edge as the band passes.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerStars,
+                v -> { AlpakaConfig.instance.itemGlowShimmerStars = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light stars twinkle sparkle glitter"));
 
         OPTIONS.add(new ConfigOption("item_enchant_glow_runes", "Enchant Runes",
                 "Glyphs of the enchanting table drift up around the item and fade away.",

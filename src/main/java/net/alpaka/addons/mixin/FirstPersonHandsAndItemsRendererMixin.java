@@ -448,8 +448,10 @@ public class FirstPersonHandsAndItemsRendererMixin {
      * into the outline phase, which the hand's frame never draws and the glow draws into its mask.
      */
     @ModifyArg(method = "submitArmWithItem", at = @At(value = "INVOKE", target = ALPAKA$ITEM_STATE_SUBMIT), index = 4)
-    private int alpaka$enchantGlowMask(int outlineColor, @Local(argsOnly = true) ItemStack item) {
-        return HandItemGlowFeature.outlineColor(outlineColor, item);
+    private int alpaka$enchantGlowMask(int outlineColor, @Local(argsOnly = true) ItemStack item,
+                                       @Local(argsOnly = true) PlayerRenderState player,
+                                       @Local(argsOnly = true) InteractionHand hand) {
+        return HandItemGlowFeature.outlineColor(outlineColor, item, hand, alpaka$sideOf(player, hand) == HumanoidArm.RIGHT);
     }
 
     /** A vanilla swing that began while a custom swing was still playing under "Always Finish Swing". */

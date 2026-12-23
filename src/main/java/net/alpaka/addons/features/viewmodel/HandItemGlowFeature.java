@@ -1,7 +1,10 @@
 package net.alpaka.addons.features.viewmodel;
 
 import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.utils.ItemRarity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -39,8 +42,11 @@ public final class HandItemGlowFeature {
     private HandItemGlowFeature() {
     }
 
-    /** The outline color the hand item is submitted with: white, so the mask is 1 in red and green on the item. */
-    public static final int MASK_COLOR = 0xFFFFFFFF;
+    /**
+     * The outline color each hand's item is submitted with, main hand first: the mask is 1 in red
+     * and green on the item, and in blue on the off hand's, as the two can differ in color.
+     */
+    private static final int[] MASK_COLORS = {0xFFFFFF00, 0xFFFFFFFF};
 
     /** The modes, by {@link AlpakaConfig#itemGlowMode}. */
     public static final String[] MODE_NAMES = {"Every Item", "Enchanted Only"};
@@ -48,9 +54,15 @@ public final class HandItemGlowFeature {
 
     /** The outline styles, by {@link AlpakaConfig#itemGlowOutlineStyle}. */
     public static final String[] OUTLINE_STYLE_NAMES = {"Pixel", "Smooth"};
-    /** The color the outline's copies of the hand item are drawn into the mask in: red alone. */
-    static final int RING_COLOR = 0xFFFF0000;
+    /** The color the outline's copies of each hand's item are drawn into the mask in: without the green. */
+    private static final int[] RING_COLORS = {0xFFFF0000, 0xFFFF00FF};
     static final int OUTLINE_SMOOTH = 1;
+
+    /** What takes the item's rarity color, by {@link AlpakaConfig#itemGlowRarity}; each adds to the one before. */
+    public static final String[] RARITY_NAMES = {"Off", "Glow", "Glow + Outline", "Everything"};
+    static final int RARITY_GLOW = 1;
+    static final int RARITY_OUTLINE = 2;
+    static final int RARITY_RUNES = 3;
     /** The most steps across that {@link #offsets} takes, so a very fine texture stays affordable. */
     private static final int MAX_STEPS = 4;
 
@@ -60,6 +72,13 @@ public final class HandItemGlowFeature {
     private static boolean maskedThisFrame = false;
     /** Set while a hand item is being submitted with the marker. */
     private static boolean submittingMask = false;
+    /** The hand that item is in: 0 for the main hand, 1 for the off hand. */
+    private static int submittingHand = 0;
+
+    /** Per hand: the color of its item's rarity, 0 for none, and the lore that was read from. */
+    private static final int[] RARITY_COLORS = new int[2];
+    private static final Object[] RARITY_LORE = new Object[2];
+    private static final HandItemShimmer[] SHIMMERS = {new HandItemShimmer(), new HandItemShimmer()};
     /** Where that item's outline goes, drawn before every other outline phase. */
     private static SimpleFeatureRenderPhase outlinePhase = null;
     /** Before 0, where items go, and the higher ones their patterns and overlays use. */
@@ -83,16 +102,38 @@ public final class HandItemGlowFeature {
         outlinePhase = capturing && collector.order(OUTLINE_ORDER) instanceof SubmitNodeCollection first ? first.outline : null;
     }
 
+    /** The color of the rarity of the item in a hand (0 main, 1 off) as it was last submitted, or 0. */
+    static int rarityColor(int hand) {
+        return RARITY_COLORS[hand];
+    }
+
+    /** For the screenshot tour: freezes the shimmer so many seconds into its sweep, below 0 lets it run. */
+    public static void devShimmer(double seconds) {
+        HandItemShimmer.devFreeze(seconds);
+    }
+
+    static HandItemShimmer shimmer(int hand) {
+        return SHIMMERS[hand];
+    }
+
     /**
      * The outline color the first-person hand item is submitted with: the marker when it gets the
      * glow, vanilla's own otherwise.
      */
-    public static int outlineColor(int vanilla, ItemStack item) {
+    public static int outlineColor(int vanilla, ItemStack item, InteractionHand hand, boolean rightSide) {
         if (!isEnabled() || item.isEmpty()) return vanilla;
         if (AlpakaConfig.instance.itemGlowMode == MODE_ENCHANTED_ONLY && !item.hasFoil()) return vanilla;
         maskedThisFrame = true;
         submittingMask = true;
-        return MASK_COLOR;
+        submittingHand = hand == InteractionHand.OFF_HAND ? 1 : 0;
+        SHIMMERS[submittingHand].begin(rightSide);
+        // The lore only changes when the server sends the item anew, so it is not read every frame.
+        Object lore = item.get(DataComponents.LORE);
+        if (lore != RARITY_LORE[submittingHand]) {
+            RARITY_LORE[submittingHand] = lore;
+            RARITY_COLORS[submittingHand] = ItemRarity.color(item);
+        }
+        return MASK_COLORS[submittingHand];
     }
 
     /** Called right after that submit call returns. */
@@ -107,7 +148,7 @@ public final class HandItemGlowFeature {
      * the outline phase's copy of a part of it, an item model's quads or a special model such as a
      * head, a shield or a trident. Its outline is that silhouette drawn again a number of times, each
      * time shifted by up to the outline's width in the item's own pixels (a sixteenth of the model)
-     * and in {@link #RING_COLOR}. The copies go into an outline phase that is drawn before all
+     * and in {@link #RING_COLORS}. The copies go into an outline phase that is drawn before all
      * others, so the item's parts, in white, always lie over the whole outline.
      *
      * Together the copies are the item grown as a solid body, as far in depth as across: every pixel
@@ -119,17 +160,28 @@ public final class HandItemGlowFeature {
     public static void onSubmitted(SubmitNode submit) {
         if (!submittingMask || outlinePhase == null) return;
         AlpakaConfig cfg = AlpakaConfig.instance;
+        int ring = RING_COLORS[submittingHand];
+        boolean itemPart = submit instanceof ItemFeatureRenderer.Submit part && part.outlineColor() == MASK_COLORS[submittingHand];
+        if (cfg.itemGlowShimmerEnabled) {
+            if (itemPart) {
+                ItemFeatureRenderer.Submit item = (ItemFeatureRenderer.Submit) submit;
+                SHIMMERS[submittingHand].add(item, texel(item.quads()));
+            } else if (submit instanceof ModelFeatureRenderer.Submit<?> model && model.renderType().isOutline()) {
+                SHIMMERS[submittingHand].add(model);
+            }
+        }
         float width = Math.clamp(cfg.itemGlowOutlineThickness, 0.0f, 1.5f);
         if (width <= 0.0f) return;
         boolean smooth = cfg.itemGlowOutlineStyle == OUTLINE_SMOOTH;
-        if (submit instanceof ItemFeatureRenderer.Submit item && item.outlineColor() == MASK_COLOR) {
+        if (itemPart) {
+            ItemFeatureRenderer.Submit item = (ItemFeatureRenderer.Submit) submit;
             for (float[] offset : offsets(width, smooth, texel(item.quads()))) {
                 outlinePhase.submit(new ItemFeatureRenderer.Submit(shifted(item.pose(), offset), item.displayContext(),
-                        item.lightCoords(), item.overlayCoords(), RING_COLOR, item.tintLayers(), item.quads(), item.foilType()));
+                        item.lightCoords(), item.overlayCoords(), ring, item.tintLayers(), item.quads(), item.foilType()));
             }
         } else if (submit instanceof ModelFeatureRenderer.Submit<?> model && model.renderType().isOutline()) {
             for (float[] offset : offsets(width, smooth, 1.0f)) {
-                outlinePhase.submit(recolored(model, shifted(model.pose(), offset)));
+                outlinePhase.submit(recolored(model, shifted(model.pose(), offset), ring));
             }
         }
     }
@@ -140,9 +192,9 @@ public final class HandItemGlowFeature {
         return copy;
     }
 
-    private static <S> ModelFeatureRenderer.Submit<S> recolored(ModelFeatureRenderer.Submit<S> model, PoseStack.Pose pose) {
+    private static <S> ModelFeatureRenderer.Submit<S> recolored(ModelFeatureRenderer.Submit<S> model, PoseStack.Pose pose, int color) {
         return new ModelFeatureRenderer.Submit<>(model.renderType(), pose, model.model(), model.state(), model.lightCoords(),
-                model.overlayCoords(), RING_COLOR, model.uvMapping(), model.sheetedDecalPose());
+                model.overlayCoords(), color, model.uvMapping(), model.sheetedDecalPose());
     }
 
     /**
@@ -222,5 +274,6 @@ public final class HandItemGlowFeature {
     public static void endFrame() {
         HAND_SUBMITS.clear();
         maskedThisFrame = false;
+        for (HandItemShimmer shimmer : SHIMMERS) shimmer.clear();
     }
 }

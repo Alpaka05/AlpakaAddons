@@ -1300,6 +1300,8 @@ public class AlpakaConfig {
     public int itemGlowMode = 0;
     /** Leaves vanilla's enchantment glint off the held item. */
     public boolean itemGlowNoGlint = true;
+    /** What takes the SkyBlock rarity's color: 0 nothing, 1 the glow, 2 the outline too, 3 the runes too. */
+    public int itemGlowRarity = 0;
     public int itemGlowOutlineColor = 0xFFD7B4FF;
     public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
     /** Outline width in the item's own pixels (a sixteenth of the item); 0 draws none. */
@@ -1317,6 +1319,18 @@ public class AlpakaConfig {
     /** How deep the glow breathes, 0..1 (0 = steady), and how fast. */
     public float itemGlowPulse = 0.3f;
     public float itemGlowPulseSpeed = 1.0f;
+    /** A band of light that runs over the item and its outline every few seconds. */
+    public boolean itemGlowShimmerEnabled = true;
+    public int itemGlowShimmerColor = 0xFFFFFFFF;
+    /** How strongly the band shows on the item itself, 0..1; the outline takes its full color. */
+    public float itemGlowShimmerOnItem = 0.4f;
+    /** Band width in the item's own pixels, 1..12. */
+    public float itemGlowShimmerWidth = 5.0f;
+    public float itemGlowShimmerSpeed = 1.0f;
+    /** Seconds between two sweeps, 0.5..10. */
+    public float itemGlowShimmerPause = 2.5f;
+    /** Little stars that light up along the edge behind the band. */
+    public boolean itemGlowShimmerStars = true;
     /** Glyphs of the enchanting table drifting up around the item. */
     public boolean itemGlowRunesEnabled = true;
     public int itemGlowRuneColor = 0xFFEFE4FF;
@@ -1501,6 +1515,7 @@ public class AlpakaConfig {
         this.itemGlowEnabled = false;
         this.itemGlowMode = defaults.itemGlowMode;
         this.itemGlowNoGlint = defaults.itemGlowNoGlint;
+        this.itemGlowRarity = defaults.itemGlowRarity;
         this.itemGlowOutlineColor = defaults.itemGlowOutlineColor;
         this.itemGlowOutlineChroma = defaults.itemGlowOutlineChroma;
         this.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
@@ -1512,6 +1527,13 @@ public class AlpakaConfig {
         this.itemGlowInnerLight = defaults.itemGlowInnerLight;
         this.itemGlowPulse = defaults.itemGlowPulse;
         this.itemGlowPulseSpeed = defaults.itemGlowPulseSpeed;
+        this.itemGlowShimmerEnabled = defaults.itemGlowShimmerEnabled;
+        this.itemGlowShimmerColor = defaults.itemGlowShimmerColor;
+        this.itemGlowShimmerOnItem = defaults.itemGlowShimmerOnItem;
+        this.itemGlowShimmerWidth = defaults.itemGlowShimmerWidth;
+        this.itemGlowShimmerSpeed = defaults.itemGlowShimmerSpeed;
+        this.itemGlowShimmerPause = defaults.itemGlowShimmerPause;
+        this.itemGlowShimmerStars = defaults.itemGlowShimmerStars;
         this.itemGlowRunesEnabled = defaults.itemGlowRunesEnabled;
         this.itemGlowRuneColor = defaults.itemGlowRuneColor;
         this.itemGlowRuneChroma = defaults.itemGlowRuneChroma;

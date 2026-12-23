@@ -148,6 +148,91 @@ class RoomRunTest {
     }
 
     @Test
+    fun `a chest seen taken before the first count is in that count`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.ITEM, SecretType.CLICK), emptyList())
+        run.see(0, Seen.CHEST, 1)
+        run.see(0, Seen.CHEST_OPEN, 2)
+        run.counted(1, 5, 10.0, 70.5, 0.5, 5)
+        // The next one is found by the count alone.
+        for (tick in 20L..40L) run.counted(2, 5, 20.0, 70.5, 0.5, tick)
+        assertEquals(2, run.step)
+    }
+
+    @Test
+    fun `what teammates found while the player was away is not taken for the mark they come back to`() {
+        val run = RoomRun(null, listOf(point(SecretType.CHEST, 0, 1), point(SecretType.ITEM, 2, 2), point(SecretType.BAT, 60, 3)))
+        run.counted(0, 5, 0.5, 70.5, 0.5, 1)
+        run.entered()
+        run.counted(null, 5, 0.5, 70.5, 0.5, 100)
+        for (tick in 101L..130L) run.counted(2, 5, 0.5, 70.5, 0.5, tick)
+        assertEquals(listOf(0, 1, 2), run.open())
+        // A step gone back to in a finished room stays open after leaving it, too.
+        val done = RoomRun(route(SecretType.CLICK, SecretType.CLICK), emptyList())
+        done.counted(5, 5, 0.0, 70.0, 0.0, 1)
+        done.back()
+        done.entered()
+        done.counted(5, 5, 0.0, 70.0, 0.0, 9)
+        assertEquals(1, done.step)
+    }
+
+    @Test
+    fun `a teammate's find is not the closed chest the player stands at`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK), emptyList())
+        for (tick in 1L..40L) {
+            run.see(0, Seen.CHEST, tick)
+            run.counted(if (tick < 5) 0 else 1, 5, 10.0, 70.5, 0.5, tick)
+        }
+        assertEquals(0, run.step)
+    }
+
+    @Test
+    fun `a count belongs to the step it came in, not the one skipped to since`() {
+        val run = RoomRun(listOf(step(SecretType.ITEM, 10), step(SecretType.ITEM, 12), step(SecretType.EXIT, 60)), emptyList())
+        run.counted(0, 5, 10.0, 70.5, 0.5, 1)
+        run.counted(1, 5, 10.0, 70.5, 0.5, 2)
+        run.skip()
+        for (tick in 3L..30L) run.counted(1, 5, 12.0, 70.5, 0.5, tick)
+        assertEquals(1, run.step)
+    }
+
+    @Test
+    fun `an item that is not there was taken before, if the count says so`() {
+        fun wait(run: RoomRun, count: Int, ticks: LongRange) = ticks.forEach { tick ->
+            run.missing(0, tick)
+            run.counted(count, 5, 10.0, 70.5, 0.5, tick)
+        }
+        val taken = RoomRun(route(SecretType.ITEM, SecretType.CLICK), emptyList())
+        wait(taken, 2, 1L..30L)
+        assertEquals(0, taken.step)
+        wait(taken, 2, 31L..50L)
+        assertEquals(1, taken.step)
+        // Gone back to, it stays open.
+        taken.back()
+        wait(taken, 2, 51L..200L)
+        assertEquals(0, taken.step)
+        // Nobody has found anything: its item has yet to appear.
+        val early = RoomRun(route(SecretType.ITEM, SecretType.CLICK), emptyList())
+        wait(early, 0, 1L..200L)
+        assertEquals(0, early.step)
+        // It only counts while the player stands there without a break.
+        val passing = RoomRun(route(SecretType.ITEM, SecretType.CLICK), emptyList())
+        for (start in listOf(1L, 100L, 200L)) wait(passing, 2, start..start + 30)
+        assertEquals(0, passing.step)
+    }
+
+    @Test
+    fun `a chest that shows up later, and one that is taken away once opened`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK), emptyList())
+        run.see(0, Seen.OTHER, 1)
+        run.see(0, Seen.AIR, 2)
+        run.see(0, Seen.CHEST, 3)
+        assertEquals(SecretType.CHEST, run.kind(0))
+        assertEquals(0, run.step)
+        run.see(0, Seen.AIR, 4)
+        assertEquals(1, run.step)
+    }
+
+    @Test
     fun `tells a secret's item from what mobs drop`() {
         for (name in listOf("Spirit Leap", "Healing VIII Splash Potion", "Dungeon Chest Key", "Inflatable Jerry", "Architect's First Draft"))
             assertTrue(SecretItems.isSecret(name), name)

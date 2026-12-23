@@ -38,7 +38,7 @@ object SecretFormats {
 
     /** The JSON in [text], unpacked if it is Base64; null if there is none. */
     fun json(text: String?): String? {
-        val trimmed = text?.trim()?.removePrefix("\uFEFF").orEmpty()
+        val trimmed = bare(text ?: "")
         if (trimmed.isEmpty() || trimmed.length > MAX_CHARS) return null
         if (trimmed.startsWith("{")) return trimmed
         return try {
@@ -46,12 +46,15 @@ object SecretFormats {
             if (bytes.size < 3 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return null
             GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->
                 val data = input.readNBytes(MAX_CHARS + 1)
-                if (data.size > MAX_CHARS) null else String(data, Charsets.UTF_8).trim().takeIf { it.startsWith("{") }
+                if (data.size > MAX_CHARS) null else bare(String(data, Charsets.UTF_8)).takeIf { it.startsWith("{") }
             }
         } catch (e: Exception) {
             null
         }
     }
+
+    /** Without the byte order mark some editors put in front, and the space around. */
+    private fun bare(text: String) = text.trim().removePrefix("\uFEFF").trim()
 
     /** The pack in [json], or null when it holds nothing for any room we know. Never throws. */
     fun parse(json: String?, names: RoomNames): SecretPack? {
@@ -84,7 +87,7 @@ object SecretFormats {
             if (steps.isNotEmpty()) routes.getOrPut(room) { ArrayList() } += steps
             if (marks.isNotEmpty()) points.getOrPut(room) { ArrayList() } += marks
         }
-        val rooms = (points.keys + routes.keys).associateWith { RoomSecrets(points[it].orEmpty(), routes[it].orEmpty()) }
+        val rooms = (points.keys + routes.keys).associateWith { RoomSecrets(points[it]?.distinct().orEmpty(), routes[it].orEmpty()) }
         if (rooms.isEmpty() && unknown.isEmpty()) return null
         val credit = string(root, "#copyright") ?: string(root, "copyright") ?: ""
         return SecretPack(rooms, unknown, format, WaypointFormats.clean(credit, 200))
@@ -110,7 +113,8 @@ object SecretFormats {
             val at = numbers(element)
             val angle = angles.getOrNull(index)
             if (!valid(at) || angle == null || angle.size < 2) null
-            else PearlThrow(at[0], at[1], at[2], angle[0].toFloat(), angle[1].toFloat())
+            // Secret Routes Mod writes the yaw a quarter turn off and adds it again when it draws.
+            else PearlThrow(at[0], at[1], at[2], angle[0].toFloat(), angle[1].toFloat() + 90f)
         }.orEmpty()
         val secret = json.get("secret") as? JsonObject
         val type = when (string(secret, "type")?.lowercase()) {

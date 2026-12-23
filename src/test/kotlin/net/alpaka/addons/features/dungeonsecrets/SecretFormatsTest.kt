@@ -37,7 +37,8 @@ class SecretFormatsTest {
         val step = routes[0][0]
         assertEquals(listOf(SecretType.ETHERWARP, SecretType.STONK, SecretType.LEVER, SecretType.SUPERBOOM), step.helpers.map { it.type })
         // A pearl without its angle is no help.
-        assertEquals(listOf(PearlThrow(13.5, 75.0, 14.5, -30.5f, 91.25f)), step.pearls)
+        // The file has its yaw a quarter turn off.
+        assertEquals(listOf(PearlThrow(13.5, 75.0, 14.5, -30.5f, 181.25f)), step.pearls)
         assertEquals(SecretPoint(SecretType.CLICK, 15, 76, 16), step.target)
         assertEquals(SecretType.BAT, routes[0][1].target.type)
         // A step that leads nowhere in particular ends where its way does.
@@ -47,6 +48,30 @@ class SecretFormatsTest {
         val all = pack.rooms.getValue("Market").everything
         assertEquals(listOf(SecretType.CLICK, SecretType.BAT), all.filter { it.type.secret }.map { it.type })
         assertEquals(setOf(1), all.first { it.type == SecretType.LEVER }.groups)
+    }
+
+    @Test
+    fun `a byte order mark and space around the JSON do no harm`() {
+        val json = """{"Market-5": []}"""
+        for (text in listOf("\uFEFF$json", "\uFEFF\n $json\n", " \n$json")) assertEquals(json, SecretFormats.json(text))
+        val packed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write("\uFEFF\n$json".toByteArray()) } }
+        assertEquals(json, SecretFormats.json(Base64.getEncoder().encodeToString(packed.toByteArray())))
+    }
+
+    @Test
+    fun `a mark that is in the file twice is one`() {
+        val mark = """{"secretName": "1 - Chest", "category": "chest", "x": 1, "y": 70, "z": 2}"""
+        assertEquals(1, SecretFormats.parse("""{"Market-5": [$mark, $mark], "Market": [$mark]}""", names)!!.rooms.getValue("Market").points.size)
+    }
+
+    @Test
+    fun `every other name leads to a room of the table, however it is spelled`() {
+        val all = RoomNames(DungeonRooms.known())
+        assertEquals("Dino Site", all.resolve("Dino-Dig-Site-4"))
+        assertEquals("Dino Site", all.resolve("Dino Dig Site-4"))
+        assertEquals("Small Waterfall", all.resolve("Waterfall-2"))
+        assertEquals("Supertall", all.resolve("Super-Tall-6"))
+        for (name in listOf("Trap-Hard-4", "Trap Very Hard-3", "Withermancers-4", "Mithril Cave-10", "Blaze-Room-1-high")) assertNotNull(all.resolve(name), name)
     }
 
     @Test

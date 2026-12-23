@@ -19,7 +19,7 @@ class RoomNames(rooms: Collection<RoomInfo>) {
     /** The table's name for [name], or null. */
     fun resolve(name: String): String? {
         val base = name.replace(VARIANT, "").trim()
-        ALIASES[base.lowercase()]?.let { alias -> return byName[plain(alias)]?.name }
+        ALIASES[plain(base)]?.let { alias -> return byName[plain(alias)]?.name }
         byName[plain(base)]?.let { return it.name }
         val match = NUMBERED.matchEntire(base) ?: return null
         val room = byName[plain(match.groupValues[1])] ?: return null
@@ -51,6 +51,6 @@ class RoomNames(rooms: Collection<RoomInfo>) {
             "trap-very-hard-3" to "New Trap",
             "waterfall-2" to "Small Waterfall",
             "withermancers-4" to "Withermancer",
-        )
+        ).mapKeys { plain(it.key) }
     }
 }

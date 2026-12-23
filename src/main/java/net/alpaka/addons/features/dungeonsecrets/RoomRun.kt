@@ -18,14 +18,16 @@ class SecretWatch {
         if (type !in BLOCKS || seen == Seen.UNLOADED) return false
         if (seen == Seen.CHEST_OPEN) return true
         val before = first[id]
-        if (before == null) {
+        // Something else may stand there at first: what hides a chest, or a chest without its contents yet.
+        if (before == null || before == Seen.OTHER) {
             if (seen != Seen.AIR) first[id] = seen
             // An essence or a key that is not there was taken before we came. For a secret of an
             // unknown kind it may as well be a slip in the data.
-            return seen == Seen.AIR && (type == SecretType.ESSENCE || type == SecretType.KEY)
+            return before == null && seen == Seen.AIR && (type == SecretType.ESSENCE || type == SecretType.KEY)
         }
         return when (before) {
-            Seen.SKULL -> seen == Seen.AIR
+            // Some chests are taken away once they have been opened.
+            Seen.SKULL, Seen.CHEST -> seen == Seen.AIR
             Seen.LEVER_OFF -> seen == Seen.LEVER_ON
             Seen.LEVER_ON -> seen == Seen.LEVER_OFF
             else -> false
@@ -46,7 +48,8 @@ class SecretWatch {
         }
     }
 
-    private companion object {
+    companion object {
+        /** The kinds that are a block. */
         val BLOCKS = setOf(SecretType.CHEST, SecretType.ESSENCE, SecretType.KEY, SecretType.CLICK, SecretType.SECRET, SecretType.LEVER)
     }
 }
@@ -72,12 +75,31 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
     private val awaited = ArrayDeque<Long>()
     /** Counts nothing has been seen for yet, with where the player stood. */
     private val unclaimed = ArrayDeque<Counted>()
-    private class Counted(val tick: Long, val x: Double, val y: Double, val z: Double)
+    private class Counted(val tick: Long, val step: Int, val x: Double, val y: Double, val z: Double)
     private var count: Int? = null
+    private var completed = false
+    /** When a secret was last seen to be still there: a count that rises then is somebody else's find. */
+    private val untouched = HashMap<Int, Long>()
+    /** Since when, and until when, nothing has been there at a mark the player stands by. */
+    private val absent = HashMap<Int, LongRange>()
     /** An exit the player went back to while standing at it: it has to be left before it can be reached again. */
     private var toLeave = -1
 
     val done get() = route != null && step >= route.size
+
+    /** Whether anything has been found or skipped yet. */
+    val begun get() = !found.isEmpty
+
+    /**
+     * The player has come into the room, or back into it. The next count is where it stands now; what
+     * it grew by since they left are their teammates' finds and says nothing about the marks here.
+     */
+    fun entered() {
+        count = null
+        awaited.clear()
+        unclaimed.clear()
+        absent.clear()
+    }
 
     fun isFound(id: Int) = found[id]
 
@@ -85,7 +107,10 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
     fun waitsFor(type: SecretType) = targets.indices.any { waits(it, type) }
 
     /** The secrets of this kind still to be found. */
-    fun waiting(type: SecretType): List<SecretPoint> = targets.indices.filter { waits(it, type) }.map { targets[it] }
+    fun waiting(type: SecretType): List<Int> = targets.indices.filter { waits(it, type) }
+
+    /** Whether the block at a target can still tell something. */
+    fun looksAt(id: Int) = !told[id] && targets[id].type in SecretWatch.BLOCKS
 
     private fun waits(id: Int, type: SecretType) = !found[id] && (targets[id].type == type || targets[id].type == SecretType.SECRET)
 
@@ -101,7 +126,10 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
     fun see(id: Int, seen: Seen, tick: Long) {
         if (told[id]) return
         val before = watch.knows(id)
-        if (!watch.taken(id, targets[id].type, seen)) return
+        if (!watch.taken(id, targets[id].type, seen)) {
+            if (seen == Seen.CHEST || seen == Seen.LEVER_OFF || seen == Seen.LEVER_ON) untouched[id] = tick
+            return
+        }
         told.set(id)
         if (found[id]) return
         // A lever is no secret of the room's count, and one taken before we came is in it already.
@@ -114,6 +142,26 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
         val id = nearest(x, y, z, reach) { it == type || it == SecretType.SECRET } ?: return
         told.set(id)
         observed(tick)
+        mark(id)
+    }
+
+    /** The secret's item or bat is seen where it belongs. */
+    fun there(id: Int, tick: Long) {
+        untouched[id] = tick
+        absent.remove(id)
+    }
+
+    /**
+     * The player stands by the mark of an item or a bat, and there is none. It was taken before they
+     * came, if the room's count holds more finds than are known here.
+     */
+    fun missing(id: Int, tick: Long) {
+        if (told[id] || found[id]) return
+        val since = absent[id]?.takeIf { it.last >= tick - 1 }?.first ?: tick
+        absent[id] = since..tick
+        val known = targets.indices.count { found[it] && targets[it].type.secret }
+        if (tick - since < MISSING_TICKS || (count ?: 0) <= known) return
+        told.set(id)
         mark(id)
     }
 
@@ -134,24 +182,30 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
         count = now
         if (total > 0 && now >= total) {
             unclaimed.clear()
-            // Once, when the count gets there: a step the player goes back to afterwards stays open.
-            if (before == null || before < total) for (id in targets.indices) if (targets[id].type.secret && !found[id]) mark(id)
+            // Once only: a step the player goes back to afterwards stays open.
+            if (completed) return
+            completed = true
+            for (id in targets.indices) if (targets[id].type.secret && !found[id]) mark(id)
             return
         }
-        if (before != null) repeat(now - before) {
-            if (awaited.isNotEmpty()) awaited.removeFirst() else unclaimed.addLast(Counted(tick, x, y, z))
+        // What was seen taken before the first count came is in it already.
+        if (before == null) repeat(minOf(now, awaited.size)) { awaited.removeFirst() }
+        else repeat(now - before) {
+            if (awaited.isNotEmpty()) awaited.removeFirst() else unclaimed.addLast(Counted(tick, step, x, y, z))
         }
         while (unclaimed.isNotEmpty() && tick - unclaimed.first().tick >= CLAIM_TICKS) {
             val at = unclaimed.removeFirst()
-            attribute(at)?.let(::mark)
+            attribute(at, tick)?.let(::mark)
         }
     }
 
-    /** The secret a count nothing was seen for belongs to: the route's own, or the nearest one. */
-    private fun attribute(at: Counted): Int? {
-        if (route == null) return nearest(at.x, at.y, at.z, COUNT_REACH) { it.secret }
-        val target = route.getOrNull(step)?.target ?: return null
-        return step.takeIf { target.type.secret && distanceSq(target, at.x, at.y, at.z) <= COUNT_REACH * COUNT_REACH }
+    /** The secret a count nothing was seen for belongs to: the one the route was at then, or the nearest one. */
+    private fun attribute(at: Counted, tick: Long): Int? {
+        val candidates = if (route == null) targets.indices else (at.step until minOf(at.step + 1, route.size))
+        return candidates.filter { id ->
+            !found[id] && targets[id].type.secret && (untouched[id] ?: Long.MIN_VALUE) < tick - 1 &&
+                distanceSq(targets[id], at.x, at.y, at.z) <= COUNT_REACH * COUNT_REACH
+        }.minByOrNull { distanceSq(targets[it], at.x, at.y, at.z) }
     }
 
     /** Where the player stands: a step that ends at a place rather than a secret is done on getting there. */
@@ -193,6 +247,8 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
         const val AWAIT_TICKS = 60L
         /** What is seen of a find may come a little after its count. */
         const val CLAIM_TICKS = 10L
+        /** So long nothing may be at a mark before it counts as gone; its entity may still be on its way. */
+        const val MISSING_TICKS = 40L
         /** A chest is opened from no further away than this. */
         const val COUNT_REACH = 6.0
         const val EXIT_REACH = 2.5

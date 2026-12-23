@@ -79,7 +79,7 @@ object SecretItems {
     fun isSecret(name: String) = NAMES.any { name.contains(it, ignoreCase = true) }
 }
 
-/** Where to stand and which way to look (in the room's frame) when throwing a pearl. */
+/** Where to stand and which way to look when throwing a pearl; the yaw is F3's in the room unturned. */
 data class PearlThrow(val x: Double, val y: Double, val z: Double, val pitch: Float, val yaw: Float)
 
 /** One step of a route: the way, what is used along it, and the secret (or the exit) at its end. */
@@ -92,6 +92,9 @@ class RouteStep(
 
 /** What a pack knows about one room. A room may have several routes, for coming in at different doors. */
 class RoomSecrets(val points: List<SecretPoint>, val routes: List<List<RouteStep>>) {
+    /** Whether both come from the same reading of the same packs. */
+    fun sameAs(other: RoomSecrets) = points === other.points && routes === other.routes
+
     /**
      * Every mark at once: the pack's own list, or without one what the first route visits. A route's
      * marks are numbered by its steps, so finding a step's secret takes its helpers with it.

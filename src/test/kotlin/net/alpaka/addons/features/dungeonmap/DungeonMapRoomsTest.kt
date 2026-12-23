@@ -24,6 +24,15 @@ class DungeonMapRoomsTest {
     }
 
     @Test
+    fun `a roof above the part that is hashed is found`() {
+        val column = mapOf(152 to "minecraft:gold_block", 150 to "minecraft:stone", 101 to "minecraft:stone")
+        val block = { y: Int -> column[y] ?: "minecraft:air" }
+        assertEquals(150, DungeonRooms.highRoof(block))
+        assertEquals(101, DungeonRooms.core(block).second)
+        assertNull(DungeonRooms.highRoof { y -> if (y == 140) "minecraft:stone" else "minecraft:air" })
+    }
+
+    @Test
     fun `the room table knows every core`() {
         val table = DungeonRooms.loadTable()
         assertEquals(272, table.size)
@@ -52,6 +61,17 @@ class DungeonMapRoomsTest {
         assertNull(DungeonRooms.found(beams))
         DungeonRooms.onActionBar("1/2 Secrets")
         assertEquals(1, DungeonRooms.found(beams))
+        assertTrue(DungeonRooms.isFresh(beams))
+        assertEquals(beams, DungeonRooms.roomAt(-153, -185))
+        assertNull(DungeonRooms.roomAt(-300, -185))
+        // Back in Atlas its count is an old one until the bar shows it, even if it is still the same.
+        DungeonRooms.track(-185, 69, -185)
+        assertEquals(3, DungeonRooms.found(atlas))
+        assertFalse(DungeonRooms.isFresh(atlas))
+        DungeonRooms.onActionBar("3/6 Secrets")
+        assertTrue(DungeonRooms.isFresh(atlas))
+        DungeonRooms.track(-153, 69, -185)
+        assertFalse(DungeonRooms.isFresh(beams))
         // Standing on Atlas' roof is not being in Atlas.
         DungeonRooms.track(-185, 75, -185)
         DungeonRooms.onActionBar("2/2 Secrets")

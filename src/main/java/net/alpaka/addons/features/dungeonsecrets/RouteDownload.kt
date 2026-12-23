@@ -9,6 +9,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.Optional
 import java.util.concurrent.TimeUnit
 
 /**
@@ -58,21 +59,24 @@ object RouteDownload {
             .header("User-Agent", "AlpakaAddons")
             .GET()
             .build()
-        val file = SecretPacks.fileOf(source.pack)
-        val have = SecretPacks.all()
+        val update = SecretPacks.named(source.pack) != null
         // More than a route file can hold breaks the download off.
         val body = HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofString(), SecretFormats.MAX_CHARS.toLong())
         client.sendAsync(request, body).orTimeout(60, TimeUnit.SECONDS)
-            // Read and written here, off the client thread, which only takes the pack over.
+            // Read off the client thread, which has the last word: the packs may have changed by then.
             .thenApplyAsync { response ->
                 if (response.statusCode() != 200) throw IOException("HTTP ${response.statusCode()}")
-                SecretPacks.prepare(file, response.body(), have)
+                Optional.ofNullable(SecretPacks.read(response.body()))
             }
-            .whenComplete { result, error ->
+            .whenComplete { read, error ->
                 if (error != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.file, error.toString())
                 Minecraft.getInstance().execute {
                     running = null
-                    done(if (result == null) SecretPacks.Import(null, "GitHub could not be reached") else SecretPacks.adopt(result))
+                    done(when {
+                        read == null -> SecretPacks.Import(null, "GitHub could not be reached")
+                        update && SecretPacks.named(source.pack) == null -> SecretPacks.Import(null, "The pack was deleted meanwhile")
+                        else -> SecretPacks.install(source.pack, read.orElse(null))
+                    })
                 }
             }
     }

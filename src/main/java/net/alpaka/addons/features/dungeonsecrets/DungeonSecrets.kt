@@ -49,7 +49,7 @@ object DungeonSecrets {
     /** Bats fly around before anybody gets to them. */
     private const val BAT_REACH = 14.0
     /** An entity further away than this may be gone because it is out of range, not because it was taken. */
-    private const val SEEN_WITHIN = 32.0
+    private const val SEEN_WITHIN = 28.0
 
     /** One room of the run. It keeps how far the player got when they come back to it. */
     private class Room(val info: RoomInfo, val secrets: RoomSecrets) {
@@ -115,6 +115,7 @@ object DungeonSecrets {
         // Drained while switched off too, so a press from then does nothing once it is on.
         val next = pressed(NEXT_KEY)
         val previous = pressed(PREVIOUS_KEY)
+        val before = current
         current = null
         val level = mc.level ?: return
         val player = mc.player ?: return
@@ -123,27 +124,35 @@ object DungeonSecrets {
         ticks++
         if (packs != SecretPacks.revision) {
             packs = SecretPacks.revision
-            rooms.clear()
+            // A room the change does not touch keeps how far the player got.
+            rooms.values.removeIf { room -> SecretPacks.forRoom(room.info.name)?.sameAs(room.secrets) != true }
         }
         val info = DungeonRooms.here ?: return
-        if (DungeonRooms.onRoof(player)) return
+        // Only until they have been inside: the top floor of a room may be close under its roof.
+        if (rooms[info.name]?.run == null && DungeonRooms.onRoof(player)) return
         val room = rooms[info.name]
             ?: Room(info, SecretPacks.forRoom(info.name) ?: return).also { rooms[info.name] = it }
         if (room.frame == null && ticks >= room.placeAt) place(room, level)
         val frame = room.frame ?: return
         val at = frame.toRel(player.position())
+        if (room !== before) room.run?.let {
+            it.entered()
+            // They may have come in by another door this time, where another route starts.
+            if (!it.begun) room.run = null
+        }
         val run = room.run?.takeIf { room.routed == cfg.dungeonSecretsRoutes } ?: start(room, at)
         current = room
 
         if (next && mc.gui.screen() == null) run.skip()
         if (previous && mc.gui.screen() == null) run.back()
         for (id in run.targets.indices) {
+            if (!run.looksAt(id)) continue
             val target = run.targets[id]
             run.see(id, look(level, frame.toWorld(target.x, target.y, target.z)), ticks)
         }
-        watchBats(level, player, run, frame)
+        watchBats(level, player, room, run, frame)
         watchItems(level, player, run, frame)
-        run.counted(DungeonRooms.found(info), info.secrets, at.x, at.y + 1, at.z, ticks)
+        run.counted(if (complete(room) || DungeonRooms.isFresh(info)) DungeonRooms.found(info) else null, info.secrets, at.x, at.y + 1, at.z, ticks)
         run.reach(at.x, at.y + 0.5, at.z)
     }
 
@@ -186,21 +195,36 @@ object DungeonSecrets {
         }
     }
 
-    private fun watchBats(level: ClientLevel, player: LocalPlayer, run: RoomRun, frame: RoomFrame) {
+    /** Only what is in the room itself: the next one starts right behind the wall. */
+    private fun inside(room: Room, entity: Entity) = DungeonRooms.roomAt(entity.blockX, entity.blockZ) === room.info
+
+    private fun watchBats(level: ClientLevel, player: LocalPlayer, room: Room, run: RoomRun, frame: RoomFrame) {
         if (!run.waitsFor(SecretType.BAT)) return
-        for (bat in level.getEntitiesOfClass(Bat::class.java, player.boundingBox.inflate(SEEN_WITHIN))) {
-            if (bat.isDeadOrDying && deadBats.add(bat.id)) gone(run, frame, SecretType.BAT, bat, BAT_REACH)
+        val bats = level.getEntitiesOfClass(Bat::class.java, player.boundingBox.inflate(SEEN_WITHIN)) { inside(room, it) }
+        for (bat in bats) if (bat.isDeadOrDying && deadBats.add(bat.id)) gone(run, frame, SecretType.BAT, bat, BAT_REACH)
+        for (id in run.waiting(SecretType.BAT)) {
+            if (run.targets[id].type != SecretType.BAT) continue
+            val pos = Vec3.atCenterOf(worldPos(run, id, frame))
+            if (bats.any { !it.isDeadOrDying && it.distanceToSqr(pos) <= BAT_REACH * BAT_REACH }) run.there(id, ticks)
+            else if (standsBy(player, pos)) run.missing(id, ticks)
         }
     }
 
+    private fun worldPos(run: RoomRun, id: Int, frame: RoomFrame): BlockPos = run.targets[id].let { frame.toWorld(it.x, it.y, it.z) }
+
+    private fun standsBy(player: LocalPlayer, pos: Vec3) = player.distanceToSqr(pos) <= RoomRun.COUNT_REACH * RoomRun.COUNT_REACH
+
     /** Reads the names of the items by the marks while they still lie there. */
     private fun watchItems(level: ClientLevel, player: LocalPlayer, run: RoomRun, frame: RoomFrame) {
-        for (target in run.waiting(SecretType.ITEM)) {
-            val pos = frame.toWorld(target.x, target.y, target.z)
-            if (player.distanceToSqr(Vec3.atCenterOf(pos)) > SEEN_WITHIN * SEEN_WITHIN) continue
-            for (item in level.getEntitiesOfClass(ItemEntity::class.java, AABB(pos).inflate(ITEM_REACH))) {
-                if (items[item.id] != true) items[item.id] = isSecret(item) ?: continue
-            }
+        for (id in run.waiting(SecretType.ITEM)) {
+            val pos = worldPos(run, id, frame)
+            val center = Vec3.atCenterOf(pos)
+            if (player.distanceToSqr(center) > SEEN_WITHIN * SEEN_WITHIN) continue
+            val near = level.getEntitiesOfClass(ItemEntity::class.java, AABB(pos).inflate(ITEM_REACH))
+            for (item in near) if (items[item.id] != true) items[item.id] = isSecret(item) ?: continue
+            if (run.targets[id].type != SecretType.ITEM) continue
+            if (near.any { items[it.id] == true }) run.there(id, ticks)
+            else if (near.isEmpty() && standsBy(player, center)) run.missing(id, ticks)
         }
     }
 
@@ -216,7 +240,7 @@ object DungeonSecrets {
         val frame = room.frame ?: return
         val mc = Minecraft.getInstance()
         val player = mc.player ?: return
-        if (level !== mc.level || entity.distanceToSqr(player) > SEEN_WITHIN * SEEN_WITHIN) return
+        if (level !== mc.level || entity.distanceToSqr(player) > SEEN_WITHIN * SEEN_WITHIN || !inside(room, entity)) return
         when (entity) {
             is ItemEntity -> if (secretItem) gone(run, frame, SecretType.ITEM, entity, ITEM_REACH)
             is Bat -> if (!deadBats.remove(entity.id)) gone(run, frame, SecretType.BAT, entity, BAT_REACH)

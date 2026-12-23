@@ -459,6 +459,8 @@ public final class DevScreenshotTour {
             // Picked up as a player would, which empties the stack before the item is gone.
             new Stop(null, () -> {
                 secretsLog("drop gone");
+                // As opening the packs menu does; how far the route is must survive it.
+                net.alpaka.addons.features.dungeonsecrets.SecretPacks.reload();
                 secretsCommand("execute as @e[type=item] run data merge entity @s {PickupDelay:0s}");
                 secretsStand(20, 46, 0, 20);
             }, () -> true, 20),

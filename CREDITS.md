@@ -31,10 +31,10 @@ and uses its room table, under the BSD 3-Clause License. The licence text ships 
 
 Dungeon Secrets reads the files of [Secret Routes Mod](https://github.com/yourboykyle/SecretRoutes),
 [Dungeon Rooms Mod](https://github.com/Quantizr/DungeonRoomsMod), Skyblocker and Odin when the player
-imports one, and downloads the routes of FlameOfWar from Secret Routes Mod's repository (GPL-3.0, by
-yourboykyle, wyannnnn (R-aMcC), Itplays and FlameOfWar) when the player presses Download. None of
-their secrets, routes or code is part of the mod: the files belong to their authors, and a pack's own
-copyright line is kept in it and shown in the Secret Packs menu.
+imports one, and downloads the routes of FlameOfWar and 3ppopka from Secret Routes Mod's repository
+(GPL-3.0, by yourboykyle, wyannnnn (R-aMcC), zzyyrraa, Itplays, FlameOfWar and 3ppopka) when the
+player presses Download. None of their secrets, routes or code is part of the mod: the files belong
+to their authors, and a pack's own copyright line is kept in it and shown in the Secret Packs menu.
 
 ## Sounds
 

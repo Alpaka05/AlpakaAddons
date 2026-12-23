@@ -6,6 +6,7 @@ import net.alpaka.addons.client.gui.GuiFont
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.NoticeHost
 import net.alpaka.addons.features.dungeonsecrets.RouteDownload
+import net.alpaka.addons.features.dungeonsecrets.RouteSource
 import net.alpaka.addons.features.dungeonsecrets.SecretFormats
 import net.alpaka.addons.features.dungeonsecrets.SecretPacks
 import net.alpaka.addons.features.notification.AlpakaNotifications
@@ -20,8 +21,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The packs Dungeon Secrets takes its secrets and routes from: FlameOfWar's routes, downloaded at a
- * press of their button, and whatever is imported from the clipboard or by dropping a file onto the
+ * The packs Dungeon Secrets takes its secrets and routes from: the routes of FlameOfWar and 3ppopka,
+ * downloaded at a press of their button, and whatever is imported from the clipboard or by dropping a file onto the
  * window. Packs are switched on and off, and deleted. The first pack that is on and
  * knows a room is the one used there, so the list's order matters; it is the files' own.
  *
@@ -61,9 +62,10 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
 
     private fun rowY(f: Frame, index: Int) = f.listY + index * (ROW_H + ROW_GAP) - scrollY.toInt()
     private fun trashX(f: Frame) = f.listX + f.listW - SMALL_BTN - 4
-    /** The routes' button: at the end of their own row until they are there, then next to the bin of their pack. */
+    /** The button of downloadable routes: at the end of their own row until they are there, then next to the bin of their pack. */
     private fun downloadX(f: Frame, there: Boolean) = if (there) trashX(f) - 6 - UPDATE_W else f.listX + f.listW - DOWNLOAD_W - 6
-    private fun downloaded() = SecretPacks.named(RouteDownload.NAME) != null
+    /** The routes to be had by download that are not there yet, listed below the packs. */
+    private fun offers() = RouteSource.entries.filter { SecretPacks.named(it.pack) == null }
 
     private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int) = AlpakaStyle.inside(mx, my, x, y, w, h)
 
@@ -90,20 +92,20 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         }
 
         val packs = SecretPacks.all()
-        val offered = !downloaded()
-        val rows = packs.size + if (offered) 1 else 0
+        val offers = offers()
+        val rows = packs.size + offers.size
         maxScrollY = max(0.0, (rows * (ROW_H + ROW_GAP) - ROW_GAP - f.listH).toDouble())
         targetScrollY = targetScrollY.coerceIn(0.0, maxScrollY)
         scrollY += (targetScrollY - scrollY) * min(1.0, deltaSec * 14.0)
 
         graphics.enableScissor(f.listX, f.listY, f.listX + f.listW, f.listY + f.listH)
         if (packs.isEmpty()) HINTS.forEachIndexed { i, line ->
-            graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, line, f.listW - 8)), f.listX + 4, rowY(f, 1) + 6 + i * 12,
+            graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, line, f.listW - 8)), f.listX + 4, rowY(f, offers.size) + 6 + i * 12,
                 if (i == 0) AlpakaStyle.TEXT else AlpakaStyle.TEXT_SOFT, false)
         }
         val inList = inside(mx, my, f.listX, f.listY, f.listW, f.listH)
         packs.forEachIndexed { i, entry -> drawRow(graphics, f, entry, rowY(f, i), mx, my, inList) }
-        if (offered) drawOffer(graphics, f, rowY(f, packs.size), mx, my, inList)
+        offers.forEachIndexed { i, source -> drawOffer(graphics, f, source, rowY(f, packs.size + i), mx, my, inList) }
         AlpakaStyle.scrollFades(graphics, f.listX, f.listY, f.listW, f.listH, scrollY > 0.5, scrollY < maxScrollY - 0.5)
         graphics.disableScissor()
 
@@ -120,8 +122,8 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
 
         val textX = f.listX + 6 + TOGGLE_W + 8
         val info = AlpakaStyle.ellipsize(this.font, info(entry), f.listW / 2)
-        val updatable = entry.name == RouteDownload.NAME
-        val right = if (updatable) downloadX(f, true) else trashX(f)
+        val source = RouteSource.of(entry.name)
+        val right = if (source != null) downloadX(f, true) else trashX(f)
         val infoX = right - 6 - GuiFont.width(this.font, info)
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, entry.name, infoX - 6 - textX)), textX, y + 6,
             if (entry.enabled) AlpakaStyle.TEXT else AlpakaStyle.TEXT_MUTED, false)
@@ -132,26 +134,27 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
 
         val btnY = y + (ROW_H - SMALL_BTN) / 2
         AlpakaStyle.trashButton(graphics, trashX(f), btnY, SMALL_BTN, inList && inside(mx, my, trashX(f), btnY, SMALL_BTN, SMALL_BTN))
-        if (updatable) downloadButton(graphics, f, y, "Update", true, mx, my, inList)
+        if (source != null) downloadButton(graphics, f, source, y, true, mx, my, inList)
     }
 
-    /** The routes that can be had at a press of a button, as a row below the packs until they are one of them. */
-    private fun drawOffer(graphics: GuiGraphicsExtractor, f: Frame, y: Int, mx: Double, my: Double, inList: Boolean) {
+    /** Routes that can be had at a press of a button, as a row below the packs until they are one of them. */
+    private fun drawOffer(graphics: GuiGraphicsExtractor, f: Frame, source: RouteSource, y: Int, mx: Double, my: Double, inList: Boolean) {
         if (y + ROW_H < f.listY || y > f.listY + f.listH) return
         ModernGuiUtils.drawRoundedRect(graphics, f.listX, y, f.listW, ROW_H, AlpakaStyle.CARD_RADIUS, AlpakaStyle.ROW)
         val textX = f.listX + 8
         val room = downloadX(f, false) - 6 - textX
-        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, RouteDownload.NAME, room)), textX, y + 6, AlpakaStyle.TEXT, false)
+        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, source.pack, room)), textX, y + 6, AlpakaStyle.TEXT, false)
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, OFFER, room)), textX, y + 18, AlpakaStyle.TEXT_MUTED, false)
-        downloadButton(graphics, f, y, "Download", false, mx, my, inList)
+        downloadButton(graphics, f, source, y, false, mx, my, inList)
     }
 
-    private fun downloadButton(graphics: GuiGraphicsExtractor, f: Frame, y: Int, label: String, there: Boolean, mx: Double, my: Double, inList: Boolean) {
+    private fun downloadButton(graphics: GuiGraphicsExtractor, f: Frame, source: RouteSource, y: Int, there: Boolean, mx: Double, my: Double, inList: Boolean) {
         val x = downloadX(f, there)
         val w = if (there) UPDATE_W else DOWNLOAD_W
         val by = y + (ROW_H - AlpakaStyle.BUTTON_H) / 2
-        AlpakaStyle.button(graphics, this.font, x, by, w, AlpakaStyle.BUTTON_H, if (RouteDownload.running) "..." else label,
-            inList && inside(mx, my, x, by, w, AlpakaStyle.BUTTON_H), if (there) ButtonKind.PLAIN else ButtonKind.PRIMARY, !RouteDownload.running)
+        val label = if (RouteDownload.running == source) "..." else if (there) "Update" else "Download"
+        AlpakaStyle.button(graphics, this.font, x, by, w, AlpakaStyle.BUTTON_H, label,
+            inList && inside(mx, my, x, by, w, AlpakaStyle.BUTTON_H), if (there) ButtonKind.PLAIN else ButtonKind.PRIMARY, RouteDownload.running == null)
     }
 
     private fun info(entry: SecretPacks.Entry): String {
@@ -185,15 +188,17 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         }
         if (!inside(mx, my, f.listX, f.listY, f.listW, f.listH)) return super.mouseClicked(event, isDoubleClick)
         val packs = SecretPacks.all()
-        if (!downloaded() && onDownload(f, rowY(f, packs.size), false, mx, my)) {
-            download()
+        offers().forEachIndexed { i, source ->
+            if (!onDownload(f, rowY(f, packs.size + i), false, mx, my)) return@forEachIndexed
+            download(source)
             return true
         }
         packs.forEachIndexed { i, entry ->
             val y = rowY(f, i)
             if (!inside(mx, my, f.listX, y, f.listW, ROW_H)) return@forEachIndexed
-            if (entry.name == RouteDownload.NAME && onDownload(f, y, true, mx, my)) {
-                download()
+            val source = RouteSource.of(entry.name)
+            if (source != null && onDownload(f, y, true, mx, my)) {
+                download(source)
                 return true
             }
             AlpakaStyle.click()
@@ -206,10 +211,10 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
     private fun onDownload(f: Frame, rowY: Int, there: Boolean, mx: Double, my: Double) = inside(mx, my, downloadX(f, there),
         rowY + (ROW_H - AlpakaStyle.BUTTON_H) / 2, if (there) UPDATE_W else DOWNLOAD_W, AlpakaStyle.BUTTON_H)
 
-    private fun download() {
-        if (RouteDownload.running) return
+    private fun download(source: RouteSource) {
+        if (RouteDownload.running != null) return
         AlpakaStyle.click()
-        RouteDownload.start { report(it, "Routes Downloaded", "Nothing Downloaded") }
+        RouteDownload.start(source) { report(it, "Routes Downloaded", "Nothing Downloaded") }
     }
 
     private fun import(text: String?) = report(SecretPacks.import(text), "Pack Imported", "Nothing Imported")
@@ -264,7 +269,7 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         val f = frame()
         if (part == "import") return intArrayOf(buttonX(f, 2) + BUTTONS[2].second / 2, AlpakaStyle.headerButtonY(f.winY) + AlpakaStyle.BUTTON_H / 2)
         val y = rowY(f, index) + ROW_H / 2
-        if (part == "download") return intArrayOf(downloadX(f, downloaded()) + 10, y)
+        if (part == "download") return intArrayOf(downloadX(f, index < SecretPacks.all().size) + 10, y)
         return if (part == "delete") intArrayOf(trashX(f) + SMALL_BTN / 2, y) else intArrayOf(f.listX + 6 + TOGGLE_W / 2, y)
     }
 

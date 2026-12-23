@@ -421,7 +421,9 @@ public final class DevScreenshotTour {
                 click(((SecretPacksScreen) screen()).devPoint("download", 0));
             }, () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 1, 30),
             new Stop("dungeon-secrets-01c-menu-newest", () -> click(((SecretPacksScreen) screen()).devPoint("download", 0)),
-                    () -> !net.alpaka.addons.features.dungeonsecrets.RouteDownload.INSTANCE.getRunning(), 30),
+                    () -> net.alpaka.addons.features.dungeonsecrets.RouteDownload.INSTANCE.getRunning() == null, 30),
+            new Stop("dungeon-secrets-01d-menu-both", () -> click(((SecretPacksScreen) screen()).devPoint("download", 1)),
+                    () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 2, 30),
             new Stop("dungeon-secrets-02-menu-imported", () -> {
                 secretsPacksFolder();
                 secretsImport(DevScreenshotTour.SECRETS_ROUTE);

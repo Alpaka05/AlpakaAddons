@@ -10,35 +10,45 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
+/** A set of routes the Secret Packs menu can download: the pack it becomes, and its file at Secret Routes Mod. */
+enum class RouteSource(val pack: String, val file: String) {
+    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json"),
+    POPKA("3ppopka Routes", "3ppopkaroutes.json");
+
+    companion object {
+        /** The source the pack called [name] came from, or null for one the player brought. */
+        fun of(name: String): RouteSource? = entries.firstOrNull { it.pack == name }
+    }
+}
+
 /**
- * Fetches FlameOfWar's routes from the place Secret Routes Mod itself takes them from, its
- * repository on GitHub, and keeps them as a pack.
+ * Fetches a [RouteSource] from the place Secret Routes Mod itself takes it from, its repository on
+ * GitHub, and keeps it as a pack.
  *
  * They are not part of the mod: that project is under the GPL and this one is not. So the player
  * gets the authors' own file, with their copyright line in it, and only when they press the button.
  * What is sent is one plain GET to GitHub with nothing about the player.
  */
 object RouteDownload {
-    const val NAME = "FlameOfWar Routes"
-    private const val ENDPOINT = "https://raw.githubusercontent.com/yourboykyle/SecretRoutes/main/fowroutes.json"
+    private const val FOLDER = "https://raw.githubusercontent.com/yourboykyle/SecretRoutes/main/"
 
     private val client: HttpClient by lazy {
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     }
 
-    /** Whether a download is under way. Client thread only, like [start]. */
-    var running = false
+    /** What is being downloaded, one at a time; null if nothing is. Client thread only, like [start]. */
+    var running: RouteSource? = null
         private set
 
-    /** Downloads the routes, or their newest version, and hands the outcome to [done] on the client thread. */
-    fun start(done: (SecretPacks.Import) -> Unit) {
-        if (running) return
+    /** Downloads the routes of [source], or their newest version, and hands the outcome to [done] on the client thread. */
+    fun start(source: RouteSource, done: (SecretPacks.Import) -> Unit) {
+        if (running != null) return
         if (!AlpakaConfig.instance.allowApiCalls) {
             done(SecretPacks.Import(null, "Switch on Network Features first"))
             return
         }
-        running = true
-        val request = HttpRequest.newBuilder(URI.create(ENDPOINT))
+        running = source
+        val request = HttpRequest.newBuilder(URI.create(FOLDER + source.file))
             .timeout(Duration.ofSeconds(20))
             .header("User-Agent", "AlpakaAddons")
             .GET()
@@ -50,10 +60,10 @@ object RouteDownload {
                     response.statusCode() != 200 -> "HTTP ${response.statusCode()}"
                     else -> null
                 }
-                if (problem != null) AlpakaAddons.LOGGER.warn("Could not download the dungeon routes ({})", problem)
+                if (problem != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.file, problem)
                 Minecraft.getInstance().execute {
-                    running = false
-                    done(if (problem != null) SecretPacks.Import(null, "GitHub could not be reached") else SecretPacks.install(NAME, response!!.body()))
+                    running = null
+                    done(if (problem != null) SecretPacks.Import(null, "GitHub could not be reached") else SecretPacks.install(source.pack, response!!.body()))
                 }
             }
     }

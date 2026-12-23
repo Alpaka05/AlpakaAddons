@@ -79,15 +79,34 @@ object SecretPacks {
         if (json == null || pack == null) return Import(null, "Copy the text of a Secret Routes Mod, Odin or Dungeon Rooms Mod file first")
         if (pack.rooms.isEmpty()) return Import(null, "None of its rooms is known")
         all().firstOrNull { sameContent(it.file, json) }?.let { return Import(null, "You already have it as ${it.name}") }
-        val file = freeFile(pack.format + if (pack.format == "Odin") " Pack" else "")
+        return save(freeFile(pack.format + if (pack.format == "Odin") " Pack" else ""), json)
+    }
+
+    /** Keeps the downloaded pack in [text] as [name], in place of the version it had before. */
+    fun install(name: String, text: String?): Import {
+        val json = SecretFormats.json(text)
+        val pack = SecretFormats.parse(json, names)
+        if (json == null || pack == null || pack.rooms.isEmpty()) return Import(null, "The download holds no routes")
+        val file = File(folder(), "$name.json")
+        all().firstOrNull { sameContent(it.file, json) }?.let {
+            return Import(null, if (it.file == file) "You have the newest version" else "You already have it as ${it.name}")
+        }
+        return save(file, json)
+    }
+
+    fun named(name: String): Entry? = all().firstOrNull { it.name == name }
+
+    private fun save(file: File, json: String): Import {
+        val new = !file.exists()
         try {
             AtomicJsonFile.write(file, json)
         } catch (e: IOException) {
             AlpakaAddons.LOGGER.warn("Could not save the secret pack", e)
             return Import(null, "The file could not be saved")
         }
-        // A name used before may still be on the list of those switched off.
-        if (AlpakaConfig.instance.dungeonSecretsDisabledPacks.remove(file.nameWithoutExtension)) AlpakaConfig.save()
+        // A name used before may still be on the list of those switched off. A newer version of a
+        // pack that is there stays off if it was.
+        if (new && AlpakaConfig.instance.dungeonSecretsDisabledPacks.remove(file.nameWithoutExtension)) AlpakaConfig.save()
         reload()
         return Import(all().firstOrNull { it.file == file }, null)
     }

@@ -61,7 +61,7 @@ public class AlpakaConfigRegistry {
         // and whether they replace vanilla's, the one place HUDs are arranged, and the way back out
         // of everything.
         OPTIONS.add(new ConfigOption("allow_api_calls", "Network Features",
-                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history and the Profile Dashboard.",
+                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history, the Profile Dashboard and the dungeon route download.",
                 ConfigCategory.GENERAL,
                 () -> AlpakaConfig.instance.allowApiCalls,
                 v -> { AlpakaConfig.instance.allowApiCalls = v; AlpakaConfig.save(); },
@@ -1245,16 +1245,16 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("Dungeon Secrets", ConfigCategory.DUNGEON));
         OPTIONS.add(new ConfigOption("dungeon_secrets", "Dungeon Secrets",
-                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack you import. Walls hide the marks.", ConfigCategory.DUNGEON,
+                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack: download the FlameOfWar routes under Secret Packs, or import your own. The marks show through walls.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsEnabled,
                 v -> { AlpakaConfig.instance.dungeonSecretsEnabled = v; AlpakaConfig.save(); },
                 "dungeon secrets secret routes route waypoints chest bat item essence lever superboom etherwarp pearl import json odin dungeon rooms mod"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_packs", "Secret Packs",
-                "The packs your secrets and routes come from: import one from the clipboard, switch it on or off, or delete it. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
+                "The packs your secrets and routes come from: download the FlameOfWar routes, import a pack from the clipboard, switch one on or off, or delete it. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
                 "Manage Packs",
                 parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.SecretPacksScreen(parent)),
-                "dungeon secrets packs import json clipboard file folder routes manage"));
+                "dungeon secrets packs import download flameofwar flame of war fow json clipboard file folder routes manage"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_routes", "Follow Routes",
                 "Shows a room's route step by step if a pack has one, and moves on once a secret is found. Off shows every secret of the room at once.", ConfigCategory.DUNGEON,

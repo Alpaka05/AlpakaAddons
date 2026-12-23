@@ -415,7 +415,15 @@ public final class DevScreenshotTour {
                 secretsPacksFolder();
                 Minecraft.getInstance().gui.setScreen(new SecretPacksScreen(null));
             }, () -> true, 30),
+            // The real thing from GitHub, then back to an empty folder.
+            new Stop("dungeon-secrets-01b-menu-downloaded", () -> {
+                AlpakaConfig.instance.allowApiCalls = true;
+                click(((SecretPacksScreen) screen()).devPoint("download", 0));
+            }, () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 1, 30),
+            new Stop("dungeon-secrets-01c-menu-newest", () -> click(((SecretPacksScreen) screen()).devPoint("download", 0)),
+                    () -> !net.alpaka.addons.features.dungeonsecrets.RouteDownload.INSTANCE.getRunning(), 30),
             new Stop("dungeon-secrets-02-menu-imported", () -> {
+                secretsPacksFolder();
                 secretsImport(DevScreenshotTour.SECRETS_ROUTE);
                 secretsImport(DevScreenshotTour.SECRETS_LIST);
             }, () -> true, 30),

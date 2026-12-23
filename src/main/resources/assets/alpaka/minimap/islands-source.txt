@@ -1,0 +1,6 @@
+The maps in islands/ are built by tools/BuildIslandMaps.py from the world files that
+https://github.com/Swofty-Developments/HypixelRecreation publishes (release "world-assets",
+world-assets.zip, SHA-256 5389ff166d6a73ae81522c6c14d61e58066dc4d2399f88ada3db97a1709c4d3c).
+
+They hold no blocks, only each block's vanilla map color and whether it is solid, fluid or a thin
+cover; rock that nobody sees is plain stone. The islands themselves are Hypixel's builds.

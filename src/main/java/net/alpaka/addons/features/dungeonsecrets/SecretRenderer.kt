@@ -1,10 +1,12 @@
 package net.alpaka.addons.features.dungeonsecrets
 
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
 import net.alpaka.addons.features.dungeon.render.SolverColors
 import net.alpaka.addons.features.dungeon.render.SolverDraw
 import net.alpaka.addons.features.dungeon.room.RoomFrame
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.minecraft.client.gui.Font
 import net.minecraft.util.Mth
 import net.minecraft.world.level.block.Rotation
 import net.minecraft.world.phys.AABB
@@ -15,7 +17,8 @@ import kotlin.math.sqrt
 
 /**
  * Draws a room's marks: every open one, or a route's step with its way, its helpers and the steps
- * after it dimmed. Everything goes through [SolverDraw], which tests depth.
+ * after it dimmed. Unlike the solvers it draws through walls, like the other route mods: a route
+ * leads around corners, and most secrets lie behind one. Only the player's own room is drawn.
  */
 object SecretRenderer {
     private const val BOX_WIDTH = 2.5f
@@ -26,6 +29,8 @@ object SecretRenderer {
     /** How much of a color the first step ahead keeps, and each one after it of the one before. */
     private const val AHEAD_DIM = 0.45f
     private const val TEXT = 0xFFFFFFFF.toInt()
+    /** Behind a label, as on a waypoint's: it may stand in front of any wall. */
+    private const val LABEL_BACKGROUND = 0x50000000
 
     private val draw = SolverDraw()
 
@@ -54,8 +59,12 @@ object SecretRenderer {
                 left--
             }
         }
-        draw.submit(context)
+        draw.submit(context, layers())
     }
+
+    /** The mod's layers without the depth test; NoSeeThroughRenderingTest allows them here only. */
+    private fun layers() = SolverDraw.Layers(BlockOverlayRenderTypes.noDepthQuads(), BlockOverlayRenderTypes.noDepthLines(),
+        BlockOverlayRenderTypes.noDepthLines(), Font.DisplayMode.SEE_THROUGH, LABEL_BACKGROUND)
 
     private fun step(step: RouteStep, index: Int, count: Int, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, strength: Float, camera: Vec3) {
         val current = strength == 1f

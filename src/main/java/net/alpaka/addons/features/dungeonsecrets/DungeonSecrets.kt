@@ -36,8 +36,8 @@ import net.minecraft.world.phys.Vec3
  * What a pack says is written in the room's own coordinates; [RoomPlacement] finds out how the room
  * was turned. A secret counts as found when the world shows it (see [RoomRun]).
  *
- * Like the dungeon solvers this only reads and draws: nothing is sent, no click is touched, and every
- * mark is depth-tested, so walls hide it. NoSeeThroughRenderingTest keeps it that way.
+ * Like the dungeon solvers this only reads and draws: nothing is sent to the server and no click is
+ * touched, which NoSeeThroughRenderingTest checks. The marks of the player's room show through walls.
  */
 object DungeonSecrets {
     @JvmField var NEXT_KEY: KeyMapping? = null

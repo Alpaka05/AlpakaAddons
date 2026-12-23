@@ -216,7 +216,9 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         RouteDownload.start(source) { report(it, "Routes Downloaded", "Nothing Downloaded") }
     }
 
-    private fun import(text: String?) = report(SecretPacks.import(text), "Pack Imported", "Nothing Imported")
+    private fun import(text: String?) = imported(SecretPacks.import(text))
+
+    private fun imported(result: SecretPacks.Import) = report(result, "Pack Imported", "Nothing Imported")
 
     private fun report(result: SecretPacks.Import, done: String, nothing: String) {
         val entry = result.entry
@@ -231,12 +233,12 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
     /** Files dropped onto the window, which is easier than copying a long text. */
     override fun onFilesDrop(files: List<Path>) {
         for (file in files) {
-            val text = try {
-                if (Files.size(file) > SecretFormats.MAX_CHARS) null else Files.readString(file)
+            imported(try {
+                if (Files.size(file) > SecretFormats.MAX_CHARS) SecretPacks.Import(null, "${file.fileName} is too large")
+                else SecretPacks.import(Files.readString(file), "${file.fileName} is no Secret Routes Mod, Odin or Dungeon Rooms Mod file")
             } catch (e: IOException) {
-                null
-            }
-            import(text)
+                SecretPacks.Import(null, "${file.fileName} could not be read")
+            })
         }
     }
 

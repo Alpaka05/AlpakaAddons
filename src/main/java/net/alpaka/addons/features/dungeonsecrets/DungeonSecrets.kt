@@ -9,6 +9,7 @@ import net.alpaka.addons.features.dungeonmap.DungeonRooms
 import net.alpaka.addons.features.dungeonmap.RoomInfo
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.DungeonState
+import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -56,6 +57,8 @@ object DungeonSecrets {
         var bounds: AABB? = null
         var run: RoomRun? = null
         var routed = false
+        /** When to look for its corner again, if it was not found: its chunks may still be on their way. */
+        var placeAt = 0L
     }
 
     private val rooms = HashMap<String, Room>()
@@ -64,6 +67,8 @@ object DungeonSecrets {
     private var ticks = 0L
     /** Bats already counted when they died; they are removed a second later. */
     private val deadBats = HashSet<Int>()
+    /** Whether an item by a mark is a secret's, by entity id. Picking one up empties its stack before it is gone. */
+    private val items = HashMap<Int, Boolean>()
 
     /** Before the mod's last key is registered; see AlpakaKeyBinds. */
     @JvmStatic
@@ -96,6 +101,7 @@ object DungeonSecrets {
     fun reset() {
         rooms.clear()
         deadBats.clear()
+        items.clear()
         current = null
     }
 
@@ -123,7 +129,7 @@ object DungeonSecrets {
         if (DungeonRooms.onRoof(player)) return
         val room = rooms[info.name]
             ?: Room(info, SecretPacks.forRoom(info.name) ?: return).also { rooms[info.name] = it }
-        if (room.frame == null && ticks % 10 == 0L) place(room, level)
+        if (room.frame == null && ticks >= room.placeAt) place(room, level)
         val frame = room.frame ?: return
         val at = frame.toRel(player.position())
         val run = room.run?.takeIf { room.routed == cfg.dungeonSecretsRoutes } ?: start(room, at)
@@ -136,6 +142,7 @@ object DungeonSecrets {
             run.see(id, look(level, frame.toWorld(target.x, target.y, target.z)), ticks)
         }
         watchBats(level, player, run, frame)
+        watchItems(level, player, run, frame)
         run.counted(DungeonRooms.found(info), info.secrets, at.x, at.y + 1, at.z, ticks)
         run.reach(at.x, at.y + 0.5, at.z)
     }
@@ -155,6 +162,7 @@ object DungeonSecrets {
     private fun place(room: Room, level: ClientLevel) {
         val cells = DungeonRooms.cellsOf(room.info)
         if (cells.size != room.info.cells) return
+        room.placeAt = ticks + 10
         val clay = Blocks.DYED_TERRACOTTA.pick(DyeColor.BLUE)
         room.frame = RoomPlacement.find(cells, cells.map(DungeonRooms::roof)) { x, y, z ->
             level.chunkSource.getChunk(x shr 4, z shr 4, ChunkStatus.FULL, false)?.getBlockState(BlockPos(x, y, z))?.`is`(clay)
@@ -172,7 +180,7 @@ object DungeonSecrets {
             block is AbstractSkullBlock -> Seen.SKULL
             block is LeverBlock -> if (state.getValue(LeverBlock.POWERED)) Seen.LEVER_ON else Seen.LEVER_OFF
             else -> {
-                val chest = level.getBlockEntity(pos) as? ChestBlockEntity ?: return Seen.OTHER
+                val chest = chunk.getBlockEntity(pos) as? ChestBlockEntity ?: return Seen.OTHER
                 if (chest.getOpenNess(1.0f) > 0f) Seen.CHEST_OPEN else Seen.CHEST
             }
         }
@@ -185,8 +193,24 @@ object DungeonSecrets {
         }
     }
 
+    /** Reads the names of the items by the marks while they still lie there. */
+    private fun watchItems(level: ClientLevel, player: LocalPlayer, run: RoomRun, frame: RoomFrame) {
+        for (target in run.waiting(SecretType.ITEM)) {
+            val pos = frame.toWorld(target.x, target.y, target.z)
+            if (player.distanceToSqr(Vec3.atCenterOf(pos)) > SEEN_WITHIN * SEEN_WITHIN) continue
+            for (item in level.getEntitiesOfClass(ItemEntity::class.java, AABB(pos).inflate(ITEM_REACH))) {
+                if (items[item.id] != true) items[item.id] = isSecret(item) ?: continue
+            }
+        }
+    }
+
+    /** Null while (or once) there is nothing in its stack to tell it by. */
+    private fun isSecret(item: ItemEntity): Boolean? =
+        if (item.item.isEmpty) null else SecretItems.isSecret(SkyblockUtils.cleanColor(item.item.hoverName.string))
+
     /** An item picked up is gone from the world at once, by whoever. */
     private fun onUnload(entity: Entity, level: ClientLevel) {
+        val secretItem = entity is ItemEntity && (items.remove(entity.id) ?: isSecret(entity)) == true
         val room = current ?: return
         val run = room.run ?: return
         val frame = room.frame ?: return
@@ -194,7 +218,7 @@ object DungeonSecrets {
         val player = mc.player ?: return
         if (level !== mc.level || entity.distanceToSqr(player) > SEEN_WITHIN * SEEN_WITHIN) return
         when (entity) {
-            is ItemEntity -> gone(run, frame, SecretType.ITEM, entity, ITEM_REACH)
+            is ItemEntity -> if (secretItem) gone(run, frame, SecretType.ITEM, entity, ITEM_REACH)
             is Bat -> if (!deadBats.remove(entity.id)) gone(run, frame, SecretType.BAT, entity, BAT_REACH)
         }
     }

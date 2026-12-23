@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Base64
+import java.util.zip.GZIPOutputStream
 
 /** What a downloaded pack does to the ones that are there. The routes are made up. */
 class SecretPacksTest {
@@ -43,6 +46,31 @@ class SecretPacksTest {
         assertEquals(4, entry.pack.rooms.size)
         assertEquals(2, entry.routeRooms)
         assertEquals(122, SecretPacks.roomsWithSecrets.size)
+    }
+
+    @Test
+    fun `a pack is taken in where the folder would have it`() {
+        SecretPacks.useFolder(folder)
+        SecretPacks.install("B Routes", routes(70))
+        val before = SecretPacks.revision
+        // Prepared away from the client thread, a download changes nothing until it is adopted.
+        val ready = SecretPacks.prepare(SecretPacks.fileOf("a Routes"), routes(71), SecretPacks.all())
+        assertEquals(listOf("B Routes"), SecretPacks.all().map { it.name })
+        assertEquals(before, SecretPacks.revision)
+        SecretPacks.adopt(ready)
+        assertEquals(listOf("a Routes", "B Routes"), SecretPacks.all().map { it.name })
+        SecretPacks.reload()
+        assertEquals(listOf("a Routes", "B Routes"), SecretPacks.all().map { it.name })
+    }
+
+    @Test
+    fun `a file put there by hand is known again however it is written`() {
+        val packed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(routes(70).toByteArray()) } }
+        File(folder, "Packed.json").writeText(Base64.getEncoder().encodeToString(packed.toByteArray()))
+        File(folder, "Marked.json").writeText("\uFEFF" + routes(71))
+        SecretPacks.useFolder(folder)
+        assertEquals("You already have it as Packed", SecretPacks.import(routes(70)).problem)
+        assertEquals("You already have it as Marked", SecretPacks.import(routes(71)).problem)
     }
 
     @Test

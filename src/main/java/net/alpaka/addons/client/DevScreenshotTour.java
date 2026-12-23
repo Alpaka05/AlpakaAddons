@@ -454,9 +454,16 @@ public final class DevScreenshotTour {
                 secretsLog("bat died");
                 secretsStand(20, 40, 0, 20);
             }, () -> true, 30),
-            new Stop(null, () -> secretsCommand("kill @e[type=item]"), () -> true, 20),
+            // A mob's drop next to the secret: its going says nothing.
+            new Stop(null, () -> secretsCommand("kill @e[type=item,tag=drop]"), () -> true, 20),
+            // Picked up as a player would, which empties the stack before the item is gone.
+            new Stop(null, () -> {
+                secretsLog("drop gone");
+                secretsCommand("execute as @e[type=item] run data merge entity @s {PickupDelay:0s}");
+                secretsStand(20, 46, 0, 20);
+            }, () -> true, 20),
             new Stop("dungeon-secrets-09-exit", () -> {
-                secretsLog("item gone");
+                secretsLog("item picked up");
                 secretsStand(25, 47, -90, 10);
             }, () -> true, 30),
             new Stop(null, () -> secretsStand(40, 47, -90, 10), () -> true, 20),
@@ -1976,7 +1983,9 @@ public final class DevScreenshotTour {
         secretsFill(17, 70, 13, 17, 70, 13, "wither_skeleton_skull");
         secretsCommand("summon bat " + (SECRETS_CORNER - 16 + 0.5) + " 72 " + (SECRETS_CORNER - 41 + 0.5) + " {NoAI:1b}");
         secretsCommand("summon item " + (SECRETS_CORNER - 20 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
-                + " {Item:{id:\"ender_pearl\",count:1},PickupDelay:32767}");
+                + " {Item:{id:\"ender_pearl\",count:1,components:{\"minecraft:custom_name\":\"Spirit Leap\"}},PickupDelay:32767}");
+        secretsCommand("summon item " + (SECRETS_CORNER - 21 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
+                + " {Item:{id:\"rotten_flesh\",count:1},PickupDelay:32767,Tags:[\"drop\"]}");
         secretsCommand("scoreboard objectives add tour dummy \"SKYBLOCK\"");
         secretsCommand("scoreboard objectives setdisplay sidebar tour");
         secretsCommand("scoreboard players set tour tour 1");

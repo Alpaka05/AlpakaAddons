@@ -74,13 +74,20 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
     private val unclaimed = ArrayDeque<Counted>()
     private class Counted(val tick: Long, val x: Double, val y: Double, val z: Double)
     private var count: Int? = null
+    /** An exit the player went back to while standing at it: it has to be left before it can be reached again. */
+    private var toLeave = -1
 
     val done get() = route != null && step >= route.size
 
     fun isFound(id: Int) = found[id]
 
     /** Whether a secret of this kind is still to be found, so its entities need watching. */
-    fun waitsFor(type: SecretType) = targets.indices.any { !found[it] && (targets[it].type == type || targets[it].type == SecretType.SECRET) }
+    fun waitsFor(type: SecretType) = targets.indices.any { waits(it, type) }
+
+    /** The secrets of this kind still to be found. */
+    fun waiting(type: SecretType): List<SecretPoint> = targets.indices.filter { waits(it, type) }.map { targets[it] }
+
+    private fun waits(id: Int, type: SecretType) = !found[id] && (targets[id].type == type || targets[id].type == SecretType.SECRET)
 
     /** What a target turned out to be; see [SecretWatch.kind]. */
     fun kind(id: Int) = watch.kind(id, targets[id].type)
@@ -127,7 +134,8 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
         count = now
         if (total > 0 && now >= total) {
             unclaimed.clear()
-            for (id in targets.indices) if (targets[id].type.secret && !found[id]) mark(id)
+            // Once, when the count gets there: a step the player goes back to afterwards stays open.
+            if (before == null || before < total) for (id in targets.indices) if (targets[id].type.secret && !found[id]) mark(id)
             return
         }
         if (before != null) repeat(now - before) {
@@ -149,7 +157,9 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
     /** Where the player stands: a step that ends at a place rather than a secret is done on getting there. */
     fun reach(x: Double, y: Double, z: Double) {
         val now = route?.getOrNull(step) ?: return
-        if ((now.target.type == SecretType.EXIT || now.target.type == SecretType.PRINCE) && distanceSq(now.target, x, y, z) <= EXIT_REACH * EXIT_REACH) mark(step)
+        if (now.target.type != SecretType.EXIT && now.target.type != SecretType.PRINCE) return
+        if (distanceSq(now.target, x, y, z) > EXIT_REACH * EXIT_REACH) toLeave = -1
+        else if (step != toLeave) mark(step)
     }
 
     /** The keys: on to the next step, or back to the one before. True if there was one. */
@@ -163,6 +173,7 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>) {
         if (route == null || step == 0) return false
         step--
         found.clear(step)
+        toLeave = step
         return true
     }
 

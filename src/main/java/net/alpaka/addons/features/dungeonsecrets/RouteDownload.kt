@@ -3,6 +3,7 @@ package net.alpaka.addons.features.dungeonsecrets
 import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.Minecraft
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -37,7 +38,7 @@ object RouteDownload {
     private const val FOLDER = "https://raw.githubusercontent.com/yourboykyle/SecretRoutes/main/"
 
     private val client: HttpClient by lazy {
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
+        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build()
     }
 
     /** What is being downloaded, one at a time; null if nothing is. Client thread only, like [start]. */
@@ -57,17 +58,21 @@ object RouteDownload {
             .header("User-Agent", "AlpakaAddons")
             .GET()
             .build()
-        client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).orTimeout(60, TimeUnit.SECONDS)
-            .whenComplete { response, error ->
-                val problem = when {
-                    error != null || response == null -> error?.toString() ?: "no answer"
-                    response.statusCode() != 200 -> "HTTP ${response.statusCode()}"
-                    else -> null
-                }
-                if (problem != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.file, problem)
+        val file = SecretPacks.fileOf(source.pack)
+        val have = SecretPacks.all()
+        // More than a route file can hold breaks the download off.
+        val body = HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofString(), SecretFormats.MAX_CHARS.toLong())
+        client.sendAsync(request, body).orTimeout(60, TimeUnit.SECONDS)
+            // Read and written here, off the client thread, which only takes the pack over.
+            .thenApplyAsync { response ->
+                if (response.statusCode() != 200) throw IOException("HTTP ${response.statusCode()}")
+                SecretPacks.prepare(file, response.body(), have)
+            }
+            .whenComplete { result, error ->
+                if (error != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.file, error.toString())
                 Minecraft.getInstance().execute {
                     running = null
-                    done(if (problem != null) SecretPacks.Import(null, "GitHub could not be reached") else SecretPacks.install(source.pack, response!!.body()))
+                    done(if (result == null) SecretPacks.Import(null, "GitHub could not be reached") else SecretPacks.adopt(result))
                 }
             }
     }

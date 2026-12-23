@@ -67,6 +67,18 @@ data class SecretPoint(
     val title: String = "",
 )
 
+/**
+ * The items that lie around as a secret. Mobs drop things next to them all the time, and only the
+ * name tells the two apart. A secret item missing here is still found by the room's count.
+ */
+object SecretItems {
+    private val NAMES = listOf("Healing VIII", "Healing 8", "Healing Potion VIII", "Healing Potion 8", "Health Potion VIII",
+        "Decoy", "Inflatable Jerry", "Spirit Leap", "Trap", "Training Weights", "Defuse Kit", "Dungeon Chest Key",
+        "Treasure Talisman", "Revive Stone", "Architect's First Draft", "Secret Dye", "Candycomb")
+
+    fun isSecret(name: String) = NAMES.any { name.contains(it, ignoreCase = true) }
+}
+
 /** Where to stand and which way to look (in the room's frame) when throwing a pearl. */
 data class PearlThrow(val x: Double, val y: Double, val z: Double, val pitch: Float, val yaw: Float)
 

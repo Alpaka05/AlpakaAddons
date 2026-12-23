@@ -116,6 +116,45 @@ class RoomRunTest {
     }
 
     @Test
+    fun `a step gone back to stays open in a finished room`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.BAT, SecretType.EXIT), emptyList())
+        run.counted(4, 5, 0.0, 70.0, 0.0, 1)
+        run.counted(5, 5, 0.0, 70.0, 0.0, 2)
+        assertEquals(2, run.step)
+        assertTrue(run.back())
+        for (tick in 3L..40L) run.counted(5, 5, 0.0, 70.0, 0.0, tick)
+        assertEquals(1, run.step)
+        assertTrue(run.back())
+        run.counted(5, 5, 0.0, 70.0, 0.0, 41)
+        assertEquals(0, run.step)
+    }
+
+    @Test
+    fun `an exit gone back to is reached again only after leaving it`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.EXIT), emptyList())
+        run.skip()
+        run.reach(20.5, 70.5, 0.5)
+        assertTrue(run.done)
+        // Standing at the exit, back twice: the exit must not close again in between.
+        run.back()
+        run.reach(20.5, 70.5, 0.5)
+        assertEquals(1, run.step)
+        run.back()
+        assertEquals(0, run.step)
+        run.skip()
+        run.reach(10.5, 70.5, 0.5)
+        run.reach(20.5, 70.5, 0.5)
+        assertTrue(run.done)
+    }
+
+    @Test
+    fun `tells a secret's item from what mobs drop`() {
+        for (name in listOf("Spirit Leap", "Healing VIII Splash Potion", "Dungeon Chest Key", "Inflatable Jerry", "Architect's First Draft"))
+            assertTrue(SecretItems.isSecret(name), name)
+        for (name in listOf("Rotten Flesh", "Arrow", "Bone", "Heavy Helmet", "Air", "")) assertFalse(SecretItems.isSecret(name), name)
+    }
+
+    @Test
     fun `the route that starts where the player came in is taken`() {
         val near = route(SecretType.CLICK)
         val far = listOf(step(SecretType.CLICK, 60))

@@ -33,7 +33,7 @@ import kotlin.math.sin
  * The full map: everything the minimap knows of the island in a window, as a model of its blocks
  * that can be turned, or flat with north up. It follows the player until it is dragged; the wheel
  * zooms at the mouse, the right button turns and tips the model, Center goes back to the player.
- * Hovering names what is under the mouse, with its coordinates.
+ * Hovering names what is under the mouse, with its coordinates. NPCs are shown by their heads.
  *
  * It shows terrain, the player's own markers and the places NPCs stand at by a list
  * ([NpcLocations]); no entities.
@@ -91,6 +91,14 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
     private var takenCount = 0
     /** Where the names begin in [taken], after the marks. */
     private var namesFrom = 0
+
+    /** An NPC on the map this frame and where its head's middle is on the screen. */
+    private class Shown(val npc: Npc, val x: Float, val y: Float)
+    /** The NPCs on the map this frame, those further down over those behind them. */
+    private val heads = ArrayList<Shown>()
+    /** How wide a pixel of their faces is on the screen, and half a head in GUI pixels, with its rim. */
+    private var headPixel = 1
+    private var headHalf = 0f
 
     private class Frame(val winX: Int, val winY: Int, val winW: Int, val winH: Int,
                         val mapX: Int, val mapY: Int, val mapW: Int, val mapH: Int) {
@@ -224,7 +232,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             try {
                 drawPlaces(graphics, sink, f, toScreen, view)
                 if (player != null) drawPlayer(graphics, player, partial, view)
-                drawHover(graphics, f, mx, my, view)
+                drawHover(graphics, f, toScreen, mx, my, view)
             } finally {
                 graphics.disableScissor()
             }
@@ -281,29 +289,36 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         return modelView
     }
 
-    /** NPCs, waypoints and routes, and the names there is room for. */
+    /** NPCs, waypoints and routes, and the waypoints' names there is room for. */
     private fun drawPlaces(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: Frame, toScreen: Float, view: MapView) {
         val pose = Matrix3x2f(graphics.pose())
         val scissor = sink.`alpaka$currentScissor`()
-        val npcs = npcs()
         takenCount = 0
-        for (npc in npcs) {
-            if (!offset(view, npc) || !view.shows(point[0], point[1], -4f)) continue
-            takeMark(view)
-            MapMarks.dot(sink, pose, toScreen, scissor, view.originX + point[0], view.originY + point[1], NPC_RADIUS, 1f, NPC_COLOR)
-        }
-        val marks = MapMarks.enabled()
-        if (marks) MapMarks.draw(sink, pose, toScreen, scissor, view, Islands.current(), MARK_UNIT)
+        findHeads(toScreen, view)
+        for (head in heads) NpcHeads.draw(graphics, head.npc.head, head.x, head.y, headPixel, toScreen, HEAD_RIM)
+        if (!MapMarks.enabled()) return
+        MapMarks.draw(sink, pose, toScreen, scissor, view, Islands.current(), MARK_UNIT)
         if (view.scale < LABELS_FROM) return
-        if (marks) MapMarks.forEachShown(Islands.current()) { _, _, waypoint, _ ->
-            if (offset(view, waypoint) && view.shows(point[0], point[1], -4f)) takeMark(view)
+        for (head in heads) takeMark(head.x, head.y, headHalf)
+        MapMarks.forEachShown(Islands.current()) { _, _, waypoint, _ ->
+            if (offset(view, waypoint) && view.shows(point[0], point[1], -4f)) takeMark(view.originX + point[0], view.originY + point[1], 2f)
         }
         namesFrom = takenCount
-        // The player's own places first, so an NPC's name never takes the room of one.
-        if (marks) MapMarks.forEachShown(Islands.current()) { _, _, waypoint, _ ->
-            if (waypoint.name.isNotEmpty() && offset(view, waypoint)) label(graphics, f, view, waypoint.name, AlpakaStyle.TEXT)
+        MapMarks.forEachShown(Islands.current()) { _, _, waypoint, _ ->
+            if (waypoint.name.isNotEmpty() && offset(view, waypoint)) label(graphics, f, view, waypoint.name)
         }
-        for (npc in npcs) if (offset(view, npc)) label(graphics, f, view, npc.name, NPC_TEXT)
+    }
+
+    private fun findHeads(toScreen: Float, view: MapView) {
+        headPixel = NpcHeads.pixel(view.scale, toScreen)
+        headHalf = headPixel * NpcHeads.FACE / toScreen / 2f + 0.5f
+        heads.clear()
+        for (npc in npcs()) {
+            if (offset(view, npc) && view.shows(point[0], point[1], -headHalf)) {
+                heads.add(Shown(npc, view.originX + point[0], view.originY + point[1]))
+            }
+        }
+        heads.sortBy { it.y }
     }
 
     private fun npcs(): List<Npc> =
@@ -322,18 +337,15 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         taken[takenCount++] = bottom
     }
 
-    /** Keeps names off the mark at [point]. */
-    private fun takeMark(view: MapView) {
-        val x = Math.round(view.originX + point[0])
-        val y = Math.round(view.originY + point[1])
-        take(x - 2, y - 2, x + 2, y + 2)
-    }
+    /** Keeps names off the mark at [x], [y] that reaches [half] to every side. */
+    private fun takeMark(x: Float, y: Float, half: Float) =
+        take(Math.round(x - half), Math.round(y - half), Math.round(x + half), Math.round(y + half))
 
     /**
      * The name over the mark at [point], or under it where that would cover another mark. Where neither
      * is free of marks it covers one, but never another name: then it is left out.
      */
-    private fun label(graphics: GuiGraphicsExtractor, f: Frame, view: MapView, name: String, color: Int) {
+    private fun label(graphics: GuiGraphicsExtractor, f: Frame, view: MapView, name: String) {
         if (!view.shows(point[0], point[1], 0f)) return
         val w = GuiFont.width(this.font, name) + 6
         val x = Math.round(view.originX + point[0] - w / 2f)
@@ -348,8 +360,12 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             else -> return
         }
         take(x, y, x + w, y + LABEL_H)
+        drawName(graphics, x, y, w, name)
+    }
+
+    private fun drawName(graphics: GuiGraphicsExtractor, x: Int, y: Int, w: Int, name: String) {
         ModernGuiUtils.drawRoundedRect(graphics, x, y, w, LABEL_H, 3, LABEL_BACK)
-        graphics.text(this.font, GuiFont.text(name), x + 3, y + 2, color, false)
+        graphics.text(this.font, GuiFont.text(name), x + 3, y + 2, AlpakaStyle.TEXT, false)
     }
 
     /** Whether a name there is on the map and clear of what is in [taken] beginning at [from]. */
@@ -371,10 +387,26 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             AlpakaConfig.instance.islandMinimapArrowColor)
     }
 
-    /** What is under the mouse in the lower left, and until the map is moved how to do that in the lower right. */
-    private fun drawHover(graphics: GuiGraphicsExtractor, f: Frame, mx: Double, my: Double, view: MapView) {
+    /**
+     * What is under the mouse in the lower left, an NPC also with its name at its head, and until the map
+     * is moved how to do that in the lower right.
+     */
+    private fun drawHover(graphics: GuiGraphicsExtractor, f: Frame, toScreen: Float, mx: Double, my: Double, view: MapView) {
         val y = f.mapY + f.mapH - 4 - NOTE_H
-        val text = if (drag == Drag.NONE && onMap(f, mx, my)) hovered(f, mx, my, view) else null
+        val hovering = drag == Drag.NONE && onMap(f, mx, my)
+        val head = if (hovering) hoveredHead(mx, my, view) else null
+        if (head != null) {
+            NpcHeads.draw(graphics, head.npc.head, head.x, head.y, headPixel, toScreen, HEAD_RIM_HOVERED)
+            val w = GuiFont.width(this.font, head.npc.name) + 6
+            val over = Math.round(head.y - headHalf) - LABEL_H - 2
+            drawName(graphics, Math.round(head.x - w / 2f).coerceIn(f.mapX, maxOf(f.mapX, f.mapX + f.mapW - w)),
+                if (over >= f.mapY) over else Math.round(head.y + headHalf) + 2, w, head.npc.name)
+        }
+        val text = when {
+            head != null -> head.npc.let { "${it.name}: ${it.x} ${it.y} ${it.z}" }
+            hovering -> hovered(f, mx, my, view)
+            else -> null
+        }
         val textW = if (text == null) 0 else GuiFont.width(this.font, text) + 8
         if (text != null) note(graphics, f.mapX + 4, y, textW, text, AlpakaStyle.TEXT)
         if (moved) return
@@ -388,7 +420,21 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         graphics.text(this.font, GuiFont.text(text), x + 4, y + 3, color, false)
     }
 
-    /** The waypoint or NPC under the mouse, named, or else the block under it; null for nothing at all. */
+    /** The NPC whose head is under the mouse, the frontmost one; none where a waypoint's mark lies on it. */
+    private fun hoveredHead(mx: Double, my: Double, view: MapView): Shown? {
+        val head = heads.lastOrNull { abs(it.x - mx) <= headHalf && abs(it.y - my) <= headHalf } ?: return null
+        var covered = false
+        if (MapMarks.enabled()) MapMarks.forEachShown(Islands.current()) { _, _, waypoint, _ ->
+            if (offset(view, waypoint) && away(view, mx, my) < MARK_REACH) covered = true
+        }
+        return if (covered) null else head
+    }
+
+    /** How far [point] is from the mouse. */
+    private fun away(view: MapView, mx: Double, my: Double): Float =
+        hypot(view.originX + point[0] - mx.toFloat(), view.originY + point[1] - my.toFloat())
+
+    /** The waypoint under the mouse, named, or else the block under it; null for nothing at all. */
     private fun hovered(f: Frame, mx: Double, my: Double, view: MapView): String? {
         var best = HOVER_REACH
         var waypoint: Waypoint? = null
@@ -396,7 +442,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         var place = 0
         if (MapMarks.enabled()) MapMarks.forEachShown(Islands.current()) { owner, index, candidate, _ ->
             if (offset(view, candidate)) {
-                val distance = hypot(view.originX + point[0] - mx.toFloat(), view.originY + point[1] - my.toFloat())
+                val distance = away(view, mx, my)
                 if (distance < best) {
                     best = distance
                     waypoint = candidate
@@ -405,16 +451,6 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
                 }
             }
         }
-        var npc: Npc? = null
-        for (candidate in npcs()) {
-            if (!offset(view, candidate)) continue
-            val distance = hypot(view.originX + point[0] - mx.toFloat(), view.originY + point[1] - my.toFloat())
-            if (distance < best) {
-                best = distance
-                npc = candidate
-            }
-        }
-        npc?.let { return "${it.name}: ${it.x} ${it.y} ${it.z}" }
         waypoint?.let {
             val owner = group!!
             val name = it.name.ifEmpty { if (owner.route) "Stop ${place + 1}" else owner.name.ifEmpty { "Waypoint" } }
@@ -675,10 +711,11 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         /** Marks a little larger than on the minimap: the full map has the room. */
         private const val MARK_UNIT = 1.25f
         private const val HOVER_REACH = 6f
-        private const val NPC_RADIUS = 1.9f
-        private const val NPC_COLOR = 0xFFFFD34D.toInt()
-        private const val NPC_TEXT = 0xFFFFE9A8.toInt()
-        /** Names show from this many pixels a block on. */
+        /** How close to a waypoint the mouse is on its mark, even with an NPC's head under that. */
+        private const val MARK_REACH = 4f
+        private const val HEAD_RIM = 0xE0101010.toInt()
+        private const val HEAD_RIM_HOVERED = 0xFFFFFFFF.toInt()
+        /** Waypoints' names show from this many pixels a block on. */
         private const val LABELS_FROM = 1.8f
         private const val LABEL_H = 11
         private const val LABEL_BACK = 0xA0000000.toInt()

@@ -3888,11 +3888,11 @@ public class AlpakaConfigRegistry {
                 "island minimap 3d voxel full map model blocks turn rotate flat"));
 
         OPTIONS.add(new ConfigOption("island_minimap_npcs", "Show NPCs on Full Map",
-                "The places of the island's NPCs, with their names once you zoom in. They come from a list, so an NPC that moved or is new can be missing.",
+                "The heads of the island's NPCs where they stand; point at one for its name and coordinates. They come from a list, so an NPC that moved or is new can be missing.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.islandMinimapNpcs,
                 v -> { AlpakaConfig.instance.islandMinimapNpcs = v; AlpakaConfig.save(); },
-                "island minimap npc npcs characters villagers locations names full map"));
+                "island minimap npc npcs characters villagers locations names heads faces skins full map"));
 
         OPTIONS.add(new ConfigOption("island_minimap_directions", "Show Directions",
                 "N, E, S and W on the map's rim.", ConfigCategory.SKYBLOCK,

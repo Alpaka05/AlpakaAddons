@@ -473,6 +473,11 @@ public final class DevScreenshotTour {
             new Stop("island-maps-02-hub", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 200),
             new Stop("island-maps-03-hub-village", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 40),
             new Stop("island-maps-04-hub-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 40),
+            // The mouse on the Banker, whose place the map's middle is on.
+            new Stop("island-maps-04b-hub-npc", () -> {
+                islandMap(true, -28.5, 74, -37.5, -30, 45, 50);
+                placeMouse(0.5, 0.53);
+            }, () -> true, 40),
             new Stop(null, () -> islandMapsGo("Crimson Isle", true), () -> true, 120),
             new Stop("island-maps-05-crimson-isle", () -> islandMap(true, -360, 90, -740, 20, 45, 700), () -> true, 300),
             new Stop(null, () -> islandMapsGo("Lotus Atoll", true), () -> true, 120),
@@ -2033,12 +2038,12 @@ public final class DevScreenshotTour {
         cfg.islandMinimapNpcs = true;
         // The list has none for a private island; these stand around the player.
         net.alpaka.addons.features.minimap.NpcLocations.devInstead = List.of(
-                new net.alpaka.addons.features.minimap.Npc("Banker", b.getX() + 16, b.getY(), b.getZ() - 20),
-                new net.alpaka.addons.features.minimap.Npc("Auction Master", b.getX() + 6, b.getY(), b.getZ() + 12),
-                new net.alpaka.addons.features.minimap.Npc("Bazaar", b.getX() + 9, b.getY(), b.getZ() + 13),
-                new net.alpaka.addons.features.minimap.Npc("Hilltop Hermit", b.getX() + 30, b.getY() + 7, b.getZ() + 28),
-                new net.alpaka.addons.features.minimap.Npc("Fisherman", b.getX() - 27, b.getY(), b.getZ() - 12),
-                new net.alpaka.addons.features.minimap.Npc("Librarian", b.getX() - 24, b.getY(), b.getZ() + 40));
+                new net.alpaka.addons.features.minimap.Npc("Banker", b.getX() + 16, b.getY(), b.getZ() - 20, 60),
+                new net.alpaka.addons.features.minimap.Npc("Auction Master", b.getX() + 6, b.getY(), b.getZ() + 12, 43),
+                new net.alpaka.addons.features.minimap.Npc("Bazaar", b.getX() + 9, b.getY(), b.getZ() + 13, 285),
+                new net.alpaka.addons.features.minimap.Npc("Hilltop Hermit", b.getX() + 30, b.getY() + 7, b.getZ() + 28, 39),
+                new net.alpaka.addons.features.minimap.Npc("Fisherman", b.getX() - 27, b.getY(), b.getZ() - 12, 388),
+                new net.alpaka.addons.features.minimap.Npc("Librarian", b.getX() - 24, b.getY(), b.getZ() + 40, 0));
         minimapCommand("time set day");
         int x = b.getX();
         int y = b.getY();

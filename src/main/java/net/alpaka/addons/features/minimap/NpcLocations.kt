@@ -4,8 +4,8 @@ import com.google.gson.JsonParser
 import net.alpaka.addons.AlpakaAddons
 import java.io.Reader
 
-/** A SkyBlock character and the block it stands at. */
-class Npc(@JvmField val name: String, @JvmField val x: Int, @JvmField val y: Int, @JvmField val z: Int)
+/** A SkyBlock character, the block it stands at and which face of [NpcHeads] it has. */
+class Npc(@JvmField val name: String, @JvmField val x: Int, @JvmField val y: Int, @JvmField val z: Int, @JvmField val head: Int)
 
 /**
  * Where SkyBlock's NPCs stand, by island, for the full map.
@@ -33,12 +33,12 @@ object NpcLocations {
     @JvmStatic
     fun on(island: String): List<Npc> = devInstead ?: byIsland[island] ?: emptyList()
 
-    /** Reads `{ "Hub": [["Agnes", 11, 76, 1], ...], ... }`. */
+    /** Reads `{ "Hub": [["Agnes", 11, 76, 1, 392], ...], ... }`. */
     fun parse(reader: Reader): Map<String, List<Npc>> =
         JsonParser.parseReader(reader).asJsonObject.entrySet().associate { (island, npcs) ->
             island to npcs.asJsonArray.map { entry ->
                 val npc = entry.asJsonArray
-                Npc(npc[0].asString, npc[1].asInt, npc[2].asInt, npc[3].asInt)
+                Npc(npc[0].asString, npc[1].asInt, npc[2].asInt, npc[3].asInt, npc[4].asInt)
             }
         }
 }

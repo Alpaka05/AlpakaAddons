@@ -993,6 +993,9 @@ public class AlpakaConfig {
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
 
+    /** Holds back a typed price that is far off the market until it is confirmed again; see PriceGuard. */
+    public boolean priceGuardEnabled = false;
+
     /** Hypixel's sign prompts - a search, a price, an amount - as an input bar; see MarketInputScreen. */
     public boolean customSignInputEnabled = false;
     /** SkyCofl's price history in the Item Value popup; see PriceGraph. Needs allowApiCalls. */
@@ -2092,6 +2095,7 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.priceGuardEnabled = false;
         this.pickaxeCooldownEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;

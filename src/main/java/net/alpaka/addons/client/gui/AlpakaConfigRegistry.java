@@ -2420,6 +2420,13 @@ public class AlpakaConfigRegistry {
                 val -> net.alpaka.addons.features.market.PriceHistory.Range.LABELS[Math.round(val)],
                 "price history range time span day week month all").choices(net.alpaka.addons.features.market.PriceHistory.Range.LABELS));
 
+        OPTIONS.add(new ConfigOption("price_guard", "Price Guard",
+                "Catches typos in a price: one for a Bazaar order or a BIN auction that would cost you dearly, such as 1.27 instead of 1.27m, has to be confirmed twice. Works on Hypixel's sign and with Custom Sign Input. BIN auctions need Network Features.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.priceGuardEnabled,
+                v -> { AlpakaConfig.instance.priceGuardEnabled = v; AlpakaConfig.save(); },
+                "price guard typo mistake warning confirm protect scam loss sell offer buy order bazaar auction bin sign"));
+
         OPTIONS.add(new ConfigOption("custom_sign_input", "Custom Sign Input",
                 "Replaces Hypixel's sign for searches, prices and amounts with an input bar that shows what an amount like 1.5m means.",
                 ConfigCategory.SKYBLOCK,

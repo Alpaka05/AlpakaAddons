@@ -79,6 +79,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 client -> net.alpaka.addons.config.AlpakaStats.tick());
         net.alpaka.addons.features.market.Markets.register();
+        net.alpaka.addons.features.market.PriceGuard.register();
         ZoomFeature.register();
         net.alpaka.addons.features.viewmodel.ItemInspectFeature.register();
         net.alpaka.addons.features.chat.ChatPeekFeature.register();

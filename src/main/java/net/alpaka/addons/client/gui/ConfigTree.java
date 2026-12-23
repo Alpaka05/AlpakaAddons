@@ -109,6 +109,8 @@ public final class ConfigTree {
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
             // SkyBlock, kept apart from the list below so it does not collide with other changes there
             "slayer_boss_highlight",
+            // Markets, kept apart the same way
+            "price_guard",
             // Dungeon, kept apart the same way
             "starred_mobs_highlight", "teammate_class_glow",
             // Waypoints, kept apart the same way
@@ -224,7 +226,7 @@ public final class ConfigTree {
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
-                    {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
+                    {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };

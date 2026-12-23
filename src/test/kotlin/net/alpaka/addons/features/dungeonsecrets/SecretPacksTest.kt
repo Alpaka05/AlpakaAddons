@@ -34,6 +34,18 @@ class SecretPacksTest {
     }
 
     @Test
+    fun `counts the rooms with secrets a pack has routes for`() {
+        SecretPacks.useFolder(folder)
+        val step = """[{"locations": [[1, 70, 2]], "secret": {"type": "item", "location": [2, 70, 3]}}]"""
+        // Two ways through one room, a puzzle without secrets, and a room that only has a list.
+        val entry = SecretPacks.import("""{"Market-5": $step, "Market-5:1": $step, "Slime-5": $step, "Creeper-Room": $step,
+            "Altar-6": [{"secretName": "1 - Chest", "category": "chest", "x": 1, "y": 70, "z": 2}]}""").entry!!
+        assertEquals(4, entry.pack.rooms.size)
+        assertEquals(2, entry.routeRooms)
+        assertEquals(122, SecretPacks.roomsWithSecrets.size)
+    }
+
+    @Test
     fun `a pack imported by hand is not downloaded a second time`() {
         SecretPacks.useFolder(folder)
         val mine = SecretPacks.import(routes(70)).entry!!

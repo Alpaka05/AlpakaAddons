@@ -144,7 +144,7 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         val textX = f.listX + 8
         val room = downloadX(f, false) - 6 - textX
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, source.pack, room)), textX, y + 6, AlpakaStyle.TEXT, false)
-        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, OFFER, room)), textX, y + 18, AlpakaStyle.TEXT_MUTED, false)
+        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, "Routes for ${covered(source.rooms)} Rooms, from Secret Routes Mod", room)), textX, y + 18, AlpakaStyle.TEXT_MUTED, false)
         downloadButton(graphics, f, source, y, false, mx, my, inList)
     }
 
@@ -158,15 +158,14 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
     }
 
     private fun info(entry: SecretPacks.Entry): String {
-        val rooms = entry.pack.rooms.size
-        val routes = entry.pack.rooms.values.count { it.routes.isNotEmpty() }
-        val secrets = entry.pack.rooms.values.sumOf { room -> room.points.count { it.type.secret } }
+        val secrets = entry.pack.rooms.values.map { room -> room.points.count { it.type.secret } }.filter { it > 0 }
         val parts = ArrayList<String>()
-        parts += count(rooms, "Room")
-        if (routes > 0) parts += count(routes, "Route")
-        if (secrets > 0) parts += count(secrets, "Secret")
-        return parts.joinToString(", ")
+        if (entry.routeRooms > 0) parts += "Routes for ${covered(entry.routeRooms)} Rooms"
+        if (secrets.isNotEmpty()) parts += "${count(secrets.sum(), "Secret")} in ${count(secrets.size, "Room")}"
+        return parts.joinToString(", ").ifEmpty { count(entry.pack.rooms.size, "Room") }
     }
+
+    private fun covered(rooms: Int) = "$rooms of ${SecretPacks.roomsWithSecrets.size}"
 
     private fun count(n: Int, what: String) = "$n $what${if (n == 1) "" else "s"}"
 
@@ -287,7 +286,6 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         private const val TOGGLE_W = 20
         private const val TOGGLE_H = 10
         private val BUTTONS = listOf("Done" to 44, "Open Folder" to 70, "Import" to 44)
-        private const val OFFER = "From Secret Routes Mod's GitHub, routes for most rooms"
         private val HINTS = listOf(
             "No packs yet. Download these routes, or bring a pack of your own:",
             "copy its text and press Import, or drop its file here.",

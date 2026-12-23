@@ -16,9 +16,14 @@ object SecretPacks {
     class Entry(val file: File, val pack: SecretPack) {
         val name: String get() = file.nameWithoutExtension
         val enabled: Boolean get() = name !in AlpakaConfig.instance.dungeonSecretsDisabledPacks
+        /** How many of the [roomsWithSecrets] it has a route for. */
+        val routeRooms: Int = pack.rooms.count { (room, secrets) -> secrets.routes.isNotEmpty() && room in roomsWithSecrets }
     }
 
     class Import(val entry: Entry?, val problem: String?)
+
+    /** The rooms there is something to find in; what a pack covers is counted against these. */
+    val roomsWithSecrets: Set<String> by lazy { DungeonRooms.known().filter { it.secrets > 0 }.mapTo(HashSet()) { it.name } }
 
     private val names by lazy { RoomNames(DungeonRooms.known()) }
     private var dir: File? = null

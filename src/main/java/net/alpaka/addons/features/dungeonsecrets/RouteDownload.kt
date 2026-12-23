@@ -10,10 +10,14 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
-/** A set of routes the Secret Packs menu can download: the pack it becomes, and its file at Secret Routes Mod. */
-enum class RouteSource(val pack: String, val file: String) {
-    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json"),
-    POPKA("3ppopka Routes", "3ppopkaroutes.json");
+/**
+ * A set of routes the Secret Packs menu can download: the pack it becomes, and its file at Secret
+ * Routes Mod. [rooms] is how many rooms with secrets it covered in version 1.1.0 (2026-12), shown
+ * before the download, when nothing has been asked yet; the pack itself is counted once it is there.
+ */
+enum class RouteSource(val pack: String, val file: String, val rooms: Int) {
+    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json", 107),
+    POPKA("3ppopka Routes", "3ppopkaroutes.json", 98);
 
     companion object {
         /** The source the pack called [name] came from, or null for one the player brought. */

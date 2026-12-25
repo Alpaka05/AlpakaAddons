@@ -1325,7 +1325,7 @@ public class AlpakaConfigRegistry {
                 .choices(InventoryHudVisibility.NAMES));
 
         OPTIONS.add(ConfigOption.keybind("inventory_hud_key", "Key",
-                "Shows or hides the inventory, whatever Visibility is set to. Unbound by default.",
+                "Shows or hides the inventory. Does nothing while Visibility is set to Always Visible. Unbound by default.",
                 ConfigCategory.VISUALS,
                 () -> net.alpaka.addons.features.inventoryhud.InventoryHudFeature.TOGGLE_KEY,
                 "inventory hud toggle show hide"));

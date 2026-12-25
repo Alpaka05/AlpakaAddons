@@ -16,12 +16,8 @@ import net.minecraft.world.item.Item
  * Three inputs feed one number, [openAmount]:
  *  - the visibility setting: always, on item change, or on key press,
  *  - a brief auto-open when the inventory contents change, if "on item change" is chosen,
- *  - and the keybind, which flips the standing state that "always" sets.
- *
- * The keybind flipping rather than forcing is what makes one key sensible in every mode: with
- * "always" it hides the HUD, in the other two it reveals the HUD, and either way pressing
- * again returns to normal. While flipped, item changes leave the HUD alone: a manual hide survives
- * an item pickup, and a manual reveal is not hidden by one.
+ *  - and the keybind, which reveals the HUD until it is pressed again. With "always" the key does
+ *    nothing: the HUD is up already, and always means always.
  *
  * The same comparison makes an incoming item pop in its slot, the way the hotbar does it. Vanilla
  * only starts that pop for the hotbar when it is playing on a server, so the HUD keeps its own pop
@@ -73,8 +69,8 @@ object InventoryHudFeature {
     @JvmField
     var TOGGLE_KEY: KeyMapping? = null
 
-    /** Flipped by the keybind; inverts whatever the settings would otherwise do. */
-    private var inverted = false
+    /** Flipped by the keybind: holds the HUD open in the modes that do not always show it. */
+    private var revealedByKey = false
 
     private var lastChangeMs = 0L
     private var openAmount = 0.0f
@@ -114,7 +110,12 @@ object InventoryHudFeature {
             // consumeClick drains one press per tick, so holding the key does not strobe the toggle.
             var pressed = false
             while (key.consumeClick()) pressed = true
-            if (pressed && client.gui.screen() == null) inverted = !inverted
+            if (AlpakaConfig.instance.inventoryHudVisibility == InventoryHudVisibility.ALWAYS) {
+                // Not remembered either, or a press made here would show up after a mode change.
+                revealedByKey = false
+            } else if (pressed && client.gui.screen() == null) {
+                revealedByKey = !revealedByKey
+            }
 
             trackInventoryChanges(client)
             advancePops()
@@ -229,22 +230,14 @@ object InventoryHudFeature {
     private fun targetOpen(): Float {
         val cfg = AlpakaConfig.instance
         if (!cfg.inventoryHudEnabled) return 0.0f
-        // The keybind flips the standing state only. Flipping the peek along with it would turn
-        // "show on item change" inside out once the key had been pressed: up all the time, and
-        // gone exactly when an item arrives.
-        val always = cfg.inventoryHudVisibility == InventoryHudVisibility.ALWAYS
-        val shown = if (inverted) {
-            !always
-        } else {
-            always || (cfg.inventoryHudVisibility == InventoryHudVisibility.ITEM_CHANGE && peeking())
-        }
+        val shown = InventoryHudVisibility.shown(cfg.inventoryHudVisibility, revealedByKey, peeking())
         return if (shown) 1.0f else 0.0f
     }
 
-    /** Drops the manual flip and any pending peek. Used when leaving a world. */
+    /** Drops the manual reveal and any pending peek. Used when leaving a world. */
     @JvmStatic
     fun reset() {
-        inverted = false
+        revealedByKey = false
         lastChangeMs = 0L
         openAmount = 0.0f
         snapshotValid = false

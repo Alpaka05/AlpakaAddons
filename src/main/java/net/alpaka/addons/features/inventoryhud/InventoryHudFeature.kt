@@ -16,8 +16,8 @@ import net.minecraft.world.item.Item
  * Three inputs feed one number, [openAmount]:
  *  - the visibility setting: always, on item change, or on key press,
  *  - a brief auto-open when the inventory contents change, if "on item change" is chosen,
- *  - and the keybind, which reveals the HUD until it is pressed again. With "always" the key does
- *    nothing: the HUD is up already, and always means always.
+ *  - and the keybind, which reveals the HUD until it is pressed again, if "on key press" is
+ *    chosen. In the other two modes the key does nothing.
  *
  * The same comparison makes an incoming item pop in its slot, the way the hotbar does it. Vanilla
  * only starts that pop for the hotbar when it is playing on a server, so the HUD keeps its own pop
@@ -69,7 +69,7 @@ object InventoryHudFeature {
     @JvmField
     var TOGGLE_KEY: KeyMapping? = null
 
-    /** Flipped by the keybind: holds the HUD open in the modes that do not always show it. */
+    /** Flipped by the keybind: holds the HUD open in the "on key press" mode. */
     private var revealedByKey = false
 
     private var lastChangeMs = 0L
@@ -110,7 +110,7 @@ object InventoryHudFeature {
             // consumeClick drains one press per tick, so holding the key does not strobe the toggle.
             var pressed = false
             while (key.consumeClick()) pressed = true
-            if (AlpakaConfig.instance.inventoryHudVisibility == InventoryHudVisibility.ALWAYS) {
+            if (AlpakaConfig.instance.inventoryHudVisibility != InventoryHudVisibility.KEY_PRESS) {
                 // Not remembered either, or a press made here would show up after a mode change.
                 revealedByKey = false
             } else if (pressed && client.gui.screen() == null) {

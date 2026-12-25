@@ -21,14 +21,13 @@ object InventoryHudVisibility {
     }
 
     /**
-     * Whether the panel should be up. Always Visible means just that: neither the key nor anything
-     * else hides it. In the other two modes the key reveals the panel until it is pressed again,
-     * and an item change does not hide a panel revealed that way.
+     * Whether the panel should be up. Each mode answers to one thing only: Always Visible to
+     * nothing, On Item Change to an item change, and the key counts in On Key Press alone.
      */
     @JvmStatic
     fun shown(visibility: Int, revealedByKey: Boolean, peeking: Boolean): Boolean = when (visibility) {
         ALWAYS -> true
-        ITEM_CHANGE -> revealedByKey || peeking
+        ITEM_CHANGE -> peeking
         else -> revealedByKey
     }
 }

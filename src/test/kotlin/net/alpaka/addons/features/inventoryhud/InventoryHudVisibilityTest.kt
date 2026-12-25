@@ -31,12 +31,10 @@ class InventoryHudVisibilityTest {
     }
 
     @Test
-    fun `the key reveals the panel in the other modes`() {
-        for (mode in intArrayOf(InventoryHudVisibility.ITEM_CHANGE, InventoryHudVisibility.KEY_PRESS)) {
-            assertFalse(InventoryHudVisibility.shown(mode, false, false))
-            assertTrue(InventoryHudVisibility.shown(mode, true, false))
-            assertTrue(InventoryHudVisibility.shown(mode, true, true))
-        }
+    fun `the key only counts in its own mode`() {
+        assertFalse(InventoryHudVisibility.shown(InventoryHudVisibility.KEY_PRESS, false, false))
+        assertTrue(InventoryHudVisibility.shown(InventoryHudVisibility.KEY_PRESS, true, false))
+        assertFalse(InventoryHudVisibility.shown(InventoryHudVisibility.ITEM_CHANGE, true, false))
     }
 
     @Test

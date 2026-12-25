@@ -917,11 +917,13 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.marketPriceHistoryEnabled = true;
                 Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.chest());
             }, () -> true, 5),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 3),
+            // The menu finds the slot under the mouse only when it draws, which takes a while in the
+            // software renderer, so the key waits a few frames after the mouse moved.
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 10),
             new Stop("price-history", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress,
                     net.alpaka.addons.features.pricehistory.PriceHistoryPreview::settled, 80),
             new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 10),
             new Stop("price-history-bazaar", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
             // The mouse on the plot: the figures above it become the moment under it.
             new Stop("price-history-hover", () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPopup.devPlotPoint(0.6f)),
@@ -929,10 +931,10 @@ public final class DevScreenshotTour {
             // The same in the Alpaka theme, whose header has a tone of its own.
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.ALPAKA), () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 3),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(14)), () -> true, 10),
             new Stop("price-history-alpaka", () -> {}, () -> true, 10),
             new Stop(null, net.alpaka.addons.features.pricehistory.PriceHistoryPopup::close, () -> true, 1),
-            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 3),
+            new Stop(null, () -> placeMouseAt(net.alpaka.addons.features.pricehistory.PriceHistoryPreview.slotCenter(10)), () -> true, 10),
             new Stop("price-history-alpaka-auction", net.alpaka.addons.features.pricehistory.PriceHistoryFeature::devPress, () -> true, 80),
             new Stop(null, () -> net.alpaka.addons.client.gui.AlpakaStyle.applyTheme(
                     net.alpaka.addons.client.gui.AlpakaStyle.Theme.DARK), () -> true, 1),

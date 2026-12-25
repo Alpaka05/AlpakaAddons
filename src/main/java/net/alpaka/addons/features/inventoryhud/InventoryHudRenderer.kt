@@ -8,6 +8,7 @@ import net.alpaka.addons.client.gui.HudPanel
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.healthbar.WideHealthBarFeature
 import net.alpaka.addons.mixin.HudOverlayAccessor
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
@@ -107,8 +108,7 @@ object InventoryHudRenderer {
     private const val HOTBAR_HEIGHT = 22
     private const val HOTBAR_GAP = 1
 
-    /** Vanilla's status bar rows: one every 10 pixels, the first (hearts, food) 39 up from the bottom. */
-    private const val BAR_ROW = 10
+    /** Where the top of the first status bar row (hearts, food) is, up from the bottom of the screen. */
     private const val FIRST_BAR = 39
 
     /**
@@ -219,19 +219,23 @@ object InventoryHudRenderer {
      * bar while one is showing - on Hypixel that is all the time. The attached panel sits above all
      * of it.
      *
-     * Where each column starts comes from Fabric's status bar registry, which also counts extra heart
+     * Where each column ends comes from Fabric's status bar registry, which also counts extra heart
      * rows and bars other mods add. It only knows the bars themselves, not the action bar, so asking
-     * it for the action bar - as this used to - always failed and left the panel on the hearts.
+     * it for the action bar - as this used to - always failed and left the panel on the hearts. Nor
+     * does it know the wide health bar, which has rows and hidden bars of its own.
      */
     private fun statusStackHeight(mc: Minecraft): Int {
         val player = mc.player ?: return HOTBAR_HEIGHT
         var top = HOTBAR_HEIGHT
         // Creative and spectator draw no status bars.
         if (mc.gameMode?.canHurtPlayer() == true) {
-            val airShown = player.isEyeInFluid(FluidTags.WATER) || player.airSupply < player.maxAirSupply
-            top = maxOf(top,
-                columnTop(VanillaHudElements.ARMOR_BAR, player.armorValue > 0),
-                columnTop(VanillaHudElements.AIR_BAR, airShown))
+            val hud = mc.gui.hud as HudOverlayAccessor
+            top = maxOf(top, if (wideHealthBar(hud)) {
+                val airShown = player.isEyeInFluid(FluidTags.WATER) || player.airSupply < player.maxAirSupply
+                WideHealthBarFeature.stackTop(WideHealthBarFeature.rows(player, hud.`alpaka$getDisplayHealth`()), airShown)
+            } else {
+                maxOf(columnTop(VanillaHudElements.ARMOR_BAR), columnTop(VanillaHudElements.AIR_BAR))
+            })
         }
         if ((mc.gui.hud as HudOverlayAccessor).`alpaka$getOverlayMessageTime`() > 0) {
             // Vanilla's own line, not the registry's: Fabric has no height for the action bar (see
@@ -241,26 +245,26 @@ object InventoryHudRenderer {
         return top
     }
 
-    /**
-     * The top of a column of status bars, given its topmost bar and whether that bar is showing.
-     * Fabric reports where a bar would start; when it is hidden the row below it is the top.
-     */
-    private fun columnTop(topBar: Identifier, shown: Boolean): Int {
-        val start = registeredHeight(topBar, FIRST_BAR + BAR_ROW)
-        return if (shown) start else start - BAR_ROW
-    }
+    /** Whether the wide health bar draws the hearts; it leaves them to vanilla on a mount with hearts. */
+    private fun wideHealthBar(hud: HudOverlayAccessor): Boolean =
+        AlpakaConfig.instance.wideHealthBarEnabled &&
+            hud.`alpaka$getVehicleMaxHearts`(hud.`alpaka$getPlayerVehicleWithHealth`()) == 0
 
     /**
-     * Fabric's height for a HUD element, or vanilla's when the registry has none for it: an element
-     * it does not know (IllegalArgumentException), or no heights yet or no camera player
-     * (IllegalStateException). Anything else is a real failure and is not swallowed here.
+     * The top of a column of status bars, given its topmost bar. Fabric's height for a bar already
+     * includes the bar itself, and counts it as nothing while it is hidden, so this is the top of the
+     * column either way: taking a row off for a hidden bar put the panel on the hearts.
+     *
+     * Vanilla's first row when the registry has no height: an element it does not know
+     * (IllegalArgumentException), or no heights yet or no camera player (IllegalStateException).
+     * Anything else is a real failure and is not swallowed here.
      */
-    private fun registeredHeight(element: Identifier, vanilla: Int): Int = try {
-        HudStatusBarHeightRegistry.getHeight(element)
+    private fun columnTop(topBar: Identifier): Int = try {
+        HudStatusBarHeightRegistry.getHeight(topBar)
     } catch (_: IllegalArgumentException) {
-        vanilla
+        FIRST_BAR
     } catch (_: IllegalStateException) {
-        vanilla
+        FIRST_BAR
     }
 
     /**

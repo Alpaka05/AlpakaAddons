@@ -35,6 +35,8 @@ public final class WideHealthBarFeature {
     public static final int HEARTS_PER_ROW = 20;
     private static final int HEART_SIZE = 9;
     private static final int HEART_STEP = 8;
+    /** Where vanilla puts the lowest row of hearts, up from the bottom of the screen. */
+    private static final int FIRST_ROW_TOP = 39;
     /** Icons in a right-hand vanilla bar run from its right edge leftwards, nine wide and eight apart. */
     private static final int RIGHT_BAR_WIDTH = (HEARTS_PER_ROW / 2 - 1) * HEART_STEP + HEART_SIZE;
 
@@ -90,6 +92,12 @@ public final class WideHealthBarFeature {
     /** Vanilla's row pitch: ten pixels, squeezed once a player somehow needs more than two rows. */
     public static int rowHeight(int rows) {
         return Math.max(10 - (rows - 2), 3);
+    }
+
+    /** How far up from the bottom of the screen the hearts reach, with the air bubbles above them if shown. */
+    public static int stackTop(int rows, boolean airShown) {
+        int top = FIRST_ROW_TOP + (rows - 1) * rowHeight(rows);
+        return airShown ? top + 10 : top;
     }
 
     /**

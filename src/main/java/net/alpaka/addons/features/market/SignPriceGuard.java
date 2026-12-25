@@ -14,6 +14,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -190,7 +191,9 @@ public final class SignPriceGuard {
         PriceCheck.Warning warning = PriceCheck.check(value(guard.line()), guard.market.get());
         if (warning == null) return;
         guard.sign().alpaka$messages()[ANSWER] = "";
-        AlpakaNotifications.send("Price Not Sent", warning.priceLine() + " To use it anyway, confirm it twice with Done.");
+        // A notice has room for two lines: with a long price the hint is what gives way.
+        AlpakaNotifications.sendLines("Price Not Sent", List.of(Component.literal(warning.priceLine()),
+                Component.literal("Confirm twice to use it anyway.")));
     }
 
     /** The answer line's color: red while the warning shows. */

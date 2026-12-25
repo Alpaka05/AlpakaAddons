@@ -42,10 +42,12 @@ class PickaxeCooldownTrackerTest {
         t.onChat("You used your Pickobulus Pickaxe Ability!", 10_000, true);
         assertEquals(0.0f, t.progress(10_000));
         assertEquals(0.5f, t.progress(35_000), 0.001f);
-        assertFalse(t.pollReady(59_999));
-        assertTrue(t.pollReady(60_000));
-        assertFalse(t.pollReady(60_050));
-        assertEquals(1.0f, t.progress(60_000));
+        assertFalse(t.pollReady(60_000));
+        assertTrue(t.progress(60_000) < 1.0f, "full only once Hypixel says so");
+        t.onChat("Pickobulus is now available!", 60_300, true);
+        assertTrue(t.pollReady(60_300));
+        assertFalse(t.pollReady(60_350));
+        assertEquals(1.0f, t.progress(60_300));
     }
 
     @Test
@@ -61,8 +63,9 @@ class PickaxeCooldownTrackerTest {
         t.onTabList(tab("Pickobulus: 40s"), 700);
         t.onTabList(tab("Pickobulus: 39s"), 1_700);
         assertEquals(40_000, t.readyAt());
-        assertFalse(t.pollReady(39_999));
-        assertTrue(t.pollReady(40_000));
+        assertFalse(t.pollReady(40_000));
+        t.onTabList(tab("Pickobulus: Available"), 40_700);
+        assertTrue(t.pollReady(40_700));
     }
 
     /** The tab list as it really arrives: a hash set, so other widgets' lines sit after the header. */
@@ -77,8 +80,9 @@ class PickaxeCooldownTrackerTest {
         t.onTabList(List.of("Ends in: 15m", "Pickaxe Ability:", " Snowstorm: Available", " Pickobulus: 5s"), 44_100);
         assertTrue(t.isCooling());
         assertEquals(49_000, t.readyAt());
-        assertFalse(t.pollReady(48_900));
-        assertTrue(t.pollReady(49_000));
+        assertFalse(t.pollReady(49_000));
+        t.onTabList(List.of(" Pickobulus: Available", "Pickaxe Ability:"), 49_500);
+        assertTrue(t.pollReady(49_500));
     }
 
     @Test
@@ -125,15 +129,19 @@ class PickaxeCooldownTrackerTest {
         PickaxeCooldownTracker t = new PickaxeCooldownTracker();
         t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
         t.onTabList(tab("Pickobulus: 50s"), 200);
+        t.onTabList(tab("Pickobulus: 3s"), 47_900);
+        t.onChat("Pickobulus is now available!", 50_000, true);
         assertTrue(t.pollReady(50_000));
-        t.onTabList(tab("Pickobulus: 1s"), 50_300);
+        // A lagging lobby's widget is seconds behind the chat.
+        t.onTabList(tab("Pickobulus: 2s"), 50_300);
+        t.onTabList(tab("Pickobulus: 1s"), 52_600);
         assertFalse(t.isCooling());
-        t.onTabList(tab("Pickobulus: Available"), 50_900);
-        assertFalse(t.pollReady(51_000));
+        t.onTabList(tab("Pickobulus: Available"), 53_900);
+        assertFalse(t.pollReady(54_000));
     }
 
     @Test
-    void availableMessageCountsOnlyWithoutTheWidget() {
+    void availableMessageEndsTheCooldownWithAndWithoutTheWidget() {
         PickaxeCooldownTracker t = new PickaxeCooldownTracker();
         t.onChat("You used your Mining Speed Boost Pickaxe Ability!", 0, true);
         t.onChat("Mining Speed Boost is now available!", 90_000, true);
@@ -144,7 +152,93 @@ class PickaxeCooldownTrackerTest {
         w.onChat("You used your Mining Speed Boost Pickaxe Ability!", 0, true);
         w.onTabList(tab("Mining Speed Boost: 31s"), 89_000);
         w.onChat("Mining Speed Boost is now available!", 90_000, true);
-        assertTrue(w.isCooling());
+        assertFalse(w.isCooling());
+        assertTrue(w.pollReady(90_000));
+    }
+
+    /**
+     * As in the maintainer's game on 2026-12-25, 21:18:24: used the moment it was ready, with the
+     * widget still at "1s". It took that second for the new cooldown's, showed the ability as ready
+     * a second later and sent the notice, and the ring stayed full until the widget was at "45s".
+     */
+    @Test
+    void usedWhileTheWidgetStillCountsTheLastSecond() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onHeldLore(PICKOBULUS_LORE);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        t.onTabList(tab("Pickobulus: 50s"), 700);
+        t.onTabList(tab("Pickobulus: 2s"), 48_700);
+        t.onTabList(tab("Pickobulus: 1s"), 49_700);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 50_100, true);
+        for (long now = 50_100; now < 100_100; now += 50) {
+            long left = 100_100 - now;
+            String line = now < 50_700 ? "Pickobulus: 1s" : now < 51_300 ? "Pickobulus: Available"
+                    : "Pickobulus: " + (left + 999) / 1000 + "s";
+            t.onTabList(tab(line), now);
+            // The first cooldown's chat line, late.
+            if (now == 53_300) t.onChat("Pickobulus is now available!", now, true);
+            assertFalse(t.pollReady(now), "ready at " + now);
+            assertTrue(t.isCooling(), "not cooling at " + now);
+            assertEquals(100_100, t.readyAt());
+        }
+        t.onChat("Pickobulus is now available!", 100_200, true);
+        assertTrue(t.pollReady(100_200));
+    }
+
+    @Test
+    void lateLineOfTheLastCooldownIsIgnoredWithoutTheWidgetToo() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onHeldLore(PICKOBULUS_LORE);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 50_000, true);
+        t.onChat("Pickobulus is now available!", 55_000, true);
+        assertTrue(t.isCooling());
+        // Only the one that was missing: the next is about this cooldown (a Mineshaft resets it).
+        t.onChat("Pickobulus is now available!", 58_000, true);
+        assertTrue(t.pollReady(58_000));
+    }
+
+    @Test
+    void noNoticeWhenUsedInTheMomentItComesReady() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onHeldLore(PICKOBULUS_LORE);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        t.onChat("Pickobulus is now available!", 50_000, true);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 50_010, true);
+        assertFalse(t.pollReady(50_050));
+        assertTrue(t.isCooling());
+    }
+
+    @Test
+    void readyWithoutAWordFromHypixelAfterAWhile() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.onHeldLore(PICKOBULUS_LORE);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        assertFalse(t.pollReady(51_999));
+        assertTrue(t.pollReady(52_000));
+    }
+
+    /** Whatever part of its second the widget changes at, a cooldown joined midway is never early. */
+    @Test
+    void joinedMidwayIsNeverEarly() {
+        for (long phase = 0; phase < 1_000; phase += 100) {
+            PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+            for (int s = 45; s > 0; s--) t.onTabList(tab("Pickobulus: " + s + "s"), 45_000 - s * 1_000L + phase);
+            assertTrue(t.readyAt() >= 45_000, "phase " + phase + ": " + t.readyAt());
+            assertTrue(t.readyAt() <= 46_000, "phase " + phase + ": " + t.readyAt());
+        }
+    }
+
+    @Test
+    void aCooldownThatIsNoWholeSecondStays() {
+        PickaxeCooldownTracker t = new PickaxeCooldownTracker();
+        t.setSkyMallApplies(true);
+        t.onHeldLore(List.of("Ability: Pickobulus  RIGHT CLICK", "Cooldown: 48s", "LEGENDARY DRILL"));
+        t.onChat("New buff: -20% Pickaxe Ability cooldowns.", 0, false);
+        t.onChat("You used your Pickobulus Pickaxe Ability!", 0, true);
+        t.onTabList(tab("Pickobulus: 38s"), 900);
+        t.onTabList(tab("Pickobulus: 37s"), 1_900);
+        assertEquals(38_400, t.readyAt());
     }
 
     @Test

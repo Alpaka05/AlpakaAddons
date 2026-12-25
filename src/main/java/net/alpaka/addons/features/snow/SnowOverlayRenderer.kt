@@ -60,8 +60,8 @@ object SnowOverlayRenderer {
      */
     private val SNOW_SHEET = Identifier.fromNamespaceAndPath("alpaka", "textures/particle/snowflakes.png")
     internal const val SNOW_SHEET_WIDTH = 768
-    internal const val SNOW_SHEET_HEIGHT = 368
-    internal const val SNOW_CRYSTALS = 12
+    internal const val SNOW_SHEET_HEIGHT = 240
+    internal const val SNOW_CRYSTALS = 6
     internal val SNOW_DRAWN_SIZES = intArrayOf(128, 64, 32, 16)
 
     /** Where each band of the sheet starts, for the sizes of [SNOW_DRAWN_SIZES]. */

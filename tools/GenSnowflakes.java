@@ -12,9 +12,8 @@ import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
 /**
- * Writes the snowflakes of the Inventory Particles: twelve crystals after the shapes real snow falls
- * in (stellar dendrites, fernlike dendrites, sectored plates, stars with plates at their tips, plain
- * hexagonal plates, twelve-armed twins), all in one sheet.
+ * Writes the snowflakes of the Inventory Particles: six crystals after the shapes real snow falls in
+ * (stellar and fernlike dendrites, plain stars, twelve-armed twins), all in one sheet.
  *
  * A crystal is described by the right half of its upward arm; mirroring that and turning it six
  * times gives the whole flake, which is how a real one gets its symmetry.
@@ -41,7 +40,7 @@ public class GenSnowflakes {
     /** The sheet: one band per size, each filled left to right, top to bottom. */
     static final int[] SIZES = {128, 64, 32, 16};
     static final int SHEET_WIDTH = 768;
-    static final int SHEET_HEIGHT = 368;
+    static final int SHEET_HEIGHT = 240;
 
     static final Color ICE = new Color(0xFFFFFF);
     /** The thin panes of a plate let the light through and look faintly blue. */
@@ -57,37 +56,6 @@ public class GenSnowflakes {
             p -> {
                 p.arm(0, 1, .065);
                 p.twigs(.042, .22, .15, .35, .25, .48, .34, .61, .30, .74, .21, .87, .11);
-            },
-            // Sectored plate: six broad panes with a ridge down each.
-            p -> {
-                p.pane(110, .30, .1732, .60, .21, .82, .21, .97, 0, 0, 0);
-                p.outline(.055, .33, .1905, .60, .21, .82, .21, 1, 0);
-                p.arm(0, 1, .05);
-                p.twigs(.04, .55, .13);
-            },
-            // A plate that grew arms when the cloud got wetter.
-            p -> {
-                p.hexPane(.44, 130);
-                p.hexagon(.44, .06);
-                p.hexagon(.21, .045);
-                p.arm(0, 1, .07);
-                p.twigs(.055, .62, .24, .81, .13);
-            },
-            // Star with a small plate at every tip.
-            p -> {
-                p.pane(150, .60, 0, .72, .135, .87, .135, .97, 0);
-                p.outline(.05, .60, 0, .72, .135, .87, .135, 1, 0);
-                p.arm(0, 1, .06);
-                p.twigs(.055, .28, .22, .44, .13);
-            },
-            // Hexagonal plate with its growth rings.
-            p -> {
-                p.hexPane(.90, 80);
-                p.hexagon(.90, .075);
-                p.hexagon(.56, .05);
-                p.arm(.24, .90, .05);
-                p.hexPane(.24, 190);
-                p.hexagon(.24, .05);
             },
             // Twelve arms: two crystals grown together, one turned by half a step.
             p -> {
@@ -109,27 +77,12 @@ public class GenSnowflakes {
                 p.arm(0, .20, .055);
                 p.twigs(.058, .52, .30, .72, .21);
             },
-            // Broad-branched star: every twig ends in a facet.
-            p -> {
-                p.arm(0, 1, .08);
-                p.pane(120, .30, 0, .46, .235, .64, .235, .56, 0);
-                p.outline(.05, .30, 0, .46, .235, .64, .235, .56, 0);
-                p.twigs(.055, .74, .20);
-            },
             // Lace: the twigs of neighboring arms meet and close into a ring of diamonds.
             p -> {
                 p.arm(0, 1, .065);
                 p.outline(.05, .26, 0, .4875, .2815, .62, 0);
                 p.twigs(.05, .72, .20);
                 p.hexPane(.15, 255);
-            },
-            // Needle star, thin and long with tufts at the tips.
-            p -> {
-                p.arm(0, 1, .055);
-                p.twigs(.05, .70, .25, .82, .16);
-                p.hexPane(.26, 120);
-                p.hexagon(.26, .05);
-                p.between(.225, .42, .045);
             });
 
     public static void main(String[] args) throws Exception {

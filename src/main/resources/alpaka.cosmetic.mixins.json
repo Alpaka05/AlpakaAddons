@@ -42,6 +42,7 @@
     "HudScoreboardFontMixin",
     "HudScoreboardMixin",
     "ItemFeatureRendererMixin",
+    "ItemLayerRenderStateMixin",
     "FirstPersonHandsAndItemsMixin",
     "FirstPersonHandsAndItemsRendererMixin",
     "LeapMenuScreensMixin",

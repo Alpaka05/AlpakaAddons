@@ -1203,11 +1203,11 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(new ChatScreen("", false));
             }, () -> true, 10),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
-            // A sidebar like Hypixel's over its blurred panel, and a sword under starlight; twice, to
-            // see the galaxy drift and twinkle.
-            new Stop(null, DevScreenshotTour::scoreboardAndStarlight, () -> true, 20),
-            new Stop("scoreboard-starlight", () -> {}, () -> true, 5),
-            new Stop("scoreboard-starlight-later", () -> {}, () -> true, 15),
+            // A sidebar like Hypixel's over its blurred panel, and a sword with Enchant Glow; twice, to
+            // see the runes drift and the glow breathe.
+            new Stop(null, DevScreenshotTour::scoreboardAndGlow, () -> true, 20),
+            new Stop("scoreboard-enchant-glow", () -> {}, () -> true, 5),
+            new Stop("scoreboard-enchant-glow-later", () -> {}, () -> true, 15),
             // A Water Board room as far as the solver reads it, turned (its clay in the north-east
             // corner) and in an F7 run by the sidebar: from the water lever with the board in a start
             // state, then with a fourth door closed, which has no solution, then from the board
@@ -1237,21 +1237,143 @@ public final class DevScreenshotTour {
             screen("viewmodel-setup-swing", () -> AlpakaConfigScreen.openOn("Viewmodel", "Swing").inSetupMode()),
             new Stop("viewmodel-setup-swinging", net.alpaka.addons.features.viewmodel.SwingPreview::swing, () -> true, 1),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
-            // Starlight in place of the glint: a plain sword without it, an enchanted one with it.
-            new Stop("starlight-glint-plain", () -> starlightGlint(false), () -> true, 30),
-            new Stop("starlight-glint-enchanted", () -> starlightGlint(true), () -> true, 30),
-            new Stop(null, () -> AlpakaConfig.instance.itemStarlightMode = 0, () -> true, 1),
-            // Turned right a little: the galaxy hangs in the sky, so it slides left over the item.
-            new Stop("starlight-still", () -> AlpakaConfig.instance.itemSwayDisabled = true, () -> true, 3),
-            new Stop("starlight-turned", () -> Minecraft.getInstance().player.setYRot(
-                    Minecraft.getInstance().player.getYRot() + 3.0f), () -> true, 3),
-            new Stop(null, () -> AlpakaConfig.instance.itemSwayDisabled = false, () -> true, 1),
-            // Starlight together with Disable Item Lighting, still and mid-swing.
-            new Stop("starlight-unlit", () -> AlpakaConfig.instance.itemLightingDisabled = true, () -> true, 5),
+            // Enchant Glow on enchanted items only: a plain sword without it, an enchanted one with
+            // it, then without its glint.
+            new Stop("enchant-glow-plain", () -> glowSword(false, 1), () -> true, 30),
+            new Stop("enchant-glow-enchanted", () -> glowSword(true, 1), () -> true, 30),
+            new Stop("enchant-glow-no-glint", () -> AlpakaConfig.instance.itemGlowNoGlint = true, () -> true, 5),
+            // A wide rainbow outline with a wide glow and big, many runes.
+            new Stop("enchant-glow-rainbow", () -> {
+                AlpakaConfig.instance.itemGlowOutlineChroma.enabled = true;
+                AlpakaConfig.instance.itemGlowChroma.enabled = true;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.75f;
+                AlpakaConfig.instance.itemGlowSize = 40.0f;
+                AlpakaConfig.instance.itemGlowRuneAmount = 1.0f;
+                AlpakaConfig.instance.itemGlowRuneSize = 3.0f;
+            }, () -> true, 10),
+            // Outline only, glow only, and a block in hand.
+            new Stop("enchant-glow-outline-only", () -> {
+                AlpakaConfig.instance.itemGlowOutlineChroma.enabled = false;
+                AlpakaConfig.instance.itemGlowChroma.enabled = false;
+                AlpakaConfig.instance.itemGlowSize = 0.0f;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
+                AlpakaConfig.instance.itemGlowRunesEnabled = false;
+            }, () -> true, 5),
+            new Stop("enchant-glow-outline-smooth", () -> AlpakaConfig.instance.itemGlowOutlineStyle = 1, () -> true, 5),
+            new Stop("enchant-glow-glow-only", () -> {
+                AlpakaConfig.instance.itemGlowOutlineStyle = 0;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.0f;
+                AlpakaConfig.instance.itemGlowSize = 24.0f;
+            }, () -> true, 5),
+            new Stop("enchant-glow-block", () -> {
+                glowSword(false, 0);
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
+                AlpakaConfig.instance.itemGlowRunesEnabled = true;
+                holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
+            }, () -> true, 30),
+            // Shapes with steps, gaps and deep sides at night, where a glow is meant to be seen.
+            new Stop("enchant-glow-night-hoe", () -> {
+                glowSword(false, 0);
+                tourTime("13000");
+                AlpakaConfig.instance.itemLightingDisabled = true;
+                holdItem(net.minecraft.world.item.Items.NETHERITE_HOE);
+            }, () -> true, 30),
+            new Stop("enchant-glow-night-axe", () -> holdItem(net.minecraft.world.item.Items.NETHERITE_AXE), () -> true, 40),
+            new Stop("enchant-glow-night-pickaxe", () -> holdItem(net.minecraft.world.item.Items.DIAMOND_PICKAXE), () -> true, 40),
+            new Stop("enchant-glow-night-sword", () -> holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD), () -> true, 40),
+            new Stop("enchant-glow-night-trident", () -> holdItem(net.minecraft.world.item.Items.TRIDENT), () -> true, 40),
+            new Stop("enchant-glow-night-head", () -> holdItem(net.minecraft.world.item.Items.CREEPER_HEAD), () -> true, 40),
+            new Stop("enchant-glow-night-shield", () -> holdItem(net.minecraft.world.item.Items.SHIELD), () -> true, 40),
+            // The shimmer frozen on its way over a sword, then on other shapes, and the rarity colors: one
+            // on each hand, only the glow, and everything.
+            new Stop("enchant-glow-shimmer-1", () -> {
+                glowSword(false, 0);
+                tourTime("noon");
+                AlpakaConfig.instance.itemLightingDisabled = true;
+                AlpakaConfig.instance.itemGlowRunesEnabled = false;
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.25);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-2", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-3", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.65);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-4", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(1.0);
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-smooth", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
+                AlpakaConfig.instance.itemGlowOutlineStyle = 1;
+            }, () -> true, 3),
+            new Stop("enchant-glow-shimmer-pickaxe", () -> {
+                AlpakaConfig.instance.itemGlowOutlineStyle = 0;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-trident", () -> {
+                holdItem(net.minecraft.world.item.Items.TRIDENT);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-block", () -> {
+                holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-head", () -> {
+                holdItem(net.minecraft.world.item.Items.CREEPER_HEAD);
+            }, () -> true, 40),
+            new Stop("enchant-glow-shimmer-shield", () -> {
+                holdItem(net.minecraft.world.item.Items.SHIELD);
+            }, () -> true, 40),
+            // Running: the first sweep after taking an item in hand.
+            new Stop("enchant-glow-shimmer-running-1", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(-1.0);
+                holdItem(net.minecraft.world.item.Items.NETHERITE_AXE);
+            }, () -> true, 19),
+            new Stop("enchant-glow-shimmer-running-2", () -> {}, () -> true, 3),
+            new Stop("enchant-glow-shimmer-running-3", () -> {}, () -> true, 3),
+            screen("enchant-glow-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Enchant Glow")),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
+            new Stop("enchant-glow-rarity-off", () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.4);
+                AlpakaConfig.instance.itemGlowRunesEnabled = true;
+                holdRarity("LEGENDARY DUNGEON SWORD", "a MYTHIC BOW a");
+            }, () -> true, 40),
+            new Stop("enchant-glow-rarity-glow", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 1;
+            }, () -> true, 3),
+            new Stop("enchant-glow-rarity-outline", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 2;
+                tourTime("13000");
+            }, () -> true, 20),
+            new Stop("enchant-glow-rarity-everything", () -> {
+                AlpakaConfig.instance.itemGlowRarity = 3;
+            }, () -> true, 3),
+            new Stop("enchant-glow-rarity-divine", () -> {
+                holdRarity("DIVINE SWORD", null);
+            }, () -> true, 40),
+            new Stop("enchant-glow-rarity-none", () -> {
+                holdRarity(null, null);
+            }, () -> true, 40),
+            new Stop(null, () -> {
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(-1.0);
+                AlpakaConfig.instance.itemGlowRarity = 0;
+            }, () -> true, 25),
+            // Mid-swing with Disable Item Lighting.
+            new Stop(null, () -> {
+                tourTime("noon");
+                glowSword(true, 0);
+                AlpakaConfig.instance.itemLightingDisabled = true;
+            }, () -> true, 30),
             // The swing animation only, as the config's swing preview plays it: the one-argument
             // swing also tells the server, which only Outbound may.
-            new Stop("starlight-unlit-swing", net.alpaka.addons.features.viewmodel.SwingPreview::swing, () -> true, 3),
-            new Stop(null, () -> AlpakaConfig.instance.itemLightingDisabled = false, () -> true, 1),
+            new Stop("enchant-glow-unlit-swing", net.alpaka.addons.features.viewmodel.SwingPreview::swing, () -> true, 3),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.itemLightingDisabled = false;
+                AlpakaConfig defaults = new AlpakaConfig();
+                AlpakaConfig.instance.itemGlowNoGlint = defaults.itemGlowNoGlint;
+                AlpakaConfig.instance.itemGlowSize = defaults.itemGlowSize;
+                AlpakaConfig.instance.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
+                AlpakaConfig.instance.itemGlowRuneAmount = defaults.itemGlowRuneAmount;
+                AlpakaConfig.instance.itemGlowRuneSize = defaults.itemGlowRuneSize;
+            }, () -> true, 1),
             // Swing Trail on a swing slowed to a second: early in the strike, and on the way back,
             // when the sweep is left hanging. Then at half speed, with the sword turned and
             // shrunk, and on a pickaxe - the sweep has to hang on the tip every time.
@@ -1297,7 +1419,7 @@ public final class DevScreenshotTour {
             // Inspect Animation: every variant of a few kinds at four points, frozen there.
             new Stop(null, () -> {
                 AlpakaConfig.instance.itemInspectEnabled = true;
-                AlpakaConfig.instance.itemStarlightEnabled = false;
+                AlpakaConfig.instance.itemGlowEnabled = false;
             }, () -> true, 1),
             new Stop(null, () -> holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD), () -> true, 10),
             new Stop("inspect-sword0-20", () -> net.alpaka.addons.features.viewmodel.ItemInspectFeature.devShow(0, 0.2f), () -> true, 2),
@@ -2054,9 +2176,35 @@ public final class DevScreenshotTour {
         });
     }
 
-    private static void starlightGlint(boolean glint) {
+    /** A sword in the main hand and a bow in the off hand, each with that rarity line in its lore; null for none. */
+    private static void holdRarity(String mainLine, String offLine) {
         Minecraft mc = Minecraft.getInstance();
-        AlpakaConfig.instance.itemStarlightMode = 1;
+        java.util.UUID id = mc.player.getUUID();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) return;
+            net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            if (mainLine != null) sword.set(net.minecraft.core.component.DataComponents.LORE,
+                    new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Damage: +260"), Component.literal(mainLine))));
+            net.minecraft.world.item.ItemStack bow = net.minecraft.world.item.ItemStack.EMPTY;
+            if (offLine != null) {
+                bow = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW);
+                bow.set(net.minecraft.core.component.DataComponents.LORE,
+                        new net.minecraft.world.item.component.ItemLore(List.of(Component.literal(offLine))));
+            }
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, bow);
+        });
+    }
+
+    /** A diamond sword in hand, with a glint or without, and Enchant Glow on in the given mode. */
+    private static void glowSword(boolean glint, int mode) {
+        Minecraft mc = Minecraft.getInstance();
+        AlpakaConfig.instance.itemSizeFeatureEnabled = true;
+        AlpakaConfig.instance.itemGlowEnabled = true;
+        AlpakaConfig.instance.itemGlowMode = mode;
         java.util.UUID id = mc.player.getUUID();
         net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
         if (server == null) return;
@@ -2098,7 +2246,7 @@ public final class DevScreenshotTour {
     private static void swingTrail(net.minecraft.world.item.Item item, float swingSpeed, float rotationZ, float scale) {
         Minecraft mc = Minecraft.getInstance();
         AlpakaConfig.instance.itemSizeFeatureEnabled = true;
-        AlpakaConfig.instance.itemStarlightEnabled = false;
+        AlpakaConfig.instance.itemGlowEnabled = false;
         AlpakaConfig.instance.itemSwingTrailEnabled = true;
         AlpakaConfig.instance.itemSwingSpeed = swingSpeed;
         // The sweep stays as much longer as the swing is slower, so the picture is the one a
@@ -2223,11 +2371,11 @@ public final class DevScreenshotTour {
         });
     }
 
-    /** A scoreboard sidebar with a few lines, and a diamond sword in hand with starlight on. */
-    private static void scoreboardAndStarlight() {
+    /** A scoreboard sidebar with a few lines, and a diamond sword in hand with Enchant Glow on. */
+    private static void scoreboardAndGlow() {
         Minecraft mc = Minecraft.getInstance();
         AlpakaConfig.instance.itemSizeFeatureEnabled = true;
-        AlpakaConfig.instance.itemStarlightEnabled = true;
+        AlpakaConfig.instance.itemGlowEnabled = true;
         AlpakaConfig.instance.scoreboardBlurEnabled = true;
         mc.player.setXRot(0.0f);
         java.util.UUID id = mc.player.getUUID();

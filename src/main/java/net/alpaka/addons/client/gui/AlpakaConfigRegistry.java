@@ -1583,39 +1583,212 @@ public class AlpakaConfigRegistry {
                 20.0f, 200.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "equip animation speed fast slow duration time pace percent"));
 
-        OPTIONS.add(new ConfigOption("Starlight", ConfigCategory.VIEWMODEL));
+        OPTIONS.add(new ConfigOption("Enchant Glow", ConfigCategory.VIEWMODEL));
 
-        OPTIONS.add(new ConfigOption("item_starlight", "Starlight Effect",
-                "Draws a drifting, twinkling galaxy over the held item, on every item or in place of the enchantment glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow", "Enchant Glow",
+                "Draws an outline, a soft glow, a shimmer and drifting enchanting runes around the held item.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightEnabled,
-                v -> { AlpakaConfig.instance.itemStarlightEnabled = v; AlpakaConfig.save(); },
-                "starlight galaxy stars space nebula glint shimmer overlay effect held item cosmic"));
+                () -> AlpakaConfig.instance.itemGlowEnabled,
+                v -> { AlpakaConfig.instance.itemGlowEnabled = v; AlpakaConfig.save(); },
+                "enchant glow enchanted outline halo aura shine glint runes glyphs held item hand sword effect"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_mode", "Shown On",
-                "Every held item, or only items with an enchantment glint, in place of the glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_mode", "Shown On",
+                "Every held item, or only items with an enchantment glint.",
                 ConfigCategory.VIEWMODEL,
-                () -> (float) AlpakaConfig.instance.itemStarlightMode,
-                v -> { AlpakaConfig.instance.itemStarlightMode = Math.round(v); AlpakaConfig.save(); },
-                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES.length - 1),
-                val -> net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES[Math.round(val)],
-                "starlight mode glint enchant replace enchanted only every item replace enchant glint glinting")
-                .choices(net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES));
+                () -> (float) AlpakaConfig.instance.itemGlowMode,
+                v -> { AlpakaConfig.instance.itemGlowMode = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES[Math.round(val)],
+                "enchant glow mode enchanted only every item glint")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES));
 
-        OPTIONS.add(ConfigOption.color("item_starlight_color", "Starlight Color",
-                "The nebula's color. The stars are tinged with it.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_hide_glint", "Hide Enchant Glint",
+                "Leaves the shimmering enchantment glint off the held item, so only the glow shows.",
                 ConfigCategory.VIEWMODEL,
-                c -> c.itemStarlightColor,
-                v -> { AlpakaConfig.instance.itemStarlightColor = v; AlpakaConfig.save(); },
-                "starlight galaxy color nebula tint purple"));
+                () -> AlpakaConfig.instance.itemGlowNoGlint,
+                v -> { AlpakaConfig.instance.itemGlowNoGlint = v; AlpakaConfig.save(); },
+                "enchant glow hide glint shimmer foil enchantment remove"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_strength", "Starlight Strength",
-                "How strongly the galaxy covers the item.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rarity", "Rarity Color",
+                "Colors the effect like the item's SkyBlock rarity, gold for Legendary for example, instead of the colors below. Items without a rarity keep those.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightStrength,
-                v -> { AlpakaConfig.instance.itemStarlightStrength = Math.round(v * 100.0f) / 100.0f; AlpakaConfig.save(); },
-                0.1f, 1.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "starlight galaxy strength opacity intensity"));
+                () -> (float) AlpakaConfig.instance.itemGlowRarity,
+                v -> { AlpakaConfig.instance.itemGlowRarity = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES[Math.round(val)],
+                "enchant glow rarity color tier common uncommon rare epic legendary mythic divine special skyblock automatic")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.RARITY_NAMES));
+
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_outline_color", "Outline Color",
+                "The color of the outline around the item. Switch on Chroma in the picker for a rainbow.",
+                ConfigCategory.VIEWMODEL,
+                c -> c.itemGlowOutlineColor,
+                v -> { AlpakaConfig.instance.itemGlowOutlineColor = v; AlpakaConfig.save(); },
+                "enchant glow outline border edge color rainbow chroma")
+                .withChroma(c -> c.itemGlowOutlineChroma, true));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
+                "How thick the outline is, in the item's own pixels, so it grows with the item. Off leaves only the glow.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowOutlineThickness,
+                v -> { AlpakaConfig.instance.itemGlowOutlineThickness = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 1.5f, val -> {
+                    float w = Math.round(val * 20.0f) / 20.0f;
+                    if (w == 0.0f) return "Off";
+                    return new java.math.BigDecimal(String.format(Locale.ROOT, "%.2f", w)).stripTrailingZeros().toPlainString()
+                            + (w == 1.0f ? " Item Pixel" : " Item Pixels");
+                },
+                "enchant glow outline width thickness size border"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_outline_style", "Outline Style",
+                "Pixel follows the item's own pixels in square steps with square corners. Smooth rounds its corners.",
+                ConfigCategory.VIEWMODEL,
+                () -> (float) AlpakaConfig.instance.itemGlowOutlineStyle,
+                v -> { AlpakaConfig.instance.itemGlowOutlineStyle = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES[Math.round(val)],
+                "enchant glow outline style pixel pixelated blocky square sharp smooth round soft")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.OUTLINE_STYLE_NAMES));
+
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_color", "Glow Color",
+                "The color of the soft glow around the item. Switch on Chroma in the picker for a rainbow.",
+                ConfigCategory.VIEWMODEL,
+                c -> c.itemGlowHaloColor,
+                v -> { AlpakaConfig.instance.itemGlowHaloColor = v; AlpakaConfig.save(); },
+                "enchant glow halo bloom color purple rainbow chroma")
+                .withChroma(c -> c.itemGlowChroma, true));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_size", "Glow Size",
+                "How far the glow reaches out from the item. Off leaves only the outline.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowSize,
+                v -> { AlpakaConfig.instance.itemGlowSize = (float) Math.round(v); AlpakaConfig.save(); },
+                0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f", val),
+                "enchant glow size radius reach spread halo bloom"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_strength", "Glow Strength",
+                "How bright the glow is.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowIntensity,
+                v -> { AlpakaConfig.instance.itemGlowIntensity = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 3.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow strength brightness intensity opacity"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_inner", "Inner Glow",
+                "Lets the glow shine onto the item's own edges as well.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowInnerLight,
+                v -> { AlpakaConfig.instance.itemGlowInnerLight = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow inner inside edge shine rim light"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_pulse", "Pulse",
+                "How much the glow breathes, dimming and brightening again. Off keeps it steady.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowPulse,
+                v -> { AlpakaConfig.instance.itemGlowPulse = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow pulse breathe throb flicker animation"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_pulse_speed", "Pulse Speed",
+                "How fast the glow breathes.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowPulseSpeed,
+                v -> { AlpakaConfig.instance.itemGlowPulseSpeed = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
+                0.1f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
+                "enchant glow pulse speed fast slow animation"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer", "Shimmer",
+                "A band of light runs over the item and its outline every few seconds.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerEnabled,
+                v -> { AlpakaConfig.instance.itemGlowShimmerEnabled = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light animation"));
+
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_shimmer_color", "Shimmer Color",
+                "The color of the band of light and its stars.",
+                ConfigCategory.VIEWMODEL,
+                c -> c.itemGlowShimmerColor,
+                v -> { AlpakaConfig.instance.itemGlowShimmerColor = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light color white stars"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_item", "Shimmer on Item",
+                "How strongly the band shows on the item itself. Off keeps it to the outline.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerOnItem,
+                v -> { AlpakaConfig.instance.itemGlowShimmerOnItem = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow shimmer sheen shine sweep band light item strength opacity outline only"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_width", "Shimmer Width",
+                "How wide the band is, in the item's own pixels.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerWidth,
+                v -> { AlpakaConfig.instance.itemGlowShimmerWidth = (float) Math.round(v); AlpakaConfig.save(); },
+                1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f", val) + (Math.round(val) == 1 ? " Item Pixel" : " Item Pixels"),
+                "enchant glow shimmer sheen shine sweep band light width thick thin size"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_speed", "Shimmer Speed",
+                "How fast the band runs over the item.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerSpeed,
+                v -> { AlpakaConfig.instance.itemGlowShimmerSpeed = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.25f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
+                "enchant glow shimmer sheen shine sweep band light speed fast slow"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_pause", "Shimmer Pause",
+                "How long it takes until the band comes again.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerPause,
+                v -> { AlpakaConfig.instance.itemGlowShimmerPause = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
+                0.5f, 10.0f, val -> String.format(Locale.ROOT, "%.1f s", val),
+                "enchant glow shimmer sheen shine sweep band light pause delay interval often rare"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer_stars", "Shimmer Stars",
+                "Little stars light up along the item's edge as the band passes.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerStars,
+                v -> { AlpakaConfig.instance.itemGlowShimmerStars = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light stars twinkle sparkle glitter"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_runes", "Enchant Runes",
+                "Glyphs of the enchanting table drift up around the item and fade away.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRunesEnabled,
+                v -> { AlpakaConfig.instance.itemGlowRunesEnabled = v; AlpakaConfig.save(); },
+                "enchant glow runes glyphs letters galactic alphabet enchanting table particles"));
+
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_rune_color", "Rune Color",
+                "The color of the runes. Switch on Chroma in the picker for a rainbow.",
+                ConfigCategory.VIEWMODEL,
+                c -> c.itemGlowRuneColor,
+                v -> { AlpakaConfig.instance.itemGlowRuneColor = v; AlpakaConfig.save(); },
+                "enchant glow runes glyphs color rainbow chroma")
+                .withChroma(c -> c.itemGlowRuneChroma, true));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rune_amount", "Rune Amount",
+                "How many runes float around the item.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRuneAmount,
+                v -> { AlpakaConfig.instance.itemGlowRuneAmount = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.05f, 1.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "enchant glow runes glyphs amount count density many few"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rune_size", "Rune Size",
+                "How big the runes are.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRuneSize,
+                v -> { AlpakaConfig.instance.itemGlowRuneSize = (float) Math.round(v); AlpakaConfig.save(); },
+                1.0f, 4.0f, val -> String.format(Locale.ROOT, "%.0fx", val),
+                "enchant glow runes glyphs size scale big small"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rune_speed", "Rune Speed",
+                "How fast the runes drift up and fade.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRuneSpeed,
+                v -> { AlpakaConfig.instance.itemGlowRuneSpeed = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.25f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
+                "enchant glow runes glyphs speed fast slow drift float"));
 
         OPTIONS.add(new ConfigOption("Swing Trail", ConfigCategory.VIEWMODEL));
 
@@ -1699,13 +1872,13 @@ public class AlpakaConfigRegistry {
                 "sword block transition smooth animation speed time duration instant snap fade ease"));
 
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
-                "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
+                "Resets every viewmodel and swing value, Enchant Glow, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,
                 "Reset Viewmodel Settings",
                 parent -> AlpakaConfig.instance.resetItemViewmodel(),
-                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing starlight trail")
+                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing enchant glow trail")
                 .confirm("Reset Viewmodel Settings",
-                        "Puts every viewmodel and swing value back to its default and turns Starlight, Swing Trail and Equip Animation off. "
+                        "Puts every viewmodel and swing value back to its default and turns Enchant Glow, Swing Trail and Equip Animation off. "
                                 + "Viewmodel Modifiers stays as it is, and saved presets are kept. This cannot be undone.",
                         "Reset", true));
 

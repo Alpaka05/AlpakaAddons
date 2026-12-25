@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.ToIntFunction;
 
 /**
@@ -33,7 +34,7 @@ final class PriceWarning {
     /**
      * The comparison for this much room, never broken within a line: with shorter labels where the
      * full ones do not fit, then with the numbers on lines of their own, and only a number too long
-     * even for that is shortened.
+     * even for that is rounded, "127b".
      */
     static Table fit(PriceCheck.Warning warning, ToIntFunction<String> width, int room) {
         for (boolean brief : new boolean[] {false, true}) {
@@ -43,7 +44,7 @@ final class PriceWarning {
             }
         }
         return new Table(warning.rows(true).stream().map(r -> width.applyAsInt(r.value()) <= room ? r
-                : new PriceCheck.Row(r.label(), PriceCheck.shortForm(Coins.parseInput(r.value())), r.cost())).toList(), true);
+                : new PriceCheck.Row(r.label(), Coins.compact(Coins.parseInput(r.value())).toLowerCase(Locale.ROOT), r.cost())).toList(), true);
     }
 
     static void drawTitle(GuiGraphicsExtractor graphics, Font font, PriceCheck.Warning warning, int x, int y, int room) {

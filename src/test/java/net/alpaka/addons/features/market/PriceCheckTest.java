@@ -128,9 +128,11 @@ class PriceCheckTest {
         java.util.function.ToIntFunction<String> width = text -> text.length() * 6;
         Warning small = check("1.27", sell(1_267_000, 1_190_000, 64));
         Warning huge = check("126700000000", buy(12_670_000_000.0, 71_680));
+        // Every digit counts here, so writing it with a "b" makes it no shorter.
+        Warning uneven = check("126712345678", buy(12_671_234_567.8, 64));
         assertFalse(PriceWarning.fit(small, width, 170).stacked());
         assertEquals("Market price each", PriceWarning.fit(small, width, 170).rows().get(1).label());
-        for (Warning w : List.of(small, huge)) {
+        for (Warning w : List.of(small, huge, uneven)) {
             for (int room = 60; room <= 300; room++) {
                 PriceWarning.Table table = PriceWarning.fit(w, width, room);
                 assertEquals(3, table.rows().size());
@@ -143,6 +145,7 @@ class PriceCheckTest {
         }
         // As long as there is room for the digits, they are all there.
         assertEquals("126,700,000,000", PriceWarning.fit(huge, width, 90).rows().get(0).value());
+        assertEquals("127b", PriceWarning.fit(uneven, width, 81).rows().get(0).value());
     }
 
     @Test

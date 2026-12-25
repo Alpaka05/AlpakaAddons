@@ -75,6 +75,26 @@ class RoomPlacementTest {
     }
 
     @Test
+    fun `a room is placed by its corner while its far cells are missing`() {
+        for ((name, shape) in shapes - "1x1") for (rotation in Rotation.entries) {
+            val placed = place(shape, rotation)
+            val whole = RoomPlacement.find(placed.cells, listOf(80)) { x, _, z -> x == placed.clayX && z == placed.clayZ }!!
+            // A block of it in the roof at an inner corner, with stone around it, is not the one.
+            val inner = 31 + whole.originX() - if (whole.originX() < -153 + 32 * 0 + 1) 0 else 62
+            fun roof(x: Int, y: Int, z: Int) = when {
+                x == placed.clayX && z == placed.clayZ -> RoomPlacement.Roof.CLAY
+                x == inner && z == placed.clayZ -> RoomPlacement.Roof.CLAY
+                kotlin.math.abs(x - inner) <= 1 -> RoomPlacement.Roof.OTHER
+                else -> RoomPlacement.Roof.AIR
+            }
+            val first = whole.cellX() + 6 * whole.cellZ()
+            assertEquals(whole, RoomPlacement.early(listOf(first), listOf(80), ::roof), "$name $rotation")
+            assertNull(RoomPlacement.early(placed.cells - first, listOf(80), ::roof), "$name $rotation")
+            assertNull(RoomPlacement.early(listOf(first), listOf(80)) { x, y, z -> roof(x, y, z).takeIf { it == RoomPlacement.Roof.CLAY } })
+        }
+    }
+
+    @Test
     fun `cells that form no room and unknown roofs give nothing`() {
         assertNull(RoomPlacement.find(emptyList(), listOf(80)) { _, _, _ -> true })
         assertNull(RoomPlacement.find(listOf(cell(0, 0), cell(2, 2)), listOf(80)) { _, _, _ -> true })

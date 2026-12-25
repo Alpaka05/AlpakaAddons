@@ -84,6 +84,35 @@ class DungeonMapRoomsTest {
     }
 
     @Test
+    fun `the last room's count is not taken along into one with as many secrets`() {
+        DungeonRooms.reset()
+        val beams = RoomInfo("Beams", "NORMAL", 3)
+        val cell = RoomInfo("Cell", "NORMAL", 3)
+        DungeonRooms.recognize(0, beams, 80)
+        DungeonRooms.recognize(1, cell, 80)
+        DungeonRooms.track(-185, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        // Nobody's while the player is in a cell that has not been recognized.
+        DungeonRooms.track(-121, 69, -185)
+        DungeonRooms.onActionBar("2/3 Secrets")
+        DungeonRooms.onActionBar("3/3 Secrets")
+        DungeonRooms.track(-153, 69, -185)
+        repeat(3) { DungeonRooms.onActionBar("3/3 Secrets") }
+        assertNull(DungeonRooms.found(cell))
+        DungeonRooms.onActionBar("0/3 Secrets")
+        assertEquals(0, DungeonRooms.found(cell))
+        // Teammates may have found them all, though: then it goes on saying so.
+        DungeonRooms.track(-185, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        DungeonRooms.track(-153, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        repeat(40) { DungeonRooms.track(-153, 69, -185) }
+        DungeonRooms.onActionBar("3/3 Secrets")
+        assertEquals(3, DungeonRooms.found(cell))
+        DungeonRooms.reset()
+    }
+
+    @Test
     fun `the current room follows the player, also over its roof, and is gone outside the grid`() {
         DungeonRooms.reset()
         val atlas = RoomInfo("Atlas", "NORMAL", 6)
@@ -170,6 +199,19 @@ class DungeonMapRoomsTest {
         assertTrue(nothing.labels.isEmpty())
         // Without a label the checkmark stays.
         assertNull(nothing.cover)
+    }
+
+    @Test
+    fun `a room's state is read whether or not it has a label`() {
+        val map = sample().apply { fill(12 + 20 * 4, 12, 14 + 20 * 4, 14, DungeonMapInk.FAILED) }
+        fun state(vararg cells: Int) = RoomLabels.state(map.inks, cells.toList(), { 13f + 20 * it }, { 13f + 20 * it }, 16)
+        // The checkmark of two cells lies between them.
+        assertEquals(RoomState.CLEARED, state(0, 1))
+        assertEquals(RoomState.COMPLETE, state(6, 12, 13))
+        assertEquals(RoomState.FAILED, state(4))
+        assertEquals(RoomState.NONE, state(3))
+        // Still grey: nobody has been there.
+        assertNull(state(2))
     }
 
     @Test

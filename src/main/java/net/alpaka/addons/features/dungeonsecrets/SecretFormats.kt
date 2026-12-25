@@ -15,7 +15,7 @@ import kotlin.math.floor
  * belong to their authors, and the player brings the one they want.
  *
  *  - Secret Routes Mod: a room's list of steps, each with `locations` (the way), `etherwarps`,
- *    `mines`, `interacts`, `tnts`, `enderpearls` with `enderpearlangles` (pitch, yaw) and the
+ *    `mines`, `interacts`, `tnts`, `bonzo_staffs`, `enderpearls` with `enderpearlangles` (pitch, yaw) and the
  *    `secret` at its end.
  *  - Dungeon Rooms Mod: a room's list of `{secretName: "1 - Chest", category, x, y, z}`. Skyblocker
  *    has the same per room file (`{info: {name}, secrets: [...]}`), and its own custom waypoints as
@@ -107,7 +107,8 @@ object SecretFormats {
         if (!json.has("locations") && json.get("secret") !is JsonObject) return null
         val path = blocks(json, "locations", SecretType.OTHER)
         val helpers = blocks(json, "etherwarps", SecretType.ETHERWARP) + blocks(json, "mines", SecretType.STONK) +
-            blocks(json, "interacts", SecretType.LEVER) + blocks(json, "tnts", SecretType.SUPERBOOM)
+            blocks(json, "interacts", SecretType.LEVER) + blocks(json, "tnts", SecretType.SUPERBOOM) +
+            blocks(json, "bonzo_staffs", SecretType.OTHER).map { it.copy(title = "Bonzo Staff") }
         val angles = (json.get("enderpearlangles") as? JsonArray)?.map(::numbers).orEmpty()
         val pearls = (json.get("enderpearls") as? JsonArray)?.mapIndexedNotNull { index, element ->
             val at = numbers(element)

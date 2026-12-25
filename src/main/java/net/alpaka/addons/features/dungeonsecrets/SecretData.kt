@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.dungeonsecrets
 
+import kotlin.math.abs
+
 /**
  * What a mark in a dungeon room is for. A [secret] is something to find; the rest helps to get
  * there. [label] is what the mark is called in the world.
@@ -9,12 +11,14 @@ enum class SecretType(val label: String, val secret: Boolean) {
     ITEM("Item", true),
     BAT("Bat", true),
     ESSENCE("Wither Essence", true),
-    KEY("Redstone Key", true),
-    /** Something to click whose kind the data leaves open; the block there tells it (see [SecretWatch]). */
+    /** The redstone skull some rooms have carried to another place. The room's count leaves it out. */
+    KEY("Redstone Key", false),
+    /** Something to click whose kind the data leaves open; the block there tells it (see [RoomMemory]). */
     CLICK("Secret", true),
     /** A secret the data says nothing more about. */
     SECRET("Secret", true),
-    PRINCE("Prince", true),
+    /** Worth a bonus point of its own, but not one of the room's secrets. */
+    PRINCE("Prince", false),
     FAIRY_SOUL("Fairy Soul", false),
     LEVER("Lever", false),
     ENTRANCE("Entrance", false),
@@ -88,7 +92,28 @@ class RouteStep(
     val helpers: List<SecretPoint>,
     val pearls: List<PearlThrow>,
     val target: SecretPoint,
-)
+) {
+    /** The way, up to the step's end. */
+    val way: List<SecretPoint> = path.filterIndexed { i, point -> i < path.size - 1 || !same(point, target) } + target
+
+    /** The blocks to etherwarp to, in the order they are used. */
+    val warps: List<SecretPoint> = helpers.filter { it.type == SecretType.ETHERWARP }
+
+    /** The points of [way] one gets to by etherwarp: those on top of the [warps], which come in the same order. */
+    val hops: Set<Int> = buildSet {
+        var from = 0
+        for (warp in warps) {
+            val at = (from until way.size).firstOrNull { i ->
+                val point = way[i]
+                abs(point.x - warp.x) <= 1 && abs(point.z - warp.z) <= 1 && abs(point.y - warp.y - 1) <= 1
+            } ?: continue
+            add(at)
+            from = at + 1
+        }
+    }
+
+    private fun same(a: SecretPoint, b: SecretPoint) = a.x == b.x && a.y == b.y && a.z == b.z
+}
 
 /** What a pack knows about one room. A room may have several routes, for coming in at different doors. */
 class RoomSecrets(val points: List<SecretPoint>, val routes: List<List<RouteStep>>) {

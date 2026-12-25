@@ -5,6 +5,7 @@ import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
 import net.alpaka.addons.features.dungeon.render.SolverColors
 import net.alpaka.addons.features.dungeon.render.SolverDraw
 import net.alpaka.addons.features.dungeon.room.RoomFrame
+import net.alpaka.addons.features.waypoints.WaypointRenderer
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.client.gui.Font
 import net.minecraft.util.Mth
@@ -23,6 +24,14 @@ import kotlin.math.sqrt
 object SecretRenderer {
     private const val BOX_WIDTH = 2.5f
     private const val PATH_WIDTH = 3.0f
+    private const val GUIDE_WIDTH = 2.0f
+    /** Closer than this the guide line would only be in the way. */
+    private const val GUIDE_FROM = 3.0
+    /** From here on a step's label says how far it is. */
+    private const val DISTANCE_FROM = 10.0
+    /** A standing player's eyes over their feet, and how much of a pearl's direction is drawn. */
+    private const val EYES = 1.62
+    private const val AIM_LENGTH = 10.0
     private const val LABEL_SCALE = 1.1f
     /** Up to here a label keeps its size in the world; further away it grows to stay readable. */
     private const val LABEL_NEAR = 8.0
@@ -34,7 +43,7 @@ object SecretRenderer {
 
     private val draw = SolverDraw()
 
-    fun submit(context: LevelRenderContext, run: RoomRun, frame: RoomFrame, bounds: AABB?, complete: Boolean) {
+    fun submit(context: LevelRenderContext, run: RoomRun, frame: RoomFrame, bounds: AABB?, complete: Boolean, used: Set<SecretPoint>) {
         val camera = context.levelState().cameraRenderState.pos
         val cfg = AlpakaConfig.instance
         draw.clear()
@@ -49,12 +58,15 @@ object SecretRenderer {
                 mark(point, type, frame, cfg, 1f, camera, label(point, type))
             }
         } else {
-            var strength = 1f
-            var left = 1 + Math.round(cfg.dungeonSecretsStepsAhead).coerceIn(0, 3)
-            for (index in run.step until route.size) {
+            if (!run.done) step(route[run.step], run, frame, cfg, camera, used)
+            if (!run.done && cfg.dungeonSecretsGuide) guide(route[run.step], run, frame, cfg, camera)
+            // Of the steps after it only where they end: a second way over the first would hide which one to go.
+            var strength = AHEAD_DIM
+            var left = Math.round(cfg.dungeonSecretsStepsAhead).coerceIn(0, 3)
+            for (index in run.step + 1 until route.size) {
                 if (left == 0) break
                 if (run.isFound(index)) continue
-                step(route[index], index, route.size, run, frame, cfg, strength, camera)
+                target(index, run, frame, cfg, strength, camera)
                 strength *= AHEAD_DIM
                 left--
             }
@@ -66,21 +78,43 @@ object SecretRenderer {
     private fun layers() = SolverDraw.Layers(BlockOverlayRenderTypes.noDepthQuads(), BlockOverlayRenderTypes.noDepthLines(),
         BlockOverlayRenderTypes.noDepthLines(), Font.DisplayMode.SEE_THROUGH, LABEL_BACKGROUND)
 
-    private fun step(step: RouteStep, index: Int, count: Int, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, strength: Float, camera: Vec3) {
-        val current = strength == 1f
-        if (cfg.dungeonSecretsPath && step.path.size > 1) {
-            val way = step.path.map { Vec3.atCenterOf(frame.toWorld(it.x, it.y, it.z)) }
-            draw.path(way, dim(cfg.dungeonSecretsPathColor, strength), PATH_WIDTH)
-        }
+    /** The step to do now: what is left of its way, what is used along it, and where it ends. */
+    private fun step(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3, used: Set<SecretPoint>) {
+        if (cfg.dungeonSecretsPath) for (i in maxOf(run.along, 1) until step.way.size)
+            draw.line(center(step.way[i - 1], frame), center(step.way[i], frame), wayColor(step, i, cfg), PATH_WIDTH)
         for (helper in step.helpers) {
-            if (!shown(helper.type, cfg)) continue
+            if (helper.type == SecretType.ETHERWARP || helper in used || !shown(helper.type, cfg)) continue
             // A wall is mined block by block; its name on every one of them would be a heap of text.
-            val text = if (current && helper.type != SecretType.STONK) label(helper, helper.type) else ""
-            mark(helper, helper.type, frame, cfg, strength, camera, text)
+            mark(helper, helper.type, frame, cfg, 1f, camera, if (helper.type == SecretType.STONK) "" else label(helper, helper.type))
         }
-        if (cfg.dungeonSecretsShowPearls) for (pearl in step.pearls) pearl(pearl, frame, cfg, strength, current, camera)
+        if (cfg.dungeonSecretsShowEtherwarps) for (i in run.nextWarp until step.warps.size) {
+            val name = label(step.warps[i], SecretType.ETHERWARP)
+            mark(step.warps[i], SecretType.ETHERWARP, frame, cfg, if (i == run.nextWarp) 1f else AHEAD_DIM, camera,
+                if (step.warps.size > 1) "$name ${i + 1}" else name)
+        }
+        if (cfg.dungeonSecretsShowPearls) for (pearl in step.pearls) pearl(pearl, frame, cfg, camera)
+        target(run.step, run, frame, cfg, 1f, camera)
+    }
+
+    /** From the player to the next point of the way, so there is always one thing to go for. */
+    private fun guide(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3) {
+        val to = center(step.way[run.along], frame)
+        if (to.distanceToSqr(camera) < GUIDE_FROM * GUIDE_FROM) return
+        val from = WaypointRenderer.lineStart() ?: return
+        draw.line(Vec3(from[0], from[1], from[2]), to, wayColor(step, run.along, cfg), GUIDE_WIDTH)
+    }
+
+    private fun wayColor(step: RouteStep, to: Int, cfg: AlpakaConfig) =
+        if (to in step.hops) cfg.dungeonSecretsEtherwarpColor else cfg.dungeonSecretsPathColor
+
+    private fun center(point: SecretPoint, frame: RoomFrame) = Vec3.atCenterOf(frame.toWorld(point.x, point.y, point.z))
+
+    private fun target(index: Int, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, strength: Float, camera: Vec3) {
+        val point = run.targets[index]
         val type = run.kind(index)
-        mark(step.target, type, frame, cfg, strength, camera, "${index + 1}/$count ${label(step.target, type)}".trim())
+        val distance = sqrt(center(point, frame).distanceToSqr(camera))
+        val far = if (strength == 1f && distance >= DISTANCE_FROM) " ${WaypointRenderer.shownMetres(distance)}m" else ""
+        mark(point, type, frame, cfg, strength, camera, "${index + 1}/${run.targets.size} ${label(point, type)}".trim() + far)
     }
 
     private fun mark(point: SecretPoint, type: SecretType, frame: RoomFrame, cfg: AlpakaConfig, strength: Float, camera: Vec3, text: String) {
@@ -96,16 +130,17 @@ object SecretRenderer {
         if (text.isNotEmpty()) text(Vec3(block.center.x, block.maxY + 0.45, block.center.z), text, cfg, strength, camera)
     }
 
-    /** The spot to stand on, and which way to look from it as numbers; nothing turns the camera. */
-    private fun pearl(pearl: PearlThrow, frame: RoomFrame, cfg: AlpakaConfig, strength: Float, current: Boolean, camera: Vec3) {
+    /** The spot to stand on, and which way to look from it, as a line and as numbers; nothing turns the camera. */
+    private fun pearl(pearl: PearlThrow, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3) {
         val at = frame.toWorld(Vec3(pearl.x, pearl.y, pearl.z))
         val spot = AABB(at.x - 0.3, at.y + 0.01, at.z - 0.3, at.x + 0.3, at.y + 0.06, at.z + 0.3)
-        val color = dim(cfg.dungeonSecretsHelperColor, strength)
+        val color = cfg.dungeonSecretsHelperColor
         draw.filled(spot, SolverColors.fill(color))
         draw.outline(spot, color, BOX_WIDTH)
-        if (!current) return
-        text(at.add(0.0, 0.7, 0.0), String.format(Locale.ROOT, "Pearl: Yaw %.1f, Pitch %.1f", worldYaw(pearl.yaw, frame.rotation()), pearl.pitch),
-            cfg, strength, camera)
+        val yaw = worldYaw(pearl.yaw, frame.rotation())
+        val eyes = at.add(0.0, EYES, 0.0)
+        draw.line(eyes, eyes.add(Vec3.directionFromRotation(pearl.pitch, yaw).scale(AIM_LENGTH)), color, PATH_WIDTH)
+        text(at.add(0.0, 0.7, 0.0), String.format(Locale.ROOT, "Pearl: Yaw %.1f, Pitch %.1f", yaw, pearl.pitch), cfg, 1f, camera)
     }
 
     private fun text(at: Vec3, text: String, cfg: AlpakaConfig, strength: Float, camera: Vec3) {

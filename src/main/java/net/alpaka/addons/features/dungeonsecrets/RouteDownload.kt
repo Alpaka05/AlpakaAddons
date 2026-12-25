@@ -18,8 +18,8 @@ import java.util.concurrent.TimeUnit
  * before the download, when nothing has been asked yet; the pack itself is counted once it is there.
  */
 enum class RouteSource(val pack: String, val file: String, val rooms: Int) {
-    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json", 107),
-    POPKA("3ppopka Routes", "3ppopkaroutes.json", 98);
+    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json", 109),
+    POPKA("3ppopka Routes", "3ppopkaroutes.json", 100);
 
     companion object {
         /** The source the pack called [name] came from, or null for one the player brought. */

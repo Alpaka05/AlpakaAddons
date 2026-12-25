@@ -321,7 +321,7 @@ object WaypointRenderer {
      * Just in front of the camera in first person, so the line leaves from the crosshair; in front
      * of the player's eyes while the camera is detached. Null without a player.
      */
-    private fun lineStart(): DoubleArray? {
+    fun lineStart(): DoubleArray? {
         val mc = Minecraft.getInstance()
         val camera = mc.gameRenderer.mainCamera()
         if (camera.isInitialized && !camera.isDetached) {

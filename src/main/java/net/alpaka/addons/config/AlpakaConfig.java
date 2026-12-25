@@ -663,8 +663,11 @@ public class AlpakaConfig {
     public java.util.List<String> dungeonSecretsDisabledPacks = new java.util.ArrayList<>();
     /** A route step by step where a pack has one, rather than every secret of the room at once. */
     public boolean dungeonSecretsRoutes = true;
+    /** Nothing is shown in a room before the dungeon map has given it a checkmark. */
+    public boolean dungeonSecretsAfterClear = false;
     public float dungeonSecretsStepsAhead = 1.0f;
     public boolean dungeonSecretsPath = true;
+    public boolean dungeonSecretsGuide = true;
     public boolean dungeonSecretsLabels = true;
     public float dungeonSecretsLabelScale = 1.0f;
     // Which marks are shown. A route always shows the secret it leads to.

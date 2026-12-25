@@ -32,6 +32,8 @@ object DungeonRooms {
     private const val CELLS = 36
     /** No room reaches higher. */
     private const val HIGHEST = 160
+    /** The action bar may go on showing the last room's count for this long. */
+    private const val STALE_TICKS = 30
     private val ROOM_SECRETS = Regex("(\\d+)/(\\d+) Secrets")
 
     private val table: Map<Int, RoomInfo> by lazy { loadTable() }
@@ -41,6 +43,11 @@ object DungeonRooms {
     private var current: RoomInfo? = null
     private var skipNext = false
     private var lastTotal = -1
+    /** The last count the action bar showed, for whichever room. */
+    private var lastShown: Pair<Int, Int>? = null
+    /** What it showed when the player came into [current], and how long ago that was. */
+    private var shownBefore: Pair<Int, Int>? = null
+    private var ticksInRoom = 0
     /** The room whose count the action bar has shown since the player came into it. */
     private var heard: RoomInfo? = null
     /**
@@ -185,17 +192,22 @@ object DungeonRooms {
         val room = if (x in 0..5 && z in 0..5) cells[cell] else null
         if (room !== here) heard = null
         here = room
+        ticksInRoom++
         if (room == null) return
         // Walking over a room's roof is not being in it.
         if (room === current || blockY > roofs[cell] - 10) return
         current = room
         skipNext = true
+        shownBefore = lastShown
+        ticksInRoom = 0
     }
 
     /**
      * Right after entering a room the action bar may still show the last room's count; one with the
-     * same total as before is skipped then. A count is only taken if its total matches the room's,
-     * and only upwards, since secrets cannot be lost.
+     * same total as before is skipped then, and so is every repetition of the last room's in the
+     * first [STALE_TICKS]: taking "3/3" along would finish the next room of three secrets for good.
+     * A count is only taken if its total matches the room's, and only upwards, since secrets cannot
+     * be lost. While the player is somewhere that has not been recognized yet, it is nobody's.
      */
     fun onActionBar(text: String) {
         val match = ROOM_SECRETS.find(text) ?: return
@@ -203,11 +215,13 @@ object DungeonRooms {
         val count = match.groupValues[1].toIntOrNull() ?: return
         val sameTotal = total == lastTotal
         lastTotal = total
+        lastShown = count to total
         if (skipNext && sameTotal) {
             skipNext = false
             return
         }
         skipNext = false
+        if (here == null || ticksInRoom < STALE_TICKS && lastShown == shownBefore) return
         val room = current ?: return
         if (room.secrets != total) return
         heard = room
@@ -232,6 +246,8 @@ object DungeonRooms {
         here = null
         skipNext = false
         lastTotal = -1
+        lastShown = null
+        shownBefore = null
         heard = null
         revision++
     }

@@ -80,7 +80,7 @@ class DisableAllFeaturesTest {
             "dungeonMapPlayerHeads", "dungeonMapRotateHeads", "dungeonMapSmoothMarkers", "dungeonMapSmoothFont",
             "dungeonMapRoomNames", "dungeonMapRoomSecrets",
             "leapMenuShowMap",
-            "dungeonSecretsRoutes", "dungeonSecretsPath", "dungeonSecretsLabels",
+            "dungeonSecretsRoutes", "dungeonSecretsAfterClear", "dungeonSecretsPath", "dungeonSecretsGuide", "dungeonSecretsLabels",
             "dungeonSecretsShowChests", "dungeonSecretsShowItems", "dungeonSecretsShowBats", "dungeonSecretsShowEssences",
             "dungeonSecretsShowOthers", "dungeonSecretsShowLevers", "dungeonSecretsShowEntrances", "dungeonSecretsShowSuperbooms",
             "dungeonSecretsShowMines", "dungeonSecretsShowEtherwarps", "dungeonSecretsShowPearls", "dungeonSecretsShowFairySouls",

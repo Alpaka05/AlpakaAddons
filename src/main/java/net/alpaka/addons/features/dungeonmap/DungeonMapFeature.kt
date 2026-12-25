@@ -45,6 +45,9 @@ object DungeonMapFeature {
     var coverRevision = 0
         private set
     private var labelKey = -1L
+    /** The rooms the map has a checkmark or a cross on, and which. A mark once seen stays for the run. */
+    private val states = HashMap<RoomInfo, RoomState>()
+    private var stateKey = -1L
     private val tracks = HashMap<String, MarkerTrack>()
     private var party: List<PartyMember> = emptyList()
     /** Every teammate's class, by lowercase name, kept for the run: the tab list shows the dead as DEAD. */
@@ -91,7 +94,8 @@ object DungeonMapFeature {
         val player = client.player ?: return
         // Rooms are recognized from loaded chunks, so the scan retries until each one has arrived.
         // Neither needs the map, so Dungeon Secrets works before the map has been handed out.
-        if (ticks % 20 == 0) client.level?.let(DungeonRooms::scan)
+        // A room the player already stands in is wanted sooner.
+        if (ticks % 20 == 0 || DungeonRooms.here == null && ticks % 5 == 0) client.level?.let(DungeonRooms::scan)
         DungeonRooms.track(player)
         if (mapId == null || ticks % 20 == 0) findMap(player)
         val id = mapId ?: return
@@ -105,6 +109,7 @@ object DungeonMapFeature {
             party = DungeonParty.read(client)
             for (member in party) if (member.alive) classes[member.name.lowercase()] = member.dungeonClass
         }
+        updateStates()
         updateLabels()
         // Read every tick: markers that wait for the next read arrive late and step unevenly.
         val decorations = data.decorations.toList()
@@ -114,6 +119,34 @@ object DungeonMapFeature {
             val now = now()
             tracks.values.removeIf { now - it.touched > 2000 }
         }
+    }
+
+    /** Whatever of the map is shown: Dungeon Secrets asks for it, and a green checkmark tells every secret is found. */
+    private fun updateStates() {
+        val inks = snapshot.inks ?: return
+        // Only on the grid the entrance gave: a room off by one would read its neighbor's checkmark.
+        if (!calibration.hasRooms) return
+        val key = (snapshot.revision.toLong() shl 32) + DungeonRooms.revision
+        if (key == stateKey && ticks % 20 != 0) return
+        stateKey = key
+        for ((room, cells) in (0 until 36).groupBy(DungeonRooms::room)) {
+            // A checkmark on the cells known so far is the room's, wherever the rest of it lies.
+            if (room == null || room.plain) continue
+            val state = RoomLabels.state(inks, cells, calibration::cellX, calibration::cellY, calibration.drawnRoomSize()) ?: continue
+            if (state == RoomState.NONE) continue
+            states[room] = state
+            if (state == RoomState.COMPLETE) DungeonRooms.complete(room)
+        }
+    }
+
+    /**
+     * Whether the map has marked [room] as done with, by the player or by teammates: a white or green
+     * checkmark, or a puzzle's cross. Null while there is no map to tell it by.
+     */
+    fun isCleared(room: RoomInfo): Boolean? = when {
+        room in states -> true
+        mapId == null || !calibration.hasRooms -> null
+        else -> false
     }
 
     private fun updateLabels() {
@@ -132,7 +165,6 @@ object DungeonMapFeature {
         val result = RoomLabels.build(inks, DungeonRooms::room, calibration::cellX, calibration::cellY,
             calibration.drawnRoomSize(), DungeonRooms::found, cfg.dungeonMapRoomNames, cfg.dungeonMapRoomSecrets)
         labels = result.labels
-        for (label in result.labels) if (label.state == RoomState.COMPLETE) DungeonRooms.complete(label.room)
         setCover(result.cover)
     }
 
@@ -239,6 +271,8 @@ object DungeonMapFeature {
         labels = emptyList()
         setCover(null)
         labelKey = -1L
+        states.clear()
+        stateKey = -1L
         DungeonRooms.reset()
         DoorHighlight.reset()
         party = emptyList()

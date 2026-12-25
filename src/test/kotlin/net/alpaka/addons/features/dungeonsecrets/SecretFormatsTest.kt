@@ -20,7 +20,7 @@ class SecretFormatsTest {
         val pack = SecretFormats.parse("""
             {"#copyright": "Made by §aSomebody", "Market-5": [
               {"locations": [[1, 70, 2], [3, 70, 4]], "etherwarps": [[5, 71, 6]], "mines": [[7, 72, 8]], "interacts": [[9, 73, 10]],
-               "tnts": [[11, 74, 12]], "enderpearls": [[13.5, 75, 14.5], [1, 2, 3]], "enderpearlangles": [[-30.5, 91.25]],
+               "tnts": [[11, 74, 12]], "bonzo_staffs": [[12, 74, 12]], "enderpearls": [[13.5, 75, 14.5], [1, 2, 3]], "enderpearlangles": [[-30.5, 91.25]],
                "secret": {"type": "interact", "location": [15, 76, 16]}},
               {"locations": [[1, 70, 2]], "secret": {"type": "bat", "location": [2, 70, 3]}},
               {"locations": [[1, 70, 2], [4, 70, 9]], "secret": {"type": "dummy", "location": [0, 0, 0]}},
@@ -35,7 +35,8 @@ class SecretFormatsTest {
         val routes = pack.rooms.getValue("Market").routes
         assertEquals(listOf(4, 1), routes.map { it.size })
         val step = routes[0][0]
-        assertEquals(listOf(SecretType.ETHERWARP, SecretType.STONK, SecretType.LEVER, SecretType.SUPERBOOM), step.helpers.map { it.type })
+        assertEquals(listOf(SecretType.ETHERWARP, SecretType.STONK, SecretType.LEVER, SecretType.SUPERBOOM, SecretType.OTHER), step.helpers.map { it.type })
+        assertEquals("Bonzo Staff", step.helpers.last().title)
         // A pearl without its angle is no help.
         // The file has its yaw a quarter turn off.
         assertEquals(listOf(PearlThrow(13.5, 75.0, 14.5, -30.5f, 181.25f)), step.pearls)
@@ -71,6 +72,10 @@ class SecretFormatsTest {
         assertEquals("Dino Site", all.resolve("Dino Dig Site-4"))
         assertEquals("Small Waterfall", all.resolve("Waterfall-2"))
         assertEquals("Supertall", all.resolve("Super-Tall-6"))
+        assertEquals("Ritual", all.resolve("Lava-Skulls-3"))
+        assertEquals("Criss-Cross", all.resolve("Crypts-1"))
+        assertEquals("Lower Blaze", all.resolve("Blaze-Room-1-High"))
+        assertEquals("Higher Blaze", all.resolve("Blaze-Room-1-Low"))
         for (name in listOf("Trap-Hard-4", "Trap Very Hard-3", "Withermancers-4", "Mithril Cave-10", "Blaze-Room-1-high")) assertNotNull(all.resolve(name), name)
     }
 

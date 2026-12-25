@@ -1262,6 +1262,12 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.dungeonSecretsRoutes = v; AlpakaConfig.save(); },
                 "dungeon secrets route follow steps"));
 
+        OPTIONS.add(new ConfigOption("dungeon_secrets_after_clear", "Only in Cleared Rooms",
+                "Shows a room's route or secrets only once the room is cleared, which is when the dungeon map gives it a checkmark. Trap rooms show theirs at once.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsAfterClear,
+                v -> { AlpakaConfig.instance.dungeonSecretsAfterClear = v; AlpakaConfig.save(); },
+                "dungeon secrets route after clear cleared room mobs checkmark hide until"));
+
         OPTIONS.add(ConfigOption.keybind("dungeon_secrets_next_key", "Next Step Key",
                 "Skips to the route's next step. Unbound by default.", ConfigCategory.DUNGEON,
                 () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.NEXT_KEY,
@@ -1273,17 +1279,23 @@ public class AlpakaConfigRegistry {
                 "dungeon secrets route back previous step"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_steps_ahead", "Steps Ahead",
-                "How many steps after the current one a route shows, dimmed.", ConfigCategory.DUNGEON,
+                "How many of the next secrets a route shows besides the current one, dimmed.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsStepsAhead,
                 v -> { AlpakaConfig.instance.dungeonSecretsStepsAhead = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 3.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
                 "dungeon secrets route steps ahead look ahead"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_path", "Show Path",
-                "Draws the way to a step's secret as a line.", ConfigCategory.DUNGEON,
+                "Draws the way to a step's secret as a line, with the parts to etherwarp in the Etherwarp Color.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsPath,
                 v -> { AlpakaConfig.instance.dungeonSecretsPath = v; AlpakaConfig.save(); },
                 "dungeon secrets route path line way"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_guide", "Guide Line",
+                "Draws a line from your crosshair to the next point of the route.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsGuide,
+                v -> { AlpakaConfig.instance.dungeonSecretsGuide = v; AlpakaConfig.save(); },
+                "dungeon secrets route guide line tracer next where"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_kinds", "Shown Marks",
                 "Which kinds of marks are shown. A route always shows the secret it leads to.", ConfigCategory.DUNGEON,

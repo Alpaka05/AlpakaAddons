@@ -76,7 +76,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Dungeon Map:** the map during the clear and a map of the boss arena, with room names, puzzles and your teammates.
 - **Leap Menu:** the Spirit Leap menu as one big button per teammate, with head, name and class.
 - **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** in three styles and **Device Solvers** for F7 and M7. They never click for you. By default the Terminal Solvers ignore clicks made right after a terminal opens or within 50 ms of the last one. `/alpakaterminal` lets you practice terminals anywhere.
-- **Dungeon Secrets:** marks a room's chests, items, bats and essences by kind, or leads you along a route from secret to secret. The marks of your room show through walls. Download the FlameOfWar or 3ppopka routes from the Secret Packs menu, or import a file from Secret Routes Mod, Dungeon Rooms Mod, Skyblocker or Odin.
+- **Dungeon Secrets:** marks a room's chests, items, bats and essences by kind, or leads you along a route from secret to secret. The marks of your room show through walls, and the route can wait until the room is cleared. Download the FlameOfWar or 3ppopka routes from the Secret Packs menu, or import a file from Secret Routes Mod, Dungeon Rooms Mod, Skyblocker or Odin.
 - **Door Highlight**, **Starred Mobs Highlight** and **Teammate Class Glow**.
 
 </details>

@@ -57,6 +57,30 @@ object RoomPlacement {
         }
     }
 
+    /** What is at a block of a roof, as far as [early] asks. */
+    enum class Roof { CLAY, AIR, OTHER }
+
+    /**
+     * The frame of a room of which only [cells] have been recognized so far, or null while it cannot
+     * be told: the far end of a long room arrives late. The room's shape is of no help yet, but the
+     * terracotta that marks its corner sticks out, with nothing or more of it on all four sides,
+     * while a block of it in the roof has its neighbors. [roofAt] is null where no chunk has arrived.
+     */
+    fun early(cells: Collection<Int>, roofs: Collection<Int>, roofAt: (Int, Int, Int) -> Roof?): RoomFrame? {
+        val heights = roofs.filter { it > 0 }.distinct()
+        val frames = ArrayList<RoomFrame>()
+        for (cell in cells) for (dir in Dir.entries) for (y in heights) {
+            val x = RoomFrame.centre(cell % 6) + dir.dx
+            val z = RoomFrame.centre(cell / 6) + dir.dz
+            if (roofAt(x, y, z) != Roof.CLAY) continue
+            if (SIDES.any { (dx, dz) -> roofAt(x + dx, y, z + dz).let { it == null || it == Roof.OTHER } }) continue
+            frames += RoomFrame.of(cell % 6, cell / 6, x, z, y)
+        }
+        return frames.singleOrNull()
+    }
+
+    private val SIDES = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
     /**
      * The frame of the room over [cells], or null while it cannot be told. [roofs] are the heights
      * its cells' roofs were found at; the terracotta sits at one of them. [clayAt] says whether a

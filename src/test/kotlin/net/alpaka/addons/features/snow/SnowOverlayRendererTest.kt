@@ -1,7 +1,9 @@
 package net.alpaka.addons.features.snow
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import javax.imageio.ImageIO
 
 class SnowOverlayRendererTest {
 
@@ -46,5 +48,41 @@ class SnowOverlayRendererTest {
         assertEquals(SnowOverlayRenderer.TYPE_SNOW, SnowOverlayRenderer.clampType(-1))
         assertEquals(SnowOverlayRenderer.TYPE_SNOW, SnowOverlayRenderer.clampType(99))
         assertEquals(105, SnowOverlayRenderer.particleCount(1.0f, 99))
+    }
+
+    @Test
+    fun `a flake uses the drawing closest above its size on screen`() {
+        fun drawn(pixels: Float) = SnowOverlayRenderer.SNOW_DRAWN_SIZES[SnowOverlayRenderer.snowDrawnSize(pixels)]
+        assertEquals(16, drawn(6.0f))
+        assertEquals(16, drawn(17.0f))
+        assertEquals(32, drawn(18.0f))
+        assertEquals(64, drawn(51.0f))
+        assertEquals(128, drawn(85.0f))
+        assertEquals(128, drawn(500.0f))
+    }
+
+    /** The renderer and tools/GenSnowflakes.java each know the sheet's layout; this keeps them together. */
+    @Test
+    fun `the snowflake sheet holds every crystal at every size with clear edges`() {
+        val sheet = javaClass.getResourceAsStream("/assets/alpaka/textures/particle/snowflakes.png").use { ImageIO.read(it) }
+        assertEquals(SnowOverlayRenderer.SNOW_SHEET_WIDTH, sheet.width)
+        assertEquals(SnowOverlayRenderer.SNOW_SHEET_HEIGHT, sheet.height)
+        var top = 0
+        for (cell in SnowOverlayRenderer.SNOW_DRAWN_SIZES) {
+            val columns = sheet.width / cell
+            for (crystal in 0 until SnowOverlayRenderer.SNOW_CRYSTALS) {
+                val left = crystal % columns * cell
+                val y0 = top + crystal / columns * cell
+                fun alpha(x: Int, y: Int) = sheet.getRGB(left + x, y0 + y) ushr 24
+                assertTrue(alpha(cell / 2, cell / 2) > 60, "crystal $crystal at $cell is missing")
+                // Smooth filtering reads half a pixel past the cell, so nothing may touch its border.
+                for (i in 0 until cell) {
+                    val border = maxOf(alpha(i, 0), alpha(i, cell - 1), maxOf(alpha(0, i), alpha(cell - 1, i)))
+                    assertTrue(border < 40, "crystal $crystal at $cell reaches its border: $border")
+                }
+            }
+            top += (SnowOverlayRenderer.SNOW_CRYSTALS + columns - 1) / columns * cell
+        }
+        assertEquals(sheet.height, top)
     }
 }

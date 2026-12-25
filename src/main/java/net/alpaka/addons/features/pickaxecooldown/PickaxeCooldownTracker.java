@@ -35,7 +35,6 @@ public final class PickaxeCooldownTracker {
     static final Pattern AVAILABLE = Pattern.compile("^(.+?) is now available!$");
     static final Pattern ON_COOLDOWN = Pattern.compile(
             "^(?:This ability|Your pickaxe ability) is on cooldown for (\\d+(?:\\.\\d+)?)s\\.?$");
-    static final Pattern TAB_HEADER = Pattern.compile("^\\s*Pickaxe Ability:\\s*$");
     static final Pattern TAB_LINE = Pattern.compile("^\\s*(.+?): (?:(Available)|((?:\\d+[hms] ?)+))\\s*$");
     static final Pattern SKY_MALL_BUFF = Pattern.compile("^New buff: (.+)$");
     static final Pattern LORE_ABILITY = Pattern.compile("^(?:⦾ )?Ability: (.+?) {1,2}RIGHT CLICK$");
@@ -137,16 +136,20 @@ public final class PickaxeCooldownTracker {
 
     /** The tab list's lines, without formatting codes; read every tick, acted on when they change. */
     public void onTabList(List<String> lines, long now) {
+        // The lines come in no order (SkyblockUtils reads a hash set), so the widget's header says
+        // nothing about where its line is; the ability's own name does.
         String line = null;
-        for (int i = 0; i + 1 < lines.size(); i++) {
-            if (TAB_HEADER.matcher(lines.get(i)).matches()) {
-                line = lines.get(i + 1);
+        Matcher m = null;
+        for (String candidate : lines) {
+            int colon = candidate.indexOf(": ");
+            if (colon < 0 || !isAbility(candidate.substring(0, colon).trim())) continue;
+            m = TAB_LINE.matcher(candidate);
+            if (m.matches()) {
+                line = candidate;
                 break;
             }
         }
         if (line == null) return;
-        Matcher m = TAB_LINE.matcher(line);
-        if (!m.matches()) return;
         widgetSeenAt = now;
         // An unchanged line is the same old reading, not a new one a tick later.
         if (line.equals(lastTabLine)) return;
@@ -181,6 +184,11 @@ public final class PickaxeCooldownTracker {
         }
         // Rounded up: "23s" is more than 22 and at most 23 seconds.
         observe(now, now + ms - 1000 - EARLY_SLACK_MS, now + ms + LATE_SLACK_MS);
+    }
+
+    /** Whether this names a pickaxe ability: one from the table, or one chat or a tool has named. */
+    private boolean isAbility(String name) {
+        return BASE_COOLDOWN_S.containsKey(name) || name.equals(ability) || name.equals(loreAbility);
     }
 
     /** The held item's lore, without formatting codes. Remembers its ability and cooldown. */

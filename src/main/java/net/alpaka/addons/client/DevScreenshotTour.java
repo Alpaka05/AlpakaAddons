@@ -447,6 +447,76 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "drop-gallery".equals(System.getenv(ENV)) ? List.of(
+            // The Drop Gallery end to end: its settings and the empty gallery, then moments as
+            // Hypixel's chat lines and the Slayer Timer report them, each looked at from elsewhere
+            // and one taken without the HUD, each picture waited for, and the gallery they make:
+            // the grid, a filter's list, the large view, deleting, and a large GUI scale.
+            screen("drop-gallery-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "drop_gallery")),
+            screen("drop-gallery-01-empty", () -> new net.alpaka.addons.features.gallery.GalleryScreen(null)),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.dropGalleryEnabled = true;
+                AlpakaConfig.instance.rareDropAnimationEnabled = true;
+                tourTime("noon");
+                galleryLook(-20.0f, -8.0f);
+                // The drop's own animation, which the picture waits for.
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+                galleryChat("§d§lPRAY TO RNGESUS DROP! §7(§6Judgement Core§7) §b(+412% ✯ Magic Find)", "The End");
+            }, DevScreenshotTour::galleryIdle, 2),
+            new Stop("drop-gallery-02-saved", () -> {}, () -> true, 4),
+            new Stop(null, () -> {
+                galleryLook(70.0f, -4.0f);
+                galleryChat("  §b§lSKILL LEVEL UP §3Combat §849➜§350", "Hub");
+            }, DevScreenshotTour::galleryIdle, 10),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.dropGalleryHideHud = true;
+                galleryLook(150.0f, 0.0f);
+                galleryChat("  §b§lDUNGEON LEVEL UP §eThe Catacombs §824➜§e25", "Dungeon Hub");
+            }, DevScreenshotTour::galleryIdle, 10),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.dropGalleryHideHud = false;
+                galleryLook(210.0f, -15.0f);
+                galleryChat("                         §cThe Catacombs §8- §eFloor V", "Catacombs");
+                galleryChat("            §c☠ §eDefeated §cLivid §ein §a03m 10s §d§l(NEW RECORD!)", "Catacombs");
+            }, DevScreenshotTour::galleryIdle, 10),
+            new Stop(null, () -> {
+                galleryLook(-100.0f, -25.0f);
+                net.alpaka.addons.features.gallery.DropGallery.devAt("Crimson Isle", () -> net.alpaka.addons.features.gallery.DropGallery
+                        .onSlayerBest(net.alpaka.addons.features.slayer.SlayerType.BLAZE, 4, 92_300L, 101_800L));
+            }, DevScreenshotTour::galleryIdle, 10),
+            new Stop(null, () -> {
+                galleryLook(30.0f, 10.0f);
+                galleryChat("§6§lPET DROP! §6Ender Dragon §b(+120% ✯ Magic Find)", "The End");
+            }, DevScreenshotTour::galleryIdle, 10),
+            new Stop(null, () -> {
+                galleryLook(-60.0f, -5.0f);
+                galleryChat("§d§lWOW! §b[MVP§c+§b] " + Minecraft.getInstance().getUser().getName()
+                        + " §efound a §dNecron Dye §8#1,234§e!", "Dungeon Hub");
+            }, DevScreenshotTour::galleryIdle, 10),
+            // Newest first: 0 the dye, 1 the pet, 2 the Blaze best, 3 the floor record, 4 Catacombs
+            // without the HUD, 5 Combat, 6 the Judgement Core with its animation.
+            new Stop("drop-gallery-03-grid", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.gallery.GalleryScreen(null)), () -> true, 40),
+            new Stop("drop-gallery-04-island-filter", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.gallery.GalleryScreen(null).devOpenFilter(1)), () -> true, 40),
+            new Stop("drop-gallery-05-large-drop", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.gallery.GalleryScreen(null).devShowDetail(6)), () -> true, 40),
+            new Stop("drop-gallery-06-large-no-hud", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.gallery.GalleryScreen(null).devShowDetail(4)), () -> true, 40),
+            new Stop("drop-gallery-07-large-best", () -> Minecraft.getInstance().gui.setScreen(
+                    new net.alpaka.addons.features.gallery.GalleryScreen(null).devShowDetail(2)), () -> true, 40),
+            new Stop("drop-gallery-08-delete", () -> {
+                net.alpaka.addons.features.gallery.GalleryScreen gallery = new net.alpaka.addons.features.gallery.GalleryScreen(null).devShowDetail(1);
+                Minecraft.getInstance().gui.setScreen(gallery);
+                gallery.devAskDelete();
+            }, () -> true, 30),
+            // Smaller GUI scales, as on a large screen: more cards to a row, more room beside the picture.
+            new Stop("drop-gallery-09-gui-scale-3", () -> galleryAtScale(3, -1), () -> true, 40),
+            new Stop("drop-gallery-10-gui-scale-2", () -> galleryAtScale(2, -1), () -> true, 40),
+            new Stop("drop-gallery-11-gui-scale-2-large", () -> galleryAtScale(2, 3), () -> true, 40),
+            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.
@@ -2074,6 +2144,34 @@ public final class DevScreenshotTour {
         if (server != null) {
             server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set " + time));
         }
+    }
+
+    /** For the Drop Gallery's tour: a chat line as Hypixel sends it, on an island. */
+    private static void galleryChat(String line, String island) {
+        net.alpaka.addons.features.gallery.DropGallery.devChat(line, island);
+    }
+
+    /** For the Drop Gallery's tour: a view of its own for each picture. */
+    private static void galleryLook(float yaw, float pitch) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return;
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        player.setXRot(pitch);
+    }
+
+    /** For the Drop Gallery's tour: the gallery at a GUI scale, on its grid or a picture's large view. */
+    private static void galleryAtScale(int scale, int picture) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.guiScale().set(scale);
+        mc.resizeGui();
+        net.alpaka.addons.features.gallery.GalleryScreen gallery = new net.alpaka.addons.features.gallery.GalleryScreen(null);
+        mc.gui.setScreen(picture < 0 ? gallery : gallery.devShowDetail(picture));
+    }
+
+    /** For the Drop Gallery's tour: every picture taken and on disk. */
+    private static boolean galleryIdle() {
+        return !net.alpaka.addons.features.gallery.GalleryCapture.INSTANCE.busy();
     }
 
     /** How far {@link #tourTurn} has turned the player, to turn back by. */

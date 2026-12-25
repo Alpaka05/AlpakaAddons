@@ -1298,6 +1298,45 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.teammateClassGlowEnabled = v; AlpakaConfig.save(); },
                 "dungeon teammate teammates team party class classes glow outline color colour archer berserk healer mage tank rank"));
 
+        OPTIONS.add(new ConfigOption("Dungeon Run Timeline", ConfigCategory.DUNGEON));
+
+        OPTIONS.add(new ConfigOption("dungeon_run_timeline", "Dungeon Run Timeline",
+                "Records every Catacombs run from its chat lines: blood room, puzzles, deaths, the boss and its phases. Afterwards "
+                        + "it shows the run as a timeline, every split against your best run on the floor.",
+                ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonRunTimelineEnabled,
+                v -> { AlpakaConfig.instance.dungeonRunTimelineEnabled = v; AlpakaConfig.save(); },
+                "dungeon dungeons catacombs run runs timeline splits split pb personal best record history time timer blood watcher boss phase death deaths puzzle terminals compare"));
+
+        OPTIONS.add(ConfigOption.keybind("dungeon_run_timeline_key", "Key",
+                "Opens the timeline of your latest run. Unbound by default.",
+                ConfigCategory.DUNGEON,
+                () -> net.alpaka.addons.features.dungeonrun.DungeonRunTimeline.KEY,
+                "dungeon run timeline open"));
+
+        OPTIONS.add(new ConfigOption("dungeon_run_timeline_open", "Run Timeline",
+                "Your recorded runs, floor by floor, where a run can also be deleted. Also opens with /alpakaruns.",
+                ConfigCategory.DUNGEON,
+                "Open",
+                parent -> Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.features.dungeonrun.RunTimelineScreen(parent, null, null)),
+                "dungeon run timeline open history runs list delete"));
+
+        OPTIONS.add(new ConfigOption("dungeon_run_timeline_chat_hint", "Chat Hint at Run End",
+                "A line in your own chat when a run ends, with its time and how it compares to your best. Click it to open the timeline.",
+                ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonRunTimelineChatHint,
+                v -> { AlpakaConfig.instance.dungeonRunTimelineChatHint = v; AlpakaConfig.save(); },
+                "dungeon run timeline chat hint message line click end"));
+
+        OPTIONS.add(new ConfigOption("dungeon_run_timeline_keep", "Runs Kept per Floor",
+                "How many of the latest runs each floor keeps. Your best run on a floor is always kept.",
+                ConfigCategory.DUNGEON,
+                () -> (float) AlpakaConfig.instance.dungeonRunTimelineKeep,
+                v -> { AlpakaConfig.instance.dungeonRunTimelineKeep = Math.round(v); AlpakaConfig.save(); },
+                5.0f, 50.0f, val -> String.valueOf(Math.round(val)),
+                "dungeon run timeline keep history limit count number"));
+
         OPTIONS.add(new ConfigOption("Inventory HUD", ConfigCategory.VISUALS));
 
         OPTIONS.add(new ConfigOption("inventory_hud_enabled", "Inventory HUD",

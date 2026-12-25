@@ -220,9 +220,10 @@ object InventoryHudRenderer {
      * of it.
      *
      * Where each column ends comes from Fabric's status bar registry, which also counts extra heart
-     * rows and bars other mods add. It only knows the bars themselves, not the action bar, so asking
-     * it for the action bar - as this used to - always failed and left the panel on the hearts. Nor
-     * does it know the wide health bar, which has rows and hidden bars of its own.
+     * rows. A bar another mod adds is only in there if that mod replaces the armor or air height too.
+     * The registry only knows the bars themselves, not the action bar, so asking it for the action
+     * bar - as this used to - always failed and left the panel on the hearts. Nor does it know the
+     * wide health bar, which has rows and hidden bars of its own.
      */
     private fun statusStackHeight(mc: Minecraft): Int {
         val player = mc.player ?: return HOTBAR_HEIGHT

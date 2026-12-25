@@ -6,11 +6,13 @@ that is added there gets a row here in the same change.
 
 ## Fonts
 
-All four are under the SIL Open Font License 1.1. The licence texts ship with the mod in
+All are under the SIL Open Font License 1.1. The licence texts ship with the mod in
 `assets/alpaka/font/licenses/`.
 
 | Font | Files | Licence |
 | --- | --- | --- |
+| Alegreya SemiBold (weight-600 instance of the variable font, cut down to the characters the map uses) | `alegreya_semibold.ttf` | OFL 1.1, `alegreya-ofl.txt` |
+| Almendra Bold (unchanged) | `almendra_bold.ttf` | OFL 1.1, `almendra-ofl.txt` |
 | Inter | `inter.ttf` | OFL 1.1, `inter-ofl.txt` |
 | Nunito SemiBold (weight-600 instance of the variable font) | `nunito_semibold.ttf` | OFL 1.1, `nunito-ofl.txt` |
 | Outfit Bold | `outfit_bold.ttf` | OFL 1.1, `outfit-ofl.txt` |
@@ -27,6 +29,20 @@ and uses its room table, under the BSD 3-Clause License. The licence text ships 
 | --- | --- | --- | --- |
 | `src/main/resources/assets/alpaka/dungeonmap/rooms.json` (read by `features/dungeonmap/DungeonRooms.kt`) | Room names, types, secret counts and center-column cores of all 140 rooms | Odin, `src/main/resources/assets/odin/rooms.json` (commit b412ad1c) | BSD-3-Clause |
 | `src/main/java/net/alpaka/addons/features/dungeonmap/DungeonRooms.kt` | The center-column hash a room is recognized by, and how action bar secret counts are assigned to rooms | Odin, `features/impl/dungeon/map/WorldScan.kt` and `utils/skyblock/ActionBarListener.kt` | BSD-3-Clause |
+
+## Island Minimap data
+
+All paths are under `src/main/resources/assets/alpaka/minimap/`; both licence texts of the NPC data ship in
+`npcs-license.txt` there.
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `npcs.json` | Where SkyBlock's NPCs stand | [SkyHanni-REPO](https://github.com/hannibal002/SkyHanni-REPO), island graphs | MIT |
+| `npc-heads.png` | The NPCs' heads | Which skin: [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO); the skins: Minecraft's texture server and the game's mob textures | MIT for the list, none recorded for the skins |
+| `islands/*.map` | Ready-made maps of ten islands | World files of [HypixelRecreation](https://github.com/Swofty-Developments/HypixelRecreation); the builds are Hypixel's | None stated, to decide before a release |
+
+The full map's paper, icons and compass rose (`shaders/core/map_sheet.fsh`, `textures/gui/map_*.png`) were made for
+the mod, the pictures by `tools/BuildMapArt.py`.
 
 ## Sounds
 

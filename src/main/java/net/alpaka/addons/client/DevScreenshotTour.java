@@ -460,6 +460,43 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
+    ) : "island-map-look".equals(System.getenv(ENV)) ? List.of(
+            // The full map as a parchment: while it unrolls, then the Hub with flags and a route, an NPC and
+            // a stamp under the mouse, from afar, flat, and without an island to show.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 60),
+            // Far from the Hub's place, where the world's own ground would cover it.
+            new Stop(null, () -> {
+                net.alpaka.addons.features.minimap.IslandMinimap.devForce = true;
+                AlpakaConfig cfg = AlpakaConfig.instance;
+                cfg.islandMinimapEnabled = true;
+                cfg.islandMinimapNpcs = true;
+                cfg.inventoryHudEnabled = false;
+                minimapBase = Minecraft.getInstance().player.blockPosition();
+                islandMapsLeave();
+            }, () -> true, 100),
+            new Stop(null, () -> {
+                islandMapsGo("Hub", true);
+                islandMapWaypoints();
+                placeMouse(0.5, 0.97);
+            }, () -> true, 60),
+            // Meshes are made once the map is open.
+            new Stop(null, () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 260),
+            new Stop("island-map-look-01-unrolling", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 7),
+            new Stop("island-map-look-02-hub", () -> {}, () -> true, 80),
+            // The mouse on the Banker, whose place the map's middle is on.
+            new Stop("island-map-look-03-npc", () -> {
+                islandMap(true, -28.5, 74, -37.5, -30, 45, 50);
+                placeMouse(0.5, 0.5);
+            }, () -> true, 30),
+            new Stop("island-map-look-04-stamp", () -> placeMouse(0.127, 0.195), () -> true, 20),
+            new Stop("island-map-look-05-far", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 60),
+            new Stop("island-map-look-06-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 30),
+            new Stop("island-map-look-07-no-island", () -> {
+                AlpakaConfig.instance.islandMinimapFull3d = true;
+                net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
+                net.alpaka.addons.features.waypoints.Islands.devOverride(null);
+            }, () -> true, 40)
     ) : "island-maps".equals(System.getenv(ENV)) ? List.of(
             // The islands as they are known beforehand, seen from far outside them, where the game has
             // none of their chunks: maps that ship with the mod, and one remembered from having been there.
@@ -473,11 +510,6 @@ public final class DevScreenshotTour {
             new Stop("island-maps-02-hub", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 200),
             new Stop("island-maps-03-hub-village", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 40),
             new Stop("island-maps-04-hub-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 40),
-            // The mouse on the Banker, whose place the map's middle is on.
-            new Stop("island-maps-04b-hub-npc", () -> {
-                islandMap(true, -28.5, 74, -37.5, -30, 45, 50);
-                placeMouse(0.5, 0.53);
-            }, () -> true, 40),
             new Stop(null, () -> islandMapsGo("Crimson Isle", true), () -> true, 120),
             new Stop("island-maps-05-crimson-isle", () -> islandMap(true, -360, 90, -740, 20, 45, 700), () -> true, 300),
             new Stop(null, () -> islandMapsGo("Lotus Atoll", true), () -> true, 120),
@@ -2127,6 +2159,22 @@ public final class DevScreenshotTour {
     }
 
     /** The full map opened at a place, in 3D as {@link #minimapLook} has it, or flat. */
+    private static void islandMapWaypoints() {
+        AlpakaConfig.instance.waypointsEnabled = true;
+        AlpakaConfig.instance.islandMinimapWaypoints = true;
+        net.alpaka.addons.features.waypoints.WaypointGroup spots =
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Spots", "Hub", false, 0xFFFFC857);
+        spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(-3, 70, -90, "Meeting Point"));
+        spots.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(28, 70, -30, "Fishing Spot"));
+        net.alpaka.addons.features.waypoints.WaypointGroup route =
+                new net.alpaka.addons.features.waypoints.WaypointGroup("Tour Route", "Hub", true, 0xFF4FC3F7);
+        int[][] stops = {{-50, -60}, {-40, -20}, {-5, -25}, {10, -55}, {-12, -72}};
+        for (int[] stop : stops) route.waypoints.add(new net.alpaka.addons.features.waypoints.Waypoint(stop[0], 71, stop[1], ""));
+        net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(spots);
+        net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(route);
+        net.alpaka.addons.features.waypoints.WaypointStore.changed();
+    }
+
     private static void islandMap(boolean model, double x, double y, double z, double yaw, double pitch, double blocksHigh) {
         AlpakaConfig.instance.islandMinimapFull3d = model;
         net.alpaka.addons.features.minimap.IslandMapScreen map = new net.alpaka.addons.features.minimap.IslandMapScreen(null);

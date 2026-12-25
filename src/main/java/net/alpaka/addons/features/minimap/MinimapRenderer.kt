@@ -133,7 +133,7 @@ object MinimapRenderer {
                 val sizePx = Math.round(SIZE * toScreen)
                 sink.`alpaka$submitElement`(IslandMapRenderState(pose, 0f, 0f, SIZE.toFloat(), SIZE.toFloat(),
                     at.x.toFloat(), at.z.toFloat(), acrossX, acrossZ, corner[0].toFloat(), corner[1].toFloat(),
-                    sizePx, sizePx, radiusPx, -1, setup, scissor))
+                    sizePx, sizePx, radiusPx, 0, -1, setup, scissor))
             }
             if (MapMarks.enabled()) MapMarks.draw(sink, pose, toScreen, scissor, view, Islands.current(), 1f)
         }

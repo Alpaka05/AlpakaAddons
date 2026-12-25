@@ -24,6 +24,7 @@ import org.joml.Matrix3x2fc;
  * @param downX     the block offset from the middle to the middle of the bottom edge
  * @param widthPx   the quad's size in screen pixels
  * @param radiusPx  its corner radius in screen pixels
+ * @param fadePx    how far in from its edge it fades out, as the full map does on its paper; 0 for not at all
  */
 public record IslandMapRenderState(
         Matrix3x2fc pose,
@@ -31,7 +32,7 @@ public record IslandMapRenderState(
         float centerX, float centerZ,
         float acrossX, float acrossZ,
         float downX, float downZ,
-        int widthPx, int heightPx, int radiusPx,
+        int widthPx, int heightPx, int radiusPx, int fadePx,
         int tint,
         TextureSetup textureSetup,
         ScreenRectangle scissorArea,
@@ -40,9 +41,9 @@ public record IslandMapRenderState(
 
     public IslandMapRenderState(Matrix3x2fc pose, float x0, float y0, float x1, float y1,
                                 float centerX, float centerZ, float acrossX, float acrossZ, float downX, float downZ,
-                                int widthPx, int heightPx, int radiusPx, int tint, TextureSetup textureSetup,
+                                int widthPx, int heightPx, int radiusPx, int fadePx, int tint, TextureSetup textureSetup,
                                 ScreenRectangle scissorArea) {
-        this(pose, x0, y0, x1, y1, centerX, centerZ, acrossX, acrossZ, downX, downZ, widthPx, heightPx, radiusPx, tint,
+        this(pose, x0, y0, x1, y1, centerX, centerZ, acrossX, acrossZ, downX, downZ, widthPx, heightPx, radiusPx, fadePx, tint,
                 textureSetup, scissorArea, boundsOf(x0, y0, x1, y1, pose, scissorArea));
     }
 
@@ -68,7 +69,7 @@ public record IslandMapRenderState(
                 .setColor(tint)
                 .setUv(blockX, blockZ)
                 .setUv1(widthPx, heightPx)
-                .setUv2(radiusPx, 0)
+                .setUv2(radiusPx, fadePx)
                 .setNormal(cornerX, cornerY, 1.0f);
     }
 

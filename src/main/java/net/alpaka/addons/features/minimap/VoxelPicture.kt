@@ -46,7 +46,6 @@ object VoxelPicture {
     private val matrix = Matrix4f()
     private val drawnMatrix = Matrix4f()
     private val frustum = FrustumIntersection()
-    private var drawnBackground = 0
     private var drawnVersion = -1
     private var waiting = false
     private var originX = 0.0
@@ -55,17 +54,17 @@ object VoxelPicture {
     private val palette: IntArray by lazy { IntArray(64) { MapColor.byId(it).col } }
 
     /**
-     * The picture as [view] sees it, [width] by [height] screen pixels, on [background] and drawn anew if
-     * it has to be. Null when the GPU does not let us.
+     * The picture as [view] sees it, [width] by [height] screen pixels, see-through where there is no island,
+     * and drawn anew if it has to be. Null when the GPU does not let us.
      */
-    fun draw(view: VoxelCamera, width: Int, height: Int, background: Int): TextureSetup? {
+    fun draw(view: VoxelCamera, width: Int, height: Int): TextureSetup? {
         if (failed || width <= 0 || height <= 0) return null
         return try {
             val smooth = if (width.toLong() * height * 4 <= SMOOTH_PIXELS) 2 else 1
             val resized = resize(width * smooth, height * smooth)
             val uploads = upload(view)
             view.matrix(originX, originZ, RenderSystem.getDevice().deviceInfo.isZZeroToOne, matrix)
-            if (resized || uploads || matrix != drawnMatrix || background != drawnBackground) render(background)
+            if (resized || uploads || matrix != drawnMatrix) render()
             setup
         } catch (e: Exception) {
             AlpakaAddons.LOGGER.warn("Island Minimap: could not draw the 3D map", e)
@@ -157,7 +156,7 @@ object VoxelPicture {
         }
     }
 
-    private fun render(background: Int) {
+    private fun render() {
         val into = target ?: return
         val device = RenderSystem.getDevice()
         val encoder = device.createCommandEncoder()
@@ -172,8 +171,7 @@ object VoxelPicture {
         }
         val index = indices ?: indexBuffer().also { indices = it }
         frustum.set(matrix, false)
-        val clear = Vector4f((background shr 16 and 0xFF) / 255f, (background shr 8 and 0xFF) / 255f, (background and 0xFF) / 255f, 1f)
-        encoder.createRenderPass({ "Alpaka island voxels" }, into.colorTextureView!!, Optional.of(clear),
+        encoder.createRenderPass({ "Alpaka island voxels" }, into.colorTextureView!!, Optional.of(NOTHING),
             into.depthTextureView!!, OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE)).use { pass ->
             pass.setPipeline(RenderSystem.getCompiledPipeline(IslandMapPipelines.voxels()))
             pass.setUniform("IslandCamera", uniform)
@@ -194,7 +192,6 @@ object VoxelPicture {
             }
         }
         drawnMatrix.set(matrix)
-        drawnBackground = background
     }
 
     /** Two triangles for every four vertices, 0 1 2 and 2 3 0. */
@@ -210,6 +207,7 @@ object VoxelPicture {
     }
 
     private val CORNERS = intArrayOf(0, 1, 2, 2, 3, 0)
+    private val NOTHING = Vector4f(0f, 0f, 0f, 0f)
 }
 
 /** A [VoxelQuad] as the four vertices the GPU gets: a position (three floats) and a color (four bytes). */

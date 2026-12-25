@@ -117,6 +117,21 @@ public final class GuiFont {
         return style;
     }
 
+    /**
+     * The style of a font that is not one of the menus', in the variant for the current GUI scale: the
+     * island map's, which has a look of its own. {@code cache} is the caller's, one slot a variant, for
+     * the reason {@link #TEXT_STYLES} exists.
+     */
+    public static Style styleOf(String id, Style[] cache) {
+        int slot = scaleSlot();
+        Style style = cache[slot];
+        if (style == null) {
+            style = fontStyle(id + SCALE_SUFFIXES[slot]);
+            cache[slot] = style;
+        }
+        return style;
+    }
+
     /** {@code Component.literal}, in the configured font. Legacy § codes in the text still apply. */
     public static MutableComponent text(String text) {
         return Component.literal(text).withStyle(style());

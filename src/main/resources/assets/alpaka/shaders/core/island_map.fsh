@@ -16,6 +16,7 @@ layout(location = 1) in vec2 blockPos;
 layout(location = 2) in vec2 corner;
 layout(location = 3) flat in vec2 halfSize;
 layout(location = 4) flat in float radius;
+layout(location = 5) flat in float fade;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -61,6 +62,12 @@ void main() {
         discard;
     }
 
+    vec3 color = c.rgb / c.a;
+    if (fade > 0.0) {
+        // On paper: a little of its color, and gone before the border (as in map_picture.fsh).
+        color = mix(color, dot(color, vec3(0.30, 0.59, 0.11)) * vec3(1.18, 1.02, 0.76), 0.22);
+        coverage *= smoothstep(0.0, fade, -d);
+    }
     vec4 tint = vertexColor * ColorModulator;
-    fragColor = vec4(c.rgb / c.a * tint.rgb, c.a * coverage * tint.a);
+    fragColor = vec4(color * tint.rgb, c.a * coverage * tint.a);
 }

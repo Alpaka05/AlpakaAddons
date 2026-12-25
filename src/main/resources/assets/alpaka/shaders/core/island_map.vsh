@@ -16,7 +16,8 @@ layout(std140) uniform Projection {
 // The ENTITY vertex format, carrying the map instead of an entity (see IslandMapRenderState):
 //   UV0    - the block position this corner shows, in blocks, not wrapped
 //   UV1    - the quad's width and height, in screen pixels
-//   UV2    - x: its corner radius, in screen pixels
+//   UV2    - x: its corner radius, y: how far in from its edge the map fades out on the full map's
+//            paper (0 for the minimap: it does not), in screen pixels
 //   Normal - x and y: which corner this is, -1 or 1 each
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Color;
@@ -30,6 +31,7 @@ layout(location = 1) out vec2 blockPos;
 layout(location = 2) out vec2 corner;
 layout(location = 3) flat out vec2 halfSize;
 layout(location = 4) flat out float radius;
+layout(location = 5) flat out float fade;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -39,4 +41,5 @@ void main() {
     corner = Normal.xy;
     halfSize = vec2(UV1) * 0.5;
     radius = float(UV2.x);
+    fade = float(UV2.y);
 }

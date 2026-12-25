@@ -163,6 +163,30 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
+    void itemValueUsersGetPriceHistoryOnTheirKey() throws IOException {
+        AlpakaConfig had = load("{\"configVersion\": 5, \"keyBindsImported\": true, \"itemValueEnabled\": true,"
+                + " \"keyBinds\": {\"key.alpaka.item_value\": \"key.keyboard.v\"}}");
+        assertTrue(had.marketPriceHistoryEnabled, "Item Value's graph lives on as Price History");
+        assertEquals("key.keyboard.v", had.keyBinds.get("key.alpaka.price_history"));
+        assertFalse(had.keyBinds.containsKey("key.alpaka.item_value"));
+        assertNull(had.itemValueEnabled);
+
+        AlpakaConfig without = load("{\"configVersion\": 5, \"keyBindsImported\": true, \"itemValueEnabled\": false}");
+        assertFalse(without.marketPriceHistoryEnabled);
+        assertTrue(without.keyBinds.isEmpty());
+    }
+
+    @Test
+    void quickJoinStaysOnOnlyForJoiningHypixelOnLaunch() throws IOException {
+        AlpakaConfig onLaunch = load("{\"configVersion\": 5, \"quickJoinEnabled\": true, \"quickJoinOnLaunch\": true}");
+        assertTrue(onLaunch.quickJoinEnabled);
+        assertNull(onLaunch.quickJoinOnLaunch);
+
+        AlpakaConfig skyblockOnly = load("{\"configVersion\": 5, \"quickJoinEnabled\": true}");
+        assertFalse(skyblockOnly.quickJoinEnabled, "whoever only had /skyblock does not start joining Hypixel");
+    }
+
+    @Test
     void aFreshInstallStartsWithEveryKeyUnbound() throws IOException {
         AlpakaConfig.load(store());
         assertTrue(AlpakaConfig.instance.keyBinds.isEmpty());

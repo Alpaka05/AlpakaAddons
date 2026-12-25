@@ -86,10 +86,9 @@ public class AlpakaClient implements ClientModInitializer {
         // Before ChatOverHud, which hands the player list over as it stands after this replaced it.
         net.alpaka.addons.features.chat.ChatOverHud.register();
         net.alpaka.addons.features.chat.ChatSearchFeature.register();
-        net.alpaka.addons.features.itemvalue.ItemValueFeature.register();
+        net.alpaka.addons.features.pricehistory.PriceHistoryFeature.register();
         net.alpaka.addons.features.itemprotection.ItemProtectionFeature.register();
         net.alpaka.addons.features.itemvalue.PriceTooltipFeature.register();
-        net.alpaka.addons.features.chestvalue.ChestValueFeature.register();
         CommandWheelFeature.register();
         net.alpaka.addons.features.shortcuts.CommandShortcuts.register();
         net.alpaka.addons.features.inventorybuttons.InventoryButtonsFeature.register();
@@ -103,7 +102,6 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.cosmetics.AuraFeature.register();
         net.alpaka.addons.features.cosmetics.RareDropAnimation.register();
         net.alpaka.addons.features.slayer.SlayerBossHighlight.register();
-        net.alpaka.addons.features.slayer.AlphaChiefSolver.register();
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.register();
         net.alpaka.addons.utils.DungeonState.register();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.register();

@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The price history panel on a product's or an auction's page: two lines over the chosen range -
- * the Bazaar's buy and sell price, or the Auction House's average and lowest sale - with the latest
- * values and the change over the range above them, the range to pick in the corner and the exact
- * figures under the mouse.
+ * The price history of one item: two lines over the chosen range - the Bazaar's buy and sell price,
+ * or the Auction House's average and lowest sale - with the space between them shaded. Above the
+ * plot the latest of each line and how the first moved over the range, or with the mouse on the
+ * plot the figures of the moment under it; below it the range to pick and the source.
  *
  * The data is SkyCofl's ({@link PriceHistory}); the panel names them as the source and links to the
  * item's page on their site, as their API asks.
@@ -38,11 +38,21 @@ public final class PriceGraph {
     private static final int LOWEST = 0xFF5BE38A;
     private static final int UP = 0xFF5BE38A;
     private static final int DOWN = 0xFFFF6B6B;
-    private static final int CHIP_H = 12;
+
+    // ---- Layout, in GUI pixels, from the top of the panel ---------------------------------------
+
+    /** The two figures above the plot: a label line and a value line in the larger title size. */
+    private static final int STATS_H = 27;
+    /** The range picker and the source under the plot. */
+    private static final int FOOTER_H = 15;
+    /** The dates under the plot. */
+    private static final int AXIS_H = 11;
+    private static final int GAP = 8;
+
     /**
-     * At most this many points per line; longer histories are averaged down. More than the chart is
-     * wide would only overdraw, and the Auction House's few sales an hour make a jagged line that
-     * reads better a little smoothed.
+     * At most this many points per line, and no more than one per two pixels of plot; longer
+     * histories are averaged down. More would only draw the minute-by-minute noise of the Bazaar as
+     * a solid zigzag, and the Auction House's few sales an hour read better a little smoothed.
      */
     private static final int MAX_POINTS = 160;
     private static final int MAX_AUCTION_POINTS = 48;
@@ -55,68 +65,51 @@ public final class PriceGraph {
         return AlpakaConfig.instance.marketPriceHistoryEnabled;
     }
 
+    /** The panel, straight on the window it is in: no card of its own. */
     public static void draw(GuiGraphicsExtractor graphics, Font font, MarketKind kind, ItemTags.Tag tag,
                             int x, int y, int w, int h, int mx, int my, Clicks clicks) {
-        draw(graphics, font, kind, tag, "Price History", x, y, w, h, mx, my, clicks);
-    }
-
-    /** The panel under another title, such as the name of the part of an item whose history it shows. */
-    public static void draw(GuiGraphicsExtractor graphics, Font font, MarketKind kind, ItemTags.Tag tag, String title,
-                            int x, int y, int w, int h, int mx, int my, Clicks clicks) {
-        ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, AlpakaStyle.CARD_RADIUS + 1, AlpakaStyle.ROW);
-        ModernGuiUtils.drawRect(graphics, x + AlpakaStyle.CARD_RADIUS + 1, y, w - 2 * (AlpakaStyle.CARD_RADIUS + 1), 1, 0x14FFFFFF);
-
-        // Header: the title, the source, and the range to choose.
+        boolean bazaar = kind == MarketKind.BAZAAR;
+        Series series = new Series(bazaar ? "Buy" : "Average", MarketInk.ink(BUY),
+                bazaar ? "Sell" : "Lowest", bazaar ? MarketInk.ink(SELL) : MarketInk.ink(LOWEST));
         PriceHistory.Range range = PriceHistory.Range.of(AlpakaConfig.instance.marketPriceHistoryRange);
-        int chipsW = 0;
-        for (PriceHistory.Range r : PriceHistory.Range.values()) chipsW += GuiFont.width(font, r.chip) + 12;
-        graphics.text(font, GuiFont.text(AlpakaStyle.ellipsize(font, title, w - 16 - chipsW)), x + 8, y + 7, AlpakaStyle.TEXT, false);
-        int chipsRight = x + w - 6;
-        PriceHistory.Range[] ranges = PriceHistory.Range.values();
-        for (int i = ranges.length - 1; i >= 0; i--) {
-            PriceHistory.Range r = ranges[i];
-            int cw = GuiFont.width(font, r.chip) + 10;
-            int cx = chipsRight - cw;
-            boolean selected = r == range;
-            boolean hover = AlpakaStyle.inside(mx, my, cx, y + 5, cw, CHIP_H);
-            int bg = selected ? MarketIcons.fade(AlpakaStyle.accent(), hover ? 0.35f : 0.24f) : hover ? AlpakaStyle.ROW_SELECTED : 0;
-            if (bg != 0) ModernGuiUtils.drawRoundedRect(graphics, cx, y + 5, cw, CHIP_H, CHIP_H / 2, bg);
-            int color = selected ? AlpakaStyle.accent() : hover ? AlpakaStyle.TEXT : AlpakaStyle.TEXT_MUTED;
-            graphics.text(font, GuiFont.text(r.chip), cx + 5, y + 7, color, false);
-            clicks.add(cx, y + 5, cw, CHIP_H, () -> {
-                AlpakaConfig.instance.marketPriceHistoryRange = r.ordinal();
-                AlpakaConfig.save();
-            }, r == PriceHistory.Range.ALL ? "Show the whole history" : "Show the last " + r.label.toLowerCase(Locale.ROOT));
-            chipsRight = cx - 2;
-        }
 
-        int bodyY = y + 22;
-        int bodyH = h - 22 - 6;
+        int plotTop = y + STATS_H + GAP;
+        int footerY = y + h - FOOTER_H;
+        int bodyH = footerY - GAP - plotTop;
         if (!AlpakaConfig.instance.allowApiCalls) {
-            message(graphics, font, "Turn on Network Features (General › Main) to see prices from SkyCofl.", x, bodyY, w, bodyH);
+            message(graphics, font, "Turn on Network Features (General › Main) to see prices from SkyCofl.", x, y, w, h);
             return;
         }
         if (tag.tag() == null) {
-            if (tag.lookup() == ItemTags.Lookup.LOADING) loading(graphics, x, bodyY, w, bodyH);
-            else message(graphics, font, "SkyCofl has no price history for this item.", x, bodyY, w, bodyH);
+            if (tag.lookup() == ItemTags.Lookup.LOADING) loading(graphics, x, plotTop, w, bodyH);
+            else message(graphics, font, "SkyCofl has no price history for this item.", x, y, w, h);
             return;
         }
 
+        footer(graphics, font, tag.tag(), range, x, footerY, w, mx, my, clicks);
         PriceHistory.Result result = PriceHistory.get(kind, tag.tag(), range);
         if (result.points().isEmpty()) {
+            stats(graphics, font, series, null, null, range, x, y, w);
             switch (result.state()) {
-                case LOADING -> loading(graphics, x, bodyY, w, bodyH);
-                case EMPTY -> message(graphics, font, "No trades in this time.", x, bodyY, w, bodyH);
+                case LOADING -> loading(graphics, x, plotTop, w, bodyH);
+                case EMPTY -> message(graphics, font, "No trades in this time.", x, plotTop, w, bodyH);
                 default -> {
-                    message(graphics, font, "Couldn't reach SkyCofl. Click to try again.", x, bodyY, w, bodyH);
-                    clicks.add(x, bodyY, w, bodyH, () -> PriceHistory.retry(kind, tag.tag(), range), null);
+                    message(graphics, font, "Couldn't reach SkyCofl. Click to try again.", x, plotTop, w, bodyH);
+                    clicks.add(x, plotTop, w, bodyH, () -> PriceHistory.retry(kind, tag.tag(), range), null);
                 }
             }
             return;
         }
-        int max = kind == MarketKind.BAZAAR ? MAX_POINTS : MAX_AUCTION_POINTS;
-        chart(graphics, font, kind, tag.tag(), range, downsampled(result.points(), max), x, bodyY, w, bodyH, mx, my, clicks);
+        int labelW = GuiFont.width(font, "000.0M") + 6;
+        int perPixel = Math.max(24, (w - labelW) / 2);
+        int max = Math.min(bazaar ? MAX_POINTS : MAX_AUCTION_POINTS, perPixel);
+        List<PriceHistory.Point> points = downsampled(result.points(), max, !bazaar);
+        PriceHistory.Point hovered = chart(graphics, font, range, series, points, x, plotTop, w, bodyH, mx, my);
+        stats(graphics, font, series, points, hovered, range, x, y, w);
     }
+
+    /** The colors and names of the two lines. */
+    private record Series(String firstName, int firstColor, String secondName, int secondColor) {}
 
     /** Opens the item's page on SkyCofl's site, after asking, as every link out of the game does. */
     private static void openSource(String url) {
@@ -143,7 +136,7 @@ public final class PriceGraph {
         WheelMesh mesh = new WheelMesh(1.0f / guiScale());
         int left = x + 10;
         int right = x + w - 10;
-        float mid = y + h * 0.55f;
+        float mid = y + h * 0.5f;
         float prevX = left;
         float prevY = mid;
         for (int i = 1; i <= 40; i++) {
@@ -157,54 +150,133 @@ public final class PriceGraph {
         mesh.submit(graphics);
     }
 
-    private static void chart(GuiGraphicsExtractor graphics, Font font, MarketKind kind, String tag, PriceHistory.Range range,
-                              List<PriceHistory.Point> points, int x, int y, int w, int h, int mx, int my, Clicks clicks) {
-        boolean bazaar = kind == MarketKind.BAZAAR;
-        int firstColor = MarketInk.ink(BUY);
-        int secondColor = bazaar ? MarketInk.ink(SELL) : MarketInk.ink(LOWEST);
-        String firstName = bazaar ? "Buy" : "Average";
-        String secondName = bazaar ? "Sell" : "Lowest";
+    /**
+     * The two figures above the plot. At rest the latest of each line, with how the first moved over
+     * the range on the right; with the mouse on the plot, the moment under it and its date instead.
+     */
+    private static void stats(GuiGraphicsExtractor graphics, Font font, Series series, List<PriceHistory.Point> points,
+                              PriceHistory.Point hovered, PriceHistory.Range range, int x, int y, int w) {
+        double first = hovered != null ? hovered.first() : points == null ? Double.NaN : last(points, true);
+        double second = hovered != null ? hovered.second() : points == null ? Double.NaN : last(points, false);
 
-        // Legend: the latest of each line, and how the first moved over the range.
-        double lastFirst = last(points, true);
-        double lastSecond = last(points, false);
-        int lx = x + 8;
-        lx = legend(graphics, font, lx, y + 1, firstColor, firstName, lastFirst);
-        lx = legend(graphics, font, lx + 8, y + 1, secondColor, secondName, lastSecond);
-        double[] ends = points == memoPoints ? memoTrend : trend(points);
-        if (ends != null) {
-            double change = (ends[1] - ends[0]) / ends[0] * 100.0;
-            String text = String.format(Locale.ROOT, "%s%.1f%%", change >= 0 ? "+" : "", change);
-            int tw = GuiFont.width(font, text);
-            if (lx + 8 < x + w - 8 - tw) {
-                graphics.text(font, GuiFont.text(text), x + w - 8 - tw, y + 1, change >= 0 ? MarketInk.ink(UP) : MarketInk.ink(DOWN), false);
+        // On the right: the change over the range, or the hovered moment's date.
+        int rightW = 0;
+        if (hovered != null) {
+            String when = hoverFormat(range).format(Instant.ofEpochMilli(hovered.timeMs()).atZone(ZoneId.systemDefault()));
+            rightW = GuiFont.width(font, when);
+            graphics.text(font, GuiFont.text(when), x + w - rightW, y + 17, AlpakaStyle.TEXT_SOFT, false);
+        } else if (points != null) {
+            double[] ends = points == memoPoints ? memoTrend : trend(points);
+            if (ends != null) {
+                double change = (ends[1] - ends[0]) / ends[0] * 100.0;
+                boolean up = change >= 0;
+                String text = String.format(Locale.ROOT, "%s%.1f%%", up ? "+" : "-", Math.abs(change));
+                int color = MarketInk.ink(up ? UP : DOWN);
+                int pillW = GuiFont.width(font, text) + 10;
+                int pillX = x + w - pillW;
+                int pillY = y + 8;
+                ModernGuiUtils.drawRoundedRect(graphics, pillX, pillY, pillW, 12, 6, MarketIcons.fade(color, 0.16f));
+                graphics.text(font, GuiFont.text(text), pillX + 5, pillY + 2, color, false);
+                rightW = pillW;
             }
         }
 
-        // The plot, with its scale on the right and the range's ends below.
-        // scale() already pads the range; padding it a second time here left the lines squeezed into
-        // the middle of the plot.
+        // The figures in full where both fit beside it, shortened where not.
+        int room = w - rightW - 12;
+        boolean full = statW(font, series.firstName(), first, true) + 14 + statW(font, series.secondName(), second, true) <= room;
+        int sx = stat(graphics, font, x, y, series.firstName(), series.firstColor(), first, full);
+        stat(graphics, font, sx + 14, y, series.secondName(), series.secondColor(), second, full);
+    }
+
+    /** One figure: a dot and the line's name over its value. Returns where it ends. */
+    private static int stat(GuiGraphicsExtractor graphics, Font font, int x, int y, String name, int color, double value, boolean full) {
+        WheelMesh dot = new WheelMesh(1.0f / guiScale());
+        dot.disc(x + 2.5f, y + 3.5f, 2.5f, color);
+        dot.submit(graphics);
+        graphics.text(font, GuiFont.text(name), x + 8, y, AlpakaStyle.TEXT_MUTED, false);
+        graphics.text(font, big(coins(value, full)), x, y + 15, AlpakaStyle.TEXT, false);
+        return x + statW(font, name, value, full);
+    }
+
+    private static int statW(Font font, String name, double value, boolean full) {
+        return Math.max(GuiFont.width(font, name) + 8, font.width(big(coins(value, full))));
+    }
+
+    /** A figure in the menu font's title size, which is crisp at that size; vanilla's font has none. */
+    private static net.minecraft.network.chat.Component big(String text) {
+        net.minecraft.network.chat.Component title = GuiFont.title(text);
+        return title != null ? title : GuiFont.text(text);
+    }
+
+    private static String coins(double value, boolean full) {
+        if (Double.isNaN(value)) return "—";
+        return full && value < 1_000_000 ? Coins.full(value) : Coins.compact(value);
+    }
+
+    /** The range picker on the left, the source on the right. */
+    private static void footer(GuiGraphicsExtractor graphics, Font font, String tag, PriceHistory.Range range,
+                               int x, int y, int w, int mx, int my, Clicks clicks) {
+        PriceHistory.Range[] ranges = PriceHistory.Range.values();
+        int trackW = 4;
+        for (PriceHistory.Range r : ranges) trackW += GuiFont.width(font, r.chip) + 12;
+        ModernGuiUtils.drawRoundedRect(graphics, x, y, trackW, FOOTER_H, AlpakaStyle.ROW_RADIUS + 1, AlpakaStyle.FIELD);
+        int cx = x + 2;
+        for (PriceHistory.Range r : ranges) {
+            int cw = GuiFont.width(font, r.chip) + 12;
+            boolean selected = r == range;
+            boolean hover = AlpakaStyle.inside(mx, my, cx, y, cw, FOOTER_H);
+            if (selected) {
+                ModernGuiUtils.drawRoundedRect(graphics, cx, y + 2, cw, FOOTER_H - 4, AlpakaStyle.ROW_RADIUS,
+                        MarketIcons.fade(AlpakaStyle.accent(), 0.22f));
+            }
+            int color = selected ? AlpakaStyle.accent() : hover ? AlpakaStyle.TEXT : AlpakaStyle.TEXT_MUTED;
+            graphics.text(font, GuiFont.text(r.chip), cx + 6, y + 4, color, false);
+            clicks.add(cx, y, cw, FOOTER_H, () -> {
+                AlpakaConfig.instance.marketPriceHistoryRange = r.ordinal();
+                AlpakaConfig.save();
+            }, r == PriceHistory.Range.ALL ? "Show the whole history" : "Show the last " + r.label.toLowerCase(Locale.ROOT));
+            cx += cw;
+        }
+
+        // The source, as SkyCofl asks, linking to the item's page there.
+        String source = "SkyCofl";
+        int sw = GuiFont.width(font, source) + 10;
+        int sx = x + w - sw;
+        boolean hover = AlpakaStyle.inside(mx, my, sx - 2, y, sw + 2, FOOTER_H);
+        int color = hover ? AlpakaStyle.TEXT : AlpakaStyle.TEXT_MUTED;
+        graphics.text(font, GuiFont.text(source), sx, y + 4, color, false);
+        MarketIcons.draw(graphics, MarketIcons.Glyph.LINK, sx + sw - 7, y + 4, 7, color);
+        String page = PriceHistory.pageUrl(tag);
+        clicks.add(sx - 2, y, sw + 2, FOOTER_H, () -> openSource(page),
+                "Prices provided by SkyCofl. Click to open " + page.replace("https://", "") + ".");
+    }
+
+    /**
+     * The plot: the scale's round steps as faint lines with their prices on the right, the dates
+     * below, the band between the two lines, the lines themselves and a dot on their latest point.
+     * Returns the point under the mouse, or null.
+     */
+    private static PriceHistory.Point chart(GuiGraphicsExtractor graphics, Font font, PriceHistory.Range range, Series series,
+                                            List<PriceHistory.Point> points, int x, int y, int w, int h, int mx, int my) {
         double[] scale = points == memoPoints ? memoScale : scale(points);
-        if (scale == null) return;
+        if (scale == null) return null;
         double min = scale[0];
         double max = scale[1];
 
-        String maxLabel = Coins.compact(max);
-        String minLabel = Coins.compact(min);
-        int labelW = Math.max(GuiFont.width(font, maxLabel), GuiFont.width(font, minLabel)) + 6;
-        int px = x + 8;
-        int pw = w - 16 - labelW;
-        int py = y + 13;
-        int ph = h - 13 - 11;
-        if (pw < 20 || ph < 16) return;
+        double[] ticks = ticks(min, max);
+        int labelW = 0;
+        for (double t : ticks) labelW = Math.max(labelW, GuiFont.width(font, Coins.compact(t)));
+        int px = x;
+        int pw = w - labelW - 6;
+        int py = y;
+        int ph = h - AXIS_H;
+        if (pw < 20 || ph < 16) return null;
 
-        for (int i = 0; i <= 2; i++) {
-            int gy = py + Math.round(ph * i / 2f);
+        for (double t : ticks) {
+            int gy = Math.round(yOf(t, min, max, py, ph));
             ModernGuiUtils.drawRect(graphics, px, gy, pw, 1, AlpakaStyle.LINE);
+            graphics.text(font, GuiFont.text(Coins.compact(t)), px + pw + 6, gy - 4, AlpakaStyle.TEXT_MUTED, false);
         }
-        // Just inside the top and bottom lines, clear of the change above the plot.
-        graphics.text(font, GuiFont.text(maxLabel), px + pw + 5, py + 2, AlpakaStyle.TEXT_MUTED, false);
-        graphics.text(font, GuiFont.text(minLabel), px + pw + 5, py + ph - 10, AlpakaStyle.TEXT_MUTED, false);
 
         long t0 = points.get(0).timeMs();
         long t1 = points.get(points.size() - 1).timeMs();
@@ -212,63 +284,79 @@ public final class PriceGraph {
         DateTimeFormatter edge = edgeFormat(range);
         String from = edge.format(Instant.ofEpochMilli(t0).atZone(ZoneId.systemDefault()));
         String to = edge.format(Instant.ofEpochMilli(t1).atZone(ZoneId.systemDefault()));
-        graphics.text(font, GuiFont.text(from), px, py + ph + 3, AlpakaStyle.TEXT_MUTED, false);
-        graphics.text(font, GuiFont.text(to), px + pw - GuiFont.width(font, to), py + ph + 3, AlpakaStyle.TEXT_MUTED, false);
+        String mid = edge.format(Instant.ofEpochMilli((t0 + t1) / 2).atZone(ZoneId.systemDefault()));
+        int axisY = py + ph + 4;
+        int fromW = GuiFont.width(font, from);
+        int toW = GuiFont.width(font, to);
+        int midW = GuiFont.width(font, mid);
+        graphics.text(font, GuiFont.text(from), px, axisY, AlpakaStyle.TEXT_MUTED, false);
+        graphics.text(font, GuiFont.text(to), px + pw - toW, axisY, AlpakaStyle.TEXT_MUTED, false);
+        int midX = px + (pw - midW) / 2;
+        if (!mid.equals(from) && !mid.equals(to) && midX > px + fromW + 8 && midX + midW < px + pw - toW - 8) {
+            graphics.text(font, GuiFont.text(mid), midX, axisY, AlpakaStyle.TEXT_MUTED, false);
+        }
 
-        // The source between the two dates, as SkyCofl asks, linking to the item's page there. Its
-        // full wording where there is room for it, the name alone where there is not.
-        int room = pw - GuiFont.width(font, from) - GuiFont.width(font, to) - 16;
-        String source = GuiFont.width(font, "Prices provided by SkyCofl") <= room ? "Prices provided by SkyCofl" : "SkyCofl";
-        int sw = GuiFont.width(font, source);
-        int sx = px + (pw - sw) / 2;
-        boolean hoverSource = AlpakaStyle.inside(mx, my, sx - 2, py + ph + 1, sw + 4, 11);
-        graphics.text(font, GuiFont.text(source), sx, py + ph + 3, hoverSource ? AlpakaStyle.accent() : AlpakaStyle.DIVIDER, false);
-        String page = PriceHistory.pageUrl(tag);
-        clicks.add(sx - 2, py + ph + 1, sw + 4, 11, () -> openSource(page),
-                "Prices provided by SkyCofl. Click to open " + page.replace("https://", "") + ".");
-
+        // The band first, under both lines; then the second line, then the first on top.
         WheelMesh mesh = new WheelMesh(1.0f / guiScale());
-        // The fill first, under both lines; then the second line, then the first on top.
-        series(mesh, points, true, firstColor, true, t0, t1, min, max, px, py, pw, ph);
-        series(mesh, points, false, secondColor, false, t0, t1, min, max, px, py, pw, ph);
-        series(mesh, points, true, firstColor, false, t0, t1, min, max, px, py, pw, ph);
+        band(mesh, points, MarketIcons.fade(series.firstColor(), 0.09f), t0, t1, min, max, px, py, pw, ph);
+        line(mesh, points, false, 1.2f, series.secondColor(), t0, t1, min, max, px, py, pw, ph);
+        line(mesh, points, true, 1.5f, series.firstColor(), t0, t1, min, max, px, py, pw, ph);
         mesh.submit(graphics);
 
-        // Under the mouse: the moment nearest it, its figures in a small box.
+        PriceHistory.Point hovered = null;
+        float dotX = px + pw;
+        PriceHistory.Point dotPoint = points.get(points.size() - 1);
         if (AlpakaStyle.inside(mx, my, px, py - 2, pw, ph + 4)) {
-            int index = nearest(points, t0 + (long) ((mx - px) / (double) pw * (t1 - t0)));
-            PriceHistory.Point p = points.get(index);
-            float hx = px + (float) ((p.timeMs() - t0) / (double) (t1 - t0) * pw);
-            ModernGuiUtils.drawRect(graphics, Math.round(hx), py, 1, ph, AlpakaStyle.DIVIDER);
-            WheelMesh dots = new WheelMesh(1.0f / guiScale());
-            if (!Double.isNaN(p.second())) dots.disc(hx, yOf(p.second(), min, max, py, ph), 2.2f, secondColor);
-            if (!Double.isNaN(p.first())) dots.disc(hx, yOf(p.first(), min, max, py, ph), 2.2f, firstColor);
-            dots.submit(graphics);
-            hoverBox(graphics, font, range, p, firstName, secondName, firstColor, secondColor, hx, px, py, pw);
+            hovered = points.get(nearest(points, t0 + (long) ((mx - px) / (double) pw * (t1 - t0))));
+            dotPoint = hovered;
+            dotX = px + (float) ((hovered.timeMs() - t0) / (double) (t1 - t0) * pw);
+            ModernGuiUtils.drawRect(graphics, Math.round(dotX), py, 1, ph, AlpakaStyle.DIVIDER);
         }
+        // A dot on each line where it is read: its latest point, or the one under the mouse.
+        WheelMesh dots = new WheelMesh(1.0f / guiScale());
+        double a = dotPoint.first();
+        double b = dotPoint.second();
+        if (hovered == null) {
+            a = last(points, true);
+            b = last(points, false);
+        }
+        if (!Double.isNaN(b)) endDot(dots, dotX, yOf(b, min, max, py, ph), series.secondColor());
+        if (!Double.isNaN(a)) endDot(dots, dotX, yOf(a, min, max, py, ph), series.firstColor());
+        dots.submit(graphics);
+        return hovered;
     }
 
-    private static int legend(GuiGraphicsExtractor graphics, Font font, int x, int y, int color, String name, double value) {
-        WheelMesh dot = new WheelMesh(1.0f / guiScale());
-        dot.disc(x + 2.5f, y + 4f, 2.5f, color);
-        dot.submit(graphics);
-        graphics.text(font, GuiFont.text(name), x + 8, y, AlpakaStyle.TEXT_MUTED, false);
-        int vx = x + 8 + GuiFont.width(font, name) + 4;
-        String v = Double.isNaN(value) ? "—" : Coins.compact(value);
-        graphics.text(font, GuiFont.text(v), vx, y, color, false);
-        return vx + GuiFont.width(font, v);
+    private static void endDot(WheelMesh mesh, float x, float y, int color) {
+        mesh.disc(x, y, 4.0f, MarketIcons.fade(color, 0.25f));
+        mesh.disc(x, y, 2.2f, color);
     }
 
     /**
-     * One line, or with {@code area} the even fill under it, in its color down to the bottom of the
-     * plot: one flat color reads as the area it is, where a fade looked like a shadow.
+     * Round steps of the scale between min and max, about four of them: 1, 2, 2.5 or 5 times a
+     * power of ten, so the labels read as prices someone would say.
      */
-    private static void series(WheelMesh mesh, List<PriceHistory.Point> points, boolean first, int color, boolean area,
-                               long t0, long t1, double min, double max, int px, int py, int pw, int ph) {
-        float bottom = py + ph;
+    static double[] ticks(double min, double max) {
+        double span = max - min;
+        if (!(span > 0)) return new double[] {min};
+        double raw = span / 4.0;
+        double power = Math.pow(10, Math.floor(Math.log10(raw)));
+        double step = power;
+        for (double m : new double[] {1, 2, 2.5, 5, 10}) {
+            step = m * power;
+            if (step >= raw) break;
+        }
+        List<Double> out = new ArrayList<>();
+        for (double t = Math.ceil(min / step) * step; t <= max + step * 1e-9; t += step) out.add(t);
+        double[] result = new double[out.size()];
+        for (int i = 0; i < result.length; i++) result[i] = out.get(i);
+        return result;
+    }
+
+    /** One line, its segments joined by round caps so a sharp turn leaves no notch. */
+    private static void line(WheelMesh mesh, List<PriceHistory.Point> points, boolean first, float width, int color,
+                             long t0, long t1, double min, double max, int px, int py, int pw, int ph) {
         float prevX = Float.NaN;
         float prevY = Float.NaN;
-        int fill = MarketIcons.fade(color, 0.18f);
         for (PriceHistory.Point p : points) {
             double v = first ? p.first() : p.second();
             if (Double.isNaN(v)) {
@@ -278,12 +366,51 @@ public final class PriceGraph {
             float x = px + (float) ((p.timeMs() - t0) / (double) (t1 - t0) * pw);
             float y = yOf(v, min, max, py, ph);
             if (!Float.isNaN(prevX)) {
-                if (area) mesh.quad(prevX, prevY, fill, prevX, bottom, fill, x, bottom, fill, x, y, fill);
-                else line(mesh, prevX, prevY, x, y, first ? 1.4f : 1.1f, color);
+                line(mesh, prevX, prevY, x, y, width, color);
+                mesh.disc(x, y, width / 2, color);
             }
             prevX = x;
             prevY = y;
         }
+    }
+
+    /**
+     * The space between the two lines - the Bazaar's spread, or how far the cheapest sale sits under
+     * the average - in one faint flat color. Where the lines cross between two points, each side of
+     * the crossing is its own triangle, so the band never folds over itself.
+     */
+    private static void band(WheelMesh mesh, List<PriceHistory.Point> points, int color,
+                             long t0, long t1, double min, double max, int px, int py, int pw, int ph) {
+        float prevX = Float.NaN, prevA = 0, prevB = 0;
+        for (PriceHistory.Point p : points) {
+            if (Double.isNaN(p.first()) || Double.isNaN(p.second())) {
+                prevX = Float.NaN;
+                continue;
+            }
+            float x = px + (float) ((p.timeMs() - t0) / (double) (t1 - t0) * pw);
+            float a = yOf(p.first(), min, max, py, ph);
+            float b = yOf(p.second(), min, max, py, ph);
+            if (!Float.isNaN(prevX) && x > prevX) {
+                float d0 = prevA - prevB;
+                float d1 = a - b;
+                if (d0 * d1 < 0) {
+                    float t = d0 / (d0 - d1);
+                    float cx = prevX + (x - prevX) * t;
+                    float cy = prevA + (a - prevA) * t;
+                    triangle(mesh, prevX, prevA, prevX, prevB, cx, cy, color);
+                    triangle(mesh, cx, cy, x, b, x, a, color);
+                } else {
+                    mesh.quad(prevX, prevA, color, prevX, prevB, color, x, b, color, x, a, color);
+                }
+            }
+            prevX = x;
+            prevA = a;
+            prevB = b;
+        }
+    }
+
+    private static void triangle(WheelMesh mesh, float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+        mesh.quad(x0, y0, color, x1, y1, color, x2, y2, color, x2, y2, color);
     }
 
     /** Where a price sits in the plot; one beyond the scale stays on its edge. */
@@ -350,29 +477,6 @@ public final class PriceGraph {
         mesh.convexPolygon(new float[] {xa + nx, ya + ny, xb + nx, yb + ny, xb - nx, yb - ny, xa - nx, ya - ny}, color);
     }
 
-    private static void hoverBox(GuiGraphicsExtractor graphics, Font font, PriceHistory.Range range, PriceHistory.Point p,
-                                 String firstName, String secondName, int firstColor, int secondColor,
-                                 float hx, int px, int py, int pw) {
-        String when = hoverFormat(range).format(Instant.ofEpochMilli(p.timeMs()).atZone(ZoneId.systemDefault()));
-        String a = firstName + "  " + (Double.isNaN(p.first()) ? "—" : Coins.full(p.first()));
-        String b = secondName + "  " + (Double.isNaN(p.second()) ? "—" : Coins.full(p.second()));
-        int bw = Math.max(GuiFont.width(font, when), Math.max(GuiFont.width(font, a), GuiFont.width(font, b))) + 16;
-        int bh = 36;
-        int bx = Math.round(hx) + 6;
-        if (bx + bw > px + pw) bx = Math.round(hx) - 6 - bw;
-        bx = Math.max(px, bx);
-        int by = py + 2;
-        ModernGuiUtils.drawRoundedRect(graphics, bx, by, bw, bh, AlpakaStyle.ROW_RADIUS, (AlpakaStyle.PANEL & 0x00FFFFFF) | 0xF0000000);
-        ModernGuiUtils.drawRoundedOutline(graphics, bx, by, bw, bh, AlpakaStyle.ROW_RADIUS, AlpakaStyle.DIVIDER);
-        graphics.text(font, GuiFont.text(when), bx + 6, by + 4, AlpakaStyle.TEXT_SOFT, false);
-        WheelMesh dots = new WheelMesh(1.0f / guiScale());
-        dots.disc(bx + 8, by + 18, 2.2f, firstColor);
-        dots.disc(bx + 8, by + 28, 2.2f, secondColor);
-        dots.submit(graphics);
-        graphics.text(font, GuiFont.text(a), bx + 13, by + 14, AlpakaStyle.TEXT, false);
-        graphics.text(font, GuiFont.text(b), bx + 13, by + 24, AlpakaStyle.TEXT, false);
-    }
-
     // Built once: the graph asks for them every frame, and a formatter is costly to build and safe to share.
     private static final DateTimeFormatter EDGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
     private static final DateTimeFormatter EDGE_DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
@@ -421,11 +525,12 @@ public final class PriceGraph {
      * same list: a history is replaced, never changed, when a new answer comes in, and the graph is
      * drawn every frame from the same one. Render thread only.
      */
-    private static List<PriceHistory.Point> downsampled(List<PriceHistory.Point> source, int max) {
-        if (source != memoSource || max != memoMax) {
+    private static List<PriceHistory.Point> downsampled(List<PriceHistory.Point> source, int max, boolean smooth) {
+        if (source != memoSource || max != memoMax || smooth != memoSmooth) {
             memoSource = source;
             memoMax = max;
-            memoPoints = downsample(source, max);
+            memoSmooth = smooth;
+            memoPoints = smooth ? smooth(downsample(source, max)) : downsample(source, max);
             memoScale = scale(memoPoints);
             memoTrend = trend(memoPoints);
         }
@@ -434,9 +539,38 @@ public final class PriceGraph {
 
     private static List<PriceHistory.Point> memoSource;
     private static int memoMax;
+    private static boolean memoSmooth;
     private static List<PriceHistory.Point> memoPoints;
     private static double[] memoScale;
     private static double[] memoTrend;
+
+    /**
+     * Each point averaged with its neighbors. For the Auction House, where one lucky or desperate sale
+     * swings an hour's figure: the line then shows where the price goes, not every sale's jolt.
+     */
+    static List<PriceHistory.Point> smooth(List<PriceHistory.Point> points) {
+        if (points.size() < 3) return points;
+        List<PriceHistory.Point> out = new ArrayList<>(points.size());
+        for (int i = 0; i < points.size(); i++) {
+            out.add(new PriceHistory.Point(points.get(i).timeMs(), around(points, i, true), around(points, i, false)));
+        }
+        return out;
+    }
+
+    /** The average of a point and its two neighbors on one line; NaN where the point itself has none. */
+    private static double around(List<PriceHistory.Point> points, int i, boolean first) {
+        double own = first ? points.get(i).first() : points.get(i).second();
+        if (Double.isNaN(own)) return own;
+        double sum = 0;
+        int n = 0;
+        for (int j = Math.max(0, i - 1); j <= Math.min(points.size() - 1, i + 1); j++) {
+            double v = first ? points.get(j).first() : points.get(j).second();
+            if (Double.isNaN(v)) continue;
+            sum += v;
+            n++;
+        }
+        return sum / n;
+    }
 
     /** At most {@code max} points, each an average of the ones it stands for. */
     static List<PriceHistory.Point> downsample(List<PriceHistory.Point> points, int max) {

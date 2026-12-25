@@ -72,8 +72,6 @@ class OutboundBytecodeScanTest {
                     "a slot click for a click on the mod's drawing of that slot"),
             Map.entry("compliance/Outbound.latencyProbe",
                     "vanilla's ping request for the Performance HUD, at most every 5 s"),
-            Map.entry("compliance/Outbound.quickJoinSkyblock",
-                    "Quick Join's opt-in /skyblock after joining Hypixel, at most every 30 s"),
             Map.entry("mixin/DownloadedPackSourceMixin.alpaka$skipLoadedPack",
                     "answers a server resource pack that is already loaded the way vanilla answers one it just loaded"),
             Map.entry("mixin/ClientCommonPacketListenerPackCacheMixin.alpaka$skipPromptForLoadedPack",

@@ -107,7 +107,7 @@ final class HypixelItems {
         }
         item.add("attributes", attributes);
         // The SkyBlock data whole, nested parts and all, as the game keeps it on an item: what
-        // Item Value prices an item from.
+        // the networth prices an item from.
         item.add("data", json(extra));
     }
 

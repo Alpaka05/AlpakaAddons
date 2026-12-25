@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.dungeon.terminal.TerminalOverlay;
-import net.alpaka.addons.features.itemvalue.ItemValuePopup;
+import net.alpaka.addons.features.pricehistory.PriceHistoryPopup;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The item the Item Value popup is open on keeps its tooltip to itself: the popup opens beside the
+ * The item the Price History popup is open on keeps its tooltip to itself: the popup opens beside the
  * mouse, which is still on the item, and the tooltip would cover it.
  *
  * Also where the terminal solvers draw on the vanilla chest and may refuse the player's own click
@@ -32,8 +32,8 @@ public abstract class AbstractContainerScreenMixin {
     @Shadow protected Slot hoveredSlot;
 
     @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
-    private void alpaka$noTooltipUnderItemValue(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        if (hoveredSlot != null && ItemValuePopup.hidesTooltipOf((Screen) (Object) this, hoveredSlot.getItem())) ci.cancel();
+    private void alpaka$noTooltipUnderPriceHistory(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        if (hoveredSlot != null && PriceHistoryPopup.hidesTooltipOf((Screen) (Object) this, hoveredSlot.getItem())) ci.cancel();
     }
 
     /** Behind a slot's item: a solution fill. Cancelled to leave the item out (Hide Other Items). */

@@ -47,8 +47,7 @@ To be taken in the game and added to the Screenshots table of the README:
 | `slayer.jpg` | A slayer boss fight with the Session HUD, the Boss Timer and Boss Highlight. |
 | `profile-overview.png` | `/alpakaprofile` on a well-known profile, Overview page. |
 | `profile-networth.png` | The same profile's Networth page with its graph. |
-| `item-value.jpg` | The Item Value popup over an expensive weapon or armor piece. |
-| `chest-value.jpg` | Chest Value open in a full backpack or Ender Chest page. |
+| `price-history.jpg` | The Price History graph over an expensive item in a menu. |
 | `chat.jpg` | The chat in the hub with Chat Tabs, unread counts and compact repeats. |
 | `etherwarp.jpg` | The Etherwarp Overlay on a target block, with the line to it. |
 | `dungeon-run.jpg` | The Dungeon Map and a solved puzzle during a real run. |

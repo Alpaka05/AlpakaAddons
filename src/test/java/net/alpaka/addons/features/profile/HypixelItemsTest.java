@@ -136,7 +136,7 @@ class HypixelItemsTest {
         assertEquals("1", Json.str(gun, "attributes.rarity_upgrades"));
         assertEquals("eyJ0ZXh0dXJlcyI6e319", Json.str(gun, "attributes.skin_texture"));
         assertEquals("abc-123", Json.str(gun, "uuid"));
-        // The SkyBlock data whole, nested parts as they are: what Item Value prices the item from.
+        // The SkyBlock data whole, nested parts as they are: what the networth prices the item from.
         assertEquals("TIME_GUN", Json.str(gun, "data.id"));
         assertEquals(5, Json.num(gun, "data.enchantments.sharpness", 0));
         assertEquals(1, Json.num(gun, "data.rarity_upgrades", 0));

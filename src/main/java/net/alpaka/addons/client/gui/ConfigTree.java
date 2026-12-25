@@ -134,7 +134,7 @@ public final class ConfigTree {
             "player_requests", "npc_prompts", "party_commands",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "pickaxe_cooldown", "cache_resource_pack",
             "ignore_filler_panes", "item_protection",
-            "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
+            "market_price_history", "custom_sign_input", "price_tooltip",
             "profile_dashboard",
             // SkyBlock: dungeon
             "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers",
@@ -224,7 +224,7 @@ public final class ConfigTree {
                     {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
-                    {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
+                    {"Markets", "market_price_history", "price_tooltip", "custom_sign_input"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };

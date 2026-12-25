@@ -28,7 +28,6 @@ import java.util.stream.Collectors;
 
 public class AlpakaConfigRegistry {
     private static final List<ConfigOption> OPTIONS = new ArrayList<>();
-    private static final String[] CHEST_VALUE_SIDES = {"Left", "Right"};
     private static final java.util.Map<ConfigCategory, List<ConfigOption>> CATEGORY_CACHE = new java.util.EnumMap<>(ConfigCategory.class);
     private static final String[] BOSS_MAP_MODES = {"Arena Map", "Saved Map", "Both", "Hidden"};
     private static final String[] PLAYER_ICONS = {"Heads", "Upright Heads", "Arrows"};
@@ -2140,34 +2139,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerBossHighlightColor = v; AlpakaConfig.save(); },
                 "slayer boss highlight color colour picker"));
 
-        OPTIONS.add(new ConfigOption("slayer_boss_highlight_attunement", "Blaze Attunement Colors",
-                "On the Blaze slayer, uses the color of the current attunement for the boss and its demons.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.slayerBossHighlightAttunement,
-                v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
-                "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
-
-        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
-                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
-                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
-
-        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Alpha Chief Line",
-                "Draws a line from your crosshair to the wolf the solver marks.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
-                "sven alpha chief solver line tracer crosshair"));
-
-        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Alpha Chief Color",
-                "Color of the solver's highlight and line.",
-                ConfigCategory.SKYBLOCK,
-                c -> c.svenAlphaChiefSolverColor,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
-                "sven alpha chief solver color colour"));
-
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 
 
@@ -2405,11 +2376,17 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Markets", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("market_price_history", "Price History",
-                "Shows the price history from SkyCofl in the Item Value popup. Needs Network Features.",
+                "Press the Price History key over an item in a menu to see a graph of its price from SkyCofl: Bazaar buy and sell, or Auction House average and lowest sale. Needs Network Features.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.marketPriceHistoryEnabled,
                 v -> { AlpakaConfig.instance.marketPriceHistoryEnabled = v; AlpakaConfig.save(); },
-                "price history graph chart coflnet skycofl bazaar auction trend range day week month"));
+                "price history graph chart coflnet skycofl bazaar auction trend range day week month hotkey key popup unbound controls"));
+
+        OPTIONS.add(ConfigOption.keybind("market_price_history_key", "Key",
+                "The key to press over an item in a menu. Unbound by default.",
+                ConfigCategory.SKYBLOCK,
+                () -> net.alpaka.addons.features.pricehistory.PriceHistoryFeature.KEY,
+                "price history graph key"));
 
         OPTIONS.add(new ConfigOption("market_price_history_range", "Default Range",
                 "How far back the graph goes when the popup opens. The range picked on the graph is remembered here.",
@@ -2427,56 +2404,12 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.customSignInputEnabled = v; AlpakaConfig.save(); },
                 "sign input search price amount bid query text field bar auction bazaar"));
 
-        OPTIONS.add(new ConfigOption("item_value", "Item Value",
-                "Press the Item Value key over an item to see what it is worth, broken down into its enchantments, stars, gemstones and upgrades at current prices. Needs Network Features.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.itemValueEnabled,
-                v -> { AlpakaConfig.instance.itemValueEnabled = v; AlpakaConfig.save(); },
-                "item value worth price networth net worth estimate breakdown enchantments stars gemstones upgrades hotkey key popup lowest bin bazaar graph unbound controls"));
-
-        OPTIONS.add(ConfigOption.keybind("item_value_key", "Key",
-                "The key to press over an item in a menu. Unbound by default.",
-                ConfigCategory.SKYBLOCK,
-                () -> net.alpaka.addons.features.itemvalue.ItemValueFeature.KEY,
-                "item value worth price"));
-
-        OPTIONS.add(new ConfigOption("item_value_bazaar_price", "Bazaar Prices",
-                "Whether parts sold on the Bazaar count at what they cost to buy now or at what they would sell for now.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.itemValueBazaarPrice,
-                v -> { AlpakaConfig.instance.itemValueBazaarPrice = Math.round(v); AlpakaConfig.save(); },
-                0.0f, (float) (net.alpaka.addons.features.itemvalue.ItemPrices.SIDES.length - 1),
-                val -> net.alpaka.addons.features.itemvalue.ItemPrices.SIDES[Math.round(val)],
-                "item value bazaar price instant buy sell side order offer").choices(net.alpaka.addons.features.itemvalue.ItemPrices.SIDES));
-
-        OPTIONS.add(new ConfigOption("chest_value", "Chest Value",
-                "Press the Chest Value key in a chest, backpack, Ender Chest or your inventory to show what everything in it is worth: every item with its price and share of the total. It stays shown in every menu until you press the key again. Needs Network Features.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.chestValueEnabled,
-                v -> { AlpakaConfig.instance.chestValueEnabled = v; AlpakaConfig.save(); },
-                "chest value worth price networth net worth total inventory backpack ender chest storage container hotkey key panel overlay share lowest bin bazaar unbound controls"));
-
-        OPTIONS.add(ConfigOption.keybind("chest_value_key", "Key",
-                "The key to press in a menu, or anywhere else, to show or hide the panel. Unbound by default.",
-                ConfigCategory.SKYBLOCK,
-                () -> net.alpaka.addons.features.chestvalue.ChestValueFeature.KEY,
-                "chest value worth price panel"));
-
-        OPTIONS.add(new ConfigOption("chest_value_side", "Panel Side",
-                "Which side of the menu the panel sits on. Left keeps it clear of item list mods such as NEU, REI and Skyblocker, which use the right.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.chestValueSide,
-                v -> { AlpakaConfig.instance.chestValueSide = Math.round(v); AlpakaConfig.save(); },
-                0.0f, 1.0f,
-                val -> CHEST_VALUE_SIDES[Math.round(val)],
-                "chest value side left right position place").choices(CHEST_VALUE_SIDES));
-
         OPTIONS.add(new ConfigOption("price_tooltip", "Price Tooltip",
-                "Writes what a SkyBlock item costs under its tooltip: its lowest BIN and average price on the Auction House, its Bazaar buy and sell price, and its Item Value. Prices from Hypixel and SkyCofl; needs Network Features.",
+                "Writes what a SkyBlock item costs under its tooltip: its lowest BIN and average price on the Auction House, or its Bazaar buy and sell price. Prices from Hypixel and SkyCofl; needs Network Features.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.priceTooltipEnabled,
                 v -> { AlpakaConfig.instance.priceTooltipEnabled = v; AlpakaConfig.save(); },
-                "price tooltip lore lowest bin lbin average avg median bazaar buy sell instant item value worth coins auction hotkey hold shift"));
+                "price tooltip lore lowest bin lbin average avg median bazaar buy sell instant worth coins auction hotkey hold shift"));
 
         OPTIONS.add(ConfigOption.keybind("price_tooltip_key", "Key",
                 "The key that shows the prices while held, or switches them on and off, as Show says. Unbound by default.",
@@ -2513,13 +2446,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.priceTooltipBazaar,
                 v -> { AlpakaConfig.instance.priceTooltipBazaar = v; AlpakaConfig.save(); },
                 "price tooltip bazaar buy sell instant"));
-
-        OPTIONS.add(new ConfigOption("price_tooltip_item_value", "Item Value",
-                "What the item is worth with its enchantments, stars, gemstones and upgrades, where they add to it.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.priceTooltipItemValue,
-                v -> { AlpakaConfig.instance.priceTooltipItemValue = v; AlpakaConfig.save(); },
-                "price tooltip item value worth networth enchantments stars gemstones upgrades"));
 
         OPTIONS.add(new ConfigOption("Profile", ConfigCategory.SKYBLOCK));
 
@@ -3226,25 +3152,11 @@ public class AlpakaConfigRegistry {
                 "hide effects potion effect status buffs inventory list side absorption night vision haste strength god potion"));
 
         OPTIONS.add(new ConfigOption("quick_join", "Quick Join",
-                "Gets you into the game faster: straight into SkyBlock when you join Hypixel, and onto Hypixel when the game starts.",
+                "Connects to Hypixel as soon as the game has started. Hold Shift while it loads to stay in the main menu.",
                 ConfigCategory.SOUND_MISC,
                 () -> AlpakaConfig.instance.quickJoinEnabled,
                 v -> { AlpakaConfig.instance.quickJoinEnabled = v; AlpakaConfig.save(); },
-                "quick join auto skyblock lobby warp hypixel connect fast start skip"));
-
-        OPTIONS.add(new ConfigOption("quick_join_skyblock", "Join SkyBlock",
-                "Sends /skyblock once you have joined Hypixel, unless you already landed in SkyBlock.",
-                ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.quickJoinSkyblock,
-                v -> { AlpakaConfig.instance.quickJoinSkyblock = v; AlpakaConfig.save(); },
-                "quick join auto skyblock lobby warp command hypixel"));
-
-        OPTIONS.add(new ConfigOption("quick_join_on_launch", "Join Hypixel on Launch",
-                "Connects to Hypixel as soon as the game has started. Hold Shift while it loads to stay in the main menu.",
-                ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.quickJoinOnLaunch,
-                v -> { AlpakaConfig.instance.quickJoinOnLaunch = v; AlpakaConfig.save(); },
-                "quick join launch startup start auto connect hypixel server main menu skip"));
+                "quick join launch startup start auto connect hypixel server main menu skip fast"));
 
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 

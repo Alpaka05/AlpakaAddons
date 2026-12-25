@@ -232,9 +232,9 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         return HEADER_H + 10 + FIELD_H + 6 + 10 + (selling != null ? CHIP_H + 8 : 0) + (speedCap ? speedsH() + 8 : 0) + (hasChips() ? CHIP_H + 8 : 0) + 8 + AlpakaStyle.BUTTON_H + 10;
     }
 
-    /** The height Price Guard's warning adds: its lines and the row that offers the likely price. */
+    /** The height Price Guard's warning adds. */
     private int warningH() {
-        return warning == null ? 0 : warning.lines().size() * 11 + CHIP_H + 10;
+        return warning == null ? 0 : PriceWarning.TITLE_H + warningTable(panelW() - PAD * 2 - 4).height() + 8;
     }
 
     /** The speed list's height: its label and a row per speed. */
@@ -324,7 +324,8 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         int hy = fy + FIELD_H + 6;
         String question = prompt.subtitle(menuTitle);
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, question, fw / 2)), fx + 2, hy, AlpakaStyle.TEXT_MUTED, false);
-        drawReading(graphics, fx + fw - 2, hy);
+        // Not beside a warning, which writes the price out itself, to the last digit.
+        if (warning == null) drawReading(graphics, fx + fw - 2, hy);
 
         int cy = hy + 10 + 8;
         if (warning != null) {
@@ -354,11 +355,16 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         boolean hoverConfirm = AlpakaStyle.inside(mouseX, mouseY, confirmX, cy, confirmW, bh);
         boolean hoverCancel = AlpakaStyle.inside(mouseX, mouseY, cancelX, cy, cancelW, bh);
         AlpakaStyle.button(graphics, this.font, cancelX, cy, cancelW, bh, "Cancel", hoverCancel, AlpakaStyle.ButtonKind.PLAIN);
-        AlpakaStyle.button(graphics, this.font, confirmX, cy, confirmW, bh, confirm, hoverConfirm, AlpakaStyle.ButtonKind.PRIMARY);
+        AlpakaStyle.button(graphics, this.font, confirmX, cy, confirmW, bh, confirm, hoverConfirm,
+                // Beside a warning, the button that puts the price right is the one that stands out.
+                warning == null ? AlpakaStyle.ButtonKind.PRIMARY : AlpakaStyle.ButtonKind.PLAIN);
         hits.add(new Hit(cancelX, cy, cancelW, bh, mx -> cancel(), true));
         hits.add(new Hit(confirmX, cy, confirmW, bh, mx -> confirm(), true));
-        graphics.text(this.font, GuiFont.text("Enter to confirm · Esc to cancel"), x + PAD + 2, cy + (bh - 8) / 2,
-                AlpakaStyle.DIVIDER, false);
+        // One word on what Enter does: with a warning, that it takes another one.
+        String keys = warning == null ? "Enter to confirm · Esc to cancel"
+                : PriceWarning.keep(this.font, warning, hold.held(), cancelX - 6 - (x + PAD + 2));
+        graphics.text(this.font, GuiFont.text(keys), x + PAD + 2, cy + (bh - 8) / 2,
+                warning == null ? AlpakaStyle.DIVIDER : AlpakaStyle.TEXT_MUTED, false);
 
         if (list != null) {
             // Over everything drawn so far, the buttons' text included.
@@ -666,28 +672,38 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         return market == null || !PriceGuard.enabled() ? null : PriceCheck.check(Coins.parseInput(text()), market.get());
     }
 
-    /** Price Guard's warning: what is wrong, and the price that was probably meant, which a click puts in the field. */
+    /**
+     * Price Guard's warning: what is wrong and the two prices, and beside them the button that puts
+     * the price that was probably meant into the field.
+     */
     private void drawWarning(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w) {
-        int ly = y;
-        for (String line : warning.lines()) {
-            graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, line, w - 4)), x + 2, ly, AlpakaStyle.DANGER, false);
-            ly += 11;
-        }
-        ly += 2;
-        int cx = x;
-        if (warning.hasSuggestion()) {
-            String label = AlpakaStyle.ellipsize(this.font, warning.question(), w - 12);
-            int cw = GuiFont.width(this.font, label) + 12;
-            boolean hover = AlpakaStyle.inside(mouseX, mouseY, cx, ly, cw, CHIP_H);
-            ModernGuiUtils.drawRoundedRect(graphics, cx, ly, cw, CHIP_H, CHIP_H / 2, hover ? AlpakaStyle.ROW_SELECTED : AlpakaStyle.ROW);
-            graphics.text(this.font, GuiFont.text(label), cx + 6, ly + 3, hover ? MarketInk.ink(COIN) : AlpakaStyle.TEXT, false);
-            String meant = PriceCheck.shortForm(warning.suggestion());
-            hits.add(new Hit(cx, ly, cw, CHIP_H, mx -> replace(meant), true));
-            cx += cw + 8;
-        }
-        String again = (hold.held() ? "Confirm again to use " : "Confirm twice to use ") + PriceCheck.shortForm(warning.value()) + " anyway";
-        int room = x + w - 2 - cx;
-        if (room > 60) graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, again, room)), cx + 2, ly + 3, AlpakaStyle.TEXT_MUTED, false);
+        PriceWarning.drawTitle(graphics, this.font, warning, x + 2, y, w - 4);
+        int ty = y + PriceWarning.TITLE_H;
+        int tableW = warningTableW(w);
+        PriceWarning.Table table = warningTable(w);
+        PriceWarning.drawTable(graphics, this.font, table, x + 2, ty, tableW);
+        if (!warning.hasSuggestion()) return;
+        int bh = AlpakaStyle.BUTTON_H;
+        int bw = fixW();
+        int bx = x + w - bw;
+        int by = ty + (table.height() - 4 - bh) / 2;
+        boolean hover = AlpakaStyle.inside(mouseX, mouseY, bx, by, bw, bh);
+        AlpakaStyle.button(graphics, this.font, bx, by, bw, bh, warning.fix(), hover, AlpakaStyle.ButtonKind.PRIMARY);
+        String meant = PriceCheck.shortForm(warning.suggestion());
+        hits.add(new Hit(bx, by, bw, bh, mx -> replace(meant), true));
+    }
+
+    private int fixW() {
+        return Math.max(90, GuiFont.width(this.font, warning.fix()) + 24);
+    }
+
+    /** The width of the warning's numbers, left of the button; without one they stay as near their labels. */
+    private int warningTableW(int w) {
+        return w - 2 - 16 - (warning.hasSuggestion() ? fixW() : 90);
+    }
+
+    private PriceWarning.Table warningTable(int w) {
+        return PriceWarning.fit(warning, text -> GuiFont.width(this.font, text), warningTableW(w));
     }
 
     private void drawChips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w) {

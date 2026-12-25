@@ -191,9 +191,7 @@ public final class SignPriceGuard {
         PriceCheck.Warning warning = PriceCheck.check(value(guard.line()), guard.market.get());
         if (warning == null) return;
         guard.sign().alpaka$messages()[ANSWER] = "";
-        // A notice has room for two lines: with a long price the hint is what gives way.
-        AlpakaNotifications.sendLines("Price Not Sent", List.of(Component.literal(warning.priceLine()),
-                Component.literal("Confirm twice to use it anyway.")));
+        AlpakaNotifications.sendLines("Price Not Sent", warning.notSent().stream().map(line -> (Component) Component.literal(line)).toList());
     }
 
     /** The answer line's color: red while the warning shows. */
@@ -228,31 +226,31 @@ public final class SignPriceGuard {
         int x = screen.width / 2 + 57;
         int w = Math.min(190, screen.width - x - 6);
         int inner = w - 2 * AlpakaStyle.PAD;
-        List<FormattedCharSequence> what = new ArrayList<>();
-        for (String line : warning.lines()) what.addAll(font.split(GuiFont.text(line), inner));
-        String again = (hold.held() ? "Confirm again to use " : "Confirm twice to use ") + PriceCheck.shortForm(warning.value())
-                + " anyway. Esc sends no price.";
-        List<FormattedCharSequence> hint = font.split(GuiFont.text(again), inner);
-        int buttonH = warning.hasSuggestion() ? AlpakaStyle.BUTTON_H + 6 : 0;
-        int h = 2 * AlpakaStyle.PAD + what.size() * 10 + 4 + buttonH + hint.size() * 10 - 2;
-        int y = Math.max(6, Math.min(60, screen.height - h - 6));
+        PriceWarning.Table table = PriceWarning.fit(warning, text -> GuiFont.width(font, text), inner);
+        List<FormattedCharSequence> hint = new ArrayList<>(font.split(GuiFont.text(PriceWarning.keep(font, warning, hold.held(), inner)), inner));
+        String escape = "Esc sends no price";
+        if (hint.size() == 1 && GuiFont.width(font, escape) <= inner) hint.add(GuiFont.text(escape).getVisualOrderText());
+        int buttonH = warning.hasSuggestion() ? AlpakaStyle.BUTTON_H + 7 : 0;
+        int h = 2 * AlpakaStyle.PAD + PriceWarning.TITLE_H + table.height() + 4 + buttonH + hint.size() * 10 - 2;
+        // Level with the sign, and higher where it would otherwise reach over Done, which vanilla puts here.
+        int done = screen.height / 4 + 144;
+        int y = Math.max(6, Math.min(60, done - 6 - h));
 
         AlpakaStyle.panel(graphics, x, y, w, h);
         int tx = x + AlpakaStyle.PAD;
         int ty = y + AlpakaStyle.PAD;
-        for (FormattedCharSequence line : what) {
-            graphics.text(font, line, tx, ty, AlpakaStyle.DANGER, false);
-            ty += 10;
-        }
-        ty += 4;
+        PriceWarning.drawTitle(graphics, font, warning, tx, ty, inner);
+        ty += PriceWarning.TITLE_H;
+        PriceWarning.drawTable(graphics, font, table, tx, ty, inner);
+        ty += table.height() + 4;
         if (warning.hasSuggestion()) {
-            String label = AlpakaStyle.ellipsize(font, warning.question(), inner - 12);
             suggestion = warning.suggestion();
             buttonX = tx;
             buttonY = ty;
-            buttonW = Math.min(inner, GuiFont.width(font, label) + 20);
+            buttonW = inner;
             boolean hover = AlpakaStyle.inside(mouseX, mouseY, buttonX, buttonY, buttonW, AlpakaStyle.BUTTON_H);
-            AlpakaStyle.button(graphics, font, buttonX, buttonY, buttonW, AlpakaStyle.BUTTON_H, label, hover, AlpakaStyle.ButtonKind.PRIMARY);
+            AlpakaStyle.button(graphics, font, buttonX, buttonY, buttonW, AlpakaStyle.BUTTON_H,
+                    AlpakaStyle.ellipsize(font, warning.fix(), inner - 8), hover, AlpakaStyle.ButtonKind.PRIMARY);
             ty += buttonH;
         }
         for (FormattedCharSequence line : hint) {

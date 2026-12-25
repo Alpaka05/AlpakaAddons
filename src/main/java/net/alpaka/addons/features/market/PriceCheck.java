@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.market;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -50,30 +51,59 @@ public final class PriceCheck {
             return !Double.isNaN(suggestion);
         }
 
-        /** "1.27 coins each. Market: 1,267,000." */
-        public String priceLine() {
-            String what = market.each() ? " each" : market.count() > 1 ? " for all " + Coins.full(market.count()) : "";
-            return coins(value) + what + ". Market: " + number(market.price()) + ".";
+        /** "Price Far Too Low": what is wrong, in as few words as it takes. */
+        public String title() {
+            return "Price " + verdict();
         }
 
-        /** "You would lose about 81.1m."; null when the amount is not known. */
-        public String lossLine() {
-            if (Double.isNaN(loss)) return null;
-            return (market.side() == Side.SELL ? "You would lose about " : "You would overpay by about ")
-                    + Coins.compact(loss).toLowerCase(Locale.ROOT) + ".";
+        /** The title where even that has no room: "Far Too Low". */
+        public String verdict() {
+            return market.side() == Side.SELL ? "Far Too Low" : "Far Too High";
         }
 
-        /** "Did you mean 1.27m?" */
-        public String question() {
-            return "Did you mean " + shortForm(suggestion) + "?";
+        /**
+         * The numbers to compare, each in full: what was typed, what the market pays, and what the
+         * difference costs, which is left out when the amount is not known.
+         *
+         * @param brief shorter labels, for a narrow place
+         */
+        public List<Row> rows(boolean brief) {
+            // What both prices are for: one item, or the whole stack.
+            String per = market.each() ? " each" : market.count() > 1 ? " for " + Coins.full(market.count()) : "";
+            List<Row> rows = new ArrayList<>();
+            rows.add(new Row(brief ? "Typed" : "You typed", number(value), false));
+            rows.add(new Row((brief ? "Market" : "Market price") + per, number(market.price()), false));
+            if (!Double.isNaN(loss)) {
+                String costs = market.side() == Side.SELL ? "lose" : "overpay";
+                rows.add(new Row((brief ? "You " : "You would ") + costs, Coins.compact(loss).toLowerCase(Locale.ROOT), true));
+            }
+            return rows;
         }
 
-        /** The lines that say what is wrong. */
-        public List<String> lines() {
-            String loss = lossLine();
-            return loss == null ? List.of(priceLine()) : List.of(priceLine(), loss);
+        /** "Use 1.27m", on the button that does. */
+        public String fix() {
+            return "Use " + shortForm(suggestion);
+        }
+
+        /** How to use the typed price all the same, the shorter wording second. */
+        public List<String> keep(boolean held) {
+            String confirm = held ? "Confirm again to keep " : "Confirm twice to keep ";
+            return List.of(confirm + shortForm(value), confirm + "it");
+        }
+
+        /** What the notice says once the sign closed without the price. */
+        public List<String> notSent() {
+            Row market = rows(false).get(1);
+            return List.of(number(value) + " is " + verdict().toLowerCase(Locale.ROOT) + ".", market.label() + ": " + market.value());
         }
     }
+
+    /**
+     * One line of the comparison.
+     *
+     * @param cost whether this is what the slip costs, rather than a price
+     */
+    public record Row(String label, String value, boolean cost) {}
 
     /** The warning for this price, or null if it is fine or there is nothing to hold it against. */
     public static Warning check(Double value, Market market) {
@@ -125,9 +155,5 @@ public final class PriceCheck {
     /** With thousands separators, and the decimals a small price has. */
     public static String number(double value) {
         return value < 1000 ? Coins.plain(value, true) : Coins.full(value);
-    }
-
-    private static String coins(double value) {
-        return number(value) + (value == 1 ? " coin" : " coins");
     }
 }

@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.market;
 
 import net.alpaka.addons.features.market.PriceCheck.Market;
+import net.alpaka.addons.features.market.PriceCheck.Row;
 import net.alpaka.addons.features.market.PriceCheck.Side;
 import net.alpaka.addons.features.market.PriceCheck.Warning;
 import org.junit.jupiter.api.Test;
@@ -29,8 +30,10 @@ class PriceCheckTest {
     @Test
     void aMissingMillionIsCaught() {
         Warning w = check("1.27", sell(1_267_000, 1_190_000, 64));
-        assertEquals(List.of("1.27 coins each. Market: 1,267,000.", "You would lose about 81.1m."), w.lines());
-        assertEquals("Did you mean 1.27m?", w.question());
+        assertEquals("Price Far Too Low", w.title());
+        assertEquals(List.of(new Row("You typed", "1.27", false), new Row("Market price each", "1,267,000", false),
+                new Row("You would lose", "81.1m", true)), w.rows(false));
+        assertEquals("Use 1.27m", w.fix());
         assertEquals("1270000", Coins.plain(w.suggestion(), true));
     }
 
@@ -38,8 +41,8 @@ class PriceCheckTest {
     void aMissingThousandIsCaught() {
         // The thread this is for: 320 typed for 320k.
         Warning w = check("320", sell(330_000, 300_000, 1_100));
-        assertEquals("Did you mean 320k?", w.question());
-        assertEquals("You would lose about 363m.", w.lossLine());
+        assertEquals("Use 320k", w.fix());
+        assertEquals(new Row("You would lose", "363m", true), w.rows(false).get(2));
     }
 
     @Test
@@ -58,9 +61,10 @@ class PriceCheckTest {
     @Test
     void payingFarTooMuchIsCaught() {
         Warning w = check("1.27b", buy(1_267_000, 2));
-        assertEquals("1,270,000,000 coins each. Market: 1,267,000.", w.priceLine());
-        assertEquals("You would overpay by about 2.54b.", w.lossLine());
-        assertEquals("Did you mean 1.27m?", w.question());
+        assertEquals("Price Far Too High", w.title());
+        assertEquals(List.of(new Row("You typed", "1,270,000,000", false), new Row("Market price each", "1,267,000", false),
+                new Row("You would overpay", "2.54b", true)), w.rows(false));
+        assertEquals("Use 1.27m", w.fix());
     }
 
     @Test
@@ -73,8 +77,8 @@ class PriceCheckTest {
 
     @Test
     void oneDigitTooFewOrTooMany() {
-        assertEquals("Did you mean 1.267m?", check("126700", sell(1_267_000, 1_190_000, 64)).question());
-        assertEquals("Did you mean 1.267m?", check("12670000", buy(1_267_000, 64)).question());
+        assertEquals("Use 1.267m", check("126700", sell(1_267_000, 1_190_000, 64)).fix());
+        assertEquals("Use 1.267m", check("12670000", buy(1_267_000, 64)).fix());
     }
 
     @Test
@@ -94,17 +98,51 @@ class PriceCheckTest {
     @Test
     void theLossNeedsTheAmount() {
         Warning w = check("1.27", sell(1_267_000, 1_190_000, 0));
-        assertNull(w.lossLine());
-        assertEquals(1, w.lines().size());
+        assertTrue(Double.isNaN(w.loss()));
+        assertEquals(2, w.rows(false).size());
+        assertTrue(w.rows(false).stream().noneMatch(Row::cost));
     }
 
     @Test
     void anAuctionIsPricedAsAWhole() {
         Market stack = new Market(Side.SELL, 64 * 50_000, 64 * 50_000, 64, false);
         Warning w = check("3.2", stack);
-        assertEquals("3.2 coins for all 64. Market: 3,200,000.", w.priceLine());
-        assertEquals("You would lose about 3.2m.", w.lossLine());
+        assertEquals(List.of(new Row("You typed", "3.2", false), new Row("Market price for 64", "3,200,000", false),
+                new Row("You would lose", "3.2m", true)), w.rows(false));
+        // A single item needs no word on what the price is for.
+        assertEquals("Market price", check("5", new Market(Side.SELL, 5_000_000, 5_000_000, 1, false)).rows(false).get(1).label());
         assertNull(check("3.1m", stack));
+    }
+
+    @Test
+    void theHintsNameTheTypedPrice() {
+        Warning w = check("1.27", sell(1_267_000, 1_190_000, 64));
+        assertEquals("Confirm twice to keep 1.27", w.keep(false).get(0));
+        assertEquals("Confirm again to keep 1.27", w.keep(true).get(0));
+        assertEquals(List.of("1.27 is far too low.", "Market price each: 1,267,000"), w.notSent());
+    }
+
+    @Test
+    void theTableNeverRunsOverItsWidth() {
+        // About what a letter takes in the menu's fonts.
+        java.util.function.ToIntFunction<String> width = text -> text.length() * 6;
+        Warning small = check("1.27", sell(1_267_000, 1_190_000, 64));
+        Warning huge = check("126700000000", buy(12_670_000_000.0, 71_680));
+        assertFalse(PriceWarning.fit(small, width, 170).stacked());
+        assertEquals("Market price each", PriceWarning.fit(small, width, 170).rows().get(1).label());
+        for (Warning w : List.of(small, huge)) {
+            for (int room = 60; room <= 300; room++) {
+                PriceWarning.Table table = PriceWarning.fit(w, width, room);
+                assertEquals(3, table.rows().size());
+                for (Row row : table.rows()) {
+                    int label = width.applyAsInt(row.label());
+                    int value = width.applyAsInt(row.value());
+                    assertTrue(table.stacked() ? value <= room : label + value < room, row + " in " + room);
+                }
+            }
+        }
+        // As long as there is room for the digits, they are all there.
+        assertEquals("126,700,000,000", PriceWarning.fit(huge, width, 90).rows().get(0).value());
     }
 
     @Test

@@ -12,6 +12,9 @@ class RoomRunTest {
     private fun step(type: SecretType, x: Int) = RouteStep(listOf(point(SecretType.OTHER, x - 2)), emptyList(), emptyList(), point(type, x))
     private fun route(vararg types: SecretType) = types.mapIndexed { i, type -> step(type, 10 * (i + 1)) }
 
+    /** The block at a target goes at [tick], and stays away. */
+    private fun RoomRun.vanish(id: Int, tick: Long) = (tick..tick + RoomRun.DUG_TICKS).forEach { see(id, Seen.AIR, it) }
+
     @Test
     fun `an opened chest moves the route on, once`() {
         val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK), emptyList())
@@ -41,7 +44,7 @@ class RoomRunTest {
         run.see(1, Seen.LEVER_OFF, 1)
         assertEquals(SecretType.ESSENCE, run.kind(0))
         assertEquals(SecretType.LEVER, run.kind(1))
-        run.see(0, Seen.AIR, 2)
+        run.vanish(0, 2)
         run.see(1, Seen.LEVER_ON, 2)
         assertEquals(2, run.step)
         run.reach(20.0, 70.5, 0.5)
@@ -240,8 +243,38 @@ class RoomRunTest {
         run.see(0, Seen.CHEST, 3)
         assertEquals(SecretType.CHEST, run.kind(0))
         assertEquals(0, run.step)
-        run.see(0, Seen.AIR, 4)
+        run.vanish(0, 4)
         assertEquals(1, run.step)
+    }
+
+    @Test
+    fun `a chest hit with a pickaxe is not found until it is opened`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK), emptyList())
+        run.stand(10.0, Seen.CHEST, 0, 1L..5L)
+        // Gone on the player's screen until the server puts it back, over and over.
+        for (hit in listOf(6L, 14L, 22L)) {
+            run.stand(10.0, Seen.AIR, 0, hit..hit + 4)
+            run.stand(10.0, Seen.CHEST, 0, hit + 5..hit + 7)
+        }
+        assertEquals(0, run.step)
+        run.stand(10.0, Seen.CHEST_OPEN, 0, 30L..30L)
+        assertEquals(1, run.step)
+    }
+
+    @Test
+    fun `the count of an essence out of turn waits until it is surely gone`() {
+        val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK, SecretType.CLICK), emptyList())
+        run.see(1, Seen.ESSENCE, 1)
+        run.counted(0, 5, 20.0, 70.5, 0.5, 1)
+        for (tick in 2L..40L) {
+            run.see(1, Seen.AIR, tick)
+            run.counted(1, 5, 20.0, 70.5, 0.5, tick)
+        }
+        assertTrue(run.isFound(1))
+        // So the next one is free for the step the player is at then.
+        for (tick in 41L..45L) run.counted(1, 5, 10.0, 70.5, 0.5, tick)
+        for (tick in 46L..70L) run.counted(2, 5, 10.0, 70.5, 0.5, tick)
+        assertEquals(2, run.step)
     }
 
     /** The player stands at [x] and sees [seen] at the first target while the count is [count]. */
@@ -264,7 +297,7 @@ class RoomRunTest {
     fun `a redstone skull is set down, and neither that nor picking it up is a find`() {
         val run = RoomRun(route(SecretType.CLICK, SecretType.CLICK, SecretType.CLICK), emptyList())
         run.see(0, Seen.KEY, 1)
-        run.see(0, Seen.AIR, 2)
+        run.vanish(0, 2)
         assertEquals(1, run.step)
         // Its place stays open however many finds there are, and closes when the skull is there.
         for (tick in 3L..60L) {
@@ -285,7 +318,7 @@ class RoomRunTest {
         run.see(0, Seen.AIR, 1, near = true)
         run.see(0, Seen.ESSENCE, 2, near = true)
         assertEquals(0, run.step)
-        run.see(0, Seen.AIR, 3, near = true)
+        run.vanish(0, 3)
         assertEquals(1, run.step)
     }
 
@@ -344,10 +377,10 @@ class RoomRunTest {
         val run = RoomRun(listOf(step(SecretType.CLICK, 10), step(SecretType.CLICK, 10), step(SecretType.CLICK, 20)), emptyList())
         run.counted(0, 5, 10.0, 70.5, 0.5, 1)
         for (id in 0..1) run.see(id, Seen.ESSENCE, 1)
-        for (id in 0..1) run.see(id, Seen.AIR, 2)
+        for (id in 0..1) run.vanish(id, 2)
         assertEquals(2, run.step)
-        for (tick in 3L..6L) run.counted(1, 5, 20.0, 70.5, 0.5, tick)
-        for (tick in 7L..30L) run.counted(2, 5, 20.0, 70.5, 0.5, tick)
+        for (tick in 13L..16L) run.counted(1, 5, 20.0, 70.5, 0.5, tick)
+        for (tick in 17L..40L) run.counted(2, 5, 20.0, 70.5, 0.5, tick)
         assertTrue(run.done)
     }
 
@@ -363,7 +396,7 @@ class RoomRunTest {
         val second = RoomRun(listOf(step(SecretType.CLICK, 20), step(SecretType.CLICK, 10)), emptyList(), memory)
         assertEquals(1, second.step)
         assertFalse(second.begun)
-        second.see(1, Seen.AIR, 90)
+        second.vanish(1, 90)
         assertTrue(second.done)
     }
 

@@ -139,6 +139,8 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>, privat
     private val untouched = HashMap<Int, Long>()
     /** When the player last clicked a secret's chest: a count that follows is theirs, even if no lid was seen to open. */
     private val clicked = HashMap<Int, Long>()
+    /** Since when a block that was there is gone. */
+    private val emptied = HashMap<Int, Long>()
     /** Since when, and until when, nothing has been there at a mark the player stands by. */
     private val absent = HashMap<Int, LongRange>()
     /** An exit the player went back to while standing at it: it has to be left before it can be reached again. */
@@ -164,6 +166,7 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>, privat
         count = null
         awaited.clear()
         unclaimed.clear()
+        emptied.clear()
         absent.clear()
         trail.clear()
         clicked.clear()
@@ -197,12 +200,16 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>, privat
         if (told[id]) return
         val point = targets[id]
         val before = memory.knows(point)
+        if (!seen.empty) emptied.remove(id)
         if (!memory.look(point, seen, near)) {
             if (seen == Seen.CHEST || seen.skull || seen == Seen.LEVER_OFF || seen == Seen.LEVER_ON) there(id, tick)
             // Its essence was taken before anybody looked; what is a slip in the data stays until the count speaks.
             else if (seen == Seen.AIR && near && point.type == SecretType.CLICK) missing(id, tick, GONE_TICKS)
             return
         }
+        // A dungeon pickaxe takes any block away on the player's own screen; the server puts back at
+        // once what may not be mined, a secret's chest for one.
+        if (before && seen.empty && tick - emptied.getOrPut(id) { tick } < DUG_TICKS) return
         // One taken before we came is in the room's count already.
         // A skull set down where it belongs is a step done, but no secret.
         find(id, if (before) tick else null, "seen $seen", !seen.skull && kind(id).secret)
@@ -390,6 +397,8 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>, privat
         const val AWAIT_TICKS = 60L
         /** What is seen of a find may come a little after its count. */
         const val CLAIM_TICKS = 10L
+        /** So long a block has to stay away to be gone; less than [CLAIM_TICKS], so that its count waits for it. */
+        const val DUG_TICKS = 8L
         /** The action bar is sent about once a second, and a player with speed is ten blocks on by then. */
         const val TRAIL_TICKS = 30L
         /** So long nothing may be at a mark before it counts as gone; its entity may still be on its way. */

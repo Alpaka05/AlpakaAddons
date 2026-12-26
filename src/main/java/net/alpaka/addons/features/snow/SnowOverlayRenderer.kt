@@ -1,6 +1,8 @@
 package net.alpaka.addons.features.snow
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.textures.FilterMode
+import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.config.AlpakaConfig
 import net.minecraft.client.Minecraft
@@ -19,11 +21,12 @@ import kotlin.math.sin
  * Inventory Particles: snowflakes, fireflies, ash, cherry petals, falling leaves, enchanting glyphs
  * or rain drawn over inventory and menu screens.
  *
- * Each kind moves its own way: snow drifts down at a slant, fireflies wander on curving paths and
+ * Each kind moves its own way: snow crystals drift down at a slant, turning and rocking, fireflies wander on curving paths and
  * pulse, ash sways down slowly, cherry petals flutter along on a breeze, leaves zigzag down tilting
  * with each swing, glyphs float up and fade, rain pours down at a slant and splashes on the bottom
  * edge. Leaves and glyphs use vanilla's own particle textures; the petals are drawn by
- * tools/GenSakuraPetals.java, since vanilla's are three pixels wide.
+ * tools/GenSakuraPetals.java, since vanilla's are three pixels wide, the snowflakes by
+ * tools/GenSnowflakes.java.
  *
  * Particles are held in parallel primitive arrays rather than as a list of objects. There are 105 of
  * them at amount 1 and every one is touched on every frame of every screen, so the object layout
@@ -50,6 +53,28 @@ object SnowOverlayRenderer {
     /** Names for the particle type select, indexed by the TYPE_ constants. */
     @JvmField
     val TYPE_NAMES = arrayOf("Snowflakes", "Fireflies", "Ash", "Cherry Petals", "Falling Leaves", "Enchanting Glyphs", "Rain")
+
+    /**
+     * All snowflakes in one sheet, drawn by tools/GenSnowflakes.java: [SNOW_CRYSTALS] shapes, each at
+     * every size of [SNOW_DRAWN_SIZES], in one band per size that is filled left to right, top to bottom.
+     */
+    private val SNOW_SHEET = Identifier.fromNamespaceAndPath("alpaka", "textures/particle/snowflakes.png")
+    internal const val SNOW_SHEET_WIDTH = 768
+    internal const val SNOW_SHEET_HEIGHT = 240
+    internal const val SNOW_CRYSTALS = 6
+    internal val SNOW_DRAWN_SIZES = intArrayOf(128, 64, 32, 16)
+
+    /** Where each band of the sheet starts, for the sizes of [SNOW_DRAWN_SIZES]. */
+    private val SNOW_BAND_TOPS = IntArray(SNOW_DRAWN_SIZES.size).also { tops ->
+        for (i in 1 until tops.size) {
+            val columns = SNOW_SHEET_WIDTH / SNOW_DRAWN_SIZES[i - 1]
+            tops[i] = tops[i - 1] + (SNOW_CRYSTALS + columns - 1) / columns * SNOW_DRAWN_SIZES[i - 1]
+        }
+    }
+
+    /** How wide the farthest and the nearest snowflakes are, in GUI pixels. */
+    private const val SNOW_MIN_SIZE = 6.0f
+    private const val SNOW_MAX_SIZE = 17.0f
 
     // Each texture set is a choice of shapes picked at random per particle, not an animation.
     private val PETAL_SPRITES = Array(5) { Identifier.fromNamespaceAndPath("alpaka", "textures/particle/sakura_$it.png") }
@@ -145,14 +170,15 @@ object SnowOverlayRenderer {
 
     /**
      * Glyphs: how far through its life the glyph is, 0 to 1. Rain: how near the drop is, 0 to 1.
-     * Petals: how fast the petal flips over, in radians per second.
+     * Petals: how fast the petal flips over, in radians per second. Snow: the flake's width in GUI
+     * pixels, which [size] is too coarse for.
      */
     private val life = FloatArray(MAX_PARTICLE_COUNT)
 
     /** Textured types: which of the type's textures this particle uses. */
     private val sprite = IntArray(MAX_PARTICLE_COUNT)
 
-    /** Petals and leaves: rotation in radians, and how fast it turns in radians per second. */
+    /** Petals, leaves and snow: rotation in radians, and how fast it turns in radians per second. */
     private val angle = FloatArray(MAX_PARTICLE_COUNT)
     private val spin = FloatArray(MAX_PARTICLE_COUNT)
 
@@ -244,32 +270,69 @@ object SnowOverlayRenderer {
                 TYPE_LEAVES, LEAF_SPRITES, LEAF_TEXTURE_SIZE, sway = 12.0f, tilt = 0.8f)
             TYPE_GLYPHS -> renderGlyphs(graphics, count, width, height, step, dt * speed)
             TYPE_RAIN -> renderRain(graphics, count, width, height, step, dt * speed)
-            else -> renderSnow(graphics, count, width, height, step)
+            else -> renderSnow(count, width, height, step, dt * speed)
         }
         batch.submit(graphics, width, height)
     }
 
     private val batch = ParticleBatch()
 
-    private fun renderSnow(graphics: GuiGraphicsExtractor, count: Int, width: Int, height: Int, step: Float) {
-        val yLimit = height + RESPAWN_MARGIN
+    /**
+     * Snow crystals drifting down at a slant, swaying a little, each turning slowly and rocking like
+     * a plate in the air, so that it is seen now flat, now at an angle.
+     *
+     * They sit between pixels rather than on them: the drawings are smooth, and a slow flake that
+     * jumps from pixel to pixel looks jittery.
+     */
+    private fun renderSnow(count: Int, width: Int, height: Int, step: Float, scaledDt: Float) {
+        val yLimit = height + SNOW_MAX_SIZE
         val xLimit = width + width * SPAWN_SPREAD
+        val guiScale = Minecraft.getInstance().window.guiScale.toFloat()
 
         for (i in 0 until count) {
-            var x = posX[i] + speedX[i] * step
-            var y = posY[i] + speedY[i] * step
-
-            if (y > yLimit || x > xLimit) {
+            val nextX = posX[i] + speedX[i] * step
+            val nextY = posY[i] + speedY[i] * step
+            if (nextY > yLimit || nextX > xLimit) {
                 spawn(TYPE_SNOW, i, width, height, initial = false)
-                x = posX[i]
-                y = posY[i]
             } else {
-                posX[i] = x
-                posY[i] = y
+                posX[i] = nextX
+                posY[i] = nextY
             }
 
-            drawSquare(graphics, Math.round(x), Math.round(y), size[i], color[i], width, height)
+            angle[i] += spin[i] * scaledDt
+            val wave = elapsed * wobble[i] + phase[i]
+            val extent = life[i]
+            val x = posX[i] + sin(wave) * extent * 0.4f
+            val y = posY[i]
+            if (x + extent < 0 || y + extent < 0 || x - extent > width || y - extent > height) continue
+
+            // Down to two thirds of its width when it leans the most; further, the crystal is hard to make out.
+            val lean = sin(wave * 1.3f + phase[i])
+            val squeeze = 1.0f - 0.35f * lean * lean
+
+            val drawn = snowDrawnSize(extent * guiScale)
+            val cell = SNOW_DRAWN_SIZES[drawn]
+            val columns = SNOW_SHEET_WIDTH / cell
+            val left = sprite[i] % columns * cell
+            val top = SNOW_BAND_TOPS[drawn] + sprite[i] / columns * cell
+            val half = extent / 2.0f
+            batch.sprite(SNOW_SHEET, x, y, angle[i], squeeze, -half, -half, half, half, color[i],
+                left.toFloat() / SNOW_SHEET_WIDTH, top.toFloat() / SNOW_SHEET_HEIGHT,
+                (left + cell).toFloat() / SNOW_SHEET_WIDTH, (top + cell).toFloat() / SNOW_SHEET_HEIGHT,
+                smooth = true)
         }
+    }
+
+    /**
+     * Which of [SNOW_DRAWN_SIZES] to use for a flake [pixels] wide on the screen: the smallest that
+     * does not have to be blown up noticeably. The next one is at most twice as large, which is as
+     * far as smooth filtering can shrink a picture without dropping lines.
+     */
+    internal fun snowDrawnSize(pixels: Float): Int {
+        for (i in SNOW_DRAWN_SIZES.indices.reversed()) {
+            if (SNOW_DRAWN_SIZES[i] * 1.1f >= pixels) return i
+        }
+        return 0
     }
 
     /** Wander on curving paths: the heading turns along a slow wave, and the glow pulses. */
@@ -647,19 +710,22 @@ object SnowOverlayRenderer {
     private fun spawnSnow(index: Int, w: Float, h: Float, initial: Boolean) {
         val minX = -w * SPAWN_SPREAD
 
-        speedX[index] = 0.4f + random.nextFloat() * 0.8f
-        speedY[index] = 0.8f + random.nextFloat() * 1.4f
-        size[index] = random.nextInt(3) + 1
-        color[index] = ((100 + random.nextInt(130)) shl 24) or 0xFFFFFF
+        // Squared, so that most flakes are far away and small and only a few drift by up close.
+        val depth = random.nextFloat()
+        val near = depth * depth
+        life[index] = SNOW_MIN_SIZE + near * (SNOW_MAX_SIZE - SNOW_MIN_SIZE)
+        // Nearer flakes pass by faster, all of them slowly enough to make out the crystal.
+        speedX[index] = 0.15f + near * 0.3f + random.nextFloat() * 0.25f
+        speedY[index] = 0.45f + near * 0.6f + random.nextFloat() * 0.3f
+        sprite[index] = random.nextInt(SNOW_CRYSTALS)
+        angle[index] = random.nextFloat() * 6.2832f
+        spin[index] = (random.nextFloat() - 0.5f) * 1.2f
+        phase[index] = random.nextFloat() * 6.2832f
+        wobble[index] = 0.5f + random.nextFloat() * 0.7f
+        color[index] = ((130 + Math.round(near * 80.0f) + random.nextInt(46)) shl 24) or 0xFFFFFF
 
-        // Y is drawn before X, matching the order the previous implementation consumed the RNG in.
-        if (initial) {
-            posY[index] = random.nextFloat() * h
-            posX[index] = minX + random.nextFloat() * (w - minX)
-        } else {
-            posY[index] = RESPAWN_Y
-            posX[index] = minX + random.nextFloat() * (w - minX)
-        }
+        posX[index] = minX + random.nextFloat() * (w - minX)
+        posY[index] = if (initial) random.nextFloat() * h else -SNOW_MAX_SIZE
     }
 
     /** Fireflies never respawn, they wrap around the edges, so only the first fill places them. */
@@ -766,7 +832,7 @@ object SnowOverlayRenderer {
      */
     private class ParticleBatch {
         /** Plain quads first, then one bucket per texture in the order they were first used. */
-        private val buckets = arrayListOf(Bucket(null))
+        private val buckets = arrayListOf(Bucket(null, false))
         private var last = buckets[0]
 
         fun clear() {
@@ -784,12 +850,16 @@ object SnowOverlayRenderer {
         }
 
         /**
-         * The whole [texture] over ([x0], [y0])-([x1], [y1]) around an origin at ([cx], [cy]): first
-         * stretched across by [scaleX], then turned by [rotation], as the pose used to do it.
+         * The [texture], or its part from ([u0], [v0]) to ([u1], [v1]), over ([x0], [y0])-([x1], [y1])
+         * around an origin at ([cx], [cy]): first stretched across by [scaleX], then turned by
+         * [rotation], as the pose used to do it. [smooth] blends the texture's pixels when it is
+         * scaled; pixel art stays without. It belongs to the texture and has to be the same every time.
          */
         fun sprite(texture: Identifier, cx: Float, cy: Float, rotation: Float, scaleX: Float,
-                   x0: Float, y0: Float, x1: Float, y1: Float, argb: Int) {
-            val b = bucket(texture)
+                   x0: Float, y0: Float, x1: Float, y1: Float, argb: Int,
+                   u0: Float = 0.0f, v0: Float = 0.0f, u1: Float = 1.0f, v1: Float = 1.0f,
+                   smooth: Boolean = false) {
+            val b = bucket(texture, smooth)
             val q = b.next(argb)
             val cos = if (rotation == 0.0f) 1.0f else cos(rotation)
             val sin = if (rotation == 0.0f) 0.0f else sin(rotation)
@@ -797,14 +867,14 @@ object SnowOverlayRenderer {
                 val sx = lx * scaleX
                 b.corner(q, c, cx + sx * cos - ly * sin, cy + sx * sin + ly * cos, u, v)
             }
-            put(0, x0, y0, 0.0f, 0.0f)
-            put(1, x0, y1, 0.0f, 1.0f)
-            put(2, x1, y1, 1.0f, 1.0f)
-            put(3, x1, y0, 1.0f, 0.0f)
+            put(0, x0, y0, u0, v0)
+            put(1, x0, y1, u0, v1)
+            put(2, x1, y1, u1, v1)
+            put(3, x1, y0, u1, v0)
         }
 
         /** A type uses a handful of textures and mostly draws runs of the same one, hence no map. */
-        private fun bucket(texture: Identifier): Bucket {
+        private fun bucket(texture: Identifier, smooth: Boolean): Bucket {
             if (last.texture == texture) return last
             for (i in 1 until buckets.size) {
                 if (buckets[i].texture == texture) {
@@ -812,7 +882,7 @@ object SnowOverlayRenderer {
                     return last
                 }
             }
-            last = Bucket(texture)
+            last = Bucket(texture, smooth)
             buckets.add(last)
             return last
         }
@@ -837,7 +907,8 @@ object SnowOverlayRenderer {
                     TextureSetup.noTexture()
                 } else {
                     val loaded = Minecraft.getInstance().textureManager.getTexture(texture)
-                    TextureSetup.singleTexture(loaded.textureView, loaded.sampler)
+                    TextureSetup.singleTexture(loaded.textureView,
+                        if (bucket.smooth) RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR) else loaded.sampler)
                 }
                 val pipeline = if (texture == null) RenderPipelines.GUI else RenderPipelines.GUI_TEXTURED
                 graphics.guiRenderState.addGuiElement(
@@ -847,7 +918,7 @@ object SnowOverlayRenderer {
     }
 
     /** The quads of one texture, or the plain ones for a null [texture]. */
-    private class Bucket(val texture: Identifier?) {
+    private class Bucket(val texture: Identifier?, val smooth: Boolean) {
         var xy = FloatArray(8 * 64)
         var uv = if (texture == null) FloatArray(0) else FloatArray(8 * 64)
         var colors = IntArray(64)

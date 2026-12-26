@@ -1077,6 +1077,19 @@ public final class DevScreenshotTour {
                 mc.gui.setScreen(null);
                 setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             }, () -> true, 5),
+            // Inventory Particles: the snow crystals behind the inventory, twice to see them move.
+            new Stop("particles-snow-1", () -> {
+                AlpakaConfig.instance.inventorySnowEnabled = true;
+                AlpakaConfig.instance.inventoryParticleType = net.alpaka.addons.features.snow.SnowOverlayRenderer.TYPE_SNOW;
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 40),
+            new Stop("particles-snow-2", () -> {}, () -> true, 10),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.inventorySnowEnabled = false;
+                Minecraft.getInstance().gui.setScreen(null);
+            }, () -> true, 5),
             // The inventory buttons: in the inventory, in a large chest, and in their editor.
             new Stop("inventory-buttons", () -> {
                 AlpakaConfig.instance.inventoryButtonsEnabled = true;

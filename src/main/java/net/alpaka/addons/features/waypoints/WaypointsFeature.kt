@@ -88,7 +88,9 @@ object WaypointsFeature {
         val next = pressed(NEXT_KEY)
         val previous = pressed(PREVIOUS_KEY)
         val player = mc.player
-        if (!AlpakaConfig.instance.waypointsEnabled || player == null || mc.level == null) {
+        val enabled = AlpakaConfig.instance.waypointsEnabled
+        // The way to an NPC chosen on the full map is shown with this feature off too.
+        if (player == null || mc.level == null || !enabled && Destination.waypoint == null) {
             WaypointRenderer.clear()
             return
         }
@@ -99,17 +101,18 @@ object WaypointsFeature {
             world = Islands.world()
             Routes.reset()
         }
-        if (mc.gui.screen() == null) {
+        Destination.update(island, player.x, player.y, player.z)
+        if (enabled && mc.gui.screen() == null) {
             if (open) mc.gui.setScreen(WaypointsScreen(null))
             if (add) addHere("")
             if (next) step(1)
             if (previous) step(-1)
         }
         val range = AlpakaConfig.instance.waypointsRouteRange.toDouble()
-        for (group in WaypointStore.groups) {
+        if (enabled) for (group in WaypointStore.groups) {
             if (group.route && group.shownOn(island)) Routes.advance(group, player.x, player.y, player.z, range)
         }
-        WaypointRenderer.rebuild(island, player.x, player.y, player.z)
+        WaypointRenderer.rebuild(island, player.x, player.y, player.z, enabled)
     }
 
     // ------------------------------------------------------------ what keys, commands and the menu do

@@ -9,6 +9,8 @@
   "key.alpaka.waypoints_add": "Add Waypoint",
   "key.alpaka.waypoints_next": "Waypoints: Next Stop",
   "key.alpaka.waypoints_previous": "Waypoints: Previous Stop",
+  "key.alpaka.island_minimap": "Island Map",
+  "key.alpaka.island_minimap_zoom": "Island Minimap: Zoom",
   "key.alpaka.inventory_hud": "Inventory HUD",
   "key.alpaka.item_value": "Item Value",
   "key.alpaka.item_protection": "Item Protection",

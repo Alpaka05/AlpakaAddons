@@ -1,0 +1,18 @@
+{
+    "providers": [
+        {
+            "type": "ttf",
+            "file": "alpaka:alegreya_semibold.ttf",
+            "size": 11.0,
+            "oversample": 3.0
+        },
+        {
+            "type": "reference",
+            "id": "alpaka:symbols_s3"
+        },
+        {
+            "type": "reference",
+            "id": "minecraft:default"
+        }
+    ]
+}

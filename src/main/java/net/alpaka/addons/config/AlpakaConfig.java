@@ -1114,6 +1114,34 @@ public class AlpakaConfig {
     public int waypointsRouteNextColor = 0xFFFFD54F;
     public int waypointsRoutePreviousColor = 0xFF9E9E9E;
 
+    // Island Minimap; see features/minimap.
+    public boolean islandMinimapEnabled = false;
+    public int islandMinimapX = net.alpaka.addons.client.hud.HudDefaults.ISLAND_MINIMAP_X;
+    public int islandMinimapY = net.alpaka.addons.client.hud.HudDefaults.ISLAND_MINIMAP_Y;
+    public float islandMinimapScale = 1.0f;
+    /** 0 a circle, 1 a square. */
+    public int islandMinimapShape = 0;
+    /** The way the player looks points up; off keeps north up. */
+    public boolean islandMinimapRotate = true;
+    /** The zoom level: a place in MapGeometry.ZOOM_RADII, which the Zoom key steps through. */
+    public int islandMinimapZoom = 2;
+    /** Under a roof, the level the player stands on instead of the roof. */
+    public boolean islandMinimapUnderground = true;
+    public boolean islandMinimapWaypoints = true;
+    /** The full map in 3D; off, it is flat like the minimap. */
+    public boolean islandMinimapFull3d = true;
+    /** NPCs on the full map. */
+    public boolean islandMinimapNpcs = true;
+    public boolean islandMinimapDirections = true;
+    /** The island and zone under the map. */
+    public boolean islandMinimapLocation = true;
+    public int islandMinimapArrowColor = 0xFFFFFFFF;
+    public boolean islandMinimapFrame = true;
+    public int islandMinimapFrameStart = 0xFF29B6B2;
+    public int islandMinimapFrameEnd = 0xFFB04FFF;
+    public boolean islandMinimapBlur = true;
+    public boolean islandMinimapSmoothFont = true;
+
     // Command Shortcuts; see CommandShortcuts.
     public boolean commandShortcutsEnabled = false;
     /** Typed aliases: "/v Steve" goes out as "/visit Steve". */
@@ -2152,6 +2180,7 @@ public class AlpakaConfig {
         this.zoomEnabled = false;
         this.commandShortcutsEnabled = false;
         this.waypointsEnabled = false;
+        this.islandMinimapEnabled = false;
         this.inventoryButtonsEnabled = false;
         this.dungeonSolversEnabled = false;
         this.terminalSolversEnabled = false;

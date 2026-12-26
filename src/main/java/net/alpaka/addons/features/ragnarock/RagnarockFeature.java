@@ -1,16 +1,21 @@
 package net.alpaka.addons.features.ragnarock;
 
+import net.alpaka.addons.utils.AlpakaPrefix;
 import net.alpaka.addons.utils.ItemData;
+import net.alpaka.addons.utils.SkyblockUtils;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -38,6 +43,9 @@ import java.util.regex.Pattern;
  * is only Hypixel's own word for it, the chat line "Ragnarock was cancelled due to ...". A countdown
  * that stops with neither just goes away: guessing "Cancelled" there showed it for every cast
  * whose sound was not recognized.
+ *
+ * When the cast goes off, a line in our own chat says how much Strength it gave. Hypixel does not
+ * send that number; it follows from the item in hand (see {@link #strengthGained}).
  */
 public final class RagnarockFeature {
 
@@ -55,6 +63,15 @@ public final class RagnarockFeature {
 
     /** The pitch of the cast sound; Odin matches the same value. */
     private static final float CAST_PITCH = 1.4920635f;
+
+    /**
+     * The item's Strength line, "Strength: +326.88 (+30) [+5] (+146)". The first number is the total,
+     * the ones in brackets are the parts of it that come from upgrades. It can have decimals.
+     */
+    private static final Pattern STRENGTH = Pattern.compile("^Strength: \\+(\\d[\\d,]*(?:\\.\\d+)?)");
+
+    /** The ability: "gain 1.5x this weapon's Strength for 10s". */
+    private static final double STRENGTH_MULTIPLIER = 1.5;
 
     /**
      * How close to the player, squared, the cast sound has to be to be our own: Hypixel plays it at
@@ -198,7 +215,29 @@ public final class RagnarockFeature {
         String path = packet.getSound().value().location().getPath();
         if (!isOwnCast(castRunning, packet.getPitch(), path, dx * dx + dy * dy + dz * dz)) return;
         if (!holdingRagnarock()) return;
+        // Clears the running cast, so a second howl for the same cast does not get here again.
         finish(Result.CAST);
+        if (AlpakaConfig.instance.ragnarockStrengthMessage) sendStrengthGained(player.getMainHandItem());
+    }
+
+    /** Only shown to the player; nothing is sent to the server. */
+    private static void sendStrengthGained(ItemStack ragnarock) {
+        ItemLore lore = ragnarock.get(DataComponents.LORE);
+        if (lore == null) return;
+        int gained = strengthGained(lore.lines().stream().map(Component::getString).toList());
+        // No Strength line to read: say nothing rather than a wrong "0".
+        if (gained <= 0) return;
+        AlpakaPrefix.send(Component.literal("Gained strength: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(String.valueOf(gained)).withStyle(ChatFormatting.RED)));
+    }
+
+    /** The Strength a cast gives with an item of this lore, rounded down, or 0 without a Strength line. */
+    static int strengthGained(List<String> lore) {
+        for (String line : lore) {
+            Matcher m = STRENGTH.matcher(SkyblockUtils.cleanColor(line));
+            if (m.find()) return (int) (Double.parseDouble(m.group(1).replace(",", "")) * STRENGTH_MULTIPLIER);
+        }
+        return 0;
     }
 
     /**

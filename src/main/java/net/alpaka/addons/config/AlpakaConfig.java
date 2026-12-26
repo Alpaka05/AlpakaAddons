@@ -512,6 +512,8 @@ public class AlpakaConfig {
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
     public boolean ragnarockEnabled = false;
+    /** When the cast goes off, a line in the player's own chat with the Strength it gave. */
+    public boolean ragnarockStrengthMessage = true;
     /** The pickaxe ability's cooldown as a ring around the crosshair or a bar under it; see PickaxeCooldownFeature. */
     public boolean pickaxeCooldownEnabled = false;
     /** 0 = ring around the crosshair, 1 = bar under it. */

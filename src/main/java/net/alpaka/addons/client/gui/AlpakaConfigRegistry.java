@@ -2587,6 +2587,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.ragnarockEnabled = v; AlpakaConfig.save(); },
                 "ragnarock ragnarok rag axe sword cast casting countdown timer crosshair action bar ability strength"));
 
+        OPTIONS.add(new ConfigOption("ragnarock_strength_message", "Strength Message",
+                "Shows how much Strength a cast gave you as a chat message only you can see.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.ragnarockStrengthMessage,
+                v -> { AlpakaConfig.instance.ragnarockStrengthMessage = v; AlpakaConfig.save(); },
+                "ragnarock ragnarok rag axe strength gained buff chat message"));
+
         OPTIONS.add(new ConfigOption("pickaxe_cooldown", "Pickaxe Cooldown",
                 "Shows your pickaxe ability's cooldown at the crosshair: full when it is ready, filling up again after you use it.",
                 ConfigCategory.SKYBLOCK,

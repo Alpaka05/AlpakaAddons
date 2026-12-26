@@ -58,6 +58,24 @@ class RagnarockFeatureTest {
         assertEquals(green, out.getSiblings().get(1).getStyle());
     }
 
+    @Test
+    void strengthGainedIsOneAndAHalfTimesTheItemsTotal() {
+        assertEquals(150, RagnarockFeature.strengthGained(List.of("Damage: +300", "Strength: +100")));
+        // The brackets are already part of the first number.
+        assertEquals(412, RagnarockFeature.strengthGained(List.of("Strength: +275 (+20) (+150) (+5)")));
+        // Decimals count: cut to 326 first, this would come out as 489.
+        assertEquals(490, RagnarockFeature.strengthGained(List.of("Strength: +326.88 (+30) [+5] (+146) (+11)")));
+        assertEquals(1851, RagnarockFeature.strengthGained(List.of("§7Strength: §c+1,234.5 §e(+30)")));
+    }
+
+    @Test
+    void withoutAStrengthLineNothingIsGained() {
+        assertEquals(0, RagnarockFeature.strengthGained(List.of()));
+        // The ability's own text names Strength too.
+        assertEquals(0, RagnarockFeature.strengthGained(List.of("Damage: +300", "gain 1.5x this weapon's Strength for 10s.")));
+        assertEquals(0, RagnarockFeature.strengthGained(List.of("Strength: +,")));
+    }
+
     private static final float CAST_PITCH = 1.4920635f;
 
     @Test

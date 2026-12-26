@@ -575,6 +575,9 @@ public final class DevScreenshotTour {
             // Where a right click on each HUD in the editor leads.
             screen("hud-settings-performance", () -> AlpakaConfigScreen.openOnOption(null,
                     net.alpaka.addons.features.performance.PerformanceHudElement.INSTANCE.getSettingsOptionId())),
+            // The same with the dropdown of the shown values open.
+            screen("hud-settings-performance-values", () -> AlpakaConfigScreen.openOnOption(null,
+                    net.alpaka.addons.features.performance.PerformanceHudElement.INSTANCE.getSettingsOptionId()).withListOpen()),
             screen("hud-settings-slayer", () -> AlpakaConfigScreen.openOnOption(null,
                     net.alpaka.addons.features.slayer.SlayerHudElement.INSTANCE.getSettingsOptionId())),
             screen("hud-settings-boss-timer", () -> AlpakaConfigScreen.openOnOption(null,
@@ -732,6 +735,9 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
             new Stop("world-hud", DevScreenshotTour::showHuds, () -> true, 30),
+            // The Performance HUD with its values under each other.
+            new Stop("world-hud-performance-vertical", () -> performanceVertical(true), () -> true, 30),
+            new Stop(null, () -> performanceVertical(false), () -> true, 1),
             // The overview with the player as a figure beside the graph, in their armor and with
             // their pet, which only exist once a world is loaded; the own profile, so a kept one
             // shows without a login.
@@ -2044,6 +2050,13 @@ public final class DevScreenshotTour {
         cfg.inventoryHudAttachToHotbar = true;
         cfg.inventoryHudVisibility = 0;
         cfg.performanceHudEnabled = true;
+    }
+
+    /** All four values of the Performance HUD, under each other or back on one line. */
+    private static void performanceVertical(boolean vertical) {
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        cfg.performanceHudShowDay = cfg.performanceHudShowFps = cfg.performanceHudShowPing = cfg.performanceHudShowTps = true;
+        cfg.performanceHudVertical = vertical;
     }
 
     /** The HUD editor's previews and a notice, all drawn in the shared HUD style. */

@@ -115,7 +115,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Player Model HUD:** a small 3D version of yourself on screen, with your active pet and equipment.
 - **SkyBlock Inventory:** your equipment beside the player in the inventory, and your pet in the offhand slot.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
-- **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
+- **Performance HUD:** the server's day, FPS, ping and TPS on one line or below each other, each part optional.
 - **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.

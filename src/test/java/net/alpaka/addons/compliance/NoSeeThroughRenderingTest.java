@@ -34,9 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The dungeon features draw nothing through walls and touch no interaction, read from the compiled
- * classes of {@code features/dungeon} (the solvers), {@code features/dungeonmobs} (Starred Mobs)
- * and {@code features/teammateglow} (Teammate Class Glow).
+ * The dungeon features touch no interaction and, but for the marks of Dungeon Secrets
+ * ({@link #SEE_THROUGH_ALLOWED}), draw nothing through walls, read from the compiled
+ * classes of {@code features/dungeon} (the solvers), {@code features/dungeonmobs} (Starred Mobs),
+ * {@code features/dungeonsecrets} (Dungeon Secrets) and {@code features/teammateglow} (Teammate Class Glow).
  *
  * The solvers promise visual help only: every box, line and label is depth-tested, so a wall hides
  * it like any block, and they never cancel, change or make a click, a use or an attack
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * - see-through drawing: {@code Font.DisplayMode.SEE_THROUGH} and every other "see through" render
  *   type or pipeline, {@code GizmoProperties.setAlwaysOnTop}, depth tests that always or "not equal"
  *   pass ({@code CompareOp.ALWAYS_PASS}, {@code NOT_EQUAL}), the mod's own
- *   {@code BlockOverlayRenderTypes.noDepthQuads}, {@code submitNameTag} (it can add a see-through
+ *   {@code BlockOverlayRenderTypes.noDepthQuads} and {@code noDepthLines}, {@code submitNameTag} (it can add a see-through
  *   copy), and the glow outline ({@code setGlowingTag}, {@code RenderTypes.outline},
  *   {@code RenderPipelines.OUTLINE_NO_CULL}, {@code shouldShowEntityOutlines}, an entity's
  *   {@code outlineColor} and {@code EntityHighlight.outline}), which is drawn over everything. Only
@@ -66,6 +67,7 @@ class NoSeeThroughRenderingTest {
     private static final List<String> PACKAGES = List.of(
             "net/alpaka/addons/features/dungeon",
             "net/alpaka/addons/features/dungeonmobs",
+            "net/alpaka/addons/features/dungeonsecrets",
             "net/alpaka/addons/features/teammateglow");
 
     private static final String PACKET = "Lnet/minecraft/network/protocol/Packet;";
@@ -75,7 +77,7 @@ class NoSeeThroughRenderingTest {
             "net/minecraft/client/gui/Font$DisplayMode", Set.of("SEE_THROUGH"),
             "net/minecraft/gizmos/GizmoProperties", Set.of("setAlwaysOnTop"),
             "com/mojang/renderpearl/api/pipeline/CompareOp", Set.of("ALWAYS_PASS", "NOT_EQUAL"),
-            "net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", Set.of("noDepthQuads"),
+            "net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", Set.of("noDepthQuads", "noDepthLines"),
             "net/minecraft/client/renderer/rendertype/RenderTypes", Set.of("outline"),
             "net/minecraft/client/renderer/RenderPipelines", Set.of("OUTLINE_NO_CULL"));
 
@@ -96,6 +98,18 @@ class NoSeeThroughRenderingTest {
             "net/alpaka/addons/features/teammateglow/TeammateClassGlow.applyOutline",
             "only recolors an outline Hypixel already gave a teammate; never adds one");
 
+    /**
+     * The only method that may draw through walls, and what it may use for that. The maintainer
+     * decided on 2026-12-23 that the routes and secrets of a player's own pack show through the
+     * walls of the room they are in, as in the other route mods. Everything else in the package is
+     * held to the rules, the ones against acting included.
+     */
+    private static final Map<String, Set<String>> SEE_THROUGH_ALLOWED = Map.of(
+            "net/alpaka/addons/features/dungeonsecrets/SecretRenderer.layers", Set.of(
+                    "net/minecraft/client/gui/Font$DisplayMode.SEE_THROUGH",
+                    "net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes.noDepthQuads",
+                    "net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes.noDepthLines"));
+
     /** Names that are forbidden on any owner: a subclass or another collector has them too. */
     private static final Set<String> FORBIDDEN_NAMES = Set.of("setGlowingTag", "submitNameTag", "shouldShowEntityOutlines");
 
@@ -114,7 +128,7 @@ class NoSeeThroughRenderingTest {
     private static final String FABRIC_PLAYER_EVENTS = "net/fabricmc/fabric/api/event/player/";
 
     @Test
-    void theDungeonFeaturesDrawNothingThroughWallsAndTouchNoInteraction() throws IOException {
+    void theDungeonFeaturesDrawNothingElseThroughWallsAndTouchNoInteraction() throws IOException {
         Map<String, String> found = new TreeMap<>();
         Map<String, Integer> scanned = new TreeMap<>();
         for (String pkg : PACKAGES) {
@@ -135,6 +149,7 @@ class NoSeeThroughRenderingTest {
                 "Found too few compiled classes " + scanned + "; the scan looked in the wrong place");
         assertEquals(Map.of(), found, "The dungeon features must only draw depth-tested and never act: " + found);
         assertEquals(OUTLINE_ALLOWED.keySet(), Set.copyOf(OUTLINE_USED), "OUTLINE_ALLOWED lists a method that no longer sets the outline");
+        assertEquals(SEE_THROUGH_ALLOWED.keySet(), Set.copyOf(SEE_THROUGH_USED), "SEE_THROUGH_ALLOWED lists a method that no longer draws through walls");
     }
 
     /** The checks themselves, on references written out by hand. */
@@ -167,6 +182,7 @@ class NoSeeThroughRenderingTest {
         assertNull(check(field(compareOp, "GREATER_THAN_OR_EQUAL", "L" + compareOp + ";")));
 
         assertNotNull(check(call("net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", "noDepthQuads", renderType)));
+        assertNotNull(check(call("net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", "noDepthLines", renderType)));
         assertNotNull(check(field("net/minecraft/client/renderer/RenderPipelines", "OUTLINE_NO_CULL", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")));
         assertNull(check(field("net/minecraft/client/renderer/RenderPipelines", "LINES", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")));
         assertNotNull(check(new FieldInsnNode(Opcodes.PUTFIELD, "net/minecraft/client/renderer/state/level/LevelRenderState",
@@ -258,8 +274,13 @@ class NoSeeThroughRenderingTest {
             if (why != null) return node.name + "." + method.name + ": " + why;
             if (method.instructions == null) continue;
             boolean outlineAllowed = OUTLINE_ALLOWED.containsKey(node.name + "." + method.name);
+            Set<String> seeThrough = SEE_THROUGH_ALLOWED.getOrDefault(node.name + "." + method.name, Set.of());
             for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 why = check(insn);
+                if (why != null && seeThrough.contains(why)) {
+                    SEE_THROUGH_USED.add(node.name + "." + method.name);
+                    why = null;
+                }
                 if (why == null && isOutline(insn)) {
                     if (outlineAllowed) OUTLINE_USED.add(node.name + "." + method.name);
                     else why = "the glowing outline, drawn through walls";
@@ -272,6 +293,9 @@ class NoSeeThroughRenderingTest {
 
     /** The allowed outline methods seen setting it in this run. */
     private static final Set<String> OUTLINE_USED = new java.util.concurrent.ConcurrentSkipListSet<>();
+
+    /** The allowed see-through methods seen drawing so in this run. */
+    private static final Set<String> SEE_THROUGH_USED = new java.util.concurrent.ConcurrentSkipListSet<>();
 
     /** Whether the instruction gives an entity the glowing outline. */
     private static boolean isOutline(AbstractInsnNode insn) {

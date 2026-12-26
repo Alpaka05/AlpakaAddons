@@ -406,6 +406,78 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().gui.setScreen(null);
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
+    ) : "dungeon-secrets".equals(System.getenv(ENV)) ? List.of(
+            // Dungeon Secrets end to end: packs imported through the menu, then an L-shaped room that
+            // was turned around, its route walked by opening a chest, a bat dying and an item being
+            // picked up, and the same room without its route. Every step logs where the run stands.
+            screen("dungeon-secrets-00-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_secrets")),
+            new Stop("dungeon-secrets-01-menu-empty", () -> {
+                secretsPacksFolder();
+                Minecraft.getInstance().gui.setScreen(new SecretPacksScreen(null));
+            }, () -> true, 30),
+            // The real thing from GitHub, then back to an empty folder.
+            new Stop("dungeon-secrets-01b-menu-downloaded", () -> {
+                AlpakaConfig.instance.allowApiCalls = true;
+                click(((SecretPacksScreen) screen()).devPoint("download", 0));
+            }, () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 1, 30),
+            new Stop("dungeon-secrets-01c-menu-newest", () -> click(((SecretPacksScreen) screen()).devPoint("download", 0)),
+                    () -> net.alpaka.addons.features.dungeonsecrets.RouteDownload.INSTANCE.getRunning() == null, 30),
+            new Stop("dungeon-secrets-01d-menu-both", () -> click(((SecretPacksScreen) screen()).devPoint("download", 1)),
+                    () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 2, 30),
+            new Stop("dungeon-secrets-02-menu-imported", () -> {
+                secretsPacksFolder();
+                secretsImport(DevScreenshotTour.SECRETS_ROUTE);
+                secretsImport(DevScreenshotTour.SECRETS_LIST);
+            }, () -> true, 30),
+            new Stop("dungeon-secrets-03-menu-twice-and-off", () -> {
+                secretsImport(DevScreenshotTour.SECRETS_LIST);
+                click(((SecretPacksScreen) screen()).devPoint("toggle", 0));
+            }, () -> true, 30),
+            new Stop("dungeon-secrets-04-menu-delete-asks", () -> {
+                click(((SecretPacksScreen) screen()).devPoint("toggle", 0));
+                click(((SecretPacksScreen) screen()).devPoint("delete", 0));
+            }, () -> true, 30),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop(null, () -> secretsStand(15, 5, 0, 10), () -> true, 60),
+            new Stop(null, DevScreenshotTour::secretsBuild, () -> true, 60),
+            // Back up from where they fell before there was a floor.
+            new Stop(null, () -> secretsStand(15, 5, 0, 10), () -> true, 40),
+            new Stop("dungeon-secrets-05-step-1", () -> secretsLog("in the room"), () -> true, 20),
+            new Stop("dungeon-secrets-06-chest-opened", () -> secretsOpenChest(25, 70, 22), () -> true, 30),
+            new Stop("dungeon-secrets-07-step-2", () -> {
+                secretsLog("chest opened");
+                secretsStand(17, 29, 0, 5);
+            }, () -> true, 30),
+            new Stop(null, () -> secretsCommand("kill @e[type=bat]"), () -> true, 40),
+            new Stop("dungeon-secrets-08-step-3", () -> {
+                secretsLog("bat died");
+                secretsStand(20, 40, 0, 20);
+            }, () -> true, 30),
+            // A mob's drop next to the secret: its going says nothing.
+            new Stop(null, () -> secretsCommand("kill @e[type=item,tag=drop]"), () -> true, 20),
+            // Picked up as a player would, which empties the stack before the item is gone.
+            new Stop(null, () -> {
+                secretsLog("drop gone");
+                // As opening the packs menu does; how far the route is must survive it.
+                net.alpaka.addons.features.dungeonsecrets.SecretPacks.reload();
+                secretsCommand("execute as @e[type=item] run data merge entity @s {PickupDelay:0s}");
+                secretsStand(20, 46, 0, 20);
+            }, () -> true, 20),
+            new Stop("dungeon-secrets-09-exit", () -> {
+                secretsLog("item picked up");
+                secretsStand(25, 47, -90, 10);
+            }, () -> true, 30),
+            new Stop(null, () -> secretsStand(40, 47, -90, 10), () -> true, 20),
+            new Stop("dungeon-secrets-10-all-marks", () -> {
+                secretsLog("at the exit");
+                AlpakaConfig.instance.dungeonSecretsRoutes = false;
+                secretsStand(15, 5, 0, 10);
+            }, () -> true, 30),
+            new Stop("dungeon-secrets-11-behind-wall", () -> {
+                secretsLog("without the route");
+                secretsFill(0, 70, 10, 30, 80, 10, "stone_bricks");
+            }, () -> true, 30)
     ) : "dungeon-map".equals(System.getenv(ENV)) ? List.of(
             screen("dungeon-map-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_enabled")),
             screen("dungeon-map-player-settings", () -> AlpakaConfigScreen.openOnOption(null, "dungeon_map_player_icons")),
@@ -1855,6 +1927,97 @@ public final class DevScreenshotTour {
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false),
                 WorldPresets::createTestWorldDimensions, new TitleScreen());
+    }
+
+    /** Made up for the tour; the real packs belong to their authors. */
+    private static final String SECRETS_ROUTE = """
+            {"#copyright": "Made up for the screenshot tour", "Market-5": [
+              {"locations": [[15, 70, 6], [15, 70, 12], [20, 70, 18], [23, 70, 21]], "mines": [[10, 70, 16], [10, 71, 16]],
+               "interacts": [[20, 71, 15]], "tnts": [[5, 70, 18]], "secret": {"type": "interact", "location": [25, 70, 22]}},
+              {"locations": [[25, 70, 21], [17, 70, 30], [15, 70, 38]], "etherwarps": [[12, 69, 36]],
+               "enderpearls": [[19.5, 70, 33.5]], "enderpearlangles": [[-24.5, 12.0]], "secret": {"type": "bat", "location": [16, 72, 41]}},
+              {"locations": [[16, 70, 41], [20, 70, 45]], "secret": {"type": "item", "location": [20, 70, 46]}},
+              {"locations": [[20, 70, 46], [30, 70, 47], [40, 70, 47]], "secret": {"type": "exitroute", "location": [40, 70, 47]}}
+            ]}""";
+    private static final String SECRETS_LIST = """
+            {"Market-5": [
+              {"secretName": "1 - Chest", "category": "chest", "x": 25, "y": 70, "z": 22},
+              {"secretName": "1 - Lever", "category": "lever", "x": 20, "y": 71, "z": 15},
+              {"secretName": "2 - Bat", "category": "bat", "x": 11, "y": 72, "z": 14},
+              {"secretName": "3 - Item", "category": "item", "x": 15, "y": 70, "z": 18},
+              {"secretName": "4 - Superboom", "category": "superboom", "x": 5, "y": 70, "z": 18},
+              {"secretName": "4 - Chest", "category": "chest", "x": 6, "y": 70, "z": 25},
+              {"secretName": "5 - Wither Essence", "category": "wither", "x": 17, "y": 70, "z": 13}
+            ], "Nowhere-1": [{"secretName": "1 - Chest", "category": "chest", "x": 1, "y": 70, "z": 1}]}""";
+    /** The tour's room is turned by half: its corner is the south-east one, and it runs from there to the north-west. */
+    private static final int SECRETS_CORNER = -106;
+
+    private static void secretsPacksFolder() {
+        java.io.File folder = new java.io.File(Minecraft.getInstance().gameDirectory, "screenshots/secret-packs-tour");
+        java.io.File[] old = folder.listFiles();
+        if (old != null) for (java.io.File file : old) file.delete();
+        net.alpaka.addons.features.dungeonsecrets.SecretPacks.useFolder(folder);
+        AlpakaConfig.instance.dungeonSecretsEnabled = true;
+        AlpakaConfig.instance.inventoryHudEnabled = false;
+    }
+
+    private static void secretsImport(String pack) {
+        Minecraft.getInstance().keyboardHandler.setClipboard(pack);
+        click(((SecretPacksScreen) screen()).devPoint("import", 0));
+    }
+
+    private static void secretsCommand(String command) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> server.getCommands().performPrefixedCommand(
+                server.createCommandSourceStack().withSuppressedOutput(), command));
+    }
+
+    /** Puts the player at a place of the room, looking along the room's own yaw. */
+    private static void secretsStand(int x, int z, int yaw, int pitch) {
+        secretsCommand("tp @a " + (SECRETS_CORNER - x + 0.5) + " 70 " + (SECRETS_CORNER - z + 0.5) + " " + (yaw + 180) + " " + pitch);
+    }
+
+    private static void secretsFill(int x0, int y0, int z0, int x1, int y1, int z1, String block) {
+        secretsCommand("fill " + (SECRETS_CORNER - x0) + " " + y0 + " " + (SECRETS_CORNER - z0) + " "
+                + (SECRETS_CORNER - x1) + " " + y1 + " " + (SECRETS_CORNER - z1) + " " + block);
+    }
+
+    /** The room, the blocks its secrets are, and the sidebar of a run. */
+    private static void secretsBuild() {
+        Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        secretsFill(0, 69, 0, 30, 69, 62, "polished_andesite");
+        secretsFill(31, 69, 32, 62, 69, 62, "polished_andesite");
+        secretsFill(0, 90, 0, 0, 90, 0, "blue_terracotta");
+        secretsFill(25, 70, 22, 25, 70, 22, "chest");
+        secretsFill(20, 70, 15, 20, 70, 15, "stone_bricks");
+        secretsFill(20, 71, 15, 20, 71, 15, "lever[face=floor]");
+        secretsFill(10, 70, 16, 10, 71, 16, "stone");
+        secretsFill(5, 70, 18, 5, 70, 18, "cracked_stone_bricks");
+        secretsFill(6, 70, 25, 6, 70, 25, "chest");
+        secretsFill(17, 70, 13, 17, 70, 13, "wither_skeleton_skull");
+        secretsCommand("summon bat " + (SECRETS_CORNER - 16 + 0.5) + " 72 " + (SECRETS_CORNER - 41 + 0.5) + " {NoAI:1b}");
+        secretsCommand("summon item " + (SECRETS_CORNER - 20 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
+                + " {Item:{id:\"ender_pearl\",count:1,components:{\"minecraft:custom_name\":\"Spirit Leap\"}},PickupDelay:32767}");
+        secretsCommand("summon item " + (SECRETS_CORNER - 21 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
+                + " {Item:{id:\"rotten_flesh\",count:1},PickupDelay:32767,Tags:[\"drop\"]}");
+        secretsCommand("scoreboard objectives add tour dummy \"SKYBLOCK\"");
+        secretsCommand("scoreboard objectives setdisplay sidebar tour");
+        secretsCommand("scoreboard players set tour tour 1");
+        secretsCommand("scoreboard players display name tour tour \" \u23e3 The Catacombs (F7)\"");
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.devPlace("Market", List.of(1 + 6, 2 + 6, 2 + 12), 90);
+    }
+
+    /** The lid goes up as it does when somebody opens the chest. */
+    private static void secretsOpenChest(int x, int y, int z) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> server.overworld().blockEvent(new net.minecraft.core.BlockPos(SECRETS_CORNER - x, y, SECRETS_CORNER - z),
+                net.minecraft.world.level.block.Blocks.CHEST, 1, 1));
+    }
+
+    private static void secretsLog(String step) {
+        AlpakaAddons.LOGGER.info("Dungeon Secrets tour [{}]: {}", step, net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.devState());
     }
 
     /** Where the Waypoints tour starts: the block the player's feet are in. */

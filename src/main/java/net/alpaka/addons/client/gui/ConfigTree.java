@@ -121,7 +121,7 @@ public final class ConfigTree {
             "inventory_snow", "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "skyblock_inventory", "wide_health_bar",
             "better_chat", "chat_search", "chat_copy", "chat_heads", "expand_chat_history", "compact_chat", "message_filter",
             "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
-            "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
+            "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "dungeon_secrets", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
             "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
             "item_viewmodel_reset",
@@ -217,7 +217,7 @@ public final class ConfigTree {
                             "item_sword_block", "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},
                     {"Cosmetics", "custom_name_tag", "custom_damage_tags", "chroma_hat", "aura", "player_scale", "rare_drop_animation", "inventory_snow"}},
             {{"SkyBlock"},
-                    {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
+                    {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "dungeon_secrets", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},

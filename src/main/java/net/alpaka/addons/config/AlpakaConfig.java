@@ -657,6 +657,44 @@ public class AlpakaConfig {
     public int dungeonDoorLockedColor = 0x50E04848;
     public int dungeonDoorOpenableColor = 0x5055E68B;
 
+    // Dungeon Secrets; see features/dungeonsecrets. The packs are files in config/alpaka-secret-packs.
+    public boolean dungeonSecretsEnabled = false;
+    /** The packs switched off, by file name; a file the player puts there is on at once. */
+    public java.util.List<String> dungeonSecretsDisabledPacks = new java.util.ArrayList<>();
+    /** A route step by step where a pack has one, rather than every secret of the room at once. */
+    public boolean dungeonSecretsRoutes = true;
+    /** Nothing is shown in a room before the dungeon map has given it a checkmark. */
+    public boolean dungeonSecretsAfterClear = false;
+    public float dungeonSecretsStepsAhead = 1.0f;
+    public boolean dungeonSecretsPath = true;
+    public boolean dungeonSecretsGuide = true;
+    public boolean dungeonSecretsLabels = true;
+    public float dungeonSecretsLabelScale = 1.0f;
+    // Which marks are shown. A route always shows the secret it leads to.
+    public boolean dungeonSecretsShowChests = true;
+    public boolean dungeonSecretsShowItems = true;
+    public boolean dungeonSecretsShowBats = true;
+    public boolean dungeonSecretsShowEssences = true;
+    public boolean dungeonSecretsShowOthers = true;
+    public boolean dungeonSecretsShowLevers = true;
+    public boolean dungeonSecretsShowEntrances = true;
+    public boolean dungeonSecretsShowSuperbooms = true;
+    public boolean dungeonSecretsShowMines = true;
+    public boolean dungeonSecretsShowEtherwarps = true;
+    public boolean dungeonSecretsShowPearls = true;
+    public boolean dungeonSecretsShowFairySouls = false;
+    public int dungeonSecretsChestColor = 0xFFFFB13B;
+    public int dungeonSecretsItemColor = 0xFF55AAFF;
+    public int dungeonSecretsBatColor = 0xFFB57BFF;
+    public int dungeonSecretsEssenceColor = 0xFFFF5C8A;
+    public int dungeonSecretsOtherColor = 0xFF55E68B;
+    public int dungeonSecretsLeverColor = 0xFFFFE45C;
+    public int dungeonSecretsSuperboomColor = 0xFFFF6B4A;
+    public int dungeonSecretsEtherwarpColor = 0xFF5CE8F0;
+    /** Entrances, mined blocks, pearls and whatever else only helps on the way. */
+    public int dungeonSecretsHelperColor = 0xFFD0D4DA;
+    public int dungeonSecretsPathColor = 0xFF55E68B;
+
     // Leap Menu: Hypixel's Spirit Leap chest drawn as one button per teammate.
     public boolean leapMenuEnabled = false;
     public boolean leapMenuShowMap = true;
@@ -2127,6 +2165,7 @@ public class AlpakaConfig {
         this.teammateClassGlowEnabled = false;
         this.leapMenuEnabled = false;
         this.dungeonDoorHighlight = false;
+        this.dungeonSecretsEnabled = false;
         this.bridgeBotFormatterEnabled = false;
         this.guildPrefixEnabled = false;
         this.itemSizeFeatureEnabled = false;

@@ -9,6 +9,8 @@
   "key.alpaka.waypoints_add": "Add Waypoint",
   "key.alpaka.waypoints_next": "Waypoints: Next Stop",
   "key.alpaka.waypoints_previous": "Waypoints: Previous Stop",
+  "key.alpaka.dungeon_secrets_next": "Dungeon Secrets: Next Step",
+  "key.alpaka.dungeon_secrets_previous": "Dungeon Secrets: Previous Step",
   "key.alpaka.inventory_hud": "Inventory HUD",
   "key.alpaka.item_value": "Item Value",
   "key.alpaka.item_protection": "Item Protection",

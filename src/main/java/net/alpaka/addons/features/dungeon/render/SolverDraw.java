@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
@@ -29,7 +30,8 @@ import java.util.Map;
  * type that tests depth: {@code RenderTypes.debugFilledBox()} for fills, {@code RenderTypes.lines()}
  * (or {@code linesTranslucentNoDepthWrite()} below full alpha) for edges and lines, and text in
  * {@code Font.DisplayMode.NORMAL}. So a wall in front of a mark hides it like any block - the
- * solvers show nothing through walls, and NoSeeThroughRenderingTest keeps it that way.
+ * solvers show nothing through walls, and NoSeeThroughRenderingTest keeps it that way. Only
+ * Dungeon Secrets, which has a frame of its own, hands it to the renderer with other {@link Layers}.
  *
  * While a puzzle solver draws, the frame is limited to the player's own room, and while a device
  * solver draws, to the blocks around the player: anything outside is dropped, a line only stays
@@ -49,6 +51,9 @@ public final class SolverDraw {
 
     /** A billboard text label. */
     public record Label(Vec3 at, String text, int argb, float scale) {}
+
+    /** What a frame is drawn with. A label has a shadow, or a background if that is not 0. */
+    public record Layers(RenderType fills, RenderType lines, RenderType translucentLines, Font.DisplayMode text, int textBackground) {}
 
     /** Full-block boxes grow by this much, so they sit just outside the block's faces. */
     public static final double BLOCK_INFLATE = 0.002;
@@ -127,7 +132,12 @@ public final class SolverDraw {
      * Left out while Show Labels is off.
      */
     public void label(Vec3 at, String text, int argb, float scale) {
-        if (!SolverColors.labels() || text == null || text.isEmpty()) return;
+        if (SolverColors.labels()) text(at, text, argb, scale);
+    }
+
+    /** A label like {@link #label}, for a feature with a label switch of its own. */
+    public void text(Vec3 at, String text, int argb, float scale) {
+        if (text == null || text.isEmpty()) return;
         if ((argb >>> 24) < MIN_TEXT_ALPHA || scale <= 0.0f || !inside(at)) return;
         labels.add(new Label(at, text, argb, scale));
     }
@@ -156,8 +166,18 @@ public final class SolverDraw {
         return fills.size() + lines.size() + labels.size();
     }
 
-    /** Hands this frame's primitives to the renderer. */
+    /** Hands this frame's primitives to the renderer, depth-tested like the world. */
     public void submit(LevelRenderContext context) {
+        if (isEmpty()) return;
+        // Opaque lines write depth like terrain; translucent ones must not, or they would hide
+        // each other where they cross. Since 26.3 plain linesTranslucent() writes depth, and is
+        // the one line type "Improved Transparency" cannot draw.
+        submit(context, new Layers(RenderTypes.debugFilledBox(), RenderTypes.lines(), RenderTypes.linesTranslucentNoDepthWrite(),
+                Font.DisplayMode.NORMAL, 0));
+    }
+
+    /** Hands this frame's primitives to the renderer, drawn with {@code layers}. */
+    public void submit(LevelRenderContext context, Layers layers) {
         if (isEmpty()) return;
         CameraRenderState camera = context.levelState().cameraRenderState;
         Vec3 cam = camera.pos;
@@ -174,25 +194,22 @@ public final class SolverDraw {
         for (Line line : lines) ((line.argb() >>> 24) == 0xFF ? opaque : translucent).add(line);
 
         if (!fillSnapshot.isEmpty()) {
-            out.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> {
+            out.submitCustomGeometry(poseStack, layers.fills(), (pose, buffer) -> {
                 for (Fill fill : fillSnapshot) filledBox(buffer, pose, fill.box(), fill.argb(), camX, camY, camZ);
             });
         }
-        // Opaque lines write depth like terrain; translucent ones must not, or they would hide
-        // each other where they cross. Since 26.3 plain linesTranslucent() writes depth, and is
-        // the one line type "Improved Transparency" cannot draw.
         // Both lists are new for this frame and nothing else holds them, so they serve as the copies.
         if (!opaque.isEmpty()) {
-            out.submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
+            out.submitCustomGeometry(poseStack, layers.lines(), (pose, buffer) -> {
                 for (Line line : opaque) line(buffer, pose, line, camX, camY, camZ);
             });
         }
         if (!translucent.isEmpty()) {
-            out.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(), (pose, buffer) -> {
+            out.submitCustomGeometry(poseStack, layers.translucentLines(), (pose, buffer) -> {
                 for (Line line : translucent) line(buffer, pose, line, camX, camY, camZ);
             });
         }
-        if (!labels.isEmpty()) submitLabels(out.order(1), poseStack, camera);
+        if (!labels.isEmpty()) submitLabels(out.order(1), poseStack, camera, layers);
     }
 
     // --- building ---
@@ -273,7 +290,7 @@ public final class SolverDraw {
     }
 
     private void submitLabels(net.minecraft.client.renderer.OrderedSubmitNodeCollector out, PoseStack poseStack,
-                              CameraRenderState camera) {
+                              CameraRenderState camera, Layers layers) {
         Font font = Minecraft.getInstance().font;
         for (Label label : List.copyOf(labels)) {
             FormattedCharSequence text = visualText(label.text());
@@ -283,9 +300,8 @@ public final class SolverDraw {
             poseStack.translate(label.at().x - camera.pos.x, label.at().y - camera.pos.y, label.at().z - camera.pos.z);
             poseStack.rotate(camera.orientation);
             poseStack.scale(scale, -scale, scale);
-            // NORMAL: depth-tested like the world. Never SEE_THROUGH.
-            out.submitText(poseStack, -width / 2.0f, -4.0f, text, true, Font.DisplayMode.NORMAL,
-                    LightCoordsUtil.FULL_BRIGHT, label.argb(), 0, 0);
+            out.submitText(poseStack, -width / 2.0f, -4.0f, text, layers.textBackground() == 0, layers.text(),
+                    LightCoordsUtil.FULL_BRIGHT, label.argb(), layers.textBackground(), 0);
             poseStack.popPose();
         }
     }

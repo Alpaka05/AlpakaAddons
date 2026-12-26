@@ -35,6 +35,9 @@ import kotlin.math.sin
  * allocates its arrays once, for the lifetime of the game; a lower amount only uses the front of
  * them.
  *
+ * Particles are drawn between GUI pixels, never rounded to them: a GUI pixel is several screen pixels
+ * wide, and anything this slow visibly hops when it only ever moves by whole ones.
+ *
  * A frame's particles go to the GUI as one element of plain quads plus one per texture in use
  * ([ParticleBatch]), not as a fill or blit each. The GUI state places every new element above the
  * highest one it overlaps by walking what is already there, so rain at a high amount - thousands of
@@ -216,7 +219,7 @@ object SnowOverlayRenderer {
     private var spawnedType = -1
     private var lastScreenWidth = 0
     private var lastScreenHeight = 0
-    private var lastTimeMs = System.currentTimeMillis()
+    private var lastTimeNs = System.nanoTime()
 
     /** Animation clock for the waves, advanced by the speed setting so it slows with the motion. */
     private var elapsed = 0.0f
@@ -255,9 +258,11 @@ object SnowOverlayRenderer {
             lastScreenHeight = height
         }
 
-        val now = System.currentTimeMillis()
-        val dt = ((now - lastTimeMs) / 1000.0f).coerceAtMost(MAX_DELTA_SECONDS)
-        lastTimeMs = now
+        // Not in milliseconds: at a high frame rate a frame is only a few of them long, so rounding
+        // to whole ones makes the steps uneven.
+        val now = System.nanoTime()
+        val dt = ((now - lastTimeNs) / 1.0e9f).coerceAtMost(MAX_DELTA_SECONDS)
+        lastTimeNs = now
 
         val speed = config.inventorySnowSpeed
         // Not wrapped: the waves have unrelated periods, so any wrap point would make them jump.
@@ -273,7 +278,7 @@ object SnowOverlayRenderer {
             TYPE_ASH -> renderAsh(graphics, count, width, height, step)
             TYPE_CHERRY_PETALS -> renderPetals(graphics, count, width, height, step, dt * speed)
             TYPE_LEAVES -> renderFalling(graphics, count, width, height, step, dt * speed,
-                TYPE_LEAVES, LEAF_SPRITES, LEAF_TEXTURE_SIZE, sway = 12.0f, tilt = 0.8f)
+                TYPE_LEAVES, LEAF_SPRITES, sway = 12.0f, tilt = 0.8f)
             TYPE_GLYPHS -> renderGlyphs(graphics, count, width, height, step, dt * speed)
             TYPE_RAIN -> renderRain(graphics, count, width, height, step, dt * speed)
             else -> renderSnow(count, width, height, step, dt * speed)
@@ -360,13 +365,11 @@ object SnowOverlayRenderer {
             val pulse = 0.5f + 0.5f * sin(elapsed * wobble[i] * 2.5f + phase[i] * 3.0f)
             val alpha = (color[i] ushr 24) * (0.15f + 0.85f * pulse)
             val rgb = color[i] and 0xFFFFFF
-            val drawX = Math.round(x)
-            val drawY = Math.round(y)
             val extent = size[i]
 
             // A faint halo around the core, the part that reads as glowing.
-            drawSquare(graphics, drawX - 1, drawY - 1, extent + 2, withAlpha(rgb, alpha * 0.3f), width, height)
-            drawSquare(graphics, drawX, drawY, extent, withAlpha(rgb, alpha), width, height)
+            drawSquare(graphics, x - 1, y - 1, extent + 2, withAlpha(rgb, alpha * 0.3f), width, height)
+            drawSquare(graphics, x, y, extent, withAlpha(rgb, alpha), width, height)
         }
     }
 
@@ -389,7 +392,7 @@ object SnowOverlayRenderer {
             }
 
             val sway = sin(elapsed * wobble[i] + phase[i]) * 7.0f
-            drawSquare(graphics, Math.round(x + sway), Math.round(y), size[i], color[i], width, height)
+            drawSquare(graphics, x + sway, y, size[i], color[i], width, height)
         }
     }
 
@@ -397,7 +400,7 @@ object SnowOverlayRenderer {
      * Leaves: fall while swaying side to side and tilting with each swing.
      */
     private fun renderFalling(graphics: GuiGraphicsExtractor, count: Int, width: Int, height: Int, step: Float,
-                              scaledDt: Float, type: Int, sprites: Array<Identifier>, textureSize: Int,
+                              scaledDt: Float, type: Int, sprites: Array<Identifier>,
                               sway: Float, tilt: Float) {
         val yLimit = height + RESPAWN_MARGIN
         val margin = RESPAWN_MARGIN.toFloat()
@@ -417,7 +420,7 @@ object SnowOverlayRenderer {
 
             angle[i] += spin[i] * scaledDt
             val wave = elapsed * wobble[i] + phase[i]
-            drawSprite(graphics, sprites[sprite[i]], textureSize, x + sin(wave) * sway, y, size[i],
+            drawSprite(graphics, sprites[sprite[i]], x + sin(wave) * sway, y, size[i],
                 angle[i] + cos(wave) * tilt, color[i], width, height)
         }
     }
@@ -485,7 +488,7 @@ object SnowOverlayRenderer {
 
             val alpha = (color[i] ushr 24) * sin(life[i] * Math.PI.toFloat())
             val x = posX[i] + sin(elapsed * wobble[i] + phase[i]) * 3.0f
-            drawSprite(graphics, GLYPH_SPRITES[sprite[i]], GLYPH_TEXTURE_SIZE, x, posY[i], size[i], 0.0f,
+            drawSprite(graphics, GLYPH_SPRITES[sprite[i]], x, posY[i], size[i], 0.0f,
                 withAlpha(color[i] and 0xFFFFFF, alpha), width, height)
         }
     }
@@ -528,15 +531,14 @@ object SnowOverlayRenderer {
      */
     private fun drawStreak(graphics: GuiGraphicsExtractor, x: Float, y: Float, length: Int, argb: Int,
                            width: Int, height: Int) {
-        val tipX = Math.round(x)
-        val tipY = Math.round(y)
+        val tail = y - length
         val pieces = Math.round(length * RAIN_SLANT) + 1
         val alpha = (argb ushr 24).toFloat()
         val rgb = argb and 0xFFFFFF
         for (p in 0 until pieces) {
-            val top = tipY - length + length * p / pieces
-            val bottom = tipY - length + length * (p + 1) / pieces
-            drawRect(graphics, tipX - (pieces - 1 - p), top, 1, bottom - top,
+            val top = length * p / pieces
+            val bottom = length * (p + 1) / pieces
+            drawRect(graphics, x - (pieces - 1 - p), tail + top, 1, bottom - top,
                 withAlpha(rgb, alpha * (p + 1) / pieces), width, height)
         }
     }
@@ -614,7 +616,7 @@ object SnowOverlayRenderer {
                 splashLife[i] = 0.0f
                 continue
             }
-            drawRect(graphics, Math.round(splashX[i]), Math.round(splashY[i]), 1, 1,
+            drawRect(graphics, splashX[i], splashY[i], 1, 1,
                 withAlpha(0xD8E8F8, splashAlpha[i] * (splashLife[i] * 4.0f).coerceAtMost(1.0f)),
                 width, height)
         }
@@ -633,14 +635,15 @@ object SnowOverlayRenderer {
         val reach = rows + 0.5f
         for (row in -rows..rows) {
             val outer = halfWidth(radius, row, reach)
+            val y = (cy + row).toFloat()
             val argb = withAlpha(RAIN_RGB, if (row < 0) alpha * 0.6f else alpha)
             if (row == -rows || row == rows) {
-                drawRect(graphics, cx - outer, cy + row, 2 * outer + 1, 1, argb, width, height)
+                drawRect(graphics, (cx - outer).toFloat(), y, 2 * outer + 1, 1, argb, width, height)
             } else {
                 val inner = halfWidth(radius, Math.abs(row) + 1, reach)
                 val span = (outer - inner).coerceAtLeast(1)
-                drawRect(graphics, cx - outer, cy + row, span, 1, argb, width, height)
-                drawRect(graphics, cx + outer - span + 1, cy + row, span, 1, argb, width, height)
+                drawRect(graphics, (cx - outer).toFloat(), y, span, 1, argb, width, height)
+                drawRect(graphics, (cx + outer - span + 1).toFloat(), y, span, 1, argb, width, height)
             }
         }
     }
@@ -651,34 +654,25 @@ object SnowOverlayRenderer {
     }
 
     /** One of vanilla's particle textures, scaled to [extent] and turned by [rotation] around its middle. */
-    private fun drawSprite(graphics: GuiGraphicsExtractor, texture: Identifier, textureSize: Int, x: Float, y: Float,
+    private fun drawSprite(graphics: GuiGraphicsExtractor, texture: Identifier, x: Float, y: Float,
                            extent: Int, rotation: Float, argb: Int, width: Int, height: Int) {
-        val drawX = Math.round(x)
-        val drawY = Math.round(y)
         // Turned, the corners reach past the square; one extent of slack covers any angle.
-        if (drawX + 2 * extent <= 0 || drawY + 2 * extent <= 0 || drawX - extent >= width || drawY - extent >= height) return
+        if (x + 2 * extent <= 0 || y + 2 * extent <= 0 || x - extent >= width || y - extent >= height) return
         if ((argb ushr 24) == 0) return
 
-        // Every texture here is drawn whole, so textureSize only matters for the old blit's UVs.
-        if (rotation == 0.0f) {
-            batch.sprite(texture, drawX.toFloat(), drawY.toFloat(), 0.0f, 1.0f,
-                0.0f, 0.0f, extent.toFloat(), extent.toFloat(), argb)
-            return
-        }
-        val half = extent / 2
-        batch.sprite(texture, (drawX + half).toFloat(), (drawY + half).toFloat(), rotation, 1.0f,
-            (-half).toFloat(), (-half).toFloat(), (extent - half).toFloat(), (extent - half).toFloat(), argb)
+        val half = extent / 2.0f
+        batch.sprite(texture, x + half, y + half, rotation, 1.0f, -half, -half, half, half, argb)
     }
 
-    private fun drawSquare(graphics: GuiGraphicsExtractor, x: Int, y: Int, extent: Int, argb: Int, width: Int, height: Int) {
+    private fun drawSquare(graphics: GuiGraphicsExtractor, x: Float, y: Float, extent: Int, argb: Int, width: Int, height: Int) {
         drawRect(graphics, x, y, extent, extent, argb, width, height)
     }
 
-    private fun drawRect(graphics: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, argb: Int, width: Int, height: Int) {
+    private fun drawRect(graphics: GuiGraphicsExtractor, x: Float, y: Float, w: Int, h: Int, argb: Int, width: Int, height: Int) {
         // A good share of particles are off screen at any moment. Those are invisible either way;
         // skipping them keeps their quads out of the draw queue entirely.
         if (x + w > 0 && y + h > 0 && x < width && y < height && (argb ushr 24) != 0) {
-            batch.rect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), argb)
+            batch.rect(x, y, x + w, y + h, argb)
         }
     }
 

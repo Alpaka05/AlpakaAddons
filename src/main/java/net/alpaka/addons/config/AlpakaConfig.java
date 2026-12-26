@@ -531,7 +531,7 @@ public class AlpakaConfig {
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
     public boolean onlyCritDamageEnabled = false;
-    /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
+    /** Clicks on the nameless glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
     /**
      * Items protected with the Item Protection key can't be dropped, sold or salvaged; see

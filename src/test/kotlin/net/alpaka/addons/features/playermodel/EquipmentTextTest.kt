@@ -128,6 +128,42 @@ class EquipmentTextTest {
     }
 
     @Test
+    fun loadoutsFollowTheirSet() {
+        val a = listOf("Molten Necklace", null, null, null)
+        val b = listOf("Ender Necklace", null, null, null)
+        val c = listOf("Rift Necklace", null, null, null)
+        val none = listOf<String?>(null, null, null, null)
+        // Set 1 went from a to b and set 2 from b to c at once: each loadout follows its own only.
+        assertEquals(listOf(b, c, null, null), EquipmentText.followSets(listOf(a, b, c, none), listOf(a to b, b to c, none to a), emptyList()))
+        // Another set of the same names: which one the loadout brings is not known.
+        assertEquals(listOf(null), EquipmentText.followSets(listOf(a), listOf(a to b), listOf(a)))
+        assertEquals(listOf(null), EquipmentText.followSets(listOf(a), listOf(a to b, a to c), emptyList()))
+    }
+
+    @Test
+    fun plainNamesLeaveOutTheReforge() {
+        assertEquals(listOf("Waxed Shadow Assassin Cloak", "Shadow Assassin Cloak", "Assassin Cloak", "Cloak"),
+            EquipmentText.plainNames("\uE068 Waxed Shadow Assassin Cloak ✪✪✪✪✪➎"))
+        assertEquals("David's Cloak", EquipmentText.plainNames("Menacing David's Cloak")[1])
+    }
+
+    @Test
+    fun editedLoadoutByItsRenameItem() {
+        val rename = SlotView("§aRename Loadout", listOf("§7Give it a name!", "", "§7Current Name: §afishing", "", "§eClick to rename!"), false)
+        assertEquals("fishing", EquipmentText.editedLoadout(rename))
+        assertNull(EquipmentText.editedLoadout(SlotView("Rename Pet", listOf("Current Name: Bob"), false)))
+        assertNull(EquipmentText.editedLoadout(null))
+    }
+
+    @Test
+    fun pickingALoadoutsSetIsNotTheWornOne() {
+        val worn = SlotView("Slot 1: Equipped", listOf("This slot contains your current set."), false)
+        val picked = SlotView("Slot 1: Equipped", listOf("§7This slot contains this loadout's", "§7currently selected set."), false)
+        assertFalse(EquipmentText.picksForLoadout(listOf(worn, null)))
+        assertTrue(EquipmentText.picksForLoadout(listOf(null, picked)))
+    }
+
+    @Test
     fun samePiecesWhateverTheirStars() {
         assertTrue(EquipmentText.samePieces(listOf("Molten Belt ✪✪", null), listOf("Molten Belt", null)))
         assertFalse(EquipmentText.samePieces(listOf("Molten Belt", null), listOf("Molten Belt", "Molten Cloak")))

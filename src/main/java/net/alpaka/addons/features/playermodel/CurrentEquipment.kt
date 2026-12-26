@@ -24,6 +24,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.loader.api.FabricLoader
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
@@ -31,6 +32,8 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.ItemLore
 import java.io.File
 import java.io.IOException
 import java.util.ArrayDeque
@@ -54,7 +57,8 @@ import java.util.concurrent.TimeUnit
  * - A loadout, by /loadout 7 or its menu, only says "You equipped <its name>!". Which pieces that
  *   means is what the Loadouts menu last listed for it, by name; the pieces themselves are the ones
  *   any of the menus has shown. A slot this leaves open is unknown again, as the piece worn before
- *   is gone. The pet of the loadout goes to [CurrentPet], as nothing else names it.
+ *   is gone. Whatever menu the player uses teaches it, none has to be opened for it: a loadout
+ *   edited on its own page, or a set changed in the wardrobe, counts from then on. The pet of the loadout goes to [CurrentPet], as nothing else names it.
  *
  * It is kept per account, SkyBlock profile and world (the Rift and the Safari have equipment of
  * their own), on disk, so it is there right after joining. A slot nothing has shown yet is unknown
@@ -79,9 +83,6 @@ object CurrentEquipment {
     private const val HELD_FOR_MS = 3_000L
     private const val HELD_KEPT = 8
 
-    /** Ticks between two looks at the loadouts and sets an open menu lists. */
-    private const val LEARN_TICKS = 5
-
     /** How long a loadout equipped while the profile was not known yet, on joining, waits for it. */
     private const val WAITING_MS = 15_000L
 
@@ -90,6 +91,10 @@ object CurrentEquipment {
 
     private const val LOADOUTS_PER_PAGE = 12
     private const val LOADOUTS_MAX = 36
+    private const val SETS_MAX = 36
+
+    /** How long after a loadout was edited one of a new name counts as that one, renamed. */
+    private const val RENAME_MS = 120_000L
 
     private const val FILE_NAME = "alpaka-equipment.json"
     private val GSON = GsonBuilder().create()
@@ -134,13 +139,31 @@ object CurrentEquipment {
     private var setsOffTicks = 0
     private var setsFirstNumber: Int? = null
 
-    private var learnTicks = 0
+    /** The loadout icons as last read in the open menu; a changed slot brings a new stack. */
+    private val iconsRead = arrayOfNulls<ItemStack>(LOADOUTS_PER_PAGE)
+
+    // The equipment wardrobe's sets while it is open: their slots as last seen, and for how long.
+    private val setsShown = arrayOfNulls<ItemStack>(Kind.entries.size * 9 + 9)
+    private var setsStill = 0
+
+    // The page to edit a loadout, while it is open.
+    private var editScreen: AbstractContainerScreen<*>? = null
+    private var editRead: Pair<String, List<ItemStack>>? = null
+    private var editTicks = 0
+    /** The loadout edited last, and when: a page of a name not known yet is that one, renamed. */
+    private var editedId: String? = null
+    private var editedAtMs = 0L
+
+    /** Names of worn pieces no menu has shown the item of, until the item list gives them a look. */
+    private var nameless: Pair<String, Array<String?>>? = null
+
     /** The pet as last read in the open Loadouts menu, so it is only told when it changes. */
     private var petTold: ItemStack? = null
 
     /**
      * A piece or loadout as a menu showed it, kept in the file beside the worn slots: pieces under
-     * "place#piece/NECKLACE/molten necklace", loadouts under "place#loadout/3".
+     * "place#piece/NECKLACE/molten necklace", loadouts under "place#loadout/3", the names in a set of
+     * the equipment wardrobe under "place#set/3".
      */
     private val pieces = HashMap<String, ItemStack>()
 
@@ -208,6 +231,7 @@ object CurrentEquipment {
             waitingLoadout = null
             if (System.currentTimeMillis() - waitingSinceMs <= WAITING_MS) equipLoadout(key, it)
         }
+        if (ticks == 0) drawNameless(key)
         rememberHeld(mc)
         watchMenu(mc, key)
     }
@@ -236,19 +260,18 @@ object CurrentEquipment {
         val kind = if (screen == null || menu == null) null else menuOf(screen.title)
         if (screen == null || menu == null || kind == null) {
             leaveMenu()
+            learnEdited(screen, menu, key)
             return
         }
         if (screen !== watched) {
             leaveMenu()
             watched = screen
         }
-        if (++learnTicks >= LEARN_TICKS) {
-            learnTicks = 0
-            when (kind) {
-                Menu.LOADOUTS -> learnLoadouts(menu, key, titleText)
-                Menu.EQUIPMENT_SETS -> learnSets(menu, key)
-                Menu.STATS -> {}
-            }
+        // At once, so a loadout clicked right after the menu opened is known when the chat names it.
+        when (kind) {
+            Menu.LOADOUTS -> learnLoadouts(menu, key, titleText)
+            Menu.EQUIPMENT_SETS -> learnSets(menu, key)
+            Menu.STATS -> {}
         }
 
         val read: List<ItemStack>? = when (kind) {
@@ -308,6 +331,7 @@ object CurrentEquipment {
     private fun readSets(menu: ChestMenu): List<ItemStack>? {
         if (menu.rowCount < 5) return null
         val buttons = (0 until 9).map { view(menu.getSlot(EquipmentText.SET_BUTTONS + it).item) }
+        if (EquipmentText.picksForLoadout(buttons)) return null
         val column = EquipmentText.equippedColumn(buttons) ?: return null
         // Another page in the same menu: the worn set may just be on the page left.
         val first = EquipmentText.firstSetNumber(buttons)
@@ -344,7 +368,9 @@ object CurrentEquipment {
         setsColumnSeen = false
         setsOffTicks = 0
         setsFirstNumber = null
-        learnTicks = 0
+        iconsRead.fill(null)
+        setsShown.fill(null)
+        setsStill = 0
         petTold = null
         wornRead = false
         if (dirty) {
@@ -362,7 +388,8 @@ object CurrentEquipment {
         val first = (EquipmentText.loadoutsPage(title) - 1) * LOADOUTS_PER_PAGE
         for ((i, slot) in EquipmentText.LOADOUT_SLOTS.withIndex()) {
             val stack = menu.getSlot(slot).item
-            if (stack.isEmpty) continue
+            if (stack.isEmpty || stack === iconsRead[i]) continue
+            iconsRead[i] = stack
             val lore = stack.get(DataComponents.LORE)?.lines() ?: continue
             val listed = EquipmentText.loadoutPieces(lore.map { it.string }) ?: continue
             val entry = JsonObject()
@@ -378,9 +405,22 @@ object CurrentEquipment {
         PetText.parseTab(PetText.Colored.of(pet.hoverName))?.let { CurrentPet.tell(it) }
     }
 
-    /** Every piece on an equipment wardrobe page, worn or not: a loadout may bring any of them. */
+    /**
+     * Every piece on an equipment wardrobe page, worn or not, as a loadout may bring any of them,
+     * and what each set holds: the loadouts that bring a set follow its changes.
+     */
     private fun learnSets(menu: ChestMenu, key: String) {
-        if (menu.rowCount < 4) return
+        if (menu.rowCount < 5) return
+        var changed = false
+        for (i in setsShown.indices) {
+            val stack = menu.getSlot(i).item
+            if (stack === setsShown[i]) continue
+            setsShown[i] = stack
+            changed = true
+        }
+        if (changed) setsStill = 0
+        if (++setsStill != STEADY_TICKS) return
+
         // Two sets may hold pieces of the same name. The first counts, so they don't replace each
         // other at every look.
         val named = HashSet<String>()
@@ -389,7 +429,106 @@ object CurrentEquipment {
             if (stack.isEmpty || !named.add("${slot / 9}/${stack.hoverName.string}")) continue
             learnPiece(key, Kind.entries[slot / 9], stack)
         }
+
+        val first = EquipmentText.firstSetNumber((0 until 9).map { view(menu.getSlot(EquipmentText.SET_BUTTONS + it).item) }) ?: return
+        val before = (1..SETS_MAX).associateWith { names(file().get("$key#set/$it")) }
+        val changes = ArrayList<Pair<List<String?>, List<String?>>>()
+        val changedSets = HashSet<Int>()
+        for (column in 0 until 9) {
+            val number = first + column
+            val now = readColumn(menu, intArrayOf(column, column + 9, column + 18, column + 27))?.map { pieceName(it) } ?: continue
+            val old = before[number]
+            if (old != null && !EquipmentText.samePieces(old, now)) {
+                changes += old to now
+                changedSets += number
+            }
+            keep("$key#set/$number", namesJson(now))
+        }
+        if (changes.isNotEmpty()) followSets(key, changes, before.filterKeys { it !in changedSets }.values.filterNotNull())
     }
+
+    private fun followSets(key: String, changes: List<Pair<List<String?>, List<String?>>>, others: List<List<String?>>) {
+        val ids = (0 until LOADOUTS_MAX).map { "$key#loadout/$it" }.filter { names((file().get(it) as? JsonObject)?.get("pieces")) != null }
+        val listed = ids.map { names((file().get(it) as JsonObject).get("pieces"))!! }
+        for ((i, pieces) in EquipmentText.followSets(listed, changes, others).withIndex()) {
+            if (pieces != null) keepPieces(ids[i], pieces)
+        }
+    }
+
+    /** Puts other [pieces] into the loadout kept under [id]. */
+    private fun keepPieces(id: String, pieces: List<String?>) {
+        val changed = (file().get(id) as? JsonObject ?: return).deepCopy()
+        changed.add("pieces", namesJson(pieces))
+        keep(id, changed)
+    }
+
+    /**
+     * The page to edit a loadout shows the pieces and pet it brings, where the Loadouts menu shows
+     * what is worn. Read there too, so an edited loadout is known without going back to that menu.
+     */
+    private fun learnEdited(screen: AbstractContainerScreen<*>?, menu: ChestMenu?, key: String) {
+        if (screen !== editScreen) {
+            editScreen = screen
+            editRead = null
+        }
+        if (screen == null || menu == null || menu.rowCount < 6) return
+        val label = menu.getSlot(EquipmentText.EDIT_NAME_SLOT).item
+        if (!label.`is`(Items.NAME_TAG)) return
+        val name = EquipmentText.editedLoadout(view(label)) ?: return
+        val shown = readColumn(menu, EquipmentText.WORN_SLOTS) ?: return
+        val pet = menu.getSlot(EquipmentText.LOADOUTS_PET_SLOT).item
+        val all = shown + pet
+        val before = editRead
+        if (before != null && before.first == name && sameItems(before.second, all)) editTicks++ else {
+            editRead = name to all.map { it.copy() }
+            editTicks = 1
+        }
+        if (editTicks != STEADY_TICKS) return
+
+        val ids = (0 until LOADOUTS_MAX).map { "$key#loadout/$it" }
+        val known = ids.filter { ((file().get(it) as? JsonObject)?.get("name") as? JsonPrimitive)?.asString == name }
+        val now = System.currentTimeMillis()
+        val id = known.singleOrNull()
+            ?: editedId.takeIf { it != null && now - editedAtMs <= RENAME_MS && it.startsWith("$key#") && (known.isEmpty() || it in known) }
+            ?: return
+        val entry = JsonObject()
+        entry.addProperty("name", name)
+        entry.add("pieces", namesJson(shown.map { pieceName(it) }))
+        val brings = PetText.parseTab(PetText.Colored.of(pet.hoverName))
+            ?: pet.get(DataComponents.LORE)?.lines()?.firstNotNullOfOrNull { PetText.parseLoadout(PetText.Colored.of(it)) }
+        if (brings != null) entry.add("pet", petJson(brings))
+        keep(id, entry)
+        editedId = id
+        editedAtMs = now
+    }
+
+    /** Gives the worn pieces only known by name the look the item list has for them, once it is there. */
+    private fun drawNameless(key: String) {
+        val (place, names) = nameless ?: return
+        val slots = slotsOf(key, create = false)
+        if (place != key || slots == null) return
+        var found = false
+        val filled = slots.copyOf()
+        for ((i, name) in names.withIndex()) {
+            if (name == null) continue
+            // A menu has shown it meanwhile.
+            if (slots[i] == null) {
+                filled[i] = EquipmentText.plainNames(name).firstNotNullOfOrNull { plain ->
+                    ItemIcons.forName(plain).takeUnless { it.isEmpty }
+                }?.copy()?.apply {
+                    set(DataComponents.CUSTOM_NAME, Component.literal(name).withStyle { it.withItalic(false) })
+                    set(DataComponents.LORE, ItemLore(listOf(STATS_UNSEEN)))
+                } ?: continue
+                found = true
+            }
+            names[i] = null
+        }
+        if (found) store(key, filled)
+        if (names.all { it == null }) nameless = null
+    }
+
+    private val STATS_UNSEEN = Component.literal("Stats not seen yet.")
+        .withStyle { it.withItalic(false).withColor(ChatFormatting.GRAY) }
 
     private fun learnPiece(key: String, kind: Kind, stack: ItemStack) {
         if (stack.isEmpty) return
@@ -457,6 +596,7 @@ object CurrentEquipment {
         wornRead = false
         if (!wanted() || EquipmentText.keepsWorn(listed)) return
         val brings = EquipmentText.agreed(listed)
+        nameless = key to Array(Kind.entries.size) { i -> brings[i]?.takeIf { it.isNotEmpty() && piece(key, Kind.entries[i], it) == null } }
         store(key, Array(Kind.entries.size) { i ->
             when (val piece = brings[i]) {
                 null -> null
@@ -464,6 +604,7 @@ object CurrentEquipment {
                 else -> piece(key, Kind.entries[i], piece)?.copy()
             }
         })
+        drawNameless(key)
     }
 
     /**
@@ -477,9 +618,7 @@ object CurrentEquipment {
         for (i in 0 until LOADOUTS_MAX) {
             val loadout = file().get("$key#loadout/$i") as? JsonObject ?: continue
             if (!EquipmentText.samePieces(names(loadout.get("pieces")) ?: continue, old)) continue
-            val changed = loadout.deepCopy()
-            changed.add("pieces", namesJson(now))
-            keep("$key#loadout/$i", changed)
+            keepPieces("$key#loadout/$i", now)
         }
     }
 
@@ -561,6 +700,7 @@ object CurrentEquipment {
     // ---- Keeping it ------------------------------------------------------------------------------
 
     private fun setAll(key: String, items: List<ItemStack>) {
+        nameless = null
         val known = slotsOf(key, create = false)
         if (known != null && known.indices.all { known[it] != null && ItemStack.matches(known[it]!!, items[it]) }) return
         store(key, items.toTypedArray())

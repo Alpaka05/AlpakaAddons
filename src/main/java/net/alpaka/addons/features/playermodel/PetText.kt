@@ -116,8 +116,8 @@ internal object PetText {
      */
     private val SUMMONED = Regex("^You summoned your (?:$LEVEL)?$NAME!$")
     private val DESPAWNED = Regex("^You despawned your (?:$LEVEL)?$NAME!$")
-    /** `Pet: [Lvl 100] Golden Dragon` in a loadout's lore. */
-    private val LOADOUT_PET = Regex("^Pet: (?:$LEVEL)?$NAME$")
+    /** `Pet: [Lvl 100] Golden Dragon` in a loadout's lore, `Current: ...` on the page to edit it. */
+    private val LOADOUT_PET = Regex("^(?:Pet|Current): (?:$LEVEL)?$NAME$")
     private const val LOADOUT_NONE = "None"
     /** `Autopet equipped your [Lvl 100] Rabbit ✦! VIEW RULE`; chat mods add a count to repeats. */
     private val AUTOPET = Regex("""^Autopet equipped your $LEVEL$NAME! VIEW RULE(?: \(\d+\))?$""")
@@ -175,7 +175,7 @@ internal object PetText {
     /** What a line of a loadout's lore says about its pet, a null [Update.pet] for none chosen; null for every other line. */
     fun parseLoadout(row: Colored): Update? {
         val line = row.trimmed()
-        if (!line.plain.startsWith("Pet: ")) return null
+        if (!line.plain.startsWith("Pet: ") && !line.plain.startsWith("Current: ")) return null
         val match = LOADOUT_PET.find(line.plain) ?: return null
         if (match.groups["pet"]!!.value == LOADOUT_NONE) return Update(null)
         return Update(pet(line, match), level(match))

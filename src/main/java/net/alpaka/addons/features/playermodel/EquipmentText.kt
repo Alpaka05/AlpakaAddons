@@ -128,6 +128,49 @@ internal object EquipmentText {
     fun samePieces(a: List<String?>, b: List<String?>): Boolean =
         a.size == b.size && a.indices.all { letters(a[it] ?: "") == letters(b[it] ?: "") }
 
+    /**
+     * What each loadout lists after sets of the equipment wardrobe changed, where that is another
+     * than before. [changes] holds every changed set's names before and after, [others] the names of
+     * the sets that did not change. Loadouts name no set, only its pieces: with two sets of the same
+     * names it is not known which one a loadout brings, so it is left as it is.
+     */
+    fun followSets(
+        loadouts: List<List<String?>>,
+        changes: List<Pair<List<String?>, List<String?>>>,
+        others: List<List<String?>>,
+    ): List<List<String?>?> = loadouts.map { listed ->
+        if (listed.all { it == null } || others.any { samePieces(it, listed) }) null
+        else changes.filter { samePieces(it.first, listed) }.singleOrNull()?.second
+    }
+
+    /**
+     * The names to look an item up by when only its full name is known, the longest first: a reforge
+     * stands before the item's own name ("Waxed Shadow Assassin Cloak"), stars and marks around it.
+     */
+    fun plainNames(name: String): List<String> {
+        val words = name.filter { it.isLetterOrDigit() || it in " '-" }.trim().split(Regex(" +")).filter { it.isNotEmpty() }
+        return words.indices.map { words.drop(it).joinToString(" ") }
+    }
+
+    /** The page to edit a loadout has its name for a title; this item in it tells it from other menus. */
+    const val EDIT_NAME_SLOT = 51
+    private const val EDIT_NAME_ITEM = "Rename Loadout"
+    private const val EDIT_NAME_LINE = "Current Name: "
+
+    /** The loadout a page edits, from the item in [EDIT_NAME_SLOT]; null for every other menu. */
+    fun editedLoadout(item: SlotView?): String? {
+        if (item == null || item.name.replace(COLOR_CODE, "").trim() != EDIT_NAME_ITEM) return null
+        return item.lore.map { it.replace(COLOR_CODE, "").trim() }
+            .firstOrNull { it.startsWith(EDIT_NAME_LINE) }?.substring(EDIT_NAME_LINE.length)?.trim()
+    }
+
+    /**
+     * Whether an equipment wardrobe with these [buttons] is the one to pick a loadout's set from: it
+     * marks the loadout's set, not the worn one.
+     */
+    fun picksForLoadout(buttons: List<SlotView?>): Boolean =
+        buttons.any { b -> b != null && b.lore.any { it.contains("loadout", ignoreCase = true) } }
+
     /** Names a piece for looking it up again, whatever stars and recombobulator marks its name has. */
     fun pieceKey(kind: Kind, name: String): String = "${kind.name}/${letters(name)}"
 

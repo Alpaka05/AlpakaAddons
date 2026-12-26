@@ -89,6 +89,8 @@ class PetTextTest {
         assertNotNull(none)
         assertNull(none!!.pet)
         assertNull(lore("§7Power Stone: §aHurtful"))
+        // On the page to edit the loadout.
+        assertEquals(Pet("Scatha", 4, false), lore("§7Current: §7[Lvl 100] §6Scatha")!!.pet)
     }
 
     @Test

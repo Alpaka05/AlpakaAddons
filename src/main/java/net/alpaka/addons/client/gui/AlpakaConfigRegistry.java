@@ -1046,33 +1046,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.performanceHudEnabled = v; AlpakaConfig.save(); },
                 "performance hud fps frames ping latency ms tps ticks server lag day world age"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_day", "Show Day",
-                "The server's world age in days: green below 25, orange to 30, red above.",
+        OPTIONS.add(new ConfigOption("performance_hud_values", "Shown Values",
+                "Pick which values the HUD shows. The day is the server's world age: green below 25, orange to 30, red above. "
+                        + "The ping is measured with one small ping every 5 seconds while shown, none while F3 or another mod "
+                        + "already measures it. TPS is counted from packets the server sends anyway; 20 is full speed.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowDay,
-                v -> { AlpakaConfig.instance.performanceHudShowDay = v; AlpakaConfig.save(); },
-                "performance hud day world age server days time skyblock"));
+                java.util.List.of(
+                        toggle("Day", c -> c.performanceHudShowDay, (c, v) -> c.performanceHudShowDay = v),
+                        toggle("FPS", c -> c.performanceHudShowFps, (c, v) -> c.performanceHudShowFps = v),
+                        toggle("Ping", c -> c.performanceHudShowPing, (c, v) -> c.performanceHudShowPing = v),
+                        toggle("TPS", c -> c.performanceHudShowTps, (c, v) -> c.performanceHudShowTps = v)
+                ),
+                "performance hud pick which show day world age server days time skyblock fps frames per second framerate "
+                        + "ping latency ms connection delay tps ticks lag"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_fps", "Show FPS",
-                "Your frames per second, from the game's own counter.",
+        OPTIONS.add(new ConfigOption("performance_hud_vertical", "Vertical Layout",
+                "Puts the values under each other instead of next to each other on one line.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowFps,
-                v -> { AlpakaConfig.instance.performanceHudShowFps = v; AlpakaConfig.save(); },
-                "performance hud fps frames per second framerate"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_ping", "Show Ping",
-                "Your round trip to the server. Measured with one small ping every 5 seconds while shown, none while F3 or another mod already measures it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowPing,
-                v -> { AlpakaConfig.instance.performanceHudShowPing = v; AlpakaConfig.save(); },
-                "performance hud ping latency ms connection delay"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_tps", "Show TPS",
-                "The server's ticks per second, counted from packets it sends anyway. 20 is full speed.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowTps,
-                v -> { AlpakaConfig.instance.performanceHudShowTps = v; AlpakaConfig.save(); },
-                "performance hud tps ticks per second server lag"));
+                () -> AlpakaConfig.instance.performanceHudVertical,
+                v -> { AlpakaConfig.instance.performanceHudVertical = v; AlpakaConfig.save(); },
+                "performance hud vertical horizontal layout orientation stacked column list lines rows"));
 
         OPTIONS.add(new ConfigOption("performance_hud_animate", "Animate Changes",
                 "When a number changes, its digits roll out and fade while the new ones roll in, like a flip clock.",

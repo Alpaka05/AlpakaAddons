@@ -398,12 +398,14 @@ public class AlpakaConfig {
     public Boolean worldAgeHudBlur = null;
     public Boolean worldAgeHudSmoothFont = null;
 
-    /** Performance HUD: the day, FPS, ping and the server's TPS on one line; see PerformanceStats. */
+    /** Performance HUD: the day, FPS, ping and the server's TPS; see PerformanceStats. */
     public boolean performanceHudEnabled = false;
     public boolean performanceHudShowDay = true;
     public boolean performanceHudShowFps = true;
     public boolean performanceHudShowPing = true;
     public boolean performanceHudShowTps = true;
+    /** One value per line instead of all of them on one. */
+    public boolean performanceHudVertical = false;
     public boolean performanceHudAnimate = false;
     public int performanceHudX = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_X;
     public int performanceHudY = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_Y;

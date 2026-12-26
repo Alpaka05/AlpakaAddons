@@ -392,6 +392,19 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         return this;
     }
 
+    /** For the screenshot tour: opens the selected feature's dropdowns of switches. */
+    AlpakaConfigScreen withListOpen() {
+        if (selectedFeature != null) {
+            for (ConfigOption option : selectedFeature.panelOptions()) {
+                if (option.getType() == ConfigOption.Type.DROPDOWN) {
+                    expanded.add(option);
+                    dropdownAnim.put(option, 1.0f);
+                }
+            }
+        }
+        return this;
+    }
+
     /** In setup mode a singleplayer world keeps running, so a test swing actually plays out. */
     @Override
     public boolean isPauseScreen() {

@@ -10,6 +10,7 @@ import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.client.gui.TextWidths
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.chat.ChatBlurFeature
+import net.alpaka.addons.features.waypoints.Destination
 import net.alpaka.addons.features.waypoints.Islands
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -136,6 +137,7 @@ object MinimapRenderer {
                     sizePx, sizePx, radiusPx, 0, -1, setup, scissor))
             }
             if (MapMarks.enabled()) MapMarks.draw(sink, pose, toScreen, scissor, view, Islands.current(), 1f)
+            Destination.on(Islands.current())?.let { MapMarks.destination(sink, pose, toScreen, scissor, view, it, 1f) }
         }
 
         MapArrow.draw(g, half, half, ARROW, if (rotate) 0f else yaw + 180f, cfg.islandMinimapArrowColor)

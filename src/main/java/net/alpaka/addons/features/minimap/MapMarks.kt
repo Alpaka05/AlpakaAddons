@@ -114,6 +114,12 @@ object MapMarks {
         }
     }
 
+    /** Where the player is being led ([net.alpaka.addons.features.waypoints.Destination]): on the minimap kept on its rim while it is off the map. */
+    @JvmStatic
+    fun destination(sink: AlpakaGuiElementSink, pose: Matrix3x2fc, toScreen: Float, scissor: ScreenRectangle?,
+                    view: MapView, waypoint: Waypoint, unit: Float) =
+        dot(sink, pose, toScreen, scissor, view, waypoint, 2.8f * unit, unit, AlpakaConfig.instance.waypointsRouteCurrentColor or 0xFF000000.toInt(), true)
+
     private fun line(sink: AlpakaGuiElementSink, pose: Matrix3x2fc, toScreen: Float, scissor: ScreenRectangle?,
                      view: MapView, from: Waypoint, to: Waypoint, halfWidth: Float, color: Int) {
         if (!view.offset(from.x + 0.5, from.y + 0.5, from.z + 0.5, a) ||

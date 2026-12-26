@@ -492,7 +492,65 @@ public final class DevScreenshotTour {
             new Stop("island-map-look-04-stamp", () -> placeMouse(0.127, 0.195), () -> true, 20),
             new Stop("island-map-look-05-far", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 60),
             new Stop("island-map-look-06-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 30),
-            new Stop("island-map-look-07-no-island", () -> {
+            // An NPC clicked, found by typing its name, one of another island, and then the way there in the world.
+            new Stop("island-map-look-07-npc-hint", () -> {
+                islandMap(true, -28.5, 74, -37.5, -30, 45, 50);
+                placeMouse(0.5, 0.9);
+            }, () -> true, 30),
+            new Stop("island-map-look-08-led", () -> {
+                net.minecraft.client.gui.screens.Screen map = screen();
+                int[] middle = {map.width / 2, map.height / 2};
+                click(middle);
+                map.mouseReleased(leftAt(middle[0], middle[1]));
+                islandMapLed("clicked the Banker");
+            }, () -> true, 20),
+            new Stop("island-map-look-09-search-empty", () -> {
+                click(islandMapScreen().devSearchPoint(-1));
+                placeMouseAt(islandMapScreen().devSearchPoint(2));
+            }, () -> true, 20),
+            new Stop("island-map-look-10-search-typed", () -> {
+                for (char c : "mer".toCharArray()) screen().charTyped(new net.minecraft.client.input.CharacterEvent(c));
+            }, () -> true, 20),
+            new Stop("island-map-look-11-found", () -> {
+                click(islandMapScreen().devSearchPoint(1));
+                islandMapLed("chose the second");
+                placeMouse(0.5, 0.97);
+            }, () -> true, 50),
+            new Stop("island-map-look-12-elsewhere", () -> {
+                click(islandMapScreen().devSearchPoint(-1));
+                for (char c : "fetch".toCharArray()) screen().charTyped(new net.minecraft.client.input.CharacterEvent(c));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+                islandMapLed("Enter on another island's");
+            }, () -> true, 20),
+            // Escape leaves the search, not the map; the cross ends the way.
+            new Stop("island-map-look-12b-ended", () -> {
+                click(islandMapScreen().devSearchPoint(-1));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
+                click(islandMapScreen().devWayEnd());
+                islandMapLed("Escape in the search, then the cross");
+            }, () -> true, 10),
+            // From the player, who is far to the south-east.
+            new Stop("island-map-look-12c-way", () -> {
+                net.alpaka.addons.features.waypoints.Destination.set("Banker", -29, 73, -38, "Hub");
+                islandMap(true, -28.5, 74, -37.5, -30, 45, 80);
+            }, () -> true, 30),
+            new Stop("island-map-look-12d-way-flat", () -> {
+                islandMap(false, -28.5, 74, -37.5, 0, 0, 0);
+                placeMouse(0.5, 0.5);
+            }, () -> true, 30),
+            // With the Waypoints feature off, as it is by default.
+            new Stop("island-map-look-13-world", () -> {
+                AlpakaConfig.instance.waypointsEnabled = false;
+                Minecraft.getInstance().gui.setScreen(null);
+                net.minecraft.core.BlockPos at = Minecraft.getInstance().player.blockPosition();
+                net.alpaka.addons.features.waypoints.Destination.set("Banker", at.getX() + 4, at.getY(), at.getZ() + 30, "Hub");
+            }, () -> true, 40),
+            new Stop("island-map-look-14-there", () -> {
+                net.alpaka.addons.features.waypoints.Waypoint to = net.alpaka.addons.features.waypoints.Destination.getWaypoint();
+                minimapCommand("tp @a %d %d %d 0 20".formatted(to.x, to.y, to.z - 2));
+            }, () -> net.alpaka.addons.features.waypoints.Destination.getWaypoint() == null, 20),
+            new Stop("island-map-look-15-no-island", () -> {
+                islandMap(true, 0, 70, 0, 0, 45, 110);
                 AlpakaConfig.instance.islandMinimapFull3d = true;
                 net.alpaka.addons.features.minimap.IslandMinimap.devForce = false;
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
@@ -2173,6 +2231,16 @@ public final class DevScreenshotTour {
         net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(spots);
         net.alpaka.addons.features.waypoints.WaypointStore.getGroups().add(route);
         net.alpaka.addons.features.waypoints.WaypointStore.changed();
+    }
+
+    private static net.alpaka.addons.features.minimap.IslandMapScreen islandMapScreen() {
+        return (net.alpaka.addons.features.minimap.IslandMapScreen) screen();
+    }
+
+    private static void islandMapLed(String after) {
+        net.alpaka.addons.features.waypoints.Waypoint to = net.alpaka.addons.features.waypoints.Destination.getWaypoint();
+        AlpakaAddons.LOGGER.info("Island map tour [{}]: led to {}", after, to == null ? "nobody"
+                : to.name + " " + to.x + " " + to.y + " " + to.z + " on " + net.alpaka.addons.features.waypoints.Destination.getIsland());
     }
 
     private static void islandMap(boolean model, double x, double y, double z, double yaw, double pitch, double blocksHigh) {

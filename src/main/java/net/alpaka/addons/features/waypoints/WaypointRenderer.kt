@@ -56,6 +56,8 @@ object WaypointRenderer {
     @Volatile private var segments: List<Segment> = emptyList()
     /** The stop a line is drawn to from the crosshair, per shown route. */
     @Volatile private var targets: List<Mark> = emptyList()
+    /** The place the player is being led to ([Destination]), one of [marks]. */
+    @Volatile private var destination: Mark? = null
 
     /** The nearest waypoints of a group larger than [MAX_PER_GROUP], as sorted last, and from where. */
     private class Nearest(val list: List<Waypoint>, val size: Int, val shown: List<Waypoint>, val x: Double, val y: Double, val z: Double) {
@@ -89,6 +91,7 @@ object WaypointRenderer {
         if (marks.isNotEmpty()) marks = emptyList()
         segments = emptyList()
         targets = emptyList()
+        destination = null
         if (nearest.isNotEmpty()) nearest = IdentityHashMap()
     }
 
@@ -99,21 +102,28 @@ object WaypointRenderer {
     @JvmStatic
     fun shownSegments(): List<Segment> = segments
 
-    /** Works out what is shown for someone on [island] at the given position. */
+    /**
+     * Works out what is shown for someone on [island] at the given position: the [Destination],
+     * and with [groups] (the Waypoints feature is on) the player's waypoints and routes.
+     */
     @JvmStatic
-    fun rebuild(island: String, px: Double, py: Double, pz: Double) {
+    @JvmOverloads
+    fun rebuild(island: String, px: Double, py: Double, pz: Double, groups: Boolean = true) {
         val cfg = AlpakaConfig.instance
         val newMarks = ArrayList<Mark>()
         val newSegments = ArrayList<Segment>()
         val newTargets = ArrayList<Mark>()
         val lastNearest = nearest
         val newNearest = IdentityHashMap<WaypointGroup, Nearest>()
-        for (group in WaypointStore.groups) {
+        if (groups) for (group in WaypointStore.groups) {
             if (!group.shownOn(island) || group.waypoints.isEmpty()) continue
             if (group.route) route(group, cfg, newMarks, newSegments, newTargets)
             else plain(group, cfg, px, py, pz, newMarks, lastNearest[group], newNearest)
         }
         nearest = newNearest
+        // Always with its beam and line: it was asked for to be found.
+        val led = Destination.on(island)?.let { Mark(it.x, it.y, it.z, it.name, cfg.waypointsRouteCurrentColor or (0xFF shl 24), true) }
+        if (led != null) newMarks.add(led)
         // The labels already measured are kept for marks that did not change. Usually every mark is
         // where it was in the list; when not (the nearest of a big group were sorted again, a group
         // was switched on), they are found by their block instead.
@@ -136,6 +146,7 @@ object WaypointRenderer {
         marks = newMarks
         segments = newSegments
         targets = newTargets
+        destination = led
     }
 
     private fun sameLabel(a: Mark, b: Mark) =
@@ -212,12 +223,14 @@ object WaypointRenderer {
         val poseStack = context.poseStack()
         val out = context.submitNodeCollector()
 
-        // The lines of this frame: the routes' own, and one from the crosshair to each next stop.
+        // The lines of this frame: the routes' own, and one from the crosshair to each next stop and the destination.
         val lines = ArrayList<Segment>(segments)
-        if (cfg.waypointsLineToTarget) {
+        val led = destination
+        val ends = if (!cfg.waypointsLineToTarget) listOfNotNull(led) else if (led != null) targets + led else targets
+        if (ends.isNotEmpty()) {
             val start = lineStart()
             if (start != null) {
-                for (target in targets) {
+                for (target in ends) {
                     lines.add(Segment(start[0], start[1], start[2], target.x + 0.5, target.y + 0.5, target.z + 0.5, target.color))
                 }
             }

@@ -24,7 +24,7 @@ import kotlin.math.sin
  */
 object MapSheet {
     /** Pictures in map_icons.png, in its order. */
-    enum class Icon { MODEL, FLAT, PLAYER, ZOOM_IN, ZOOM_OUT, NPCS, WAYPOINTS, CLOSE, FLAG_EDGE, FLAG, CROSS_EDGE, CROSS, OFF }
+    enum class Icon { MODEL, FLAT, PLAYER, ZOOM_IN, ZOOM_OUT, NPCS, WAYPOINTS, CLOSE, FLAG_EDGE, FLAG, CROSS_EDGE, CROSS, OFF, SEARCH }
 
     const val INK = 0xFF3C2414.toInt()
     const val INK_FAINT = 0xB03C2414.toInt()
@@ -212,7 +212,7 @@ object MapSheet {
     /** A paper label with its top left corner at [x], [y]. */
     fun label(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, font: Font, x: Int, y: Int, text: String, scale: Float) {
         val content = text(text)
-        plate(g, sink, x, y, font.width(content) + 10, scale)
+        slip(g, sink, x, y, font.width(content) + 10, LABEL_H, scale)
         g.text(font, content, x + 5, y + 3, INK, false)
     }
 
@@ -220,7 +220,7 @@ object MapSheet {
     fun scaleBar(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, font: Font, x: Int, bottom: Int, blocks: Int, length: Int, scale: Float) {
         val content = text("$blocks blocks")
         val y = bottom - LABEL_H
-        plate(g, sink, x, y, length + font.width(content) + 15, scale)
+        slip(g, sink, x, y, length + font.width(content) + 15, LABEL_H, scale)
         val bar = y + 5
         g.fill(x + 5, bar, x + 5 + length, bar + 3, INK)
         for (part in 1..3 step 2) g.fill(x + 5 + length * part / 4, bar + 1, x + 5 + length * (part + 1) / 4 - (if (part == 3) 1 else 0), bar + 2, CREAM)
@@ -230,8 +230,9 @@ object MapSheet {
     /** The roundest number of blocks whose bar is at most [most] long at [scale] GUI pixels a block. */
     fun barBlocks(scale: Float, most: Int): Int = BAR_BLOCKS.lastOrNull { it * scale <= most } ?: BAR_BLOCKS[0]
 
-    private fun plate(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, x: Int, y: Int, w: Int, scale: Float) =
-        part(g, sink, MapSheetRenderState.LABEL, x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + LABEL_H).toFloat(), LABEL_REACH, WHITE, scale)
+    /** The paper of a label, of any size. */
+    fun slip(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, x: Int, y: Int, w: Int, h: Int, scale: Float) =
+        part(g, sink, MapSheetRenderState.LABEL, x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), LABEL_REACH, WHITE, scale)
 
     private fun part(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, kind: Int, x0: Float, y0: Float, x1: Float, y1: Float,
                      reach: Float, color: Int, scale: Float) {
@@ -242,6 +243,14 @@ object MapSheet {
     // ------------------------------------------------------------------------------------- text
 
     fun text(text: String): Component = Component.literal(text).withStyle(GuiFont.styleOf("map_text", textStyles))
+
+    /** [text], cut short with an ellipsis where it is wider than [most]. */
+    fun fit(font: Font, text: String, most: Int): Component {
+        var shown = text(text)
+        var length = text.length
+        while (length > 1 && font.width(shown) > most) shown = text(text.take(--length).trimEnd() + "…")
+        return shown
+    }
 
     private fun title(text: String): Component = Component.literal(text).withStyle(GuiFont.styleOf("map_title", titleStyles))
 

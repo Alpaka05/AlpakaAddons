@@ -33,6 +33,9 @@ object NpcLocations {
     @JvmStatic
     fun on(island: String): List<Npc> = devInstead ?: byIsland[island] ?: emptyList()
 
+    /** Every island's NPCs by its name; [here] is the one the player is on. */
+    fun all(here: String): Map<String, List<Npc>> = devInstead?.let { byIsland + (here to it) } ?: byIsland
+
     /** Reads `{ "Hub": [["Agnes", 11, 76, 1, 392], ...], ... }`. */
     fun parse(reader: Reader): Map<String, List<Npc>> =
         JsonParser.parseReader(reader).asJsonObject.entrySet().associate { (island, npcs) ->

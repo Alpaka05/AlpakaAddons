@@ -3820,7 +3820,7 @@ public class AlpakaConfigRegistry {
     /** Island Minimap, after the Waypoints it shows; its Blur and Smooth Font come with the other HUDs' at the end. */
     private static void registerIslandMinimapOptions() {
         OPTIONS.add(new ConfigOption("island_minimap", "Island Minimap",
-                "A map of the island around you: the terrain, your waypoints and routes, and no players or mobs. The full map shows the island in 3D, with its NPCs. Most islands are there as a whole from the start, the others are remembered as you walk them. Not in dungeons, which have the Dungeon Map.",
+                "A map of the island around you: the terrain, your waypoints and routes, and no players or mobs. The full map shows the island in 3D and leads you to its NPCs. Most islands are there as a whole from the start, the others are remembered as you walk them. Not in dungeons, which have the Dungeon Map.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.islandMinimapEnabled,
                 v -> { AlpakaConfig.instance.islandMinimapEnabled = v; AlpakaConfig.save(); },
@@ -3888,11 +3888,11 @@ public class AlpakaConfigRegistry {
                 "island minimap 3d voxel full map model blocks turn rotate flat"));
 
         OPTIONS.add(new ConfigOption("island_minimap_npcs", "Show NPCs on Full Map",
-                "The heads of the island's NPCs where they stand; point at one for its name and coordinates. They come from a list, so an NPC that moved or is new can be missing.",
+                "The heads of the island's NPCs where they stand. Click one to be led there, or find it by name with the search on the map. They come from a list, so an NPC that moved or is new can be missing.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.islandMinimapNpcs,
                 v -> { AlpakaConfig.instance.islandMinimapNpcs = v; AlpakaConfig.save(); },
-                "island minimap npc npcs characters villagers locations names heads faces skins full map"));
+                "island minimap npc npcs characters villagers locations names heads faces skins full map search find navigate guide lead way"));
 
         OPTIONS.add(new ConfigOption("island_minimap_directions", "Show Directions",
                 "N, E, S and W on the map's rim.", ConfigCategory.SKYBLOCK,

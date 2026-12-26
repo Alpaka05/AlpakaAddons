@@ -90,6 +90,8 @@ def icons():
     yield Icon().brush(CROSS[0]).brush(CROSS[1])
     # Over an icon that is switched off.
     yield Icon().brush([(2.6, 13.4, 1.0), (8, 8, 1.5), (13.4, 2.6, 1.0)])
+    # The search: a magnifying glass.
+    yield Icon().line([(9.8, 9.8), (13.6, 13.6)], 2.4).disc(6.6, 6.6, 5.1).disc(6.6, 6.6, 3.6, 60)
 
 
 def rose():

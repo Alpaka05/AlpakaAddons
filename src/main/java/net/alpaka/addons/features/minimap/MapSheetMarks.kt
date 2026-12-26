@@ -7,6 +7,7 @@ import net.alpaka.addons.features.waypoints.Waypoint
 import net.alpaka.addons.features.waypoints.WaypointGroup
 import net.alpaka.addons.features.waypoints.WaypointStore
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import org.joml.Matrix3x2f
 import kotlin.math.hypot
 
@@ -46,11 +47,7 @@ object MapSheetMarks {
         val points = group.waypoints
         val n = points.size
         for (i in 0 until if (n < 2) 0 else if (n == 2) 1 else n) {
-            if (!at(view, points[i], a) || !at(view, points[(i + 1) % n], b)) continue
-            if (!MapGeometry.clip(a[0], a[1], b[0], b[1], FAR, false, cut)) continue
-            if (hypot(cut[2] - cut[0], cut[3] - cut[1]) < 1f) continue
-            sink.`alpaka$submitElement`(MapSheetRenderState.dashes(pose, view.originX + cut[0], view.originY + cut[1],
-                view.originX + cut[2], view.originY + cut[3], PATH, color, scale, scissor))
+            if (at(view, points[i], a) && at(view, points[(i + 1) % n], b)) dashes(sink, view, pose, color, scale, scissor)
         }
         val target = Routes.target(group)
         for (i in 0 until n) if (i != target && at(view, points[i], a)) {
@@ -62,6 +59,28 @@ object MapSheetMarks {
             MapSheet.icon(g, MapSheet.Icon.CROSS_EDGE, x, y, CROSS, MapSheet.INK)
             MapSheet.icon(g, MapSheet.Icon.CROSS, x, y, CROSS, AlpakaConfig.instance.waypointsRouteCurrentColor or 0xFF000000.toInt())
         }
+    }
+
+    /** The way from [x], [y], [z] in the world to the place the player is being led to. */
+    fun way(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, view: MapView, x: Double, y: Double, z: Double, to: Waypoint, scale: Float) {
+        val tx = to.x + 0.5
+        val ty = to.y + 1.0
+        val tz = to.z + 0.5
+        if (!view.offset(tx, ty, tz, b)) return
+        // From behind the model's viewer it comes from as far back along the way as there is a place for.
+        var part = 1.0
+        while (!view.offset(tx + (x - tx) * part, ty + (y - ty) * part, tz + (z - tz) * part, a)) {
+            part /= 2
+            if (part < 0.01) return
+        }
+        dashes(sink, view, Matrix3x2f(g.pose()), AlpakaConfig.instance.waypointsRouteCurrentColor or 0xFF000000.toInt(), scale, sink.`alpaka$currentScissor`())
+    }
+
+    /** Dashes from [a] to [b]. */
+    private fun dashes(sink: AlpakaGuiElementSink, view: MapView, pose: Matrix3x2f, color: Int, scale: Float, scissor: ScreenRectangle?) {
+        if (!MapGeometry.clip(a[0], a[1], b[0], b[1], FAR, false, cut) || hypot(cut[2] - cut[0], cut[3] - cut[1]) < 1f) return
+        sink.`alpaka$submitElement`(MapSheetRenderState.dashes(pose, view.originX + cut[0], view.originY + cut[1],
+            view.originX + cut[2], view.originY + cut[3], PATH, color, scale, scissor))
     }
 
     private fun flag(g: GuiGraphicsExtractor, x: Float, y: Float, color: Int) {

@@ -420,6 +420,21 @@ class RoomRunTest {
     }
 
     @Test
+    fun `no two lines lead to the next point`() {
+        val run = RoomRun(listOf(way(0, 10, 20, end = 30)), emptyList())
+        // Of the four points, the guide line leads to the first and the path on from it.
+        assertEquals(1, run.pathFrom(guided = true))
+        assertEquals(1, run.pathFrom(guided = false))
+        run.reach(0.5, 70.5, 0.5)
+        assertEquals(2, run.pathFrom(guided = true))
+        assertEquals(1, run.pathFrom(guided = false))
+        // On the way to the end there is only the guide line left.
+        run.reach(20.5, 70.5, 0.5)
+        assertEquals(run.route!![0].way.size, run.pathFrom(guided = true))
+        assertEquals(3, run.pathFrom(guided = false))
+    }
+
+    @Test
     fun `a way that comes back past its start is not cut short there`() {
         val run = RoomRun(listOf(way(0, 10, 20, 30, 20, 10, 0, end = 50)), emptyList())
         run.reach(0.5, 70.5, 0.5)

@@ -1292,7 +1292,7 @@ public class AlpakaConfigRegistry {
                 "dungeon secrets route path line way"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_guide", "Guide Line",
-                "Draws a line from your crosshair to the next point of the route.", ConfigCategory.DUNGEON,
+                "Draws a line from your crosshair to the next point of the route. The path goes on from there.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsGuide,
                 v -> { AlpakaConfig.instance.dungeonSecretsGuide = v; AlpakaConfig.save(); },
                 "dungeon secrets route guide line tracer next where"));

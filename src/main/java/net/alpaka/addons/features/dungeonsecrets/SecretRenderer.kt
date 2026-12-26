@@ -58,8 +58,10 @@ object SecretRenderer {
                 mark(point, type, frame, cfg, 1f, camera, label(point, type))
             }
         } else {
-            if (!run.done) step(route[run.step], run, frame, cfg, camera, used)
-            if (!run.done && cfg.dungeonSecretsGuide) guide(route[run.step], run, frame, cfg, camera)
+            if (!run.done) {
+                val guided = cfg.dungeonSecretsGuide && guide(route[run.step], run, frame, cfg, camera)
+                step(route[run.step], run, frame, cfg, camera, used, guided)
+            }
             // Of the steps after it only where they end: a second way over the first would hide which one to go.
             var strength = AHEAD_DIM
             var left = Math.round(cfg.dungeonSecretsStepsAhead).coerceIn(0, 3)
@@ -78,9 +80,9 @@ object SecretRenderer {
     private fun layers() = SolverDraw.Layers(BlockOverlayRenderTypes.noDepthQuads(), BlockOverlayRenderTypes.noDepthLines(),
         BlockOverlayRenderTypes.noDepthLines(), Font.DisplayMode.SEE_THROUGH, LABEL_BACKGROUND)
 
-    /** The step to do now: what is left of its way, what is used along it, and where it ends. */
-    private fun step(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3, used: Set<SecretPoint>) {
-        if (cfg.dungeonSecretsPath) for (i in maxOf(run.along, 1) until step.way.size)
+    /** The step to do now: what is left of its way, what is used along it, and where it ends. [guided]: the guide line leads to its next point. */
+    private fun step(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3, used: Set<SecretPoint>, guided: Boolean) {
+        if (cfg.dungeonSecretsPath) for (i in run.pathFrom(guided) until step.way.size)
             draw.line(center(step.way[i - 1], frame), center(step.way[i], frame), wayColor(step, i, cfg), PATH_WIDTH)
         for (helper in step.helpers) {
             if (helper.type == SecretType.ETHERWARP || helper in used || !shown(helper.type, cfg)) continue
@@ -96,12 +98,17 @@ object SecretRenderer {
         target(run.step, run, frame, cfg, 1f, camera)
     }
 
-    /** From the player to the next point of the way, so there is always one thing to go for. */
-    private fun guide(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3) {
+    /**
+     * From the player to the next point of the way, so there is always one thing to go for; the path
+     * goes on from there. False if it cannot be drawn. Right at the point it is left out, but still
+     * takes the place of the path's own line there, which would only flash up.
+     */
+    private fun guide(step: RouteStep, run: RoomRun, frame: RoomFrame, cfg: AlpakaConfig, camera: Vec3): Boolean {
+        val from = WaypointRenderer.lineStart() ?: return false
         val to = center(step.way[run.along], frame)
-        if (to.distanceToSqr(camera) < GUIDE_FROM * GUIDE_FROM) return
-        val from = WaypointRenderer.lineStart() ?: return
-        draw.line(Vec3(from[0], from[1], from[2]), to, wayColor(step, run.along, cfg), GUIDE_WIDTH)
+        if (to.distanceToSqr(camera) >= GUIDE_FROM * GUIDE_FROM)
+            draw.line(Vec3(from[0], from[1], from[2]), to, wayColor(step, run.along, cfg), GUIDE_WIDTH)
+        return true
     }
 
     private fun wayColor(step: RouteStep, to: Int, cfg: AlpakaConfig) =

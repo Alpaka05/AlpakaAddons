@@ -114,6 +114,13 @@ class RoomRun(val route: List<RouteStep>?, val points: List<SecretPoint>, privat
     var nextWarp = 0
         private set
 
+    /**
+     * The first point of the way the path is drawn to, from the one before it. With the guide line
+     * ([guided]) that already leads to the next point, the path starts there: two lines to the same
+     * point only leave the player wondering which one to follow.
+     */
+    fun pathFrom(guided: Boolean) = if (guided) along + 1 else maxOf(along, 1)
+
     /** Told why each step was closed, for the log. */
     var onDone: ((id: Int, why: String) -> Unit)? = null
 

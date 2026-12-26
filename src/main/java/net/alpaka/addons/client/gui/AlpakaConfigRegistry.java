@@ -2367,7 +2367,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",
-                "Clicks on the empty glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up. Works for every color, like the pink ones in the Bazaar. Panes with a name and minigames like terminals and experiments still take clicks.",
+                "Clicks on the empty glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up. Covers the black ones everywhere and the colored ones in menus like the Bazaar, the Auction House and the anvils.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.ignoreFillerPanesEnabled,
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },

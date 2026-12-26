@@ -22,28 +22,30 @@ class FillerPaneClicksTest {
     }
 
     @Test
-    void coloredFillersCountInMenus() {
-        for (String title : new String[]{"Bazaar ➜ Oddities", "Auctions Browser", "Anvil", "Harpy ➜ Instant Buy",
-                "Ultrasequencer ➜ Stakes", "Superpairs Rewards", "Experimentation Table"}) {
+    void coloredFillersCountInKnownMenus() {
+        for (String title : new String[]{"Bazaar ➜ Oddities", "Bazaar ➜ Woods & Fishes", "Special Bazaar",
+                "Auctions Browser", "(1/50) Auctions Browser", "Auctions: \"hyperion\"", "Anvil", "Reforge Item",
+                "Salvage Item", "Salvage Items", "The Forge", "Experimentation Table", "Ultrasequencer ➜ Stakes",
+                "Tasks ➜ Mining", "Essence Shop ➜ Dragon Essence S", "Guide ➜ Starter", "§8Anvil "}) {
             assertTrue(FillerPaneClicks.isFiller(false, " ", false, title), title);
         }
     }
 
     @Test
     void coloredPanesThatSaySomethingAreButtons() {
-        assertFalse(FillerPaneClicks.isFiller(false, "§cLocked Page", true, "Storage"));
-        assertFalse(FillerPaneClicks.isFiller(false, "§7Empty Equipment Slot", false, "Your Equipment and Stats"));
-        assertFalse(FillerPaneClicks.isFiller(false, " ", true, "Some Menu"));
+        assertFalse(FillerPaneClicks.isFiller(false, "§6Item to Upgrade", true, "Anvil"));
+        assertFalse(FillerPaneClicks.isFiller(false, "§7No pending experiment", false, "Experimentation Table"));
+        assertFalse(FillerPaneClicks.isFiller(false, " ", true, "Anvil"));
     }
 
     @Test
-    void coloredPanesOfMinigamesTakeClicks() {
+    void coloredPanesOfOtherMenusTakeClicks() {
         for (String title : new String[]{"Correct all the panes!", "Change all to same color!", "Click in order!",
                 "Click the button on time!", "Ultrasequencer (Metaphysical)", "Chronomatron (High)", "Superpairs (Grand)",
                 "Fossil Excavator", "Tune Frequency", "Upgrade Signal Strength", "Harp - Amazing Grace", "Snake",
-                "Eat 8 apples to win!", "Tic Tac Toe", "Navigate the maze!", "§8Snake "}) {
+                "Tic Tac Toe", "Navigate the maze!", "Some New Menu", ""}) {
             assertFalse(FillerPaneClicks.isFiller(false, " ", false, title), title);
-            // The black ones around the board stay ignored, as before.
+            // The black ones are ignored in every menu, as before.
             assertTrue(FillerPaneClicks.isFiller(true, " ", false, title), title);
         }
     }

@@ -2364,6 +2364,13 @@ public class AlpakaConfigRegistry {
                     "party commands pick which " + text[1].toLowerCase(java.util.Locale.ROOT)));
         }
 
+        OPTIONS.add(new ConfigOption("vanguard_helper", "Vanguard Helper",
+                "When someone writes \"vang\" or \"vanguard\" in guild or party chat, a Y/N prompt asks if you want in. Y answers \"inv\" in the same chat, N dismisses it.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardHelperEnabled,
+                v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },
+                "vanguard helper vang mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
+
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",

@@ -990,6 +990,9 @@ public class AlpakaConfig {
     public java.util.List<String> partyCommandsDisabled = new java.util.ArrayList<>(java.util.List.of(
             "TRANSFER", "KICK", "KICK_OFFLINE", "PROMOTE", "DEMOTE"));
 
+    /** "vang" in guild or party chat raises a Y/N prompt that answers "inv" there; see VanguardHelper. */
+    public boolean vanguardHelperEnabled = false;
+
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
 
@@ -2147,6 +2150,7 @@ public class AlpakaConfig {
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
+        this.vanguardHelperEnabled = false;
         this.oldMasterStarsEnabled = false;
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;

@@ -1,0 +1,136 @@
+package net.alpaka.addons.features.vanguard;
+
+import net.alpaka.addons.compliance.Outbound;
+import net.alpaka.addons.config.AlpakaConfig;
+import net.alpaka.addons.features.notification.AlpakaNotifications;
+import net.alpaka.addons.features.party.PartyInviteFeature;
+import net.alpaka.addons.features.resourcepack.ServerPackCache;
+import net.alpaka.addons.utils.SkyblockUtils;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+
+/**
+ * A Y/N notice when somebody found a Vanguard mineshaft.
+ *
+ * Whoever finds one writes "vang" in guild or party chat and warps in the first three who answer
+ * "inv", so the answer has to be quick. With this on, the call raises one of the mod's
+ * notifications: Y writes "inv" in the chat the call came from, N or waiting lets it go. Nothing is
+ * ever sent without the key press. As for a party invite, the keys are only taken while the notice
+ * is up and no screen is open, and a party invite's notice, if one is up as well, answers first.
+ *
+ * What counts as a call is up to {@link VanguardCall}.
+ */
+public final class VanguardHelper {
+
+    private VanguardHelper() {
+    }
+
+    /** As for party invites: long enough to read the notice and reach for Y. */
+    private static final long MIN_HOLD_MS = 8_000L;
+
+    /** Another call from the same player in the same chat this soon is the same call, not a new one. */
+    private static final long REPEAT_MS = 3_000L;
+
+    /** The question may wrap for a long name, and the line with the keys must never be the one cut. */
+    private static final int MAX_LINES = 4;
+
+    private static VanguardCall pending = null;
+    private static long noticeId = 0L;
+
+    private static VanguardCall last = null;
+    private static long lastAtMs = 0L;
+
+    public static boolean isEnabled() {
+        return AlpakaConfig.instance.vanguardHelperEnabled;
+    }
+
+    public static void register() {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) onChat(message);
+        });
+        // A call another mod's chat filter hid can still be answered.
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            if (!overlay) onChat(message);
+        });
+    }
+
+    static void onChat(Component message) {
+        if (!isEnabled()) return;
+        // The chat commands a key sends are Hypixel's; nothing is read off other servers.
+        if (!ServerPackCache.isHypixel(Minecraft.getInstance().getCurrentServer())) return;
+        String raw = message.getString();
+        // Guild and party chat both have a '>' in front, and stripping color codes only removes
+        // characters, so most messages are turned away before the strip.
+        if (raw.indexOf('>') < 0) return;
+        VanguardCall call = VanguardCall.parse(SkyblockUtils.cleanColor(raw), AlpakaConfig.instance.bridgeBotName);
+        if (call == null || isSelf(call.sender())) return;
+        show(call);
+    }
+
+    private static boolean isSelf(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.player.getGameProfile().name().equalsIgnoreCase(name);
+    }
+
+    private static void show(VanguardCall call) {
+        long now = System.currentTimeMillis();
+        if (call.equals(last) && now - lastAtMs < REPEAT_MS) return;
+        last = call;
+        lastAtMs = now;
+
+        if (noticeId != 0L) AlpakaNotifications.dismiss(noticeId);
+        pending = call;
+        long hold = Math.max(AlpakaNotifications.configuredHoldMs(), MIN_HOLD_MS);
+        noticeId = AlpakaNotifications.sendLines("GAMBLING TIME", lines(call), 0, hold, MAX_LINES);
+    }
+
+    /** The notice's body: who found one, then the keys. */
+    static List<Component> lines(VanguardCall call) {
+        return List.of(
+                Component.literal(call.sender() + " found a Vang, want to open it?"),
+                Component.literal("[Y]").withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal(" Join    ").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("[N]").withStyle(ChatFormatting.RED))
+                        .append(Component.literal(" Ignore").withStyle(ChatFormatting.WHITE)));
+    }
+
+    /** Whether a call is up and its keys should answer. Clears one whose notice has gone. */
+    public static boolean isShowing() {
+        if (pending == null) return false;
+        if (!isEnabled() || !AlpakaNotifications.isShowing(noticeId)) {
+            pending = null;
+            noticeId = 0L;
+            return false;
+        }
+        return true;
+    }
+
+    /** A key press with no screen open. True when it was the notice's Y or N, which then goes no further. */
+    public static boolean onKey(int key, int keycode, boolean repeat) {
+        if (!isShowing()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() != null || mc.player == null) return false;
+        // Hidden with the HUD (F1): the key goes on, and the notice keeps its keys for when it shows again.
+        if (!AlpakaNotifications.drawnOnHud()) return false;
+        char pressed = PartyInviteFeature.keyCharacter(key, keycode);
+        if (pressed != 'y' && pressed != 'n') return false;
+        // A held key's repeats are taken as well, so nothing else sees them, but act only once.
+        if (!repeat) {
+            if (pressed == 'y') Outbound.command(pending.channel().askForInvite(), Outbound.Cause.KEY_PRESS);
+            dismiss();
+        }
+        return true;
+    }
+
+    public static void dismiss() {
+        pending = null;
+        if (noticeId != 0L) {
+            AlpakaNotifications.dismiss(noticeId);
+            noticeId = 0L;
+        }
+    }
+}

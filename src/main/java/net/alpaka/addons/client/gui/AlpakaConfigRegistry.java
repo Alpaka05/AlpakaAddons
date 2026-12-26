@@ -2367,11 +2367,11 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",
-                "Clicks on the empty black glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up.",
+                "Clicks on the empty glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up. Works for every color, like the pink ones in the Bazaar. Panes with a name and minigames like terminals and experiments still take clicks.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.ignoreFillerPanesEnabled,
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
-                "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
+                "ignore filler glass pane black colored pink bazaar auction empty menu click misclick pick up gui inventory skyblock"));
 
         OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
                 "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",

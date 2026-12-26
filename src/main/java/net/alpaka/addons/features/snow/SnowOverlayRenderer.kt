@@ -91,6 +91,12 @@ object SnowOverlayRenderer {
     /** A petal's underside, seen when it flips over, is a touch paler than its face. */
     private const val PETAL_BACK_TINT = 0xFFE6EF
 
+    /** What is left of a petal's width when it is seen edge-on, as a share of the whole. */
+    internal const val PETAL_EDGE_WIDTH = 0.25f
+
+    /** High enough above the screen that no corner of a big, turned petal shows yet. */
+    private const val PETAL_RESPAWN_Y = -20.0f
+
     private const val RAIN_RGB = 0xA8C8E8
 
     /** Rain's sideways drift as a share of its fall, the wind the downpour leans in. */
@@ -433,7 +439,8 @@ object SnowOverlayRenderer {
                 x = posX[i]
                 y = posY[i]
             } else {
-                if (x > width + 2 * margin) x -= width + 4 * margin
+                // Far enough to the left that even a big petal at the end of its swing comes back unseen.
+                if (x > width + 2 * margin) x -= width + 5 * margin
                 posX[i] = x
                 posY[i] = y
             }
@@ -444,10 +451,8 @@ object SnowOverlayRenderer {
             val drawX = x + sin(wave) * 10.0f
             if (drawX + extent < 0 || y + extent < 0 || drawX - extent > width || y - extent > height) continue
 
-            // The flip: squeezing the petal across makes it look turned edge-on. Never quite to
-            // nothing, or it would blink out.
             val flip = cos(elapsed * life[i] + phase[i] * 1.7f)
-            val squeeze = if (flip < 0) -maxOf(-flip, 0.15f) else maxOf(flip, 0.15f)
+            val squeeze = petalSqueeze(flip)
             val argb = if (flip < 0) (color[i] and 0xFF000000.toInt()) or PETAL_BACK_TINT else color[i]
 
             val half = extent / 2.0f
@@ -456,6 +461,15 @@ object SnowOverlayRenderer {
                 from, from, from + extent, from + extent, argb)
         }
     }
+
+    /**
+     * How wide a petal is drawn at a point of its [flip], from 1 (its face) to -1 (its underside,
+     * mirrored): squeezing it across makes it look turned edge-on. Even then it keeps a quarter of
+     * its width, or the thin pixel art would fall between the screen's pixels and blink out.
+     */
+    internal fun petalSqueeze(flip: Float): Float =
+        if (flip < 0) flip * (1.0f - PETAL_EDGE_WIDTH) - PETAL_EDGE_WIDTH
+        else flip * (1.0f - PETAL_EDGE_WIDTH) + PETAL_EDGE_WIDTH
 
     /** Float slowly upward with a slight sway, fading in and back out over a few seconds. */
     private fun renderGlyphs(graphics: GuiGraphicsExtractor, count: Int, width: Int, height: Int, step: Float,
@@ -766,7 +780,7 @@ object SnowOverlayRenderer {
         val near = random.nextFloat()
         // Spawned partly left of the screen, since the breeze carries them right.
         posX[index] = -w * 0.3f + random.nextFloat() * w * 1.3f
-        posY[index] = if (initial) random.nextFloat() * h else RESPAWN_Y - random.nextFloat() * 20.0f
+        posY[index] = if (initial) random.nextFloat() * h else PETAL_RESPAWN_Y - random.nextFloat() * 20.0f
         speedX[index] = 0.5f + near * 0.5f + random.nextFloat() * 0.3f
         speedY[index] = 0.35f + near * 0.35f + random.nextFloat() * 0.15f
         sprite[index] = random.nextInt(PETAL_SPRITES.size)
@@ -830,9 +844,9 @@ object SnowOverlayRenderer {
      * grow; each element gets its own copy, since the GUI builds its vertices after this frame's
      * drawing has returned.
      */
-    private class ParticleBatch {
+    internal class ParticleBatch {
         /** Plain quads first, then one bucket per texture in the order they were first used. */
-        private val buckets = arrayListOf(Bucket(null, false))
+        internal val buckets = arrayListOf(Bucket(null, false))
         private var last = buckets[0]
 
         fun clear() {
@@ -854,6 +868,10 @@ object SnowOverlayRenderer {
          * around an origin at ([cx], [cy]): first stretched across by [scaleX], then turned by
          * [rotation], as the pose used to do it. [smooth] blends the texture's pixels when it is
          * scaled; pixel art stays without. It belongs to the texture and has to be the same every time.
+         *
+         * A negative [scaleX] mirrors the sprite. That would also turn its corners the other way
+         * round, and the GUI pipeline leaves out quads that face away, so they are handed over in
+         * the opposite order then.
          */
         fun sprite(texture: Identifier, cx: Float, cy: Float, rotation: Float, scaleX: Float,
                    x0: Float, y0: Float, x1: Float, y1: Float, argb: Int,
@@ -868,9 +886,10 @@ object SnowOverlayRenderer {
                 b.corner(q, c, cx + sx * cos - ly * sin, cy + sx * sin + ly * cos, u, v)
             }
             put(0, x0, y0, u0, v0)
-            put(1, x0, y1, u0, v1)
+            val mirrored = scaleX < 0
+            put(if (mirrored) 3 else 1, x0, y1, u0, v1)
             put(2, x1, y1, u1, v1)
-            put(3, x1, y0, u1, v0)
+            put(if (mirrored) 1 else 3, x1, y0, u1, v0)
         }
 
         /** A type uses a handful of textures and mostly draws runs of the same one, hence no map. */
@@ -918,7 +937,7 @@ object SnowOverlayRenderer {
     }
 
     /** The quads of one texture, or the plain ones for a null [texture]. */
-    private class Bucket(val texture: Identifier?, val smooth: Boolean) {
+    internal class Bucket(val texture: Identifier?, val smooth: Boolean) {
         var xy = FloatArray(8 * 64)
         var uv = if (texture == null) FloatArray(0) else FloatArray(8 * 64)
         var colors = IntArray(64)

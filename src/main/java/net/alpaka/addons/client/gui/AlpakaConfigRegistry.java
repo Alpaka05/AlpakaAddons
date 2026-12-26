@@ -686,7 +686,7 @@ public class AlpakaConfigRegistry {
                 "skyblock inventory equipment necklace cloak belt gloves bracelet recipe book crafting grid hide skin character"));
 
         OPTIONS.add(new ConfigOption("skyblock_inventory_equipment", "Show Equipment",
-                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. A slot not seen yet shows a question mark; click it to open Stats & Equipment.",
+                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. To know what /loadout puts on, open Loadouts and Equipment Sets once. A slot not known shows a question mark; click it to open Stats & Equipment.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
                 v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
@@ -1017,7 +1017,7 @@ public class AlpakaConfigRegistry {
                 "player model hud avatar pet name tag label level rarity above"));
 
         OPTIONS.add(new ConfigOption("player_model_show_equipment", "Show Equipment",
-                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours.",
+                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours, and Loadouts and Equipment Sets once so it knows what /loadout puts on.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.playerModelShowEquipment,
                 v -> { AlpakaConfig.instance.playerModelShowEquipment = v; AlpakaConfig.save(); },

@@ -80,6 +80,49 @@ class EquipmentTextTest {
     }
 
     @Test
+    fun loadoutChat() {
+        assertEquals("Loadout 7", EquipmentText.equippedLoadout("You equipped Loadout 7!"))
+        assertEquals("fishing", EquipmentText.equippedLoadout("You equipped fishing!"))
+        assertEquals("fishing", EquipmentText.equippedLoadout("You equipped fishing! (x2)"))
+        assertEquals("FB FISHING", EquipmentText.equippedLoadout("You equipped FB FISHING!"))
+        assertNull(EquipmentText.equippedLoadout("Loadout 8 needs to be customized before you can equip it!"))
+        assertNull(EquipmentText.equippedLoadout("Autopet equipped your [Lvl 100] Jellyfish ✦! VIEW RULE"))
+        assertNull(EquipmentText.equippedLoadout("[MVP+] Someone: You equipped fishing!"))
+        // No piece: those have an article.
+        assertNull(EquipmentText.equippedName("You equipped fishing!"))
+    }
+
+    @Test
+    fun loadoutPages() {
+        assertEquals(1, EquipmentText.loadoutsPage("Loadouts"))
+        assertEquals(3, EquipmentText.loadoutsPage("(3/3) Loadouts"))
+    }
+
+    @Test
+    fun loadoutListsItsPieces() {
+        val lore = listOf("§7Helmet: §6Divan Helmet", "", "§7Necklace: §9Royal Titanium Necklace", "§7Cloak: §8None",
+            "§7Belt: §6\uE068 Bloodshot Adaptive Belt §6✪✪✪✪✪§c➎", "§7Gloves/Bracelet: §8Empty", "", "§7Pet: §6Scatha")
+        assertEquals(listOf("Royal Titanium Necklace", null, "\uE068 Bloodshot Adaptive Belt ✪✪✪✪✪➎", null),
+            EquipmentText.loadoutPieces(lore))
+        assertNull(EquipmentText.loadoutPieces(listOf("§7Unlock more slots from:")))
+    }
+
+    @Test
+    fun loadoutsOfOneNameHaveToAgree() {
+        val a = listOf("Molten Necklace", "Molten Cloak", null, "Molten Bracelet")
+        val b = listOf("Molten Necklace ✪", "Ender Cloak", "Molten Belt", null)
+        assertEquals(a, EquipmentText.agreed(listOf(a)))
+        assertEquals(listOf("Molten Necklace", null, null, null), EquipmentText.agreed(listOf(a, b)))
+        assertEquals(listOf(null, null, null, null), EquipmentText.agreed(emptyList()))
+    }
+
+    @Test
+    fun pieceKeyLeavesOutStars() {
+        assertEquals(EquipmentText.pieceKey(Kind.BELT, "Bloodshot Adaptive Belt"),
+            EquipmentText.pieceKey(Kind.BELT, "\uE068 Bloodshot Adaptive Belt ✪✪✪✪✪➎"))
+    }
+
+    @Test
     fun chatNameMatchesTheItem() {
         assertTrue(EquipmentText.sameName("Snowy Gillsplash Cloak", "Snowy Gillsplash Cloak"))
         assertTrue(EquipmentText.sameName("Withered Molten Necklace", "Withered Molten Necklace ✪✪✪"))

@@ -64,6 +64,30 @@ class PetTextTest {
         assertEquals(Pet("Rabbit", 5, true), chat("§aYou summoned your §r§dRabbit§r§9 ✦§r§a!")!!.pet)
     }
 
+    /** The lines as the game's log had them in December 2026. */
+    @Test
+    fun summoningNamesTheLevelNow() {
+        val scatha = chat("§aYou summoned your §r§7[Lvl 85] §r§6Scatha§r§a!")!!
+        assertEquals(Pet("Scatha", 4, false), scatha.pet)
+        assertEquals(85, scatha.level)
+        // In aqua, which is no pet's rarity: not said.
+        assertEquals(Pet("Guardian", -1, true), chat("§aYou summoned your §r§7[Lvl 100] §r§bGuardian§5 ✦§r§a!")!!.pet)
+        val dragon = chat("§aYou summoned your §r§7[Lvl 200] §r§8[§r§b392§8§r§4✦§r§8] §r§6Golden Dragon§r§a!")!!
+        assertEquals(Pet("Golden Dragon", 4, false), dragon.pet)
+        assertEquals(200, dragon.level)
+        assertNull(chat("§aYou despawned your §r§7[Lvl 85] §r§6Scatha§r§a!")!!.pet)
+    }
+
+    @Test
+    fun loadoutNamesThePet() {
+        fun lore(line: String) = PetText.parseLoadout(Colored.ofLegacy(line))
+        assertEquals(Pet("Scatha", 4, false), lore("§7Pet: §7[Lvl 100] §6Scatha")!!.pet)
+        assertEquals(100, lore("§7Pet: §7[Lvl 100] §6Scatha")!!.level)
+        assertEquals(Pet("Hound", 4, true), lore("§7Pet: §6Hound§9 ✦")!!.pet)
+        assertNull(lore("§7Pet: §8None"))
+        assertNull(lore("§7Power Stone: §aHurtful"))
+    }
+
     @Test
     fun despawningLeavesNoPet() {
         val update = chat("§aYou despawned your §r§6Golden Dragon§r§a!")
@@ -110,7 +134,7 @@ class PetTextTest {
         assertEquals(100, tab(" §7[Lvl 100] §6Golden Dragon")!!.level)
         assertEquals(200, tab(" §7[Lvl 200] §6[122✦] Golden Dragon")!!.level)
         assertEquals(67, chat("§cAutopet §eequipped your §7[Lvl 67] §6Mosquito§e! §a§lVIEW RULE")!!.level)
-        // Summoning names no level.
+        // Summoning named no level before late 2026.
         assertEquals(-1, chat("§aYou summoned your §r§6Golden Dragon§r§a!")!!.level)
     }
 

@@ -7,6 +7,7 @@ import com.mojang.serialization.JsonOps
 import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.client.StartupNotices
 import net.alpaka.addons.config.AtomicJsonFile
+import net.alpaka.addons.features.playermodel.CurrentPet
 import net.alpaka.addons.features.playermodel.PetText
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
 import net.alpaka.addons.utils.SkyblockUtils
@@ -59,6 +60,8 @@ object PetMenuItems {
     private var ticks = 0
     private var titleRead: Component? = null
     private var titleIsPets = false
+    /** The active pet's item as last read in the open menu, so the pet is only told when it changes. */
+    private var told: ItemStack? = null
 
     fun register() {
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
@@ -86,11 +89,12 @@ object PetMenuItems {
     private fun tick(mc: Minecraft) {
         if (++ticks < SCAN_TICKS) return
         ticks = 0
-        if (!SkyblockInventory.tracksPet()) return
+        if (!CurrentPet.followed()) return
         val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
         val menu = screen.menu as? ChestMenu ?: return
         if (screen.title !== titleRead) {
             titleRead = screen.title
+            told = null
             titleIsPets = PetText.isPetsMenu(SkyblockUtils.cleanColor(screen.title.string))
         }
         if (!titleIsPets || !SkyblockUtils.isOnSkyblock()) return
@@ -102,7 +106,11 @@ object PetMenuItems {
             if (!PetText.isActiveInMenu(lore)) continue
             val update = PetText.parseTab(PetText.Colored.of(stack.hoverName)) ?: continue
             val pet = update.pet ?: continue
-            store(profile, PetText.key(pet), stack, update.level)
+            if (told?.let { ItemStack.matches(it, stack) } != true) {
+                told = stack.copy()
+                CurrentPet.tell(update)
+            }
+            if (SkyblockInventory.tracksPet()) store(profile, PetText.key(pet), stack, update.level)
             // Only one pet is out at a time.
             return
         }

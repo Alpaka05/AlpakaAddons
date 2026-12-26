@@ -111,9 +111,26 @@ class EquipmentTextTest {
     fun loadoutsOfOneNameHaveToAgree() {
         val a = listOf("Molten Necklace", "Molten Cloak", null, "Molten Bracelet")
         val b = listOf("Molten Necklace ✪", "Ender Cloak", "Molten Belt", null)
-        assertEquals(a, EquipmentText.agreed(listOf(a)))
         assertEquals(listOf("Molten Necklace", null, null, null), EquipmentText.agreed(listOf(a, b)))
         assertEquals(listOf(null, null, null, null), EquipmentText.agreed(emptyList()))
+        // One with no set chosen says nothing about what is worn after it.
+        assertEquals(listOf(null, null, null, null), EquipmentText.agreed(listOf(a, listOf(null, null, null, null))))
+    }
+
+    @Test
+    fun loadoutBringsAWholeSet() {
+        // A slot its set leaves empty is empty; with nothing listed at all no set is chosen.
+        val a = listOf("Molten Necklace", null, "Molten Belt", null)
+        assertEquals(listOf("Molten Necklace", "", "Molten Belt", ""), EquipmentText.agreed(listOf(a)))
+        assertFalse(EquipmentText.keepsWorn(listOf(a)))
+        assertTrue(EquipmentText.keepsWorn(listOf(listOf(null, null, null, null))))
+        assertFalse(EquipmentText.keepsWorn(emptyList()))
+    }
+
+    @Test
+    fun samePiecesWhateverTheirStars() {
+        assertTrue(EquipmentText.samePieces(listOf("Molten Belt ✪✪", null), listOf("Molten Belt", null)))
+        assertFalse(EquipmentText.samePieces(listOf("Molten Belt", null), listOf("Molten Belt", "Molten Cloak")))
     }
 
     @Test

@@ -84,7 +84,10 @@ class PetTextTest {
         assertEquals(Pet("Scatha", 4, false), lore("§7Pet: §7[Lvl 100] §6Scatha")!!.pet)
         assertEquals(100, lore("§7Pet: §7[Lvl 100] §6Scatha")!!.level)
         assertEquals(Pet("Hound", 4, true), lore("§7Pet: §6Hound§9 ✦")!!.pet)
-        assertNull(lore("§7Pet: §8None"))
+        // The menu's own wording, as SkyBlockZH captured it.
+        val none = lore("§7Pet: §8None")
+        assertNotNull(none)
+        assertNull(none!!.pet)
         assertNull(lore("§7Power Stone: §aHurtful"))
     }
 

@@ -106,14 +106,27 @@ internal object EquipmentText {
     }
 
     /**
+     * Whether none of these loadouts changes the equipment. A loadout points to a whole set of the
+     * equipment wardrobe; one that lists nothing for all four slots has none chosen, and what is
+     * worn stays on.
+     */
+    fun keepsWorn(listed: List<List<String?>>): Boolean =
+        listed.isNotEmpty() && listed.all { pieces -> pieces.all { it == null } }
+
+    /**
      * The four slots after a loadout was equipped, from the [listed] pieces of every loadout with
-     * its name (two may share one): a name where all of them agree, null where they name nothing or
-     * different pieces.
+     * its name (two may share one): a piece's name, "" for a slot its set leaves empty, or null
+     * where that is not known, as they differ.
      */
     fun agreed(listed: List<List<String?>>): List<String?> = Kind.entries.indices.map { i ->
-        val name = listed.firstOrNull()?.get(i)
-        name.takeIf { listed.all { other -> other[i] != null && name != null && letters(other[i]!!) == letters(name) } }
+        val brought = listed.map { pieces -> if (pieces.all { it == null }) null else pieces[i] ?: "" }
+        val first = brought.firstOrNull() ?: return@map null
+        first.takeIf { brought.all { it != null && letters(it) == letters(first) } }
     }
+
+    /** Whether two lists of the four slots' names are the same pieces. */
+    fun samePieces(a: List<String?>, b: List<String?>): Boolean =
+        a.size == b.size && a.indices.all { letters(a[it] ?: "") == letters(b[it] ?: "") }
 
     /** Names a piece for looking it up again, whatever stars and recombobulator marks its name has. */
     fun pieceKey(kind: Kind, name: String): String = "${kind.name}/${letters(name)}"

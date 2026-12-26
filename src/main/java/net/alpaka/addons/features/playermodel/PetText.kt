@@ -172,12 +172,12 @@ internal object PetText {
         return null
     }
 
-    /** The pet a line of a loadout's lore names, or null for every other line and for no pet. */
+    /** What a line of a loadout's lore says about its pet, a null [Update.pet] for none chosen; null for every other line. */
     fun parseLoadout(row: Colored): Update? {
         val line = row.trimmed()
         if (!line.plain.startsWith("Pet: ")) return null
         val match = LOADOUT_PET.find(line.plain) ?: return null
-        if (match.groups["pet"]!!.value == LOADOUT_NONE) return null
+        if (match.groups["pet"]!!.value == LOADOUT_NONE) return Update(null)
         return Update(pet(line, match), level(match))
     }
 

@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.snow
 
+import net.minecraft.resources.Identifier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -84,5 +85,35 @@ class SnowOverlayRendererTest {
             top += (SnowOverlayRenderer.SNOW_CRYSTALS + columns - 1) / columns * cell
         }
         assertEquals(sheet.height, top)
+    }
+
+    /** The GUI pipeline drops quads whose corners run the other way round, which hid every flipped petal. */
+    @Test
+    fun `a sprite faces the viewer however it is turned or mirrored`() {
+        for (scaleX in floatArrayOf(1.0f, 0.25f, -0.25f, -1.0f)) {
+            for (step in 0 until 16) {
+                val batch = SnowOverlayRenderer.ParticleBatch()
+                batch.sprite(Identifier.withDefaultNamespace("test"), 50.0f, 50.0f, step * 0.4f, scaleX,
+                    -4.0f, -4.0f, 4.0f, 4.0f, -1)
+                val xy = batch.buckets[1].xy
+                var area = 0.0f
+                for (c in 0 until 4) {
+                    val n = (c + 1) % 4
+                    area += xy[2 * c] * xy[2 * n + 1] - xy[2 * n] * xy[2 * c + 1]
+                }
+                // Negative like a plain rectangle's: top left, bottom left, bottom right, top right.
+                assertEquals(-64.0f * Math.abs(scaleX), area / 2.0f, 0.05f, "scale $scaleX, turn $step")
+            }
+        }
+    }
+
+    @Test
+    fun `a flipping petal keeps some width on both sides`() {
+        assertEquals(1.0f, SnowOverlayRenderer.petalSqueeze(1.0f), 1e-6f)
+        assertEquals(-1.0f, SnowOverlayRenderer.petalSqueeze(-1.0f), 1e-6f)
+        for (i in -100..100) {
+            val squeeze = SnowOverlayRenderer.petalSqueeze(i / 100.0f)
+            assertTrue(Math.abs(squeeze) >= SnowOverlayRenderer.PETAL_EDGE_WIDTH - 1e-6f, "flip $i is only $squeeze wide")
+        }
     }
 }

@@ -39,6 +39,8 @@ public final class ProtectedItems {
     private static boolean loaded;
     /** The file is there but could neither be read nor moved aside: saving now would replace it. */
     private static boolean readFailed;
+    /** The last change couldn't be written: the file on disk is behind until {@link #retrySave} gets through. */
+    private static boolean writeFailed;
     /** What went wrong reading the file, for the player to be told once; null when nothing did. */
     private static volatile String problem;
 
@@ -79,10 +81,17 @@ public final class ProtectedItems {
         return now;
     }
 
-    /** Whether a protection toggled now is written to disk; false after the file couldn't be read. */
-    public static boolean saving() {
+    /** Why the change just made is not on disk, for the player; null when it is. */
+    public static String notSavedReason() {
         load();
-        return !readFailed;
+        if (readFailed) return "Not saved: the protected items list couldn't be read.";
+        if (writeFailed) return "Not saved yet: the protected items list couldn't be written. This is only sure to last until you quit.";
+        return null;
+    }
+
+    /** Writes the list again when the last write failed; nothing to do otherwise. */
+    static void retrySave() {
+        if (writeFailed) save();
     }
 
     /** What went wrong reading the file, once; null afterwards and when nothing did. */
@@ -142,8 +151,11 @@ public final class ProtectedItems {
             // Written beside it first and moved over, so a crash mid-write never leaves a half file
             // that would drop every protection at the next start.
             AtomicJsonFile.write(file, serialize(UUIDS));
-        } catch (IOException e) {
-            AlpakaAddons.LOGGER.warn("Could not write {}", file, e);
+            writeFailed = false;
+        } catch (IOException | RuntimeException e) {
+            // Logged once, not at every retry.
+            if (!writeFailed) AlpakaAddons.LOGGER.warn("Could not write {}", file, e);
+            writeFailed = true;
         }
     }
 

@@ -2369,6 +2369,13 @@ public class AlpakaConfigRegistry {
                 () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
                 "item protection protect lock key"));
 
+        OPTIONS.add(new ConfigOption("item_protection_dungeon_abilities", "Allow Dungeon Abilities",
+                "Lets the drop key through while you hold a protected item in a dungeon run, where it uses your class ability instead of dropping the item. Dropping it out of a menu stays blocked.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionDungeonAbilities,
+                v -> { AlpakaConfig.instance.itemProtectionDungeonAbilities = v; AlpakaConfig.save(); },
+                "item protection dungeon catacombs class ability ultimate drop key q ctrl allow"));
+
         OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
                 "Draws a small padlock on the slot of a protected item.",
                 ConfigCategory.SKYBLOCK,

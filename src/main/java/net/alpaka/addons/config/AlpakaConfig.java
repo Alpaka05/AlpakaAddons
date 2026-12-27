@@ -1268,14 +1268,23 @@ public class AlpakaConfig {
     public boolean itemSwingAlwaysFinishEnabled = false;
     public boolean itemIgnoreEmptyHandEnabled = false;
 
-    // Starlight: a drifting, twinkling galaxy over the held item; see HandItemStarlightFeature.
-    public boolean itemStarlightEnabled = false;
-    /** The nebula's color; the stars are tinged with it. */
-    public int itemStarlightColor = 0xFF9B5CFF;
-    /** How strongly the galaxy covers the item, 0..1. */
-    public float itemStarlightStrength = 0.8f;
-    /** 0: over every held item. 1: in place of the enchantment glint, so only on glinting items. */
-    public int itemStarlightMode = 0;
+    // Enchant Glow: an outline around the first-person held item, with a glow and a shimmer; see HandItemGlowFeature.
+    public boolean itemGlowEnabled = false;
+    /** 0: every held item. 1: only items with an enchantment glint. */
+    public int itemGlowMode = 0;
+    /** Items with a SkyBlock rarity take its color instead of the one below. */
+    public boolean itemGlowRarityColor = true;
+    /** The color of the outline, and of the glow and the runes with it. */
+    public int itemGlowOutlineColor = 0xFFD7B4FF;
+    public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
+    /** Outline width in the item's own pixels (a sixteenth of the item), 0.05..1.5. */
+    public float itemGlowOutlineThickness = 0.3f;
+    /** How much of the glow reaches far out, 0..64; 0 draws none. */
+    public float itemGlowSize = 24.0f;
+    /** A band of light that runs over the item and its outline every few seconds. */
+    public boolean itemGlowShimmerEnabled = true;
+    /** Glyphs of the enchanting table drifting up around the item. */
+    public boolean itemGlowRunesEnabled = false;
 
     // Swing trail: the tip of the held item draws a sweep in the air while it strikes; see SwingTrailFeature.
     public boolean itemSwingTrailEnabled = false;
@@ -1447,10 +1456,16 @@ public class AlpakaConfig {
         this.itemNoEquipEnabled = false;
         this.itemSwingAlwaysFinishEnabled = false;
         this.itemIgnoreEmptyHandEnabled = false;
-        this.itemStarlightEnabled = false;
-        this.itemStarlightColor = 0xFF9B5CFF;
-        this.itemStarlightStrength = 0.8f;
-        this.itemStarlightMode = 0;
+        AlpakaConfig defaults = new AlpakaConfig();
+        this.itemGlowEnabled = false;
+        this.itemGlowMode = defaults.itemGlowMode;
+        this.itemGlowRarityColor = defaults.itemGlowRarityColor;
+        this.itemGlowOutlineColor = defaults.itemGlowOutlineColor;
+        this.itemGlowOutlineChroma = defaults.itemGlowOutlineChroma;
+        this.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
+        this.itemGlowSize = defaults.itemGlowSize;
+        this.itemGlowShimmerEnabled = defaults.itemGlowShimmerEnabled;
+        this.itemGlowRunesEnabled = defaults.itemGlowRunesEnabled;
         this.itemSwingTrailEnabled = false;
         this.itemSwingTrailColor = 0xFFFFFFFF;
         this.itemSwingTrailDuration = 250.0f;
@@ -2130,7 +2145,7 @@ public class AlpakaConfig {
         this.bridgeBotFormatterEnabled = false;
         this.guildPrefixEnabled = false;
         this.itemSizeFeatureEnabled = false;
-        this.itemStarlightEnabled = false;
+        this.itemGlowEnabled = false;
         // Features added after the list above was written; the dialog promises every feature.
         this.updateNotificationsEnabled = false;
         this.scrollableTooltipsEnabled = false;

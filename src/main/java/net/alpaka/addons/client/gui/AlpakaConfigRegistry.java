@@ -1576,39 +1576,73 @@ public class AlpakaConfigRegistry {
                 20.0f, 200.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "equip animation speed fast slow duration time pace percent"));
 
-        OPTIONS.add(new ConfigOption("Starlight", ConfigCategory.VIEWMODEL));
+        OPTIONS.add(new ConfigOption("Enchant Glow", ConfigCategory.VIEWMODEL));
 
-        OPTIONS.add(new ConfigOption("item_starlight", "Starlight Effect",
-                "Draws a drifting, twinkling galaxy over the held item, on every item or in place of the enchantment glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow", "Enchant Glow",
+                "Draws an outline around the held item, in place of the enchantment glint.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightEnabled,
-                v -> { AlpakaConfig.instance.itemStarlightEnabled = v; AlpakaConfig.save(); },
-                "starlight galaxy stars space nebula glint shimmer overlay effect held item cosmic"));
+                () -> AlpakaConfig.instance.itemGlowEnabled,
+                v -> { AlpakaConfig.instance.itemGlowEnabled = v; AlpakaConfig.save(); },
+                "enchant glow enchanted outline halo aura shine glint runes glyphs held item hand sword effect"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_mode", "Shown On",
-                "Every held item, or only items with an enchantment glint, in place of the glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_mode", "Shown On",
+                "Every held item, or only items with an enchantment glint.",
                 ConfigCategory.VIEWMODEL,
-                () -> (float) AlpakaConfig.instance.itemStarlightMode,
-                v -> { AlpakaConfig.instance.itemStarlightMode = Math.round(v); AlpakaConfig.save(); },
-                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES.length - 1),
-                val -> net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES[Math.round(val)],
-                "starlight mode glint enchant replace enchanted only every item replace enchant glint glinting")
-                .choices(net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES));
+                () -> (float) AlpakaConfig.instance.itemGlowMode,
+                v -> { AlpakaConfig.instance.itemGlowMode = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES[Math.round(val)],
+                "enchant glow mode enchanted only every item glint")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES));
 
-        OPTIONS.add(ConfigOption.color("item_starlight_color", "Starlight Color",
-                "The nebula's color. The stars are tinged with it.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rarity", "Rarity Color",
+                "Colors the outline like the item's SkyBlock rarity, gold for Legendary for example. Items without a rarity use the color below.",
                 ConfigCategory.VIEWMODEL,
-                c -> c.itemStarlightColor,
-                v -> { AlpakaConfig.instance.itemStarlightColor = v; AlpakaConfig.save(); },
-                "starlight galaxy color nebula tint purple"));
+                () -> AlpakaConfig.instance.itemGlowRarityColor,
+                v -> { AlpakaConfig.instance.itemGlowRarityColor = v; AlpakaConfig.save(); },
+                "enchant glow rarity color tier common uncommon rare epic legendary mythic divine special skyblock automatic"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_strength", "Starlight Strength",
-                "How strongly the galaxy covers the item.",
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_outline_color", "Outline Color",
+                "The color of the outline and its glow. Switch on Chroma in the picker for a rainbow.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightStrength,
-                v -> { AlpakaConfig.instance.itemStarlightStrength = Math.round(v * 100.0f) / 100.0f; AlpakaConfig.save(); },
-                0.1f, 1.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "starlight galaxy strength opacity intensity"));
+                c -> c.itemGlowOutlineColor,
+                v -> { AlpakaConfig.instance.itemGlowOutlineColor = v; AlpakaConfig.save(); },
+                "enchant glow outline border edge halo color purple rainbow chroma")
+                .withChroma(c -> c.itemGlowOutlineChroma, true));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
+                "How thick the outline is, in the item's own pixels, so it grows with the item.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowOutlineThickness,
+                v -> { AlpakaConfig.instance.itemGlowOutlineThickness = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.05f, 1.5f, val -> {
+                    float w = Math.round(val * 20.0f) / 20.0f;
+                    return new java.math.BigDecimal(String.format(Locale.ROOT, "%.2f", w)).stripTrailingZeros().toPlainString()
+                            + (w == 1.0f ? " Item Pixel" : " Item Pixels");
+                },
+                "enchant glow outline width thickness size border"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_size", "Glow",
+                "How far a soft glow reaches out from the outline.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowSize,
+                v -> { AlpakaConfig.instance.itemGlowSize = (float) Math.round(v); AlpakaConfig.save(); },
+                0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f", val),
+                "enchant glow size radius reach spread halo bloom"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer", "Shimmer",
+                "A band of light runs over the item and its outline every few seconds.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerEnabled,
+                v -> { AlpakaConfig.instance.itemGlowShimmerEnabled = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light animation"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_runes", "Enchant Runes",
+                "Glyphs of the enchanting table drift up around the item and fade away.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRunesEnabled,
+                v -> { AlpakaConfig.instance.itemGlowRunesEnabled = v; AlpakaConfig.save(); },
+                "enchant glow runes glyphs letters galactic alphabet enchanting table particles"));
 
         OPTIONS.add(new ConfigOption("Swing Trail", ConfigCategory.VIEWMODEL));
 
@@ -1692,13 +1726,13 @@ public class AlpakaConfigRegistry {
                 "sword block transition smooth animation speed time duration instant snap fade ease"));
 
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
-                "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
+                "Resets every viewmodel and swing value, Enchant Glow, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,
                 "Reset Viewmodel Settings",
                 parent -> AlpakaConfig.instance.resetItemViewmodel(),
-                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing starlight trail")
+                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing enchant glow trail")
                 .confirm("Reset Viewmodel Settings",
-                        "Puts every viewmodel and swing value back to its default and turns Starlight, Swing Trail and Equip Animation off. "
+                        "Puts every viewmodel and swing value back to its default and turns Enchant Glow, Swing Trail and Equip Animation off. "
                                 + "Viewmodel Modifiers stays as it is, and saved presets are kept. This cannot be undone.",
                         "Reset", true));
 

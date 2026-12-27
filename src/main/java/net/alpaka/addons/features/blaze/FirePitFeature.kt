@@ -71,26 +71,39 @@ object FirePitFeature {
 
     internal class PitBlocks {
         private val changed = LinkedHashSet<BlockPos>()
+        private val neighbor = BlockPos.MutableBlockPos()
         val visible = LinkedHashMap<BlockPos, Long>()
 
-        fun add(pos: BlockPos, previous: BlockState, now: Long): Boolean {
-            if (isPitBlock(previous)) return false
-            if (changed.size >= MAX_PITS || !changed.add(pos)) return false
-            val above = pos.above()
-            val below = pos.below()
-            if (above in changed || below in changed) {
-                visible.remove(above)
-                visible.remove(below)
-            } else {
-                visible[pos] = now
-            }
+        fun add(pos: BlockPos, level: BlockGetter): Boolean {
+            if (changed.size >= MAX_PITS || pos in changed || isPitBlock(level.getBlockState(pos))) return false
+            val key = pos.immutable()
+            changed.add(key)
+            val size = visible.size
+            val above = hideNeighbor(key, Direction.UP)
+            val below = hideNeighbor(key, Direction.DOWN)
+            if (above || below) return visible.size != size
+            visible[key] = System.currentTimeMillis()
             return true
         }
 
-        fun prune(level: BlockGetter): Boolean = changed.removeIf { pos ->
-            if (isPitBlock(level.getBlockState(pos))) return@removeIf false
-            visible.remove(pos)
-            true
+        private fun hideNeighbor(pos: BlockPos, direction: Direction): Boolean {
+            neighbor.setWithOffset(pos, direction)
+            if (neighbor !in changed) return false
+            visible.remove(neighbor)
+            return true
+        }
+
+        fun prune(level: BlockGetter): Boolean {
+            if (changed.isEmpty()) return false
+            val size = visible.size
+            val iterator = changed.iterator()
+            while (iterator.hasNext()) {
+                val pos = iterator.next()
+                if (isPitBlock(level.getBlockState(pos))) continue
+                iterator.remove()
+                visible.remove(pos)
+            }
+            return visible.size != size
         }
 
         fun clear() {
@@ -173,8 +186,7 @@ object FirePitFeature {
         if (!active || !isPitBlock(newState)) return
         val player = Minecraft.getInstance().player ?: return
         if (player.distanceToSqr(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5) > RADIUS * RADIUS) return
-        // The packet's position may be a mutable one that is reused for the next block.
-        if (tracked.add(pos.immutable(), level.getBlockState(pos), System.currentTimeMillis())) drawn = null
+        if (tracked.add(pos, level)) drawn = null
     }
 
     private fun isPitBlock(state: BlockState): Boolean =
@@ -214,9 +226,12 @@ object FirePitFeature {
 
     private fun buildColumns(): List<Column> {
         val out = ArrayList<Column>(pits.size)
+        val neighbor = BlockPos.MutableBlockPos()
         for ((pos, born) in pits) {
             var open = 0
-            for (i in SIDES.indices) if (!pits.containsKey(pos.relative(SIDES[i]))) open = open or (1 shl i)
+            for (index in SIDES.indices) {
+                if (neighbor.setWithOffset(pos, SIDES[index]) !in pits) open = open or (1 shl index)
+            }
             out.add(Column(pos, born, open))
         }
         return out
@@ -243,10 +258,13 @@ object FirePitFeature {
         val z1 = z0 + 1.0f
         val y0 = (pos.y + 1.0 - camY).toFloat() + SURFACE_OFFSET
         val y1 = y0 + AURA_HEIGHT
-        val floor = FLOOR_ALPHA * tint.a * fade
-
-        val top = TOP_ALPHA * tint.a * fade
-        quad(buffer, pose, tint, x0, y0, z0, x0, y0, z1, x1, y0, z1, x1, y0, z0, top, top, top, top)
+        val top = tint.top(fade)
+        buffer.addVertex(pose, x0, y0, z0).setColor(top)
+        buffer.addVertex(pose, x0, y0, z1).setColor(top)
+        buffer.addVertex(pose, x1, y0, z1).setColor(top)
+        buffer.addVertex(pose, x1, y0, z0).setColor(top)
+        if (openSides == 0) return
+        val floor = tint.floor(fade)
 
         // North, east, south, west: Direction.Plane.HORIZONTAL's order, as the walls were always drawn.
         for (i in 0..3) {
@@ -262,42 +280,29 @@ object FirePitFeature {
 
     /** A vertical wall from (xa, za) to (xb, zb), at [floor] alpha at the bottom and clear at the top. */
     private fun wall(buffer: VertexConsumer, pose: PoseStack.Pose, tint: Tint,
-                     xa: Float, za: Float, xb: Float, zb: Float, y0: Float, y1: Float, floor: Float) {
-        quad(buffer, pose, tint, xa, y0, za, xb, y0, zb, xb, y1, zb, xa, y1, za, floor, floor, 0.0f, 0.0f)
+                     xa: Float, za: Float, xb: Float, zb: Float, y0: Float, y1: Float, floor: Int) {
+        buffer.addVertex(pose, xa, y0, za).setColor(floor)
+        buffer.addVertex(pose, xb, y0, zb).setColor(floor)
+        buffer.addVertex(pose, xb, y1, zb).setColor(tint.clear)
+        buffer.addVertex(pose, xa, y1, za).setColor(tint.clear)
     }
 
-    /**
-     * A quad with its own alpha per corner, in both windings: the pit's walls are seen from inside
-     * the column as well as from outside, and debug quads may be culled.
-     */
-    private fun quad(buffer: VertexConsumer, pose: PoseStack.Pose, tint: Tint,
-                     x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float,
-                     x3: Float, y3: Float, z3: Float, x4: Float, y4: Float, z4: Float,
-                     a1: Float, a2: Float, a3: Float, a4: Float) {
-        vertex(buffer, pose, tint, x1, y1, z1, a1)
-        vertex(buffer, pose, tint, x2, y2, z2, a2)
-        vertex(buffer, pose, tint, x3, y3, z3, a3)
-        vertex(buffer, pose, tint, x4, y4, z4, a4)
-
-        vertex(buffer, pose, tint, x4, y4, z4, a4)
-        vertex(buffer, pose, tint, x3, y3, z3, a3)
-        vertex(buffer, pose, tint, x2, y2, z2, a2)
-        vertex(buffer, pose, tint, x1, y1, z1, a1)
-    }
-
-    private fun vertex(buffer: VertexConsumer, pose: PoseStack.Pose, tint: Tint,
-                       x: Float, y: Float, z: Float, alpha: Float) {
-        buffer.addVertex(pose, x, y, z).setColor(tint.r, tint.g, tint.b, alpha)
-    }
-
-    /** An ARGB config color split into 0..1 channels. */
     private var lastTint: Tint? = null
     private var lastTintArgb = 0
 
-    private class Tint(argb: Int) {
-        val r = (argb ushr 16 and 0xFF) / 255.0f
-        val g = (argb ushr 8 and 0xFF) / 255.0f
-        val b = (argb and 0xFF) / 255.0f
-        val a = (argb ushr 24 and 0xFF) / 255.0f
+    internal class Tint(argb: Int) {
+        val clear = argb and 0xFFFFFF
+        private val alpha = (argb ushr 24) / 255.0f
+        private val fullTop = composite(TOP_ALPHA * alpha)
+        private val fullFloor = composite(FLOOR_ALPHA * alpha)
+
+        fun top(fade: Float): Int = if (fade == 1f) fullTop else composite(TOP_ALPHA * alpha * fade)
+        fun floor(fade: Float): Int = if (fade == 1f) fullFloor else composite(FLOOR_ALPHA * alpha * fade)
+
+        private fun composite(opacity: Float): Int {
+            val single = (opacity * 255).toInt()
+            val combined = 2 * single - (single * single + 127) / 255
+            return clear or (combined shl 24)
+        }
     }
 }

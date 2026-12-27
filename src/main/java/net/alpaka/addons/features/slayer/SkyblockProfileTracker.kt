@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 
@@ -60,6 +61,18 @@ object SkyblockProfileTracker {
     /** The profile announced to [account], or null when none was announced to that account. */
     fun currentFor(account: String): String? = if (account == announcedFor) current else null
 
+    /**
+     * The profile [account] played last, from an earlier session if none was announced yet. Only a
+     * guess, since the profile can be switched elsewhere: fine for picking what to show, never for
+     * deciding where something is filed.
+     */
+    fun lastPlayedBy(account: String): String? =
+        currentFor(account) ?: AlpakaConfig.instance.lastSkyblockProfiles[account]
+
+    internal fun rememberLastPlayed(account: String, profile: String) {
+        if (AlpakaConfig.instance.lastSkyblockProfiles.put(account, profile) != profile) AlpakaConfig.save()
+    }
+
     fun register() {
         ClientReceiveMessageEvents.GAME.register { message, overlay ->
             if (!overlay) onChat(message.string)
@@ -94,6 +107,7 @@ object SkyblockProfileTracker {
         }
         current = name
         announcedFor = account
+        if (account != null) rememberLastPlayed(account, name)
     }
 
     /** Forgets the profile, for a disconnect. The next join announces it again. */

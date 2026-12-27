@@ -1052,6 +1052,12 @@ public class AlpakaConfig {
     public java.util.Map<String, java.util.List<java.util.List<String>>> commandWheelProfilePages = new java.util.HashMap<>();
 
     /**
+     * The Skyblock profile each account last played, by account uuid. Hypixel only names the profile
+     * a moment after joining Skyblock; until then the wheel opens for this one.
+     */
+    public Map<String, String> lastSkyblockProfiles = new HashMap<>();
+
+    /**
      * Off: hold the wheel key to open the wheel, release it to run the aimed command. On: one press
      * opens it, a click runs a command, and pressing the key again closes it.
      */

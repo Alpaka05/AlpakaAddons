@@ -1,8 +1,10 @@
 package net.alpaka.addons.config
 
+import net.alpaka.addons.features.slayer.SkyblockProfileTracker
 import net.alpaka.addons.features.wheel.CommandWheelPages
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -66,6 +68,23 @@ class CommandWheelPagesTest {
         CommandWheelPages.add(kiwi, "/warp hub", null)
         freshConfig()
         assertTrue(CommandWheelPages.contains(kiwi, "/warp hub"))
+    }
+
+    @Test
+    fun beforeHypixelNamesTheProfileTheLastPlayedOneCounts() {
+        CommandWheelPages.createProfileWheel(kiwi)
+        assertNull(CommandWheelPages.wheelFor("acc", onHypixel = true))
+
+        SkyblockProfileTracker.rememberLastPlayed("acc", "kiwi")
+        freshConfig()
+
+        assertEquals(kiwi, CommandWheelPages.wheelFor("acc", onHypixel = true))
+        assertNull(CommandWheelPages.wheelFor("acc", onHypixel = false), "another server has no profile")
+        assertNull(CommandWheelPages.wheelFor("other", onHypixel = true), "another account's profile says nothing")
+        assertNull(SkyblockProfileTracker.currentFor("acc"), "what is filed per profile still waits for the name")
+
+        SkyblockProfileTracker.rememberLastPlayed("acc", "peach")
+        assertNull(CommandWheelPages.wheelFor("acc", onHypixel = true), "peach has no wheel of its own")
     }
 
     @Test

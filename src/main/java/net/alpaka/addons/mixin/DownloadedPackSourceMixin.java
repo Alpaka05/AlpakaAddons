@@ -74,6 +74,9 @@ public class DownloadedPackSourceMixin {
     @WrapOperation(method = "startReload",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;reloadResourcePacks()Ljava/util/concurrent/CompletableFuture;"))
     private CompletableFuture<Void> alpaka$noReloadDuringRestore(Minecraft minecraft, Operation<CompletableFuture<Void>> original) {
-        return ServerPackCache.suppressReload() ? CompletableFuture.completedFuture(null) : original.call(minecraft);
+        // Quitting from a server unloads its pack on the way out. Nobody sees the result of that
+        // reload, and its workers would still be loading fonts while the game frees them; see QuitGuard.
+        return ServerPackCache.suppressReload() || !minecraft.isRunning()
+                ? CompletableFuture.completedFuture(null) : original.call(minecraft);
     }
 }

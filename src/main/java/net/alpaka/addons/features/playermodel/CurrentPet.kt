@@ -18,7 +18,9 @@ import net.minecraft.world.item.component.ResolvableProfile
  * it wears.
  *
  * Which pet comes from text ([PetText]): the chat lines say it the moment it changes, the tab
- * list's Pet widget says it at any time, also right after joining. The head comes from the NEU
+ * list's Pet widget says it at any time, also right after joining. The Pets and Loadouts menus mark
+ * it too, and a loadout, whose chat line names no pet, brings the one its menu listed for it
+ * ([CurrentEquipment]). The head comes from the NEU
  * repository ([PetIcons]) by the pet's type. Text only marks a skin with a ✦, so which skin it is
  * comes from the player's own profile as the Profile Dashboard last kept it ([KeptPets]).
  *
@@ -33,8 +35,8 @@ object CurrentPet {
     private const val POLL_TICKS = 20
 
     /**
-     * How long the tab list is not believed after a chat line. The widget follows a pet change a
-     * moment late, and until then still names the pet before.
+     * How long the tab list is not believed after a chat line or a menu. The widget follows a pet
+     * change a moment late, and until then still names the pet before.
      */
     private const val CHAT_WINS_MS = 5_000L
 
@@ -45,7 +47,7 @@ object CurrentPet {
     private var level = -1
     /** The name tag for [pet] and [level], built again only when either changes. */
     private var nameTag: Component? = null
-    private var chatAtMs = 0L
+    private var toldAtMs = 0L
     private var ticks = 0
 
     /** Whether the last look found the player on SkyBlock; elsewhere there is no pet to show. */
@@ -83,7 +85,8 @@ object CurrentPet {
     }
 
     /** Whether the pet is followed at all: for the HUD, or for SkyBlock Inventory's pet slot. */
-    private fun followed(): Boolean = wanted() || SkyblockInventory.tracksPet()
+    @JvmStatic
+    fun followed(): Boolean = wanted() || SkyblockInventory.tracksPet()
 
     /** The pet for SkyBlock Inventory's slot (the HUD's own switches do not matter for it). */
     @JvmStatic
@@ -151,9 +154,36 @@ object CurrentPet {
         // All three lines hold this; the rest of the chat is not looked at any closer.
         if (!message.string.contains("ed your ")) return
         val update = PetText.parseChat(PetText.Colored.of(message)) ?: return
-        chatAtMs = System.currentTimeMillis()
+        tell(update)
+    }
+
+    /**
+     * What something surer than the tab list says about the pet: a chat line, or a menu the moment
+     * it shows another pet than before.
+     */
+    internal fun tell(update: PetText.Update) {
+        if (!followed()) return
+        toldAtMs = System.currentTimeMillis()
         setPet(update.pet, update.level)
         resolveHead()
+    }
+
+    /**
+     * A loadout was equipped, which may have changed the pet without a word. [update] is the pet it
+     * brings, or null when that is not known: then the tab list says it, and without its Pet widget
+     * the pet is unknown rather than possibly the wrong one.
+     */
+    internal fun loadoutEquipped(update: PetText.Update?) {
+        if (!followed()) return
+        if (update != null) {
+            tell(update)
+            return
+        }
+        toldAtMs = 0L
+        if (readTab(Minecraft.getInstance()) != null) return
+        setPet(null, -1)
+        head = null
+        known = false
     }
 
     private fun tick(mc: Minecraft) {
@@ -168,7 +198,7 @@ object CurrentPet {
             return
         }
 
-        if (System.currentTimeMillis() - chatAtMs >= CHAT_WINS_MS) {
+        if (System.currentTimeMillis() - toldAtMs >= CHAT_WINS_MS) {
             readTab(mc)?.let { setPet(it.pet, it.level) }
         }
         resolveHead()

@@ -105,6 +105,8 @@ object SlayerMenuXpReader {
         val unrecognised = StringBuilder()
 
         for (slot in screen.menu.slots) {
+            // Only the menu's own items state the player's XP, not what the player carries.
+            if (slot.container is net.minecraft.world.entity.player.Inventory) continue
             val stack = slot.item
             if (stack.isEmpty) continue
 

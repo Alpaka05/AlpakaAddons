@@ -98,6 +98,9 @@ object SlayerQuestDetector {
     var lastSeenTier: Int = 0
         private set
 
+    /** The slayer [lastSeenTier] was read for. */
+    private var tierOf: SlayerType? = null
+
     /**
      * How long after a quest ends without a kill the vanishing quest lines are not read as one.
      *
@@ -271,7 +274,9 @@ object SlayerQuestDetector {
         if (foundType != null) {
             lastSeenType = foundType
             lastSeenAtMs = now
-            if (foundTier > 0) lastSeenTier = foundTier
+            // Another slayer without a readable tier must not inherit the last one's.
+            if (foundTier > 0) lastSeenTier = foundTier else if (foundType != tierOf) lastSeenTier = 0
+            tierOf = foundType
         }
 
         // No sidebar at all - between servers, or before the new one has sent its scoreboard - says
@@ -303,6 +308,8 @@ object SlayerQuestDetector {
         resetForLevelChange()
         lastSeenType = null
         lastSeenAtMs = 0L
+        lastSeenTier = 0
+        tierOf = null
         activeType = null
         tier = 0
         progress = ""
@@ -416,6 +423,10 @@ object SlayerQuestDetector {
             freshLevel = false
             lastProgress = newProgress
             lastPhase = phaseOf(newProgress, newType)
+            // Arriving in a running fight: its boss is up, so it hasn't been counted. The flag may still
+            // be set by the boss before it, or by a kill inferred from the quest lines leaving with the
+            // old world, and then this boss's own kill went missing.
+            if (lastPhase == Phase.FIGHT) killCountedThisFight = false
             return
         }
         if (newProgress == lastProgress) return

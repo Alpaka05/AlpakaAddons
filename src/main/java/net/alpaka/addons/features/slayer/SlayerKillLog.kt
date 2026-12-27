@@ -105,6 +105,9 @@ object SlayerKillLog {
         val item: String,
         val amount: Int,
         val magicFind: Int?,
+        /** Who got it and on which profile, taken when it dropped; the next boss may be another's. */
+        val account: String = "",
+        val profile: String = "",
     ) {
         var boss: Kill? = null
     }
@@ -161,7 +164,7 @@ object SlayerKillLog {
             val due = kills.filter { all || nowMs - it.atMs >= DROP_WINDOW_MS }
             for (kill in due) {
                 for (drop in drops) {
-                    if (drop.boss != null || drop.type != kill.type) continue
+                    if (drop.boss != null || drop.type != kill.type || !sameOwner(drop, kill)) continue
                     if (kotlin.math.abs(drop.atMs - kill.atMs) > DROP_WINDOW_MS) continue
                     val other = kills.firstOrNull {
                         it !== kill && it.type == drop.type
@@ -182,6 +185,10 @@ object SlayerKillLog {
             return rows
         }
 
+        /** Whether a drop can be from that boss's account and profile; one that names none can. */
+        private fun sameOwner(drop: Drop, kill: Kill) =
+            (drop.account.isEmpty() || drop.account == kill.account) && (drop.profile.isEmpty() || drop.profile == kill.profile)
+
         fun isEmpty() = kills.isEmpty() && drops.isEmpty()
 
         private fun killLine(kill: Kill) = csvLine(listOf(
@@ -201,9 +208,9 @@ object SlayerKillLog {
 
         private fun dropLine(drop: Drop, kill: Kill?) = csvLine(listOf(
             time(drop.atMs),
-            kill?.session ?: lastKill?.takeIf { drop.atMs - it.atMs <= SESSION_GAP_MS }?.session ?: "",
-            kill?.account ?: lastKill?.account ?: "",
-            kill?.profile ?: lastKill?.profile ?: "",
+            kill?.session ?: lastKill?.takeIf { drop.atMs - it.atMs <= SESSION_GAP_MS && sameOwner(drop, it) }?.session ?: "",
+            kill?.account ?: drop.account.ifEmpty { lastKill?.account ?: "" },
+            kill?.profile ?: drop.profile.ifEmpty { lastKill?.profile ?: "" },
             drop.type.display,
             kill?.let { tier(it.tier) } ?: "",
             drop.item,
@@ -234,13 +241,14 @@ object SlayerKillLog {
     }
 
     /** The item, its amount and the magic find out of a drop line's parts. */
-    internal fun parseDrop(type: SlayerType, rawItem: String, line: String, atMs: Long): Drop? {
+    internal fun parseDrop(type: SlayerType, rawItem: String, line: String, atMs: Long,
+                           account: String = "", profile: String = ""): Drop? {
         val trimmed = rawItem.trim()
         val item = ITEM_PREFIX.replaceFirst(trimmed, "").trim()
         if (item.isEmpty()) return null
         val amount = AMOUNT.find(trimmed)?.groupValues?.get(1)?.toIntOrNull() ?: 1
         val magicFind = MAGIC_FIND.find(line)?.groupValues?.get(1)?.toIntOrNull()
-        return Drop(atMs, type, item, amount, magicFind)
+        return Drop(atMs, type, item, amount, magicFind, account, profile)
     }
 
     private val book = Book(ZoneId.systemDefault())
@@ -263,6 +271,8 @@ object SlayerKillLog {
      * and the XP are already settled. [xp]: what the session credited for it.
      */
     fun onBossKilled(type: SlayerType, killedAtMs: Long, xp: Long) {
+        // What dies on another server is no part of the Hypixel record.
+        if (AlpakaStats.isElsewhere()) return
         if (type == lastKillType && killedAtMs - lastKillAtMs < KILL_DEBOUNCE_MS) return
         lastKillType = type
         lastKillAtMs = killedAtMs
@@ -284,7 +294,9 @@ object SlayerKillLog {
 
     /** A drop line was seen while a slayer was running. [rawItem]: what stood in the parentheses. */
     fun onDrop(type: SlayerType, rawItem: String, line: String) {
-        parseDrop(type, rawItem, line, System.currentTimeMillis())?.let(book::drop)
+        if (AlpakaStats.isElsewhere()) return
+        parseDrop(type, rawItem, line, System.currentTimeMillis(),
+            Minecraft.getInstance().user?.name ?: "", AlpakaStats.currentProfileLabel())?.let(book::drop)
     }
 
     /**

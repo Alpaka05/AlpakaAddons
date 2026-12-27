@@ -14,6 +14,7 @@
     "MenuScreensMixin",
     "LocalPlayerSignMixin",
     "AbstractSignEditScreenAccessor",
+    "AbstractSignEditScreenPriceGuardMixin",
     "AbstractArrowInGroundAccessor",
     "AbstractContainerScreenAccessor",
     "CustomDataAccessor",

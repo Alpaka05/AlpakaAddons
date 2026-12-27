@@ -54,8 +54,11 @@ public final class LowestBin {
 
     public enum State { LOADING, READY, NONE, FAILED }
 
-    /** The cheapest BIN for one of the item, in coins; NaN unless READY. */
-    public record Result(State state, double each) {}
+    /**
+     * The cheapest BIN for one of the item, in coins; NaN unless READY. {@code listings} is how many
+     * BINs SkyCofl named, which stops at its ten cheapest.
+     */
+    public record Result(State state, double each, int listings) {}
 
     private static volatile Item selling = null;
     private static volatile long sellingSeenMs = 0L;
@@ -63,6 +66,7 @@ public final class LowestBin {
     private static final class Entry {
         volatile State state = State.LOADING;
         volatile double each = Double.NaN;
+        volatile int listings = 0;
         volatile long fetchedAt = 0L;
         volatile long retryAt = 0L;
         volatile boolean fetching = false;
@@ -145,7 +149,7 @@ public final class LowestBin {
         long now = System.currentTimeMillis();
         boolean due = entry.fetchedAt == 0L || entry.state == State.FAILED ? now >= entry.retryAt : now - entry.fetchedAt > FRESH_MS;
         if (due && !entry.fetching) fetch(entry, url(item), ownUuid);
-        return new Result(entry.state, entry.each);
+        return new Result(entry.state, entry.each, entry.listings);
     }
 
     static String url(Item item) {
@@ -174,14 +178,14 @@ public final class LowestBin {
                 }
                 int status = response.statusCode();
                 if (status == 404 || status == 400) {
-                    answer(entry, Double.NaN, now);
+                    answer(entry, Cheapest.NONE, now);
                     return;
                 }
                 if (status != 200) {
                     fail(entry, now, "HTTP " + status, url);
                     return;
                 }
-                answer(entry, cheapestEach(response.body(), ownUuid), now);
+                answer(entry, cheapest(response.body(), ownUuid), now);
             } catch (RuntimeException e) {
                 fail(entry, now, e.toString(), url);
             } finally {
@@ -190,9 +194,10 @@ public final class LowestBin {
         });
     }
 
-    private static void answer(Entry entry, double each, long now) {
-        entry.each = each;
-        entry.state = Double.isNaN(each) ? State.NONE : State.READY;
+    private static void answer(Entry entry, Cheapest cheapest, long now) {
+        entry.each = cheapest.each();
+        entry.listings = cheapest.listings();
+        entry.state = Double.isNaN(cheapest.each()) ? State.NONE : State.READY;
         entry.fetchedAt = now;
     }
 
@@ -205,9 +210,19 @@ public final class LowestBin {
 
     /** The lowest price for one item among SkyCofl's active BINs, a stack's price split by its size; NaN for none. */
     static double cheapestEach(String json, String ownUuid) {
+        return cheapest(json, ownUuid).each();
+    }
+
+    /** The lowest price for one item, and how many BINs of other players it was picked from. */
+    record Cheapest(double each, int listings) {
+        static final Cheapest NONE = new Cheapest(Double.NaN, 0);
+    }
+
+    static Cheapest cheapest(String json, String ownUuid) {
         double best = Double.NaN;
+        int listings = 0;
         JsonElement root = JsonParser.parseString(json);
-        if (!root.isJsonArray()) return best;
+        if (!root.isJsonArray()) return Cheapest.NONE;
         for (JsonElement element : root.getAsJsonArray()) {
             if (!element.isJsonObject()) continue;
             JsonObject o = element.getAsJsonObject();
@@ -220,9 +235,11 @@ public final class LowestBin {
             JsonElement countEl = o.get("count");
             int count = countEl != null && countEl.isJsonPrimitive() ? Math.max(1, countEl.getAsInt()) : 1;
             double each = price.getAsDouble() / count;
-            if (each > 0 && (Double.isNaN(best) || each < best)) best = each;
+            if (!(each > 0)) continue;
+            listings++;
+            if (Double.isNaN(best) || each < best) best = each;
         }
-        return best;
+        return new Cheapest(best, listings);
     }
 
     // ---- Suggestions ----------------------------------------------------------------------------
@@ -262,7 +279,7 @@ public final class LowestBin {
         selling = item;
         sellingSeenMs = System.currentTimeMillis() + 10 * 60_000L;
         Entry entry = new Entry();
-        answer(entry, each, System.currentTimeMillis() + 10 * 60_000L);
+        answer(entry, new Cheapest(each, 1), System.currentTimeMillis() + 10 * 60_000L);
         CACHE.put(item.tag() + "|" + item.rarity() + "|" + ownUuid(), entry);
     }
 

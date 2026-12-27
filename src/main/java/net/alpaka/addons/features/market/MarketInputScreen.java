@@ -39,6 +39,9 @@ import java.util.List;
  * (see {@link SignPrompt#answer}). Cancel and Escape empty the answer first, which Hypixel takes as
  * no answer. The chips only fill the field; the player still confirms. The paste button, the
  * Lowest BIN prices and the recent prices confirm at once, as the player's click.
+ *
+ * With Price Guard on, a price far off the market is not confirmed by any of these the first time:
+ * the bar stays open with a warning until the player confirms again (see {@link PriceGuard}).
  */
 public class MarketInputScreen extends SignEditScreen implements net.alpaka.addons.client.gui.TakesTypedText {
     private static final int HEADER_H = AlpakaStyle.HEADER_H;
@@ -73,6 +76,11 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
     private final LowestBin.Item selling;
     /** Whether Rancher's Boots ask for a speed cap, which then gets each crop's best speed to pick. */
     private final boolean speedCap;
+    /** What Price Guard holds the price against; null where it has no say. */
+    private final java.util.function.Supplier<PriceCheck.Market> market;
+    private final PriceHold hold = new PriceHold();
+    /** Price Guard's warning about the typed price, worked out once a frame; null for none. */
+    private PriceCheck.Warning warning = null;
     /** The speed row picked with the arrow keys or the mouse, -1 for none. */
     private int speedHighlight = -1;
 
@@ -128,6 +136,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         this.accessories = accessories;
         this.selling = prompt.type() == SignPrompt.Type.PRICE && prompt.auctionPrice() ? LowestBin.selling() : null;
         this.speedCap = RancherSpeeds.isSpeedCap(prompt);
+        this.market = PriceGuard.market(prompt);
     }
 
     /**
@@ -223,6 +232,11 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         return HEADER_H + 10 + FIELD_H + 6 + 10 + (selling != null ? CHIP_H + 8 : 0) + (speedCap ? speedsH() + 8 : 0) + (hasChips() ? CHIP_H + 8 : 0) + 8 + AlpakaStyle.BUTTON_H + 10;
     }
 
+    /** The height Price Guard's warning adds. */
+    private int warningH() {
+        return warning == null ? 0 : PriceWarning.TITLE_H + warningTable(panelW() - PAD * 2 - 4).height() + 8;
+    }
+
     /** The speed list's height: its label and a row per speed. */
     private int speedsH() {
         int rows = RancherSpeeds.GROUPS.size();
@@ -273,10 +287,12 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         frameChips = null;
         boolean scaling = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
         int w = panelW();
-        int h = panelH();
+        warning = currentWarning();
+        int h = panelH() + warningH();
         int x = (this.width - w) / 2;
         // A little above the middle, where the eye already is after clicking a menu's search.
-        int y = Math.max(8, (this.height - h) / 2 - 20);
+        // A warning opens downwards, so the field stays where the player is typing.
+        int y = Math.max(8, Math.min((this.height - panelH()) / 2 - 20, this.height - h - 8));
 
         // The suggestion list hangs under the field, over whatever is below it, which then takes no mouse.
         updateSuggestions();
@@ -308,9 +324,14 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         int hy = fy + FIELD_H + 6;
         String question = prompt.subtitle(menuTitle);
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, question, fw / 2)), fx + 2, hy, AlpakaStyle.TEXT_MUTED, false);
-        drawReading(graphics, fx + fw - 2, hy);
+        // Not beside a warning, which writes the price out itself, to the last digit.
+        if (warning == null) drawReading(graphics, fx + fw - 2, hy);
 
         int cy = hy + 10 + 8;
+        if (warning != null) {
+            drawWarning(graphics, mouseX, mouseY, fx, cy, fw);
+            cy += warningH();
+        }
         if (selling != null) {
             drawLowestBin(graphics, mouseX, mouseY, fx, cy, fw);
             cy += CHIP_H + 8;
@@ -334,11 +355,16 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         boolean hoverConfirm = AlpakaStyle.inside(mouseX, mouseY, confirmX, cy, confirmW, bh);
         boolean hoverCancel = AlpakaStyle.inside(mouseX, mouseY, cancelX, cy, cancelW, bh);
         AlpakaStyle.button(graphics, this.font, cancelX, cy, cancelW, bh, "Cancel", hoverCancel, AlpakaStyle.ButtonKind.PLAIN);
-        AlpakaStyle.button(graphics, this.font, confirmX, cy, confirmW, bh, confirm, hoverConfirm, AlpakaStyle.ButtonKind.PRIMARY);
+        AlpakaStyle.button(graphics, this.font, confirmX, cy, confirmW, bh, confirm, hoverConfirm,
+                // Beside a warning, the button that puts the price right is the one that stands out.
+                warning == null ? AlpakaStyle.ButtonKind.PRIMARY : AlpakaStyle.ButtonKind.PLAIN);
         hits.add(new Hit(cancelX, cy, cancelW, bh, mx -> cancel(), true));
         hits.add(new Hit(confirmX, cy, confirmW, bh, mx -> confirm(), true));
-        graphics.text(this.font, GuiFont.text("Enter to confirm · Esc to cancel"), x + PAD + 2, cy + (bh - 8) / 2,
-                AlpakaStyle.DIVIDER, false);
+        // One word on what Enter does: with a warning, that it takes another one.
+        String keys = warning == null ? "Enter to confirm · Esc to cancel"
+                : PriceWarning.keep(this.font, warning, hold.held(), cancelX - 6 - (x + PAD + 2));
+        graphics.text(this.font, GuiFont.text(keys), x + PAD + 2, cy + (bh - 8) / 2,
+                warning == null ? AlpakaStyle.DIVIDER : AlpakaStyle.TEXT_MUTED, false);
 
         if (list != null) {
             // Over everything drawn so far, the buttons' text included.
@@ -565,7 +591,8 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
      */
     private void drawField(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w, int below) {
         long now = System.currentTimeMillis();
-        boolean full = now - fullAtMs < 400;
+        // Red while an edit did not fit, and for a price Price Guard warns about.
+        boolean full = now - fullAtMs < 400 || warning != null;
         int accent = AlpakaStyle.accent();
         int h = FIELD_H + below;
         ModernGuiUtils.drawRoundedRect(graphics, x, y, w, h, 6, AlpakaStyle.FIELD);
@@ -604,7 +631,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
             int to = ox + GuiFont.width(this.font, text.substring(0, input.getSelectionEnd()));
             ModernGuiUtils.drawRect(graphics, from, ty - 1, to - from, 10, AlpakaStyle.accentDim());
         }
-        graphics.text(this.font, GuiFont.text(text), ox, ty, AlpakaStyle.TEXT, false);
+        graphics.text(this.font, GuiFont.text(text), ox, ty, warning != null ? AlpakaStyle.DANGER : AlpakaStyle.TEXT, false);
         if ((now - caretFrom) / 500 % 2 == 0) ModernGuiUtils.drawRect(graphics, ox + caretPx, ty - 1, 1, 10, AlpakaStyle.TEXT);
         graphics.disableScissor();
 
@@ -631,6 +658,52 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         String reading = "= " + Coins.full(value) + (coins ? " coins" : "");
         int rw = GuiFont.width(this.font, reading);
         graphics.text(this.font, GuiFont.text(reading), right - rw, y, coins ? MarketInk.ink(COIN) : AlpakaStyle.TEXT_SOFT, false);
+    }
+
+    private PriceCheck.Warning currentWarning() {
+        if (market == null) return null;
+        long now = System.currentTimeMillis();
+        hold.typed(text(), now);
+        return hold.shows(now) ? priceWarning() : null;
+    }
+
+    /** Price Guard's word on what is typed, whether it is to show yet or not. */
+    private PriceCheck.Warning priceWarning() {
+        return market == null || !PriceGuard.enabled() ? null : PriceCheck.check(Coins.parseInput(text()), market.get());
+    }
+
+    /**
+     * Price Guard's warning: what is wrong and the two prices, and beside them the button that puts
+     * the price that was probably meant into the field.
+     */
+    private void drawWarning(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w) {
+        PriceWarning.drawTitle(graphics, this.font, warning, x + 2, y, w - 4);
+        int ty = y + PriceWarning.TITLE_H;
+        int tableW = warningTableW(w);
+        PriceWarning.Table table = warningTable(w);
+        PriceWarning.drawTable(graphics, this.font, table, x + 2, ty, tableW);
+        if (!warning.hasSuggestion()) return;
+        int bh = AlpakaStyle.BUTTON_H;
+        int bw = fixW();
+        int bx = x + w - bw;
+        int by = ty + (table.height() - 4 - bh) / 2;
+        boolean hover = AlpakaStyle.inside(mouseX, mouseY, bx, by, bw, bh);
+        AlpakaStyle.button(graphics, this.font, bx, by, bw, bh, warning.fix(), hover, AlpakaStyle.ButtonKind.PRIMARY);
+        String meant = PriceCheck.shortForm(warning.suggestion());
+        hits.add(new Hit(bx, by, bw, bh, mx -> replace(meant), true));
+    }
+
+    private int fixW() {
+        return Math.max(90, GuiFont.width(this.font, warning.fix()) + 24);
+    }
+
+    /** The width of the warning's numbers, left of the button; without one they stay as near their labels. */
+    private int warningTableW(int w) {
+        return w - 2 - 16 - (warning.hasSuggestion() ? fixW() : 90);
+    }
+
+    private PriceWarning.Table warningTable(int w) {
+        return PriceWarning.fit(warning, text -> GuiFont.width(this.font, text), warningTableW(w));
     }
 
     private void drawChips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int w) {
@@ -799,7 +872,13 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
      * fit the sign, which only an absurd number does; then it goes as typed.
      */
     private void confirm() {
+        confirm(false);
+    }
+
+    private void confirm(boolean byKey) {
         if (closing) return;
+        // A price far off the market waits for a second confirm, made on purpose.
+        if (priceWarning() != null && !hold.confirm(text(), byKey, System.currentTimeMillis())) return;
         String[] answer = split(prompt.answer(text()));
         if (answer == null) answer = split(text());
         if (answer == null) {
@@ -891,7 +970,7 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         if (event.isConfirmation()) {
             if (open && highlight >= 0) choose(highlight);
             else if (speedCap && speedHighlight >= 0) chooseSpeed(speedHighlight);
-            else confirm();
+            else confirm(true);
             return true;
         }
         if (open && event.isCycleFocus()) {
@@ -923,6 +1002,12 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         boolean[] handled = {false};
         edit(() -> handled[0] = input.keyPressed(event));
         return handled[0];
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        if (event.isSelection()) hold.keyReleased();
+        return super.keyReleased(event);
     }
 
     /** The wheel scrolls the suggestions, wherever the mouse is: the list is all there is to scroll. */

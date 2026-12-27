@@ -28,7 +28,6 @@ class VanguardCallTest {
             "Party > Finder: found a vang                  | PARTY | pc inv",
             "Party > Finder: i got a vanguard              | PARTY | pc inv",
             "Party > [MVP++] Finder: vang                  | PARTY | pc inv",
-            "Party > Finder: vang?                         | PARTY | pc inv",
             "Party > ♲ [MVP+] Finder: Entered a Vanguard mineshaft! | PARTY | pc inv",
     })
     void readsACall(String line, VanguardCall.Channel channel, String answer) {
@@ -41,6 +40,9 @@ class VanguardCallTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
+            "Party > Finder: vang?",
+            "Guild > Finder: vanguard?",
+            "Party > Finder: VANG?!",
             "Guild > Finder: how much is a vang worth?",
             "Party > Finder: anyone found a vang yet?",
             "Guild > Finder: i opened a vanguard yesterday",

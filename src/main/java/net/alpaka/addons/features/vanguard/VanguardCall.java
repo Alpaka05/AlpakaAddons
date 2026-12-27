@@ -39,7 +39,7 @@ public record VanguardCall(Channel channel, String sender) {
 
     private static final Pattern CALL = Pattern.compile(
             "(?:(?:i\\s+)?(?:found|got|entered)\\s+(?:a\\s+)?)?"
-                    + "vang(?:uard)?(?:\\s+mineshaft)?(?:\\s+join)?[!.]*|vang(?:uard)?\\?",
+                    + "vang(?:uard)?(?:\\s+mineshaft)?(?:\\s+join)?[!.]*",
             Pattern.CASE_INSENSITIVE);
 
     /**

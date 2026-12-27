@@ -85,17 +85,19 @@ float offhandShare(vec3 light) {
     return light.r > 0.0 ? clamp(light.b / light.r, 0.0, 1.0) : 0.0;
 }
 
-// The band of light on a hand's item, 0..1: taken back to the item, and there to the middle of the
-// pixel of its texture it lies in, so the band lights whole pixels one after the other.
-float band(vec2 p, int hand) {
+// The band of light on a hand's item, 0..1, with p taken back to the item. On the item itself it is
+// taken to the middle of the pixel of its texture it lies in, so the band lights whole pixels one
+// after the other. The outline has no pixels of its own: steps would cut it into patches, some
+// right at its corners, so there the band fades evenly to both sides.
+float band(vec2 p, int hand, bool onItem) {
     int at = hand * 3;
     if (ToItem[at].w < 0.5) return 0.0;
     vec3 h = mat3(ToItem[at].xyz, ToItem[at + 1].xyz, ToItem[at + 2].xyz) * vec3(p, 1.0);
     vec2 on = h.xy / h.z;
     float steps = ToItem[at + 1].w;
-    if (steps > 0.0) on = (floor(on * steps) + 0.5) / steps;
+    if (onItem && steps > 0.0) on = (floor(on * steps) + 0.5) / steps;
     float away = abs(dot(on, Band[hand].xy) - Band[hand].z);
-    return 1.0 - smoothstep(0.45, 1.0, away / Shimmer.x);
+    return 1.0 - smoothstep(onItem ? 0.45 : 0.0, 1.0, away / Shimmer.x);
 }
 
 // The stars, drawn in square texels: a cross that tapers off, with short diagonals.
@@ -168,7 +170,7 @@ void main() {
 
     if (m.g >= 0.5) {
         // On the item: the shimmer alone.
-        fragColor = withStars(vec4(band(p, m.b >= 0.5 ? 1 : 0) * Shimmer.y), p);
+        fragColor = withStars(vec4(band(p, m.b >= 0.5 ? 1 : 0, true) * Shimmer.y), p);
         return;
     }
 
@@ -200,7 +202,7 @@ void main() {
     if (outline > 0.0) {
         // Its smoothed edge is just outside the mask; what is lit there is the nearer item's.
         float owner = m.r >= 0.5 ? m.b : step(0.5, offhand);
-        float shine = band(p, owner >= 0.5 ? 1 : 0);
+        float shine = band(p, owner >= 0.5 ? 1 : 0, false);
         vec3 color = mix(tint(p, owner), vec3(1.0), shine);
         rgb = color * outline + rgb * (1.0 - outline);
     }

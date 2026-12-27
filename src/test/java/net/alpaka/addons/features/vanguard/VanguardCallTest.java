@@ -82,8 +82,16 @@ class VanguardCallTest {
 
     @Test
     void theNoticeNamesTheFinderAndTheKeys() {
-        var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.GUILD, "Finder"))
+        var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.GUILD, "Finder"), false)
                 .stream().map(Component::getString).toList();
         assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "[Y] Join    [N] Ignore"), lines);
+    }
+
+    @Test
+    void missingKeyDoesNotReplaceTheJoinAction() {
+        var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.PARTY, "Finder"), true)
+                .stream().map(Component::getString).toList();
+        assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "No Skeleton Key in inventory!",
+                "[Y] Join    [N] Ignore"), lines);
     }
 }

@@ -992,6 +992,8 @@ public class AlpakaConfig {
 
     /** "vang" in guild or party chat raises a Y/N prompt that answers "inv" there; see VanguardHelper. */
     public boolean vanguardHelperEnabled = false;
+    public boolean vanguardMissingKeyWarning = true;
+    public boolean vanguardWarningSound = true;
 
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;

@@ -2371,6 +2371,20 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },
                 "vanguard helper vang mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
 
+        OPTIONS.add(new ConfigOption("vanguard_missing_key_warning", "Missing Key Warning",
+                "Warns in the prompt and for up to five seconds after joining if you have no Skeleton Key in your inventory or hotbar.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardMissingKeyWarning,
+                v -> { AlpakaConfig.instance.vanguardMissingKeyWarning = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning inventory hotbar"));
+
+        OPTIONS.add(new ConfigOption("vanguard_warning_sound", "Warning Sound",
+                "Plays a short tone when the Missing Key Warning appears after you press Y.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardWarningSound,
+                v -> { AlpakaConfig.instance.vanguardWarningSound = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning sound alert"));
+
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",

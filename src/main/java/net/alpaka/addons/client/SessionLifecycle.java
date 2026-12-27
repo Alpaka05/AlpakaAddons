@@ -54,7 +54,7 @@ public final class SessionLifecycle {
         SlayerTimer.INSTANCE.clear();
         PartyInviteFeature.dismiss();
         net.alpaka.addons.features.party.PartyCommandsFeature.dismiss();
-        net.alpaka.addons.features.vanguard.VanguardHelper.dismiss();
+        net.alpaka.addons.features.vanguard.VanguardHelper.reset();
         net.alpaka.addons.features.prompts.ChatPromptsFeature.reset();
         InventoryHudFeature.reset();
         FirePitFeature.reset();

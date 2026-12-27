@@ -5,11 +5,17 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.party.PartyInviteFeature;
 import net.alpaka.addons.features.resourcepack.ServerPackCache;
+import net.alpaka.addons.utils.ItemData;
 import net.alpaka.addons.utils.SkyblockUtils;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Util;
 
 import java.util.List;
 
@@ -36,7 +42,9 @@ public final class VanguardHelper {
     private static final long REPEAT_MS = 3_000L;
 
     /** The question may wrap for a long name, and the line with the keys must never be the one cut. */
-    private static final int MAX_LINES = 4;
+    private static final int MAX_LINES = 6;
+    private static final long WARNING_MS = 5_000L;
+    private static long warningUntil;
 
     private static VanguardCall pending = null;
     private static long noticeId = 0L;
@@ -49,6 +57,9 @@ public final class VanguardHelper {
     }
 
     public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (warningUntil != 0 && (Util.getMillis() >= warningUntil || !missingKey(mc))) warningUntil = 0;
+        });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) onChat(message);
         });
@@ -85,17 +96,57 @@ public final class VanguardHelper {
         if (noticeId != 0L) AlpakaNotifications.dismiss(noticeId);
         pending = call;
         long hold = Math.max(AlpakaNotifications.configuredHoldMs(), MIN_HOLD_MS);
-        noticeId = AlpakaNotifications.sendLines("GAMBLING TIME", lines(call), 0, hold, MAX_LINES);
+        noticeId = AlpakaNotifications.sendLines("GAMBLING TIME", lines(call, missingKey(Minecraft.getInstance())), 0, hold, MAX_LINES);
     }
 
     /** The notice's body: who found one, then the keys. */
-    static List<Component> lines(VanguardCall call) {
-        return List.of(
-                Component.literal(call.sender() + " found a Vang, want to open it?"),
-                Component.literal("[Y]").withStyle(ChatFormatting.GREEN)
+    static List<Component> lines(VanguardCall call, boolean missingKey) {
+        Component question = Component.literal(call.sender() + " found a Vang, want to open it?");
+        Component keys = Component.literal("[Y]").withStyle(ChatFormatting.GREEN)
                         .append(Component.literal(" Join    ").withStyle(ChatFormatting.WHITE))
                         .append(Component.literal("[N]").withStyle(ChatFormatting.RED))
-                        .append(Component.literal(" Ignore").withStyle(ChatFormatting.WHITE)));
+                        .append(Component.literal(" Ignore").withStyle(ChatFormatting.WHITE));
+        if (!missingKey) return List.of(question, keys);
+        return List.of(question, Component.literal("No Skeleton Key in inventory!").withStyle(ChatFormatting.RED), keys);
+    }
+
+    private static boolean missingKey(Minecraft mc) {
+        if (!isEnabled() || !AlpakaConfig.instance.vanguardMissingKeyWarning || mc.player == null) return false;
+        for (var stack : mc.player.getInventory().getNonEquipmentItems()) {
+            if (!stack.isEmpty() && "SKELETON_KEY".equals(ItemData.id(stack))) return false;
+        }
+        return true;
+    }
+
+    private static void warnIfMissing(Minecraft mc) {
+        if (!missingKey(mc)) return;
+        warningUntil = Util.getMillis() + WARNING_MS;
+        if (AlpakaConfig.instance.vanguardWarningSound) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f, 0.7f));
+        }
+    }
+
+    public static void render(GuiGraphicsExtractor graphics) {
+        if (warningUntil == 0 || Util.getMillis() >= warningUntil) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.hud.isHidden() || mc.gui.screen() != null || mc.player == null) return;
+        int center = graphics.guiWidth() / 2;
+        int middle = graphics.guiHeight() / 2;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) center, (float) (middle - 48));
+        graphics.pose().scale(2f, 2f);
+        graphics.centeredText(mc.font, "⚠ NO SKELETON KEY", 0, 0, 0xFFFF5555);
+        graphics.pose().popMatrix();
+        graphics.centeredText(mc.font, "Get a key before the warp!", center, middle - 26, 0xFFFFFFFF);
+    }
+
+    public static void devPreview(boolean accepted) {
+        if (accepted) {
+            dismiss();
+            warnIfMissing(Minecraft.getInstance());
+        } else {
+            show(new VanguardCall(VanguardCall.Channel.GUILD, "Finder"));
+        }
     }
 
     /** Whether a call is up and its keys should answer. Clears one whose notice has gone. */
@@ -120,8 +171,9 @@ public final class VanguardHelper {
         if (pressed != 'y' && pressed != 'n') return false;
         // A held key's repeats are taken as well, so nothing else sees them, but act only once.
         if (!repeat) {
-            if (pressed == 'y') Outbound.command(pending.channel().askForInvite(), Outbound.Cause.KEY_PRESS);
+            boolean sent = pressed == 'y' && Outbound.command(pending.channel().askForInvite(), Outbound.Cause.KEY_PRESS);
             dismiss();
+            if (sent) warnIfMissing(mc);
         }
         return true;
     }
@@ -132,5 +184,11 @@ public final class VanguardHelper {
             AlpakaNotifications.dismiss(noticeId);
             noticeId = 0L;
         }
+    }
+
+    public static void reset() {
+        dismiss();
+        warningUntil = 0;
+        last = null;
     }
 }

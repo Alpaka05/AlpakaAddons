@@ -447,6 +447,16 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "vanguard".equals(System.getenv(ENV)) ? List.of(
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            new Stop("vanguard-prompt", () -> {
+                AlpakaConfig.instance.vanguardHelperEnabled = true;
+                AlpakaConfig.instance.vanguardMissingKeyWarning = true;
+                net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(false);
+            }, () -> true, 16),
+            new Stop("vanguard-warning", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(true), () -> true, 14),
+            screen("vanguard-settings", () -> AlpakaConfigScreen.openOnOption(null, "vanguard_helper"))
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.

@@ -238,17 +238,7 @@ public class SlayerDropTracker {
         net.alpaka.addons.utils.HypixelMayor.INSTANCE.tick();
         SlayerMenuXpReader.INSTANCE.tick();
 
-        // Primary kill signal: the sidebar leaving the boss fight. Chat is unreliable here.
-        SlayerType killed = SlayerQuestDetector.INSTANCE.consumeKill();
-        if (killed != null) {
-            long killedAtMs = SlayerQuestDetector.INSTANCE.getKillDetectedAtMs();
-            countKill(killed);
-            boolean timed = SlayerQuestDetector.INSTANCE.getKillTimed();
-            long xp = SlayerSessionTracker.INSTANCE.onBossKilled(killed, killedAtMs, timed);
-            SlayerTimer.INSTANCE.onBossKilled(killed, killedAtMs, timed, SlayerQuestDetector.INSTANCE.getKillStated());
-            // Last, so the timer's fight time and the session's XP for this boss are settled.
-            SlayerKillLog.INSTANCE.onBossKilled(killed, killedAtMs, xp);
-        }
+        takeKill();
 
         // A boss spawning, as the sidebar reports it. Hypixel's chat line for it ("SLAYER BOSS! The
         // Inferno Demonlord IV spawned!", since December 2026) is not used: the sidebar already
@@ -263,8 +253,32 @@ public class SlayerDropTracker {
             CustomSoundFeature.playBossSpawnSound();
         }
 
-        flushPendingDrops();
+        flushPendingDrops(false);
         SlayerKillLog.INSTANCE.tick();
+    }
+
+    /**
+     * Counts the kill that is ready and reports every drop still held, now rather than in a moment.
+     * Called before the profile or the server changes and before the game closes: both would
+     * otherwise be filed under the next profile, or be lost.
+     */
+    public static void settle() {
+        takeKill();
+        flushPendingDrops(true);
+    }
+
+    private static void takeKill() {
+        // Primary kill signal: the sidebar leaving the boss fight. Chat is unreliable here.
+        SlayerType killed = SlayerQuestDetector.INSTANCE.consumeKill();
+        if (killed != null) {
+            long killedAtMs = SlayerQuestDetector.INSTANCE.getKillDetectedAtMs();
+            countKill(killed);
+            boolean timed = SlayerQuestDetector.INSTANCE.getKillTimed();
+            long xp = SlayerSessionTracker.INSTANCE.onBossKilled(killed, killedAtMs, timed);
+            SlayerTimer.INSTANCE.onBossKilled(killed, killedAtMs, timed, SlayerQuestDetector.INSTANCE.getKillStated());
+            // Last, so the timer's fight time and the session's XP for this boss are settled.
+            SlayerKillLog.INSTANCE.onBossKilled(killed, killedAtMs, xp);
+        }
     }
 
     public static boolean isInRift() {
@@ -476,8 +490,8 @@ public class SlayerDropTracker {
         AlpakaStats.markDirty();
     }
 
-    /** Reports drops whose hold-off has elapsed. Called once per client tick. */
-    private static void flushPendingDrops() {
+    /** Reports drops whose hold-off has elapsed, or with {@code all} every one. Called once per client tick. */
+    private static void flushPendingDrops(boolean all) {
         if (PENDING_DROPS.isEmpty()) return;
 
         java.util.Iterator<PendingDrop> iterator = PENDING_DROPS.iterator();
@@ -485,7 +499,7 @@ public class SlayerDropTracker {
 
         while (iterator.hasNext()) {
             PendingDrop pending = iterator.next();
-            if (tickCounter < pending.dueTick()) continue;
+            if (!all && tickCounter < pending.dueTick()) continue;
             iterator.remove();
 
             if (!AlpakaConfig.instance.slayerDropTrackerEnabled) continue;

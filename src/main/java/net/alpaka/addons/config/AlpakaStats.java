@@ -8,12 +8,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.alpaka.addons.AlpakaAddons;
 import net.alpaka.addons.client.StartupNotices;
+import net.alpaka.addons.features.resourcepack.ServerPackCache;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
 import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.alpaka.addons.features.slayer.SlayerType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -160,8 +163,42 @@ public class AlpakaStats {
         return user.getProfileId().toString();
     }
 
+    /**
+     * The record while the player is on a server other than Hypixel, or null. Never written to disk.
+     *
+     * The slayer features read the sidebar, chat and menus, and another server can show the same
+     * lines. They keep working there, but what they count must not end up in the player's own record.
+     */
+    private static ProfileStats elsewhere = null;
+
+    /** Joining a server: whether what happens there belongs in the player's record. */
+    public static void onJoin(ServerData server) {
+        elsewhere = countsFor(server) ? null : new ProfileStats();
+    }
+
+    /** Left the server: the menus show the player's own record again. */
+    public static void onLeave() {
+        elsewhere = null;
+    }
+
+    /** Whether the player is on a server that isn't Hypixel, whose kills are not recorded. */
+    public static boolean isElsewhere() {
+        return elsewhere != null;
+    }
+
+    /**
+     * Whether that server's kills count: Hypixel's, and those of a local address, which is how a proxy
+     * on the player's own machine in front of Hypixel looks. A world of the player's own has no server.
+     */
+    static boolean countsFor(ServerData server) {
+        if (server == null || server.ip == null || ServerPackCache.isHypixel(server)) return true;
+        String host = ServerAddress.parseString(server.ip.trim()).getHost();
+        return host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1");
+    }
+
     /** The record for the account and profile in play, created on first use. */
     private static ProfileStats current() {
+        if (elsewhere != null) return elsewhere;
         retryLoadIfAwaiting();
         String account = accountKey();
         Account entry = instance.accounts.computeIfAbsent(account, key -> new Account());

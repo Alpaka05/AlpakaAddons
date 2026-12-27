@@ -229,6 +229,46 @@ class SlayerQuestDetectorTest {
     }
 
     @Test
+    fun aBossAlreadyUpInTheNewWorldStillCounts() {
+        sample(grinding)
+        sample(fight)
+        sample(slain)
+        assertEquals(type, d.consumeKill())
+        // The world changes, and the next boss is up by the time the new sidebar can be read.
+        advance(60_000L)
+        d.resetForLevelChange()
+        sample(fight)
+        assertNull(d.consumeSpawn())
+        sample(slain)
+        assertEquals(type, d.consumeKill())
+    }
+
+    @Test
+    fun aKillInferredFromLeavingTheWorldDoesNotSwallowTheRealOne() {
+        sample(grinding)
+        sample(fight)
+        sample("")
+        d.resetForLevelChange()
+        assertNull(d.consumeKill())
+        sample(fight)
+        advance(5_000L)
+        d.onChatKill(type)
+        assertEquals(type, d.consumeKill())
+    }
+
+    @Test
+    fun aBossSlainRightBeforeTheWorldChangeCountsOnce() {
+        sample(grinding)
+        sample(fight)
+        sample(slain)
+        assertEquals(type, d.consumeKill())
+        d.resetForLevelChange()
+        sample(slain)
+        d.onChatKill(type)
+        assertNull(d.consumeKill())
+    }
+
+    @Test
     fun aWorldChangeForgetsTheTabList() {
         d.linesToScan(10_000L, sidebarWithoutQuest) { listOf(questLine, fight) }
         d.resetForLevelChange()

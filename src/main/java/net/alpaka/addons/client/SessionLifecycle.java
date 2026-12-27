@@ -6,12 +6,14 @@ import net.alpaka.addons.features.blaze.FirePitFeature;
 import net.alpaka.addons.features.inventoryhud.InventoryHudFeature;
 import net.alpaka.addons.features.party.PartyInviteFeature;
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker;
+import net.alpaka.addons.features.slayer.SlayerDropTracker;
 import net.alpaka.addons.features.slayer.SlayerQuestDetector;
 import net.alpaka.addons.features.slayer.SlayerSessionTracker;
 import net.alpaka.addons.features.slayer.SlayerTimer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.multiplayer.ServerData;
 
 /**
  * The one place that reacts to joining, leaving and changing worlds, so state from one server or
@@ -34,13 +36,14 @@ public final class SessionLifecycle {
     private SessionLifecycle() {}
 
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> onJoin());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> onJoin(handler.getServerData()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onDisconnect());
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> onLevelChange());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> onStopping());
     }
 
-    private static void onJoin() {
+    private static void onJoin(ServerData server) {
+        AlpakaStats.onJoin(server);
         if (disconnectedAtMs != 0L && System.currentTimeMillis() - disconnectedAtMs >= SESSION_GAP_MS) {
             SlayerSessionTracker.INSTANCE.reset();
         }
@@ -49,6 +52,9 @@ public final class SessionLifecycle {
 
     private static void onDisconnect() {
         disconnectedAtMs = System.currentTimeMillis();
+        // First, while the profile that earned them is still known.
+        SlayerDropTracker.settle();
+        AlpakaStats.onLeave();
         SkyblockProfileTracker.clear();
         SlayerQuestDetector.INSTANCE.resetForDisconnect();
         SlayerTimer.INSTANCE.clear();
@@ -91,6 +97,7 @@ public final class SessionLifecycle {
     /** Nothing waiting to be written is lost on exit. */
     private static void onStopping() {
         AlpakaConfig.endDeferredSaves();
+        SlayerDropTracker.settle();
         AlpakaStats.flushOnExit();
         net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.flushNow();
         net.alpaka.addons.features.profile.ProfileHistory.flush();

@@ -88,10 +88,11 @@ object SlayerBossEntityTracker {
     private const val OWNER_MARKER = "Spawned by:"
 
     /**
-     * The line Hypixel puts there since its update of 2026-10-28: "<player>'s SLAYER BOSS". It sits
-     * over the Blaze slayer's demons as well, not only over the boss.
+     * The end of the line Hypixel puts there since its update of 2026-10-28: "<player>'s SLAYER BOSS",
+     * or "<player>' SLAYER BOSS" for a name that ends in an s. It sits over the Blaze slayer's demons
+     * as well, not only over the boss.
      */
-    private const val OWNER_SUFFIX = "'s SLAYER BOSS"
+    private const val OWNER_SUFFIX = " SLAYER BOSS"
 
     /** The heart Hypixel ends a mob name tag's health figure with. */
     private const val HEALTH_MARKER = "❤"
@@ -450,7 +451,7 @@ object SlayerBossEntityTracker {
     /**
      * Whether a raw name tag is an owner line, and whose: true when it names [playerName], false when
      * it names somebody else, null when it is no owner line at all. Reads the current
-     * "<player>'s SLAYER BOSS", and with [legacy] the old "Spawned by: <player>" as well.
+     * "<player>'s SLAYER BOSS" ("<player>' SLAYER BOSS" after an s), and with [legacy] the old "Spawned by: <player>" as well.
      *
      * Without [legacy] only a slayer boss's line counts: Hypixel still writes "Spawned by:" over
      * other mobs a player summons, such as the Great Spook's Primal Fear.
@@ -462,8 +463,10 @@ object SlayerBossEntityTracker {
     fun ownerLine(raw: String, playerName: String, legacy: Boolean = true): Boolean? {
         if (SkyblockUtils.containsIgnoringFormatting(raw, OWNER_SUFFIX)) {
             val name = SkyblockUtils.cleanColor(raw)
-            val at = name.indexOf(OWNER_SUFFIX)
-            return at >= 0 && namesPlayer(name.substring(0, at), playerName)
+            val owner = name.substring(0, name.indexOf(OWNER_SUFFIX).coerceAtLeast(0))
+            // No Minecraft name holds an apostrophe, so what is in front of the last one is the name.
+            if (owner.endsWith("'s")) return namesPlayer(owner.dropLast(2), playerName)
+            if (owner.endsWith("'")) return namesPlayer(owner.dropLast(1), playerName)
         }
         if (legacy && SkyblockUtils.containsIgnoringFormatting(raw, OWNER_MARKER)) {
             val name = SkyblockUtils.cleanColor(raw)

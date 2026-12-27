@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.data.AtlasIds
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.inventory.AbstractContainerMenu
@@ -56,6 +57,16 @@ object SkyblockInventory {
     private const val PET = 4
 
     private val SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot")
+
+    /**
+     * For resource packs only, the mod has none itself: the frame of the moved offhand (or pet) slot.
+     * A pack that draws the slots into its inventory picture leaves [SLOT_SPRITE] transparent, and
+     * cannot paint this slot there either, since it is only in use while the equipment shows.
+     * 22x22, so [PACK_FRAME_MARGIN] pixels wider than the slot on every side, for a border around it.
+     */
+    private val PACK_OFFHAND_FRAME = Identifier.fromNamespaceAndPath("alpaka", "container/slot/offhand_moved")
+    private const val PACK_FRAME_MARGIN = 2
+
     private val HIGHLIGHT_BACK = Identifier.withDefaultNamespace("container/slot_highlight_back")
     private val HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front")
 
@@ -216,6 +227,18 @@ object SkyblockInventory {
 
     // ---- Drawing --------------------------------------------------------------------------------
 
+    /** The frame of the moved offhand slot at [x], [y]: the resource pack's own, or vanilla's slot. */
+    private fun extractOffhandFrame(graphics: GuiGraphicsExtractor, x: Int, y: Int) {
+        val atlas = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.GUI)
+        val packFrame = atlas.getSprite(PACK_OFFHAND_FRAME)
+        if (packFrame === atlas.missingSprite()) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x, y, 18, 18)
+            return
+        }
+        val size = 18 + 2 * PACK_FRAME_MARGIN
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, packFrame, x - PACK_FRAME_MARGIN, y - PACK_FRAME_MARGIN, size, size)
+    }
+
     private fun extract(screen: InventoryScreen, graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val (left, top) = origin(screen)
         if (showsEquipment(screen)) {
@@ -224,7 +247,7 @@ object SkyblockInventory {
             for (i in 0 until 3) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + EQUIP_X - 1, top + EQUIP_Y - 1 + i * 18, 18, 18)
             }
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + OFFHAND_MOVED_X - 1, top + EQUIP_Y - 1 + 3 * 18, 18, 18)
+            extractOffhandFrame(graphics, left + OFFHAND_MOVED_X - 1, top + EQUIP_Y - 1 + 3 * 18)
         }
 
         val equipment = if (showsEquipment(screen)) CurrentEquipment.items() else null

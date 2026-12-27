@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.tags.BlockTags
+import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 
@@ -35,6 +36,11 @@ import net.minecraft.world.level.block.state.BlockState
  * within [RADIUS] blocks of the player. The change is what matters: the Blaze slayer's zones are
  * built from terracotta, and only a block that was something else a moment ago is a pit. The column
  * stays exactly as long as the block does and goes the moment the server turns it back.
+ *
+ * The boss's fire pillar is terracotta too, but it is not a pit: it stands on the floor, four blocks
+ * high, where there was only air, while a pit takes the place of a floor block. So a block that
+ * appears where nothing solid was does not count, and neither does one with more terracotta on top
+ * of it: that is the foot of a pillar, and nobody can step on it.
  *
  * Nothing is scanned: the changes are the block updates the server sends this client anyway, read
  * as they arrive (see ClientLevelMixin).
@@ -118,9 +124,12 @@ object FirePitFeature {
             return
         }
         // A pit ends when its block stops being clay. An unloaded chunk reads as air, so pits there
-        // go too.
+        // go too. The block above is looked at here rather than when the pit's own update arrives:
+        // a pillar's upper blocks may come after its foot.
         val level = mc.level ?: return
-        if (pits.keys.removeIf { !isPitBlock(level.getBlockState(it)) }) drawn = null
+        if (pits.keys.removeIf { !staysPit(level, it) }) {
+            drawn = null
+        }
     }
 
     private fun inOwnBlazeFight(): Boolean =
@@ -136,7 +145,7 @@ object FirePitFeature {
     fun onServerBlockChange(level: ClientLevel, pos: BlockPos, newState: BlockState) {
         if (!active || !isPitBlock(newState)) return
         if (pits.size >= MAX_PITS || pits.containsKey(pos)) return
-        if (isPitBlock(level.getBlockState(pos))) return
+        if (!replacesFloor(level, pos)) return
         val player = Minecraft.getInstance().player ?: return
         if (player.distanceToSqr(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5) > RADIUS * RADIUS) return
         // The packet's position may be a mutable one that is reused for the next block.
@@ -146,6 +155,19 @@ object FirePitFeature {
 
     private fun isPitBlock(state: BlockState): Boolean =
         state.`is`(Blocks.CLAY) || state.`is`(BlockTags.TERRACOTTA)
+
+    /**
+     * Whether the block at [pos], about to turn into clay, is a piece of floor: something to stand
+     * on, not air, fire or a plant, and not clay already.
+     */
+    internal fun replacesFloor(level: BlockGetter, pos: BlockPos): Boolean {
+        val state = level.getBlockState(pos)
+        return !isPitBlock(state) && !state.getCollisionShape(level, pos).isEmpty
+    }
+
+    /** Whether the pit at [pos] is still clay, with no more of it on top. */
+    internal fun staysPit(level: BlockGetter, pos: BlockPos): Boolean =
+        isPitBlock(level.getBlockState(pos)) && !isPitBlock(level.getBlockState(pos.above()))
 
     private fun submit(context: LevelRenderContext) {
         if (pits.isEmpty()) return

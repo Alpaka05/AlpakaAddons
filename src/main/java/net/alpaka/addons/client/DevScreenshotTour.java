@@ -2346,7 +2346,8 @@ public final class DevScreenshotTour {
 
     /**
      * A three-by-three patch of clay in the floor ahead, and one lone block beside it, placed by the
-     * integrated server so they reach the client as block updates - the way Hypixel's arrive.
+     * integrated server so they reach the client as block updates - the way Hypixel's arrive. On the
+     * other side stands a pillar like the boss's, which must stay without a column.
      */
     private static void placeFirePits() {
         Minecraft mc = Minecraft.getInstance();
@@ -2362,6 +2363,7 @@ public final class DevScreenshotTour {
             }
         }
         pits.add(floor.relative(ahead, 5).relative(side, 3));
+        for (int up = 1; up <= 4; up++) pits.add(floor.relative(ahead, 6).relative(side, -3).above(up));
         server.execute(() -> {
             net.minecraft.server.level.ServerLevel level = server.overworld();
             for (net.minecraft.core.BlockPos pos : pits) {

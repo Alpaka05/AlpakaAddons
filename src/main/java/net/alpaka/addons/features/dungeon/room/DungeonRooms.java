@@ -144,14 +144,9 @@ public final class DungeonRooms {
         return DungeonState.inDungeon() && SkyblockUtils.isOnSkyblock() && !inBossRoom();
     }
 
-    /**
-     * Whether the player is in the floor's boss room. DungeonState knows from the boss's first chat
-     * line; a player who rejoins mid-boss has missed that line, so where they stand counts too.
-     */
+    /** Whether the player is in the floor's boss room; see DungeonState, which every feature asks. */
     public static boolean inBossRoom() {
-        if (DungeonState.getInBossRoom()) return true;
-        LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && bossArea(DungeonState.getFloor(), player.getX(), player.getZ());
+        return DungeonState.getInBossRoom();
     }
 
     /**

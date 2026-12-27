@@ -58,7 +58,7 @@ public final class DungeonDebug {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return;
         say("§6--- Dungeon ---");
-        boolean bossByChat = DungeonState.getInBossRoom();
+        boolean bossByChat = DungeonState.getBossSpoke();
         say(String.format(Locale.ROOT, "§7SkyBlock §f%s§7 · floor §f%s§7 · boss room §f%s%s",
                 yes(SkyblockUtils.isOnSkyblock()), DungeonState.getFloor() == null ? "none" : DungeonState.getFloor(),
                 yes(DungeonRooms.inBossRoom()),

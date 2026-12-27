@@ -44,7 +44,7 @@ To be taken in the game and added to the Screenshots table of the README:
 
 | File | What it shows |
 | --- | --- |
-| `slayer.jpg` | A slayer boss fight with the Session HUD, the Boss Timer and Boss Highlight. |
+| `slayer.jpg` | A slayer boss fight with the Session HUD and the Boss Timer. |
 | `profile-overview.png` | `/alpakaprofile` on a well-known profile, Overview page. |
 | `profile-networth.png` | The same profile's Networth page with its graph. |
 | `item-value.jpg` | The Item Value popup over an expensive weapon or armor piece. |

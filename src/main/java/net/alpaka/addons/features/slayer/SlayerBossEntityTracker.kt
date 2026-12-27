@@ -198,16 +198,10 @@ object SlayerBossEntityTracker {
     /** Whether the boss behind the name tag was resolved, for the diagnostics command. */
     val hasMob: Boolean get() = trackedMobId != -1
 
-    /** The boss itself while it is being followed and alive, for [SlayerBossHighlight]. */
+    /** The boss itself while it is being followed and alive, for [BurningVengeanceLog]. */
     fun bossMob(level: ClientLevel): LivingEntity? {
         if (trackedMobId == -1 || diedAtMs != null) return null
         return (level.getEntity(trackedMobId) as? LivingEntity)?.takeIf { !it.isRemoved }
-    }
-
-    /** The boss's name tag while the boss is being followed and alive, for [AlphaChiefSolver]. */
-    fun bossNameTag(level: ClientLevel): ArmorStand? {
-        if (trackedId == -1 || diedAtMs != null) return null
-        return (level.getEntity(trackedId) as? ArmorStand)?.takeIf { !it.isRemoved }
     }
 
     /**

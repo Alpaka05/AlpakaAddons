@@ -31,8 +31,7 @@ import net.minecraft.world.phys.AABB
  *
  * Hypixel marks a starred mob with a ✯ on the name tag over it (`✯ Zombie Commander 1.2M❤`), which
  * is how Odin, NoFrills and Skyblocker all tell them. The tag is an invisible armor stand of its own;
- * the mob is the one just below it, found the way Boss Highlight finds a slayer boss under its
- * owner line. Minibosses are player NPCs, also known by name, as Skyblocker does.
+ * the mob is the one just below it, the way the slayer boss sits under its owner line. Minibosses are player NPCs, also known by name, as Skyblocker does.
  *
  * Only mobs in the player's line of sight are highlighted, never one behind a wall.
  *
@@ -250,7 +249,7 @@ object StarredMobsHighlight {
     /** Whether [entity] has a highlight color this tick; its color is then [targets]' value for it. */
     private fun highlighted(entity: Entity): Boolean = !targets.isEmpty() && targets.has(entity.id)
 
-    /** Called from EntityRendererMixin after Boss Highlight: the outline style. */
+    /** Called from EntityRendererMixin: the outline style. */
     @JvmStatic
     fun applyOutline(entity: Entity, state: EntityRenderState) {
         if (style != EntityHighlight.STYLE_OUTLINE) return
@@ -259,8 +258,8 @@ object StarredMobsHighlight {
     }
 
     /**
-     * Called from LivingEntityRendererMixin after Boss Highlight, which clears the overlay of every
-     * mob it does not highlight; this only ever sets one.
+     * Called from LivingEntityRendererMixin, which first clears the overlay the reused render state
+     * still carries from the last mob; this only ever sets one.
      */
     @JvmStatic
     fun applyOverlay(entity: Entity, state: BossHighlightRenderState) {

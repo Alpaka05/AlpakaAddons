@@ -27,9 +27,41 @@ class FirePitFeatureTest {
     private val tracked = FirePitFeature.PitBlocks()
     private val world = World()
 
-    private fun place(pos: BlockPos) {
-        tracked.add(pos, world.getBlockState(pos), 0L)
+    private fun place(pos: BlockPos): Boolean {
+        val redraw = tracked.add(pos, world)
         world[pos] = Blocks.CLAY
+        return redraw
+    }
+
+    @Test
+    fun `only visible changes invalidate the column cache`() {
+        assertTrue(place(floor.east()))
+        assertTrue(place(floor))
+        assertTrue(place(floor.above()))
+        assertFalse(place(floor.above(2)))
+        assertFalse(place(floor.east()))
+        world[floor] = Blocks.AIR
+        assertFalse(tracked.prune(world))
+        world[floor.east()] = Blocks.AIR
+        assertTrue(tracked.prune(world))
+        assertTrue(tracked.visible.isEmpty())
+    }
+
+    @Test
+    fun `packed colors match two passes at the floor and top face during fade`() {
+        val rgb = 0x37B1FF
+        for (alpha in listOf(0, 128, 255)) {
+            val tint = FirePitFeature.Tint((alpha shl 24) or rgb)
+            assertEquals(rgb, tint.clear)
+            for (fade in listOf(0f, 0.5f, 1f)) {
+                for ((color, opacity) in listOf(tint.top(fade) to 0.30f, tint.floor(fade) to 0.42f)) {
+                    val single = (opacity * (alpha / 255f) * fade * 255).toInt() / 255.0
+                    val expected = 1.0 - (1.0 - single) * (1.0 - single)
+                    assertEquals(rgb, color and 0xFFFFFF)
+                    assertEquals(expected, (color ushr 24) / 255.0, 0.5 / 255)
+                }
+            }
+        }
     }
 
     @Test

@@ -264,7 +264,7 @@ public final class HandItemGlowRenderer {
             }
             // One rainbow position is a few pixels of the frame, so a rainbow spans a sensible part of the item.
             out.putVec4(chroma(cfg.itemGlowOutlineChroma, rarity, nowMs, 3.0f * scale))
-                    .putVec4(glow, Math.max(2.0f, Math.round(5.0f * scale)), runeTexel, time);
+                    .putVec4(glow, runeTexel, time, Math.max(2.0f, Math.round(3.0f * scale)));
             putShimmer(out, cfg.itemGlowShimmerEnabled, scale);
             encoder.writeToBuffer(config.slice(), out.get());
         }

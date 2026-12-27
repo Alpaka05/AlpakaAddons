@@ -12,7 +12,7 @@ uniform sampler2D RuneSampler;   // the enchanting table's alphabet (ascii_sga.p
 layout(std140) uniform ItemGlowConfig {
     vec4 Color[2];       // for the main and the off hand's item. rgb; a: opacity
     vec4 Chroma;         // x: on for the main (1), the off hand (2) or both (3), y: how far the rainbow moved (0..1), z: pixels per rainbow, w: saturation
-    vec4 Shape;          // x: glow strength, y: widest gap in the outline that is joined (px), z: pixels per rune texel (0 = no runes), w: time (s)
+    vec4 Shape;          // x: glow strength, y: pixels per rune texel (0 = no runes), z: time (s), w: widest hairline that is closed (px)
     vec4 Shimmer;        // x: half the band's width (item px), y: strength on the item, z: pixels per star texel
     vec4 ToItem[6];      // per hand, 3 columns: frame pixel to item pixels. w: band on, steps per item pixel, -
     vec4 Band[2];        // per hand, xy: the way it runs, z: how far it is (item px)
@@ -40,20 +40,31 @@ bool body(ivec2 p, ivec2 size) {
     return texelFetch(MaskSampler, clamp(p, ivec2(0), size - 1), 0).r >= 0.5;
 }
 
-// How wide the gap in the outline is that p lies in, along one direction; far more than the widest
-// looked for if there is none.
-int gapAlong(ivec2 p, ivec2 dir, ivec2 size, int widest) {
+// Whether the outline is on both sides of p along one direction, with at most `widest` pixels between.
+bool between(ivec2 p, ivec2 dir, ivec2 size, int widest) {
     int ahead = 1000;
     int behind = 1000;
     for (int k = widest; k >= 1; k--) {
         if (body(p + dir * k, size)) ahead = k;
         if (body(p - dir * k, size)) behind = k;
     }
-    return ahead + behind - 1;
+    return ahead + behind - 1 <= widest;
 }
 
+// Whether p lies in a hairline between two parts of the outline. The tip of an inner corner is as
+// narrow, but opens wide to one side: of the 16 places looked at around p, two next to each other
+// are free there, while a hairline is too thin to hold more than one at each of its ends.
 bool hairline(ivec2 p, ivec2 size, int widest) {
-    return min(gapAlong(p, ivec2(1, 0), size, widest), gapAlong(p, ivec2(0, 1), size, widest)) <= widest;
+    if (!between(p, ivec2(1, 0), size, widest) && !between(p, ivec2(0, 1), size, widest)) return false;
+    float reach = 3.5 * float(widest);
+    bool last = !body(p + ivec2(round(vec2(cos(-PI / 8.0), sin(-PI / 8.0)) * reach)), size);
+    for (int i = 0; i < 16; i++) {
+        float a = float(i) * PI / 8.0;
+        bool free = !body(p + ivec2(round(vec2(cos(a), sin(a)) * reach)), size);
+        if (free && last) return false;
+        last = free;
+    }
+    return true;
 }
 
 // The effect's color here: its own for each hand, or its rainbow running across the screen.
@@ -115,10 +126,10 @@ vec4 withStars(vec4 color, vec2 p) {
 // The runes: a grid of cells drifting upward, some holding a glyph that fades in and out. A glyph
 // only shows where the item is near, and behind the item and its outline.
 vec4 runes(vec2 p, vec2 size) {
-    float texel = Shape.z;
+    float texel = Shape.y;
     float glyph = 8.0 * texel;
     float cell = 2.0 * glyph;
-    float t = Shape.w;
+    float t = Shape.z;
     float rise = t * cell * 0.35;
 
     vec2 q = p - vec2(0.0, rise);
@@ -183,9 +194,8 @@ void main() {
         }
     }
     cover = cover / 16.0;
-    // A gap between two parts of the outline can thin out to a hairline, which reads as a
-    // scratch; where it is that thin the two sides are joined. Wider gaps stay as they are.
-    if (cover < 1.0 && g > 0.25 && hairline(ip, isize, int(Shape.y))) cover = 1.0;
+    // A hairline reads as a scratch, so the two sides are joined there.
+    if (cover < 1.0 && g > 0.25 && hairline(ip, isize, int(Shape.w))) cover = 1.0;
     float outline = cover * Color[0].a;
     if (outline > 0.0) {
         // Its smoothed edge is just outside the mask; what is lit there is the nearer item's.
@@ -196,7 +206,7 @@ void main() {
     }
     alpha = outline + alpha * (1.0 - outline);
 
-    if (Shape.z > 0.0) {
+    if (Shape.y > 0.0) {
         vec4 rune = runes(p, size);
         rgb += rune.rgb * rune.a * (1.0 - outline);
     }

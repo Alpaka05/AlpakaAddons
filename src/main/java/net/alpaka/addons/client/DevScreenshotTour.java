@@ -1004,6 +1004,20 @@ public final class DevScreenshotTour {
             new Stop("enchant-glow-night-trident", () -> holdItem(net.minecraft.world.item.Items.TRIDENT), () -> true, 40),
             new Stop("enchant-glow-night-head", () -> holdItem(net.minecraft.world.item.Items.CREEPER_HEAD), () -> true, 40),
             new Stop("enchant-glow-night-shield", () -> holdItem(net.minecraft.world.item.Items.SHIELD), () -> true, 40),
+            // The outline's corners at other widths, on the shapes with the narrowest gaps.
+            new Stop("enchant-glow-corners-thin", () -> {
+                AlpakaConfig.instance.itemGlowShimmerEnabled = false;
+                AlpakaConfig.instance.itemGlowOutlineThickness = 0.2f;
+                holdItem(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            }, () -> true, 40),
+            new Stop("enchant-glow-corners-default", () -> AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f, () -> true, 20),
+            new Stop("enchant-glow-corners-wide", () -> AlpakaConfig.instance.itemGlowOutlineThickness = 0.45f, () -> true, 20),
+            new Stop("enchant-glow-corners-half", () -> AlpakaConfig.instance.itemGlowOutlineThickness = 0.5f, () -> true, 20),
+            new Stop("enchant-glow-corners-bow", () -> holdItem(net.minecraft.world.item.Items.BOW), () -> true, 40),
+            new Stop("enchant-glow-corners-bow-default", () -> AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f, () -> true, 20),
+            new Stop("enchant-glow-corners-axe", () -> holdItem(net.minecraft.world.item.Items.NETHERITE_AXE), () -> true, 40),
+            new Stop("enchant-glow-corners-hoe", () -> holdItem(net.minecraft.world.item.Items.NETHERITE_HOE), () -> true, 40),
+            new Stop(null, () -> AlpakaConfig.instance.itemGlowShimmerEnabled = true, () -> true, 1),
             // The shimmer frozen on its way over a sword, then on other shapes, and the rarity colors, another
             // on each hand.
             new Stop("enchant-glow-shimmer-1", () -> {

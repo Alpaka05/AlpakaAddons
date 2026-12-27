@@ -628,6 +628,18 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.dungeonMapPlayerHeads = false;
                 return editor;
             })
+    ) : "vanguard".equals(System.getenv(ENV)) ? List.of(
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            // The key warning is for SkyBlock only, which the mod knows by the sidebar.
+            new Stop(null, DevScreenshotTour::fontInChatAndScoreboard, net.alpaka.addons.utils.SkyblockUtils::isOnSkyblock, 20),
+            new Stop("vanguard-prompt", () -> {
+                AlpakaConfig.instance.vanguardHelperEnabled = true;
+                AlpakaConfig.instance.vanguardMissingKeyWarning = true;
+                net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(false);
+            }, () -> true, 16),
+            new Stop("vanguard-warning", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(true), () -> true, 14),
+            screen("vanguard-settings", () -> AlpakaConfigScreen.openOnOption(null, "vanguard_helper"))
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.
@@ -756,6 +768,9 @@ public final class DevScreenshotTour {
             // Where a right click on each HUD in the editor leads.
             screen("hud-settings-performance", () -> AlpakaConfigScreen.openOnOption(null,
                     net.alpaka.addons.features.performance.PerformanceHudElement.INSTANCE.getSettingsOptionId())),
+            // The same with the dropdown of the shown values open.
+            screen("hud-settings-performance-values", () -> AlpakaConfigScreen.openOnOption(null,
+                    net.alpaka.addons.features.performance.PerformanceHudElement.INSTANCE.getSettingsOptionId()).withListOpen()),
             screen("hud-settings-slayer", () -> AlpakaConfigScreen.openOnOption(null,
                     net.alpaka.addons.features.slayer.SlayerHudElement.INSTANCE.getSettingsOptionId())),
             screen("hud-settings-boss-timer", () -> AlpakaConfigScreen.openOnOption(null,
@@ -913,6 +928,9 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
             new Stop("world-hud", DevScreenshotTour::showHuds, () -> true, 30),
+            // The Performance HUD with its values under each other.
+            new Stop("world-hud-performance-vertical", () -> performanceVertical(true), () -> true, 30),
+            new Stop(null, () -> performanceVertical(false), () -> true, 1),
             // The overview with the player as a figure beside the graph, in their armor and with
             // their pet, which only exist once a world is loaded; the own profile, so a kept one
             // shows without a login.
@@ -1257,6 +1275,19 @@ public final class DevScreenshotTour {
                 mc.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
                 mc.gui.setScreen(null);
                 setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            }, () -> true, 5),
+            // Inventory Particles: the snow crystals behind the inventory, twice to see them move.
+            new Stop("particles-snow-1", () -> {
+                AlpakaConfig.instance.inventorySnowEnabled = true;
+                AlpakaConfig.instance.inventoryParticleType = net.alpaka.addons.features.snow.SnowOverlayRenderer.TYPE_SNOW;
+                Minecraft mc = Minecraft.getInstance();
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                placeMouse(0.5, 0.9);
+            }, () -> true, 40),
+            new Stop("particles-snow-2", () -> {}, () -> true, 10),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.inventorySnowEnabled = false;
+                Minecraft.getInstance().gui.setScreen(null);
             }, () -> true, 5),
             // The inventory buttons: in the inventory, in a large chest, and in their editor.
             new Stop("inventory-buttons", () -> {
@@ -2409,6 +2440,13 @@ public final class DevScreenshotTour {
         cfg.performanceHudEnabled = true;
     }
 
+    /** All four values of the Performance HUD, under each other or back on one line. */
+    private static void performanceVertical(boolean vertical) {
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        cfg.performanceHudShowDay = cfg.performanceHudShowFps = cfg.performanceHudShowPing = cfg.performanceHudShowTps = true;
+        cfg.performanceHudVertical = vertical;
+    }
+
     /** The HUD editor's previews and a notice, all drawn in the shared HUD style. */
     private static void hudStyle() {
         net.alpaka.addons.features.notification.AlpakaNotifications.send("Boss Spawned!",
@@ -2696,7 +2734,8 @@ public final class DevScreenshotTour {
 
     /**
      * A three-by-three patch of clay in the floor ahead, and one lone block beside it, placed by the
-     * integrated server so they reach the client as block updates - the way Hypixel's arrive.
+     * integrated server so they reach the client as block updates - the way Hypixel's arrive. On the
+     * other side stands a pillar like the boss's, which must stay without a column.
      */
     private static void placeFirePits() {
         Minecraft mc = Minecraft.getInstance();
@@ -2712,6 +2751,7 @@ public final class DevScreenshotTour {
             }
         }
         pits.add(floor.relative(ahead, 5).relative(side, 3));
+        for (int up = 1; up <= 4; up++) pits.add(floor.relative(ahead, 6).relative(side, -3).above(up));
         server.execute(() -> {
             net.minecraft.server.level.ServerLevel level = server.overworld();
             for (net.minecraft.core.BlockPos pos : pits) {

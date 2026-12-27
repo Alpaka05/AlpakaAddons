@@ -115,7 +115,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Player Model HUD:** a small 3D version of yourself on screen, with your active pet and equipment.
 - **SkyBlock Inventory:** your equipment beside the player in the inventory, and your pet in the offhand slot.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
-- **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
+- **Performance HUD:** the server's day, FPS, ping and TPS on one line or below each other, each part optional.
 - **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
@@ -130,7 +130,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Viewmodel:** position, size, rotation and swing of the held item, with presets, an inspect animation, 1.8 sword blocking and a swing trail.
 - **Block Overlay:** custom outline and fill for the targeted block, with chroma and fade-in.
-- **Etherwarp Overlay:** shows where you will land, with a line to the target and optional custom warp sounds.
+- **Etherwarp Overlay:** shows where you will land, with an optional line to the target.
 - **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
 
@@ -154,11 +154,12 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Inventory Buttons:** your own buttons around the inventory and every menu.
 - **Waypoints:** your own waypoints and routes on any island, walked stop by stop. Imports waypoints from Coleweight, Skytils and SoopyV2.
 - **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
+- **Vanguard Helper:** when someone calls out a Vanguard mineshaft in guild or party chat, press Y to answer `inv`.
 - **Item Protection:** protect an item so it can't be dropped, sold, traded, auctioned or salvaged by accident.
 - **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
 - **Ragnarock:** the cast countdown under your crosshair instead of in the action bar.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
-- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns and a low-HP heartbeat.
+- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns, a low-HP heartbeat and Etherwarp.
 
 </details>
 

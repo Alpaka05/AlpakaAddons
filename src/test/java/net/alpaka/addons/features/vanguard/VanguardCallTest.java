@@ -1,0 +1,122 @@
+package net.alpaka.addons.features.vanguard;
+
+import net.minecraft.network.chat.Component;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+/** The line shapes are Hypixel's, as the game log has them, with the names changed. */
+class VanguardCallTest {
+
+    private static final String BOT = "BridgeBot";
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "Guild > Finder [Lime]: vang                   | GUILD | gc inv",
+            "Guild > [MVP+] Finder [Helper]: vang          | GUILD | gc inv",
+            "Guild > ♲ [MVP+] Finder [Lime]: vang          | GUILD | gc inv",
+            "Guild > [MVP++] Finder ቾ [Lime]: Vanguard     | GUILD | gc inv",
+            "Guild > [312] [VIP] Finder: VANG              | GUILD | gc inv",
+            "Guild > Finder [Lemon]: vang join             | GUILD | gc inv",
+            "Guild > Finder [Lemon]: found a VanGuard!!    | GUILD | gc inv",
+            "Guild > Finder: VANG!!!                       | GUILD | gc inv",
+            "Party > Finder: found a vang                  | PARTY | pc inv",
+            "Party > Finder: i got a vanguard              | PARTY | pc inv",
+            "Party > [MVP++] Finder: vang                  | PARTY | pc inv",
+            "Party > ♲ [MVP+] Finder: Entered a Vanguard mineshaft! | PARTY | pc inv",
+    })
+    void readsACall(String line, VanguardCall.Channel channel, String answer) {
+        VanguardCall call = VanguardCall.parse(line, BOT);
+        assertNotNull(call);
+        assertEquals("Finder", call.sender());
+        assertEquals(channel, call.channel());
+        assertEquals(answer, call.channel().askForInvite());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "Party > Finder: vang?",
+            "Guild > Finder: vanguard?",
+            "Party > Finder: VANG?!",
+            "Guild > Finder: how much is a vang worth?",
+            "Party > Finder: anyone found a vang yet?",
+            "Guild > Finder: i opened a vanguard yesterday",
+            "Party > Finder: vang is so expensive",
+            "Guild > Finder: when was the last vang?",
+            "Party > Finder: found a vang yesterday",
+            "Guild > Finder: found a vang?",
+            "Guild > BridgeBot [Helper]: vang",
+            // Other mods' lines
+            "Guild > Finder [Lemon]: [SkyHanni] Profit for Vanguard Corpse: -24.7M",
+            "Guild > ♲ [MVP+] Finder [Lemon]: [SkyHanni] Profit for Vanguard Corpse: 31.2M",
+            "Party > ♲ [MVP++] Finder: x: -138, y: 4, z: -170 | (Vanguard Corpse)",
+            // The bridge bot, relaying Discord or answering a command
+            "Guild > [VIP] BridgeBot [Helper]: Someone: vang",
+            "Guild > BridgeBot [Helper]: Someone has entered 137 shafts and looted: 122 Lapis - 0 Vanguards",
+            // Not the word itself
+            "Guild > Finder [Lime]: how many vangs?",
+            "Guild > Finder [Lime]: evangelion",
+            "Guild > Vang [Lime]: hello",
+            "Guild > Finder [Vang]: hello",
+            // Other channels, and a call quoted in one
+            "[MVP+] Finder: vang",
+            "Officer > [MVP+] Finder [Lime]: vang",
+            "Co-op > [MVP+] Finder: vang",
+            "From [MVP+] Finder: vang",
+            "[MVP+] Someone: Guild > Finder: vang",
+            "Guild > Finder joined.",
+    })
+    void leavesOtherLinesAlone(String line) {
+        assertNull(VanguardCall.parse(line, BOT));
+    }
+
+    @Test
+    void worksWithoutABridgeBot() {
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", ""));
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", "  "));
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", null));
+    }
+
+    @Test
+    void knowsTheBridgeBotInAnyCaseAndWithSpacesAround() {
+        assertNull(VanguardCall.parse("Guild > [VIP] BridgeBot [Helper]: vang", " bridgebot "));
+    }
+
+    @Test
+    void ignoresNoLineAtAll() {
+        assertNull(VanguardCall.parse(null, BOT));
+        assertNull(VanguardCall.parse("", BOT));
+    }
+
+    @Test
+    void theWarningStartsBelowWhateverElseIsUnderTheCrosshair() {
+        assertEquals(10, VanguardHelper.belowCrosshair(false, false, 17, 0));
+        assertEquals(32, VanguardHelper.belowCrosshair(true, false, 17, 0));
+        assertEquals(27, VanguardHelper.belowCrosshair(false, true, 17, 0));
+        assertEquals(49, VanguardHelper.belowCrosshair(true, true, 17, 0));
+        // A pickaxe ring or bar pushes it down only when nothing above it already did.
+        assertEquals(16, VanguardHelper.belowCrosshair(false, false, 17, 14));
+        assertEquals(14, VanguardHelper.belowCrosshair(false, false, 17, 11.25f));
+        assertEquals(32, VanguardHelper.belowCrosshair(true, false, 17, 14));
+    }
+
+    @Test
+    void theNoticeNamesTheFinderAndTheKeys() {
+        var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.GUILD, "Finder"), false)
+                .stream().map(Component::getString).toList();
+        assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "[Y] Join    [N] Ignore"), lines);
+    }
+
+    @Test
+    void missingKeyDoesNotReplaceTheJoinAction() {
+        var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.PARTY, "Finder"), true)
+                .stream().map(Component::getString).toList();
+        assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "No Skeleton Key in inventory!",
+                "[Y] Join    [N] Ignore"), lines);
+    }
+}

@@ -686,7 +686,7 @@ public class AlpakaConfigRegistry {
                 "skyblock inventory equipment necklace cloak belt gloves bracelet recipe book crafting grid hide skin character"));
 
         OPTIONS.add(new ConfigOption("skyblock_inventory_equipment", "Show Equipment",
-                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. A slot not seen yet shows a question mark; click it to open Stats & Equipment.",
+                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. After a loadout it shows the pieces the Loadouts menu last listed for it. A slot not known shows a question mark; click it to open Stats & Equipment.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
                 v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
@@ -1017,7 +1017,7 @@ public class AlpakaConfigRegistry {
                 "player model hud avatar pet name tag label level rarity above"));
 
         OPTIONS.add(new ConfigOption("player_model_show_equipment", "Show Equipment",
-                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours.",
+                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours. After a loadout it shows the pieces the Loadouts menu last listed for it.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.playerModelShowEquipment,
                 v -> { AlpakaConfig.instance.playerModelShowEquipment = v; AlpakaConfig.save(); },
@@ -1046,33 +1046,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.performanceHudEnabled = v; AlpakaConfig.save(); },
                 "performance hud fps frames ping latency ms tps ticks server lag day world age"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_day", "Show Day",
-                "The server's world age in days: green below 25, orange to 30, red above.",
+        OPTIONS.add(new ConfigOption("performance_hud_values", "Shown Values",
+                "Pick which values the HUD shows. The day is the server's world age: green below 25, orange to 30, red above. "
+                        + "The ping is measured with one small ping every 5 seconds while shown, none while F3 or another mod "
+                        + "already measures it. TPS is counted from packets the server sends anyway; 20 is full speed.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowDay,
-                v -> { AlpakaConfig.instance.performanceHudShowDay = v; AlpakaConfig.save(); },
-                "performance hud day world age server days time skyblock"));
+                java.util.List.of(
+                        toggle("Day", c -> c.performanceHudShowDay, (c, v) -> c.performanceHudShowDay = v),
+                        toggle("FPS", c -> c.performanceHudShowFps, (c, v) -> c.performanceHudShowFps = v),
+                        toggle("Ping", c -> c.performanceHudShowPing, (c, v) -> c.performanceHudShowPing = v),
+                        toggle("TPS", c -> c.performanceHudShowTps, (c, v) -> c.performanceHudShowTps = v)
+                ),
+                "performance hud pick which show day world age server days time skyblock fps frames per second framerate "
+                        + "ping latency ms connection delay tps ticks lag"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_fps", "Show FPS",
-                "Your frames per second, from the game's own counter.",
+        OPTIONS.add(new ConfigOption("performance_hud_vertical", "Vertical Layout",
+                "Puts the values under each other instead of next to each other on one line.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowFps,
-                v -> { AlpakaConfig.instance.performanceHudShowFps = v; AlpakaConfig.save(); },
-                "performance hud fps frames per second framerate"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_ping", "Show Ping",
-                "Your round trip to the server. Measured with one small ping every 5 seconds while shown, none while F3 or another mod already measures it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowPing,
-                v -> { AlpakaConfig.instance.performanceHudShowPing = v; AlpakaConfig.save(); },
-                "performance hud ping latency ms connection delay"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_tps", "Show TPS",
-                "The server's ticks per second, counted from packets it sends anyway. 20 is full speed.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowTps,
-                v -> { AlpakaConfig.instance.performanceHudShowTps = v; AlpakaConfig.save(); },
-                "performance hud tps ticks per second server lag"));
+                () -> AlpakaConfig.instance.performanceHudVertical,
+                v -> { AlpakaConfig.instance.performanceHudVertical = v; AlpakaConfig.save(); },
+                "performance hud vertical horizontal layout orientation stacked column list lines rows"));
 
         OPTIONS.add(new ConfigOption("performance_hud_animate", "Animate Changes",
                 "When a number changes, its digits roll out and fade while the new ones roll in, like a flip clock.",
@@ -1325,7 +1318,7 @@ public class AlpakaConfigRegistry {
                 .choices(InventoryHudVisibility.NAMES));
 
         OPTIONS.add(ConfigOption.keybind("inventory_hud_key", "Key",
-                "Shows or hides the inventory, whatever Visibility is set to. Unbound by default.",
+                "Shows or hides the inventory. Only works while Visibility is set to On Key Press. Unbound by default.",
                 ConfigCategory.VISUALS,
                 () -> net.alpaka.addons.features.inventoryhud.InventoryHudFeature.TOGGLE_KEY,
                 "inventory hud toggle show hide"));
@@ -1992,37 +1985,6 @@ public class AlpakaConfigRegistry {
                 1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f px", val),
                 "etherwarp line thickness width thin thick px pixels"));
 
-        OPTIONS.add(new ConfigOption("etherwarp_sound", "Custom Warp Sound",
-                "Plays the mod's own sound instead of Hypixel's when you warp.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
-                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
-                "etherwarp sound custom teleport audio warp"));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
-                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
-                v -> {
-                    int index = Math.round(v);
-                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
-                        AlpakaConfig.instance.etherwarpSoundIndex = index;
-                        AlpakaConfig.save();
-                        EtherwarpOverlayFeature.previewWarpSound();
-                    }
-                },
-                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
-                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
-                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Warp Sound Volume",
-                "How loud the custom warp sound plays.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundVolume,
-                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
-                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "etherwarp sound volume loud quiet"));
-
         OPTIONS.add(new ConfigOption("Slayer Tracking", ConfigCategory.SKYBLOCK));
 
 
@@ -2366,14 +2328,35 @@ public class AlpakaConfigRegistry {
                     "party commands pick which " + text[1].toLowerCase(java.util.Locale.ROOT)));
         }
 
+        OPTIONS.add(new ConfigOption("vanguard_helper", "Vanguard Helper",
+                "Alerts you to Vanguard calls in guild or party chat. Press Y to reply \"inv\" or N to dismiss.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardHelperEnabled,
+                v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },
+                "vanguard helper vang mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
+
+        OPTIONS.add(new ConfigOption("vanguard_missing_key_warning", "Missing Key Warning",
+                "Warns in the prompt and for up to five seconds after joining if you have no Skeleton Key in your inventory or hotbar.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardMissingKeyWarning,
+                v -> { AlpakaConfig.instance.vanguardMissingKeyWarning = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning inventory hotbar"));
+
+        OPTIONS.add(new ConfigOption("vanguard_warning_sound", "Warning Sound",
+                "Plays a short tone when the Missing Key Warning appears after you press Y.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardWarningSound,
+                v -> { AlpakaConfig.instance.vanguardWarningSound = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning sound alert"));
+
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",
-                "Clicks on the empty black glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up.",
+                "Clicks on the empty glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up. Covers the black ones everywhere and the colored ones in menus like the Bazaar, the Auction House and the anvils.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.ignoreFillerPanesEnabled,
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
-                "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
+                "ignore filler glass pane black colored pink bazaar auction empty menu click misclick pick up gui inventory skyblock"));
 
         OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
                 "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
@@ -3251,7 +3234,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 
         OPTIONS.add(new ConfigOption("custom_sounds", "Custom Sounds",
-                "Main switch for every custom sound below. Still a work in progress.",
+                "Main switch for every custom sound below except Etherwarp Sound. Still a work in progress.",
                 ConfigCategory.SOUND_MISC,
                 () -> AlpakaConfig.instance.customSoundsEnabled,
                 v -> { AlpakaConfig.instance.customSoundsEnabled = v; AlpakaConfig.save(); },
@@ -3432,6 +3415,40 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.lowHpHeartbeatThreshold = v / 100.0f; AlpakaConfig.save(); },
                 5.0f, 80.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "heartbeat low hp health percentage threshold trigger sound volume heartbeat hp threshold"));
+
+        // Last on the page: it has a switch of its own and does not follow Custom Sounds.
+        OPTIONS.add(new ConfigOption("Etherwarp Sound", ConfigCategory.SOUND_MISC));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound", "Etherwarp Sound",
+                "Plays the mod's own sound instead of Hypixel's when you Etherwarp. Works without Custom Sounds and the Etherwarp Overlay.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
+                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
+                "etherwarp sound custom warp sound teleport audio"));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
+                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
+                v -> {
+                    int index = Math.round(v);
+                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
+                        AlpakaConfig.instance.etherwarpSoundIndex = index;
+                        AlpakaConfig.save();
+                        EtherwarpOverlayFeature.previewWarpSound();
+                    }
+                },
+                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
+                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
+                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Volume",
+                "How loud the Etherwarp sound plays.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundVolume,
+                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
+                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "etherwarp sound volume loud quiet"));
 
         registerHudStyleToggles();
         buildCategoryCache();

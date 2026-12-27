@@ -19,4 +19,15 @@ object InventoryHudVisibility {
         showOnItemChange == true -> ITEM_CHANGE
         else -> KEY_PRESS
     }
+
+    /**
+     * Whether the panel should be up. Each mode answers to one thing only: Always Visible to
+     * nothing, On Item Change to an item change, and the key counts in On Key Press alone.
+     */
+    @JvmStatic
+    fun shown(visibility: Int, revealedByKey: Boolean, peeking: Boolean): Boolean = when (visibility) {
+        ALWAYS -> true
+        ITEM_CHANGE -> peeking
+        else -> revealedByKey
+    }
 }

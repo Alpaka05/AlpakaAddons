@@ -51,6 +51,11 @@ public class KeyboardHandlerMixin {
             ci.cancel();
             return;
         }
+        // Ahead of the other prompts: only the first three to answer a Vanguard call get in.
+        if (net.alpaka.addons.features.vanguard.VanguardHelper.onKey(event.key(), event.keycode(), repeat)) {
+            ci.cancel();
+            return;
+        }
         if (net.alpaka.addons.features.party.PartyCommandsFeature.onKey(event.key(), event.keycode(), repeat)) {
             ci.cancel();
             return;

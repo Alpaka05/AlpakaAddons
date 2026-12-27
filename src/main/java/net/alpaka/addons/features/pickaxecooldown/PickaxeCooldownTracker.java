@@ -14,16 +14,22 @@ import java.util.regex.Pattern;
  *   <li>The tab list's "Pickaxe Ability:" widget ("Pickobulus: 23s", "Pickobulus: Available"),
  *       which the player has to switch on in /widgets. It counts whole seconds, rounded up.</li>
  *   <li>"This ability is on cooldown for 23s." when it is tried too early.</li>
- *   <li>"Pickobulus is now available!" when it is ready. It comes late when the lobby lags (a
- *       SkyHanni maintainer on SkyHanni PR #6480), so it only counts when there is no widget.</li>
+ *   <li>"Pickobulus is now available!" when it is ready: usually within half a second, some seconds
+ *       late when the lobby lags. Not sent after a server switch.</li>
  * </ul>
+ *
+ * <p>The ring follows the worked out time, but "ready" waits for Hypixel to say so, in chat or in
+ * the widget, and only goes by the worked out time when neither comes for {@link #CONFIRM_MS}.
+ * Both trail behind: used the moment it is ready, the ability is on its next cooldown while the
+ * widget still counts "1s" and the chat line about the last one is yet to come. Neither may be
+ * taken for news about the new cooldown (see widgetBehind and announcementOwed).
  *
  * <p>The cooldown's length comes from the held tool's lore ("Cooldown: 50s"), or the table below,
  * less a fifth while the Sky Mall's "-20% Pickaxe Ability cooldowns" buff is on. Each reading of
  * the widget then narrows down when the ability is ready: "23s" means between 22 and 23 seconds
- * from when it came in. Cooldowns are whole seconds, so with the moment of use known, one or two
- * readings pin the exact second, and whatever the lore did not know (the Sky Mall, the Mineshaft
- * Mayhem) is corrected on the way.
+ * from when it came in. A guess that fits the readings stays; when it does not, whatever the lore
+ * did not know (the Sky Mall, the Mineshaft Mayhem) is corrected to the whole second from the use
+ * that does.
  *
  * <p>Times are on a clock that runs with the server's ticks (see {@link PaceClock}), as Hypixel's
  * cooldowns do: a lagging lobby slows them down. Pure; the caller passes in the time and what it
@@ -35,7 +41,6 @@ public final class PickaxeCooldownTracker {
     static final Pattern AVAILABLE = Pattern.compile("^(.+?) is now available!$");
     static final Pattern ON_COOLDOWN = Pattern.compile(
             "^(?:This ability|Your pickaxe ability) is on cooldown for (\\d+(?:\\.\\d+)?)s\\.?$");
-    static final Pattern TAB_HEADER = Pattern.compile("^\\s*Pickaxe Ability:\\s*$");
     static final Pattern TAB_LINE = Pattern.compile("^\\s*(.+?): (?:(Available)|((?:\\d+[hms] ?)+))\\s*$");
     static final Pattern SKY_MALL_BUFF = Pattern.compile("^New buff: (.+)$");
     static final Pattern LORE_ABILITY = Pattern.compile("^(?:⦾ )?Ability: (.+?) {1,2}RIGHT CLICK$");
@@ -59,15 +64,17 @@ public final class PickaxeCooldownTracker {
             "Sheer Force", 140);
     private static final int UNKNOWN_COOLDOWN_S = 120;
 
-    /** After a use, how long the widget may still show the old "Available". */
+    /** How long past the worked out time to wait for Hypixel to say the ability is ready. */
+    static final long CONFIRM_MS = 2000L;
+    /** The most the widget and the chat line are taken to trail behind a use or the ability coming ready. */
+    static final long BEHIND_MS = 10_000L;
+    /** The same for a chat line when no cooldown before this one is known. */
     static final long STALE_AVAILABLE_MS = 3000L;
-    /** After the ability came ready, how long the widget may still show the last second. */
-    static final long STALE_COUNT_MS = 2000L;
-    /** How long since the widget was last seen that it counts as switched off. */
-    static final long WIDGET_GONE_MS = 5000L;
     /** A reading can come in a little after the server made it, and the server's second has edges. */
     private static final long EARLY_SLACK_MS = 200L;
     private static final long LATE_SLACK_MS = 50L;
+    /** As far as the ring fills while Hypixel has not said the ability is ready. */
+    private static final float ALMOST = 0.99f;
 
     private String ability;
     private boolean cooling;
@@ -79,11 +86,18 @@ public final class PickaxeCooldownTracker {
     private long readyHi = Long.MAX_VALUE;
     /** How long the cooldown is thought to be in all, for the ring's fraction. */
     private long totalMs;
-    private long becameReadyAt = Long.MIN_VALUE;
     private boolean readyPending;
+    /** Whether the chat line about the cooldown before this one was still to come at the use. */
+    private boolean announcementOwed;
+    /** Whether a cooldown is known whose chat line has not come yet. */
+    private boolean unannounced;
 
     private String lastTabLine;
-    private long widgetSeenAt = Long.MIN_VALUE;
+    /** What the widget counted last, 0 for "Available". */
+    private long lastCountMs;
+    /** Since when the widget may still be on the cooldown before; only a higher count is a new one. */
+    private boolean widgetBehind;
+    private long behindSince;
     private String loreAbility;
     private int loreCooldownS = -1;
     private boolean skyMallCooldownBuff;
@@ -100,10 +114,12 @@ public final class PickaxeCooldownTracker {
         usedAt = Long.MIN_VALUE;
         readyLo = Long.MIN_VALUE;
         readyHi = Long.MAX_VALUE;
-        becameReadyAt = Long.MIN_VALUE;
         readyPending = false;
+        announcementOwed = false;
+        unannounced = false;
         lastTabLine = null;
-        widgetSeenAt = Long.MIN_VALUE;
+        lastCountMs = 0;
+        widgetBehind = false;
         loreAbility = null;
         loreCooldownS = -1;
     }
@@ -126,9 +142,15 @@ public final class PickaxeCooldownTracker {
         }
         m = AVAILABLE.matcher(line);
         if (m.matches()) {
-            if (!cooling || !m.group(1).equals(ability) || widgetLive(now)) return;
-            if (usedAt != Long.MIN_VALUE && now - usedAt < STALE_AVAILABLE_MS) return;
-            becomeReady(now);
+            if (!m.group(1).equals(ability)) return;
+            if (cooling && usedAt != Long.MIN_VALUE
+                    && now - usedAt < (announcementOwed ? BEHIND_MS : STALE_AVAILABLE_MS)) {
+                // About the cooldown before: used again before Hypixel got round to saying it.
+                announcementOwed = false;
+                return;
+            }
+            unannounced = false;
+            if (cooling) becomeReady(now);
             return;
         }
         m = SKY_MALL_BUFF.matcher(line);
@@ -137,17 +159,25 @@ public final class PickaxeCooldownTracker {
 
     /** The tab list's lines, without formatting codes; read every tick, acted on when they change. */
     public void onTabList(List<String> lines, long now) {
+        // The lines come in no order (SkyblockUtils reads a hash set), so the widget's header says
+        // nothing about where its line is; the ability's own name does.
         String line = null;
-        for (int i = 0; i + 1 < lines.size(); i++) {
-            if (TAB_HEADER.matcher(lines.get(i)).matches()) {
-                line = lines.get(i + 1);
+        Matcher m = null;
+        for (String candidate : lines) {
+            int colon = candidate.indexOf(": ");
+            if (colon < 0 || !isAbility(candidate.substring(0, colon).trim())) continue;
+            m = TAB_LINE.matcher(candidate);
+            if (m.matches()) {
+                line = candidate;
                 break;
             }
         }
         if (line == null) return;
-        Matcher m = TAB_LINE.matcher(line);
-        if (!m.matches()) return;
-        widgetSeenAt = now;
+        if (widgetBehind && now - behindSince >= BEHIND_MS) {
+            // It had its time to catch up, so what it shows is meant, changed or not.
+            widgetBehind = false;
+            lastTabLine = null;
+        }
         // An unchanged line is the same old reading, not a new one a tick later.
         if (line.equals(lastTabLine)) return;
         lastTabLine = line;
@@ -158,29 +188,40 @@ public final class PickaxeCooldownTracker {
             // Another ability selected: what was known was about the old one.
             cooling = false;
             usedAt = Long.MIN_VALUE;
-            becameReadyAt = Long.MIN_VALUE;
+            unannounced = false;
+            widgetBehind = false;
         }
 
         if (m.group(2) != null) {
-            if (!cooling) return;
-            if (usedAt != Long.MIN_VALUE && now - usedAt < STALE_AVAILABLE_MS) return;
-            becomeReady(now);
+            lastCountMs = 0;
+            if (!cooling) widgetBehind = false;
+            else if (!widgetBehind) becomeReady(now);
             return;
         }
         long ms = parseDuration(m.group(3));
+        boolean jumpedUp = ms > lastCountMs;
+        lastCountMs = ms;
+        // Still counting down the cooldown before.
+        if (widgetBehind && !jumpedUp) return;
+        widgetBehind = false;
         if (!cooling) {
-            // Just after it came ready, the widget can still show the last second.
-            if (becameReadyAt != Long.MIN_VALUE && now - becameReadyAt < STALE_COUNT_MS) return;
             // Running without a use seen: joined midway, or the message went past.
             cooling = true;
+            unannounced = true;
             usedAt = Long.MIN_VALUE;
             readyLo = Long.MIN_VALUE;
             readyHi = Long.MAX_VALUE;
-            readyAt = now + ms - 500;
+            // The latest it can be; the next readings only bring it forward.
+            readyAt = now + ms;
             totalMs = Math.max(cooldownMs(name), ms);
         }
         // Rounded up: "23s" is more than 22 and at most 23 seconds.
         observe(now, now + ms - 1000 - EARLY_SLACK_MS, now + ms + LATE_SLACK_MS);
+    }
+
+    /** Whether this names a pickaxe ability: one from the table, or one chat or a tool has named. */
+    private boolean isAbility(String name) {
+        return BASE_COOLDOWN_S.containsKey(name) || name.equals(ability) || name.equals(loreAbility);
     }
 
     /** The held item's lore, without formatting codes. Remembers its ability and cooldown. */
@@ -217,8 +258,16 @@ public final class PickaxeCooldownTracker {
         readyHi = Long.MAX_VALUE;
         totalMs = cooldownMs(name);
         readyAt = now + totalMs;
-        // Another use this soon is a new cooldown, whatever the widget still shows.
-        lastTabLine = null;
+        // Used in the same moment it came ready: too late for a notice.
+        readyPending = false;
+        announcementOwed = unannounced;
+        unannounced = true;
+        widgetIsBehind(now);
+    }
+
+    private void widgetIsBehind(long now) {
+        widgetBehind = true;
+        behindSince = now;
     }
 
     /** One reading: the ability is ready somewhere in [lo, hi]. */
@@ -226,6 +275,7 @@ public final class PickaxeCooldownTracker {
         if (!cooling) {
             // A reading while ready means a cooldown is running after all.
             cooling = true;
+            unannounced = true;
             usedAt = Long.MIN_VALUE;
             readyLo = Long.MIN_VALUE;
             readyHi = Long.MAX_VALUE;
@@ -243,6 +293,8 @@ public final class PickaxeCooldownTracker {
         readyLo = newLo;
         readyHi = newHi;
         if (usedAt != Long.MIN_VALUE) {
+            // A guess that fits stays: with the Sky Mall's buff 48 seconds become 38.4.
+            if (readyAt >= readyLo && readyAt <= readyHi) return;
             // Whole seconds from the use: the second that falls in the window, nearest to the guess.
             long best = Long.MIN_VALUE;
             for (long s = Math.floorDiv(readyLo - usedAt, 1000); s * 1000 + usedAt <= readyHi; s++) {
@@ -260,8 +312,8 @@ public final class PickaxeCooldownTracker {
 
     private void becomeReady(long now) {
         cooling = false;
-        becameReadyAt = now;
         readyPending = true;
+        if (lastCountMs > 0) widgetIsBehind(now);
     }
 
     /**
@@ -269,19 +321,19 @@ public final class PickaxeCooldownTracker {
      * the caller's cue for the notice.
      */
     public boolean pollReady(long now) {
-        if (cooling && now >= readyAt) becomeReady(Math.max(readyAt, now - 1000));
+        if (cooling && now >= readyAt + CONFIRM_MS) becomeReady(now);
         boolean ready = readyPending;
         readyPending = false;
         return ready;
     }
 
-    /** 1 when ready, 0 right after the use, and in between as the cooldown runs out. */
+    /** 1 when ready, and only then; 0 right after the use, and in between as the cooldown runs out. */
     public float progress(long now) {
         if (!cooling) return 1.0f;
         long start = usedAt != Long.MIN_VALUE ? usedAt : readyAt - totalMs;
         long total = readyAt - start;
-        if (total <= 0) return 1.0f;
-        return (float) clamp(now - start, 0, total) / total;
+        if (total <= 0) return ALMOST;
+        return Math.min(ALMOST, (float) clamp(now - start, 0, total) / total);
     }
 
     public boolean knowsAbility() {
@@ -296,13 +348,9 @@ public final class PickaxeCooldownTracker {
         return cooling;
     }
 
-    /** When the ability is thought to be ready; only meaningful while {@link #isCooling()}. */
+    /** When the ability is worked out to be ready; only meaningful while {@link #isCooling()}. */
     public long readyAt() {
         return readyAt;
-    }
-
-    private boolean widgetLive(long now) {
-        return widgetSeenAt != Long.MIN_VALUE && now - widgetSeenAt <= WIDGET_GONE_MS;
     }
 
     private long cooldownMs(String name) {

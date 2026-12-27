@@ -762,11 +762,18 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
         // Setup mode keeps a legend of the mouse controls under the settings.
         mouseControlsAnim = MenuAnimations.damp(mouseControlsAnim, mouseControlsOpen ? 1.0f : 0.0f, deltaSec, 6.5f);
-        int controlsH = mouseControlsShown() ? mouseControlsHeight(detailW - 1) : 0;
-        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - controlsH,
+        float controlsReveal = mouseControlsReveal();
+        // Measured at the folded width, so its text never wraps differently on the way there.
+        int controlsH = controlsReveal > 0.0f ? mouseControlsHeight(setupPanelW() - 1) : 0;
+        float controlsUp = controlsH * controlsReveal;
+        drawDetails(graphics, mouseX, mouseY, detailX + 1, bodyY, detailW - 1, bodyH - Math.round(controlsUp),
                 deltaSec, now, windowAlpha);
         if (controlsH > 0) {
-            drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1, controlsH, windowAlpha);
+            // It rises from the window's bottom edge, the settings above making room as it comes.
+            graphics.enableScissor(detailX, bodyY, x + w, y + h);
+            drawMouseControls(graphics, detailX + 1, bodyY + bodyH - controlsH, detailW - 1, controlsH,
+                    controlsH - controlsUp, windowAlpha * controlsReveal);
+            graphics.disableScissor();
         }
 
         if (closing) {
@@ -785,7 +792,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
         AlpakaStyle.endOpen(graphics, transformed);
 
-        if (!closing && mouseControlsShown() && ViewmodelMouse.available()
+        if (!closing && setupMode && ViewmodelMouse.available()
                 && (viewmodelDragButton >= 0 || onSetupView(mouseX, mouseY))) {
             graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_ALL);
         }
@@ -920,9 +927,12 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      */
     private static boolean mouseControlsOpen = true;
 
-    /** Whether the settings column ends in the mouse controls: in setup mode, once folded. */
-    private boolean mouseControlsShown() {
-        return setupMode && setupProgress >= 0.999f && isViewmodelSection();
+    /**
+     * How far the mouse controls have slid in under the settings, 0 to 1. They move with the window
+     * as it folds into setup mode and back, with a soft start, rather than waiting for it to arrive.
+     */
+    private float mouseControlsReveal() {
+        return setupProgress * setupProgress * (3.0f - 2.0f * setupProgress);
     }
 
     private int mouseControlsHeight(int w) {
@@ -937,8 +947,22 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /**
      * Under the settings in setup mode: how the item is adjusted with the mouse on the world beside
      * the menu, one control per line, or that Viewmodel Modifiers has to be on for it.
+     *
+     * @param slide how far below its place it still is while sliding in or out
      */
-    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float windowAlpha) {
+    private void drawMouseControls(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float slide, float windowAlpha) {
+        // Clickable where it is drawn, and no longer once it is on its way out.
+        if (setupMode) {
+            hits.add(new Hit(x, y + 1 + Math.round(slide), w, CONTROLS_PAD + CONTROLS_LINE_H,
+                    (mx, my) -> mouseControlsOpen = !mouseControlsOpen));
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0.0f, slide);
+        drawMouseControlsContent(graphics, x, y, w, h, windowAlpha);
+        graphics.pose().popMatrix();
+    }
+
+    private void drawMouseControlsContent(GuiGraphicsExtractor graphics, int x, int y, int w, int h, float windowAlpha) {
         int divider = AlpakaStyle.HEADER != AlpakaStyle.PANEL ? AlpakaStyle.LINE : AlpakaStyle.DIVIDER;
         ModernGuiUtils.drawRect(graphics, x + PAD - 2, y, w - PAD * 2 + 4, 1, AlpakaStyle.fade(divider, windowAlpha));
         int left = x + PAD + 2;
@@ -946,7 +970,6 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         int ty = y + CONTROLS_PAD + 1;
         AlpakaStyle.groupLabel(graphics, this.font, MOUSE_CONTROLS_TITLE, left, ty, windowAlpha);
         AlpakaStyle.chevron(graphics, right - 4, ty + 4, mouseControlsAnim, AlpakaStyle.fade(AlpakaStyle.TEXT_SOFT, windowAlpha));
-        hits.add(new Hit(x, y + 1, w, CONTROLS_PAD + CONTROLS_LINE_H, (mx, my) -> mouseControlsOpen = !mouseControlsOpen));
         if (mouseControlsAnim <= 0.005f) return;
         int bodyTop = ty + CONTROLS_LINE_H + 2;
         int bodyBottom = y + h;

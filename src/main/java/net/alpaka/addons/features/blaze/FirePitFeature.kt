@@ -55,12 +55,13 @@ object FirePitFeature {
     private const val AURA_HEIGHT = 2.0f
 
     /**
-     * Alpha of the column at the floor; it fades to nothing at the top. The color itself is
+     * Alpha of one of the two layers the column's look is made of, at the floor; together they cover
+     * about 0.66 there (see [Tint]). It fades to nothing at the top. The color itself is
      * [AlpakaConfig.blazeFirePitColor], whose own alpha scales this.
      */
     private const val FLOOR_ALPHA = 0.42f
 
-    /** The tint laid over the pit's own top face. */
+    /** The same for the tint laid over the pit's own top face: two layers, together about 0.51. */
     private const val TOP_ALPHA = 0.30f
 
     /** A new pit fades in over this long rather than popping up. */
@@ -290,6 +291,7 @@ object FirePitFeature {
     private var lastTint: Tint? = null
     private var lastTintArgb = 0
 
+    /** The config color as packed vertex colors, worked out once instead of per vertex. */
     internal class Tint(argb: Int) {
         val clear = argb and 0xFFFFFF
         private val alpha = (argb ushr 24) / 255.0f
@@ -299,6 +301,11 @@ object FirePitFeature {
         fun top(fade: Float): Int = if (fade == 1f) fullTop else composite(TOP_ALPHA * alpha * fade)
         fun floor(fade: Float): Int = if (fade == 1f) fullFloor else composite(FLOOR_ALPHA * alpha * fade)
 
+        /**
+         * The color at the alpha two layers of [opacity] add up to, 1 - (1 - a)^2. Every face used to
+         * be drawn twice, once per winding; the pipeline does not cull, so one face with this alpha
+         * looks the same.
+         */
         private fun composite(opacity: Float): Int {
             val single = (opacity * 255).toInt()
             val combined = 2 * single - (single * single + 127) / 255

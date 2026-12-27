@@ -461,8 +461,8 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.waypoints.Islands.devOverride(null);
             }, () -> true, 5)
     ) : "island-map-look".equals(System.getenv(ENV)) ? List.of(
-            // The full map as a parchment: while it unrolls, then the Hub with flags and a route, an NPC and
-            // a stamp under the mouse, from afar, flat, and without an island to show.
+            // The full map on the game's map paper: while it opens, then the Hub with banners and a route, an
+            // NPC and a button under the mouse, from afar, flat, and without an island to show.
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 60),
             // Far from the Hub's place, where the world's own ground would cover it.
@@ -482,14 +482,14 @@ public final class DevScreenshotTour {
             }, () -> true, 60),
             // Meshes are made once the map is open.
             new Stop(null, () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 260),
-            new Stop("island-map-look-01-unrolling", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 7),
+            new Stop("island-map-look-01-opening", () -> islandMap(true, -10, 72, -50, -30, 45, 110), () -> true, 7),
             new Stop("island-map-look-02-hub", () -> {}, () -> true, 80),
             // The mouse on the Banker, whose place the map's middle is on.
             new Stop("island-map-look-03-npc", () -> {
                 islandMap(true, -28.5, 74, -37.5, -30, 45, 50);
-                placeMouse(0.5, 0.5);
+                placeMouseAt(islandMapScreen().devMiddle());
             }, () -> true, 30),
-            new Stop("island-map-look-04-stamp", () -> placeMouse(0.127, 0.195), () -> true, 20),
+            new Stop("island-map-look-04-button", () -> placeMouse(0.06, 0.19), () -> true, 20),
             new Stop("island-map-look-05-far", () -> islandMap(true, -60, 70, -30, 25, 42, 430), () -> true, 60),
             new Stop("island-map-look-06-flat", () -> islandMap(false, -20, 70, -40, 0, 0, 0), () -> true, 30),
             // An NPC clicked, found by typing its name, one of another island, and then the way there in the world.
@@ -499,7 +499,7 @@ public final class DevScreenshotTour {
             }, () -> true, 30),
             new Stop("island-map-look-08-led", () -> {
                 net.minecraft.client.gui.screens.Screen map = screen();
-                int[] middle = {map.width / 2, map.height / 2};
+                int[] middle = islandMapScreen().devMiddle();
                 click(middle);
                 map.mouseReleased(leftAt(middle[0], middle[1]));
                 islandMapLed("clicked the Banker");
@@ -536,8 +536,14 @@ public final class DevScreenshotTour {
             }, () -> true, 30),
             new Stop("island-map-look-12d-way-flat", () -> {
                 islandMap(false, -28.5, 74, -37.5, 0, 0, 0);
-                placeMouse(0.5, 0.5);
+                placeMouseAt(islandMapScreen().devMiddle());
             }, () -> true, 30),
+            // On the player, as it opens.
+            new Stop("island-map-look-12e-you", () -> {
+                AlpakaConfig.instance.islandMinimapFull3d = true;
+                Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.features.minimap.IslandMapScreen(null));
+                placeMouse(0.5, 0.97);
+            }, () -> true, 60),
             // With the Waypoints feature off, as it is by default.
             new Stop("island-map-look-13-world", () -> {
                 AlpakaConfig.instance.waypointsEnabled = false;

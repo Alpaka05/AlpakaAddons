@@ -12,6 +12,7 @@ import net.alpaka.addons.features.waypoints.Islands
 import net.alpaka.addons.features.waypoints.Waypoint
 import net.alpaka.addons.features.waypoints.WaypointGroup
 import net.alpaka.addons.utils.MouseButtons
+import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.CharacterEvent
@@ -23,9 +24,9 @@ import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3x2f
+import java.util.Optional
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -37,10 +38,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The full map: everything the minimap knows of the island on a parchment ([MapSheet]) that unrolls
- * as it opens, as a model of its blocks that can be turned, or flat with north up. It follows the
+ * The full map: everything the minimap knows of the island on Minecraft's map paper
+ * ([MapSheet]), as a model of its blocks that can be turned, or flat with north up. It follows the
  * player until it is dragged; the wheel zooms at the mouse, the right button turns and tips the model,
- * the stamps on the left switch and zoom it and go back to the player, the compass rose turns it north.
+ * the items on the left switch and zoom it and go back to the player, the compass turns it north.
  * Hovering names what is under the mouse, with its coordinates. NPCs are shown by their heads; a click on
  * one, or finding it with the search ([MapSearch]), leads the player there ([Destination]).
  *
@@ -111,9 +112,8 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
     private var takenCount = 0
     /** Where the names begin in [taken], after the marks. */
     private var namesFrom = 0
-    /** What the line under the map says, and what a click would do. */
+    /** What the line under the map says. */
     private var underMouse: String? = null
-    private var clickHint: String? = null
 
     /** An NPC on the map this frame and where its head's middle is on the screen. */
     private class Shown(val npc: Npc, val x: Float, val y: Float)
@@ -123,7 +123,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
     private var headPixel = 1
     private var headHalf = 0f
 
-    /** The stamps down the map's left side, by their icons; Close is on the right. */
+    /** The items down the map's left side, by their icons; Close is over its right end. */
     private enum class Button { MODE, PLAYER, ZOOM_IN, ZOOM_OUT, NPCS, WAYPOINTS, CLOSE }
 
     private fun layout() = MapSheet.Layout(this.width, this.height)
@@ -137,25 +137,27 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         }
     }
 
-    private fun buttonX(l: MapSheet.Layout, button: Button) = if (button == Button.CLOSE) l.closeX else l.stampX
-    private fun buttonY(l: MapSheet.Layout, button: Button, index: Int) = l.stampY(if (button == Button.CLOSE) 0 else index)
+    private fun buttonX(l: MapSheet.Layout, button: Button) = if (button == Button.CLOSE) l.closeX else l.buttonX
+    private fun buttonY(l: MapSheet.Layout, button: Button, index: Int) = if (button == Button.CLOSE) l.closeY else l.buttonY(index)
 
     private fun buttonAt(l: MapSheet.Layout, mx: Double, my: Double): Button? {
-        val half = MapSheet.STAMP / 2.0
         for ((index, button) in buttons().withIndex()) {
-            if (hypot(mx - buttonX(l, button) - half, my - buttonY(l, button, index) - half) <= half + 1) return button
+            val x = mx - buttonX(l, button)
+            val y = my - buttonY(l, button, index)
+            if (x >= -2 && y >= -2 && x < MapSheet.BUTTON + 2 && y < MapSheet.BUTTON + 2) return button
         }
         return null
     }
 
-    private fun onRose(l: MapSheet.Layout, mx: Double, my: Double) = hypot(mx - l.roseX, my - l.roseY) <= MapSheet.ROSE / 2
+    private fun onCompass(l: MapSheet.Layout, mx: Double, my: Double) =
+        mx >= l.compassX && my >= l.compassY && mx < l.compassX + MapSheet.COMPASS && my < l.compassY + MapSheet.COMPASS
 
     private fun is3d(): Boolean = AlpakaConfig.instance.islandMinimapFull3d && !VoxelPicture.failed()
 
     override fun init() {
         if (openTimeMs == 0L) {
             openTimeMs = System.currentTimeMillis()
-            this.minecraft?.soundManager?.play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 0.75f, 0.8f))
+            this.minecraft?.soundManager?.play(SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1f, 0.7f))
             follow()
             val high = if (IslandMinimap.view() == Column.SURFACE) BLOCKS_HIGH else BLOCKS_HIGH_UNDERGROUND
             camera.pitch = START_PITCH
@@ -295,60 +297,52 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         if (following && player != null) stayOn(player, partial)
         easeFlight(deltaSec)
 
-        // The parchment lies where it is; the rolls run apart over it and lay it open.
-        val unrolled = MapSheet.unrolled(openTimeMs, now)
-        val middle = (l.left + l.right) / 2f
-        val open = MapSheet.rollAt(l, unrolled)
-        graphics.enableScissor(floor(middle - open).toInt(), 0, ceil(middle + open).toInt(), this.height)
-        try {
-            drawSheet(graphics, sink, l, toScreen, mx, my, partial, model, player)
-        } finally {
-            graphics.disableScissor()
-        }
-        MapSheet.rolls(graphics, sink, l, unrolled, toScreen)
+        // Taken out from below, at whole pixels; then the island appears on it.
+        val below = Math.round(MapSheet.below(openTimeMs, now) * (this.height - l.top))
+        graphics.pose().pushMatrix()
+        graphics.pose().translate(0f, below.toFloat())
+        drawSheet(graphics, sink, l, toScreen, mx, my, partial, model, player, MapSheet.revealed(openTimeMs, now))
+        graphics.pose().popMatrix()
         AlpakaNotifications.renderOverScreen(graphics)
     }
 
     private fun drawSheet(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, l: MapSheet.Layout, toScreen: Float,
-                          mx: Double, my: Double, partial: Float, model: Boolean, player: LocalPlayer?) {
+                          mx: Double, my: Double, partial: Float, model: Boolean, player: LocalPlayer?, drawn: Float) {
         val searching = search.covers(l, mx, my)
-        val way = wayAt(l, mx, my)
+        val way = if (searching) Way.NONE else wayAt(l, mx, my)
         val button = if (drag == Drag.NONE && !searching) buttonAt(l, mx, my) else null
         val yaw = if (model) camera.yaw else 0f
-        val onRose = model && drag == Drag.NONE && button == null && !searching && abs(yaw) > 0.01f && onRose(l, mx, my)
-        MapSheet.paper(graphics, sink, l, toScreen)
+        val free = drag == Drag.NONE && button == null && !searching && way == Way.NONE
+        val onCompass = free && model && abs(yaw) > 0.01f && onCompass(l, mx, my)
+        MapSheet.paper(graphics, l)
+        val island = Islands.current().takeIf { Islands.isKnown() && it.isNotEmpty() && it != Islands.OUTSIDE }
+        MapSheet.title(graphics, this.font, l, island ?: "Island Map")
         graphics.enableScissor(l.mapX, l.mapY, l.mapX + l.mapW, l.mapY + l.mapH)
         try {
-            MapSheet.rays(graphics, sink, l, yaw, toScreen)
+            underMouse = null
             if (IslandMinimap.isActive()) {
                 // The flat map is kept up to date in 3D too: the heights under the mouse come from it.
                 IslandMinimap.upload()
-                val view = if (model) drawModel(graphics, sink, l, toScreen) else drawFlat(graphics, sink, l, toScreen)
-                drawPlaces(graphics, sink, l, toScreen, view, player?.getPosition(partial))
-                if (player != null) drawPlayer(graphics, player, partial, view)
-                MapSheet.rose(graphics, sink, this.font, l, yaw, onRose, toScreen)
-                drawHover(graphics, sink, l, toScreen, mx, my, view, button == null && !onRose && !searching && way == Way.NONE)
-            } else {
-                underMouse = null
-                clickHint = null
-                MapSheet.rose(graphics, sink, this.font, l, yaw, onRose, toScreen)
-                message(graphics, l, "The map shows the SkyBlock island you are on.")
-            }
+                val view = if (model) drawModel(graphics, sink, l, toScreen, drawn) else drawFlat(graphics, sink, l, toScreen, drawn)
+                // What lies on the island comes once there is one.
+                if (drawn >= 1f) {
+                    drawPlaces(graphics, sink, l, toScreen, view, player?.getPosition(partial))
+                    if (player != null) drawPlayer(graphics, player, partial, view, toScreen)
+                    drawHover(graphics, l, toScreen, mx, my, view, free && !onCompass)
+                }
+            } else message(graphics, l, "The map shows the SkyBlock island you are on.")
         } finally {
             graphics.disableScissor()
         }
-        MapSheet.border(graphics, sink, l, toScreen)
-        val island = Islands.current().takeIf { Islands.isKnown() && it.isNotEmpty() && it != Islands.OUTSIDE }
-        MapSheet.ribbon(graphics, sink, this.font, l, island ?: "Island Map", toScreen)
+        MapSheet.compass(graphics, l, yaw)
         underline(graphics, l)
-        drawWay(graphics, sink, l, toScreen, way)
-        drawButtons(graphics, sink, l, toScreen, button, model)
-        search.draw(graphics, sink, this.font, l, toScreen, mx, my)
-        if (onRose) tip(graphics, sink, Math.round(l.roseX), Math.round(l.roseY - MapSheet.ROSE / 2) - MapSheet.LABEL_H - 4, "Face North", toScreen)
+        drawWay(graphics, l, way, mx, my)
+        drawButtons(graphics, button, l, model, mx, my)
+        search.draw(graphics, this.font, l, toScreen, mx, my)
+        if (onCompass) tooltip(graphics, mx, my, "Face North")
     }
 
-    private fun drawButtons(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, l: MapSheet.Layout, toScreen: Float,
-                            hovered: Button?, model: Boolean) {
+    private fun drawButtons(graphics: GuiGraphicsExtractor, hovered: Button?, l: MapSheet.Layout, model: Boolean, mx: Double, my: Double) {
         val cfg = AlpakaConfig.instance
         for ((index, button) in buttons().withIndex()) {
             val icon = when (button) {
@@ -361,11 +355,11 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
                 Button.CLOSE -> MapSheet.Icon.CLOSE
             }
             val off = button == Button.NPCS && !cfg.islandMinimapNpcs || button == Button.WAYPOINTS && !cfg.islandMinimapWaypoints
-            MapSheet.stamp(graphics, sink, buttonX(l, button), buttonY(l, button, index), icon, button == hovered,
-                button == Button.PLAYER && following, off, toScreen)
+            MapSheet.button(graphics, this.font, buttonX(l, button), buttonY(l, button, index), icon, button == hovered,
+                button == Button.PLAYER && following, off)
         }
         if (hovered == null) return
-        val name = when (hovered) {
+        tooltip(graphics, mx, my, when (hovered) {
             Button.MODE -> if (model) "Flat Map" else "3D Map"
             Button.PLAYER -> if (following) "Following You" else "Back to You"
             Button.ZOOM_IN -> "Zoom In"
@@ -373,27 +367,28 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             Button.NPCS -> if (cfg.islandMinimapNpcs) "Hide NPCs" else "Show NPCs"
             Button.WAYPOINTS -> if (cfg.islandMinimapWaypoints) "Hide Waypoints" else "Show Waypoints"
             Button.CLOSE -> "Close"
-        }
-        val y = buttonY(l, hovered, buttons().indexOf(hovered)) + (MapSheet.STAMP - MapSheet.LABEL_H) / 2
-        val x = if (hovered == Button.CLOSE) l.closeX - 5 - MapSheet.labelWidth(this.font, name) else l.stampX + MapSheet.STAMP + 5
-        MapSheet.label(graphics, sink, this.font, x, y, name, toScreen)
+        })
     }
+
+    /** The game's own tooltip at the mouse: a name, and lines about it. */
+    private fun tooltip(graphics: GuiGraphicsExtractor, mx: Double, my: Double, name: String, vararg lines: Component) =
+        graphics.setTooltipForNextFrame(this.font, listOf(Component.literal(name)) + lines, Optional.empty(), mx.toInt(), my.toInt(), null, true)
 
     private enum class Way { NONE, SHOW, END }
 
     /** What the slip next to the scale says: where the player is being led. Null without a place. */
-    private fun wayText(l: MapSheet.Layout): Component? {
+    private fun wayText(l: MapSheet.Layout): String? {
         val place = Destination.waypoint ?: return null
         val end = if (Destination.on(Islands.current()) != null) " ${distanceTo(place.x, place.y, place.z).toInt()}m" else ", ${Destination.island}"
-        // Up to the rose, or on a small screen over it.
-        val beforeRose = Math.round(l.roseX - MapSheet.ROSE / 2) - 4
-        val right = if (beforeRose - wayX(l) >= WAY_LEAST) beforeRose else l.mapX + l.mapW - 6
-        val most = right - wayX(l) - WAY_MORE - this.font.width(MapSheet.text("To $end"))
-        return Component.empty().append(MapSheet.text("To ")).append(MapSheet.fit(this.font, place.name, most)).append(MapSheet.text(end))
+        // Up to the compass, or on a small screen over it.
+        val beforeCompass = l.compassX - 4
+        val right = if (beforeCompass - wayX(l) >= WAY_LEAST) beforeCompass else l.mapX + l.mapW - 6
+        val most = right - wayX(l) - WAY_MORE - this.font.width("To $end")
+        return "To ${MapSheet.fit(this.font, place.name, most)}$end"
     }
 
-    private fun wayX(l: MapSheet.Layout) = l.mapX + 6 + BAR_MOST + 60
-    private fun wayY(l: MapSheet.Layout) = l.mapY + l.mapH - 6 - MapSheet.LABEL_H
+    private fun wayX(l: MapSheet.Layout) = l.insideLeft + BAR_MOST + 64
+    private fun wayY(l: MapSheet.Layout) = l.insideBottom - MapSheet.LABEL_H
 
     private fun wayAt(l: MapSheet.Layout, mx: Double, my: Double): Way {
         val text = wayText(l) ?: return Way.NONE
@@ -403,40 +398,31 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         return if (mx >= right - MapSheet.LABEL_H) Way.END else Way.SHOW
     }
 
-    private fun drawWay(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, l: MapSheet.Layout, toScreen: Float, hovered: Way) {
+    private fun drawWay(graphics: GuiGraphicsExtractor, l: MapSheet.Layout, hovered: Way, mx: Double, my: Double) {
         val text = wayText(l) ?: return
         val x = wayX(l)
         val y = wayY(l)
         val w = this.font.width(text) + WAY_MORE
-        MapSheet.slip(graphics, sink, x, y, w, MapSheet.LABEL_H, toScreen)
-        graphics.text(this.font, text, x + 5, y + 3, if (hovered == Way.SHOW) MapSheet.RED else MapSheet.INK, false)
-        MapSheet.icon(graphics, MapSheet.Icon.CLOSE, x + w - 11f, y + 3f, 7f, if (hovered == Way.END) MapSheet.RED else MapSheet.INK_FAINT)
-        if (hovered == Way.END) tip(graphics, sink, x + w - 7, y - MapSheet.LABEL_H - 2, "Stop Leading Me", toScreen)
-    }
-
-    /** A label with its middle at [x], kept on the map. */
-    private fun tip(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, x: Int, y: Int, text: String, toScreen: Float) {
-        val l = layout()
-        val w = MapSheet.labelWidth(this.font, text)
-        val least = l.mapX + 2
-        MapSheet.label(graphics, sink, this.font, (x - w / 2).coerceIn(least, maxOf(least, l.mapX + l.mapW - 2 - w)), y, text, toScreen)
+        MapSheet.shade(graphics, x, y, w)
+        graphics.text(this.font, text, x + 2, y + 2, if (hovered == Way.SHOW) MapSheet.YELLOW else MapSheet.WHITE, false)
+        MapSheet.smallCross(graphics, x + w - 9, y + 1, hovered == Way.END)
+        if (hovered == Way.END) tooltip(graphics, mx, my, "Stop Leading Me")
     }
 
     /** On the paper under the map: what is under the mouse, and until the map is moved how to do that. */
     private fun underline(graphics: GuiGraphicsExtractor, l: MapSheet.Layout) {
-        val text = underMouse?.let(MapSheet::text)
-        val textW = if (text == null) 0 else this.font.width(text)
-        if (text != null) graphics.text(this.font, text, l.borderX + 2, l.lineY, MapSheet.INK, false)
-        val click = clickHint
-        if (moved && click == null) return
-        val hint = MapSheet.text(if (click != null) click else if (is3d()) "Drag to move, right-drag to turn, scroll to zoom" else "Drag to move, scroll to zoom")
+        val text = underMouse
+        if (text != null) graphics.text(this.font, text, l.mapX, l.lineY, MapSheet.INK, false)
+        if (moved) return
+        val hint = if (is3d()) "Drag to move, right-drag to turn, scroll to zoom" else "Drag to move, scroll to zoom"
         val hintW = this.font.width(hint)
-        if (textW + hintW + 16 <= l.borderW) graphics.text(this.font, hint, l.borderX + l.borderW - 2 - hintW, l.lineY, MapSheet.INK_FAINT, false)
+        if ((if (text == null) 0 else this.font.width(text)) + hintW + 12 <= l.mapW) {
+            graphics.text(this.font, hint, l.mapX + l.mapW - hintW, l.lineY, MapSheet.INK_FAINT, false)
+        }
     }
 
     private fun message(graphics: GuiGraphicsExtractor, l: MapSheet.Layout, text: String) {
-        val content = MapSheet.text(text)
-        graphics.text(this.font, content, Math.round(l.originX - this.font.width(content) / 2f), Math.round(l.originY) - 4, MapSheet.INK, false)
+        graphics.text(this.font, text, Math.round(l.originX - this.font.width(text) / 2f), Math.round(l.originY) - 4, MapSheet.INK, false)
     }
 
     private fun place(view: MapView, f: MapSheet.Layout) {
@@ -447,7 +433,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         view.shaped = false
     }
 
-    private fun drawFlat(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, toScreen: Float): MapView {
+    private fun drawFlat(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, toScreen: Float, drawn: Float): MapView {
         val view = flatView
         place(view, f)
         view.centerX = centerX
@@ -458,12 +444,12 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             sink.`alpaka$submitElement`(IslandMapRenderState(Matrix3x2f(graphics.pose()), f.mapX.toFloat(), f.mapY.toFloat(),
                 (f.mapX + f.mapW).toFloat(), (f.mapY + f.mapH).toFloat(), centerX.toFloat(), centerZ.toFloat(),
                 view.halfWidth / scale, 0f, 0f, view.halfHeight / scale, Math.round(f.mapW * toScreen), Math.round(f.mapH * toScreen),
-                0, Math.round(FADE * toScreen), -1, setup, sink.`alpaka$currentScissor`()))
+                0, Math.round(FADE * toScreen), (Math.round(drawn * 255) shl 24) or 0xFFFFFF, setup, sink.`alpaka$currentScissor`()))
         }
         return view
     }
 
-    private fun drawModel(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, toScreen: Float): MapView {
+    private fun drawModel(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, toScreen: Float, drawn: Float): MapView {
         IslandMinimap.voxelFrame()
         place(modelView, f)
         val widthPx = Math.round(f.mapW * toScreen)
@@ -472,7 +458,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         modelView.scale = (f.mapH / camera.blocksHigh()).toFloat()
         VoxelPicture.draw(camera, widthPx, heightPx)?.let { setup ->
             sink.`alpaka$submitElement`(VoxelPictureRenderState(Matrix3x2f(graphics.pose()), f.mapX, f.mapY,
-                f.mapX + f.mapW, f.mapY + f.mapH, widthPx, heightPx, Math.round(toScreen), Math.round(FADE * toScreen),
+                f.mapX + f.mapW, f.mapY + f.mapH, widthPx, heightPx, Math.round(toScreen), Math.round(FADE * toScreen), drawn,
                 setup, sink.`alpaka$currentScissor`()))
         }
         if (VoxelIsland.isEmpty()) message(graphics, f, "Building the map...")
@@ -486,11 +472,11 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         findHeads(toScreen, view)
         val place = Destination.on(Islands.current())
         if (place != null && from != null) MapSheetMarks.way(graphics, sink, view, from.x, from.y + 1, from.z, place, toScreen)
-        for (head in heads) NpcHeads.draw(graphics, head.npc.head, head.x, head.y, headPixel, toScreen, MapSheet.INK)
+        for (head in heads) NpcHeads.draw(graphics, head.npc.head, head.x, head.y, headPixel, toScreen, MapSheet.BLACK)
         val island = Islands.current()
         val marks = MapMarks.enabled()
         if (marks) MapSheetMarks.draw(graphics, sink, view, island, toScreen)
-        if (place != null) drawDestination(graphics, sink, place, toScreen, view)
+        if (place != null) drawDestination(graphics, place, toScreen, view)
         val destinationName = takenCount
         if (marks && view.scale >= LABELS_FROM) {
             for (head in heads) takeMark(head.x, head.y, headHalf)
@@ -499,31 +485,33 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
                     val x = view.originX + point[0]
                     val y = view.originY + point[1]
                     if (group.route) takeMark(x, y, 3f)
-                    else take(Math.round(x - 1), Math.round(y - MapSheetMarks.height(group)), Math.round(x + 9), Math.round(y))
+                    else take(Math.round(x - 5), Math.round(y - MapSheetMarks.height(group)), Math.round(x + 5), Math.round(y))
                 }
             }
             namesFrom = takenCount
             // The destination's name, which is there already, is one the others must not cover.
             if (destinationName > 0) take(taken[0], taken[1], taken[2], taken[3])
+            // Nor may they run under the compass.
+            take(f.compassX, f.compassY, f.compassX + MapSheet.COMPASS, f.compassY + MapSheet.COMPASS)
             MapMarks.forEachShown(island) { group, _, waypoint, _ ->
-                if (waypoint.name.isNotEmpty() && MapSheetMarks.at(view, waypoint, point)) label(graphics, sink, f, view, group, waypoint.name, toScreen)
+                if (waypoint.name.isNotEmpty() && MapSheetMarks.at(view, waypoint, point)) label(graphics, f, view, group, waypoint.name)
             }
         }
         val blocks = MapSheet.barBlocks(view.scale, BAR_MOST)
-        MapSheet.scaleBar(graphics, sink, this.font, f.mapX + 6, f.mapY + f.mapH - 6, blocks, Math.round(blocks * view.scale), toScreen)
+        MapSheet.scaleBar(graphics, this.font, f.insideLeft, f.insideBottom, blocks, Math.round(blocks * view.scale))
     }
 
     /** The NPC the player is being led to, over everyone else and always with its name, also with the NPCs hidden. */
-    private fun drawDestination(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, place: Waypoint, toScreen: Float, view: MapView) {
+    private fun drawDestination(graphics: GuiGraphicsExtractor, place: Waypoint, toScreen: Float, view: MapView) {
         if (!view.offset(place.x + 0.5, place.y + 1.0, place.z + 0.5, point) || !view.shows(point[0], point[1], -headHalf)) return
         val x = view.originX + point[0]
         val y = view.originY + point[1]
         val npc = NpcLocations.on(Islands.current()).firstOrNull { it.x == place.x && it.y == place.y && it.z == place.z && it.name == place.name }
-        if (npc != null) NpcHeads.draw(graphics, npc.head, x, y, headPixel, toScreen, MapSheet.RED)
+        if (npc != null) NpcHeads.draw(graphics, npc.head, x, y, headPixel, toScreen, MapSheet.solid(AlpakaConfig.instance.waypointsRouteCurrentColor))
         val w = MapSheet.labelWidth(this.font, place.name)
         val left = Math.round(x) - w / 2
         val top = Math.round(y - headHalf) - MapSheet.LABEL_H - 2
-        MapSheet.label(graphics, sink, this.font, left, top, place.name, toScreen)
+        MapSheet.label(graphics, this.font, left, top, place.name)
         take(left, top, left + w, top + MapSheet.LABEL_H)
     }
 
@@ -561,8 +549,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
      * The name over the mark at [point], or under it where that would cover another mark. Where neither
      * is free of marks it covers one, but never another name: then it is left out.
      */
-    private fun label(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, view: MapView,
-                      group: WaypointGroup, name: String, toScreen: Float) {
+    private fun label(graphics: GuiGraphicsExtractor, f: MapSheet.Layout, view: MapView, group: WaypointGroup, name: String) {
         if (!view.shows(point[0], point[1], 0f)) return
         val w = MapSheet.labelWidth(this.font, name)
         val x = Math.round(view.originX + point[0] - w / 2f)
@@ -577,7 +564,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             else -> return
         }
         take(x, y, x + w, y + MapSheet.LABEL_H)
-        MapSheet.label(graphics, sink, this.font, x, y, name, toScreen)
+        MapSheet.label(graphics, this.font, x, y, name)
     }
 
     /** Whether a name there is on the map and clear of what is in [taken] beginning at [from]. */
@@ -589,33 +576,32 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         return true
     }
 
-    private fun drawPlayer(graphics: GuiGraphicsExtractor, player: LocalPlayer, partial: Float, view: MapView) {
+    private fun drawPlayer(graphics: GuiGraphicsExtractor, player: LocalPlayer, partial: Float, view: MapView, toScreen: Float) {
         val at = player.getPosition(partial)
         val yaw = Math.toRadians(player.getViewYRot(partial).toDouble())
         // Which way the arrow points is where a step ahead lies on the map, whichever way that is turned.
         if (!view.offset(at.x, at.y + 1, at.z, point) || !view.offset(at.x - sin(yaw), at.y + 1, at.z + cos(yaw), ahead)) return
         val degrees = Math.toDegrees(atan2((ahead[0] - point[0]).toDouble(), (point[1] - ahead[1]).toDouble())).toFloat()
-        MapArrow.draw(graphics, view.originX + point[0], view.originY + point[1], ARROW, degrees,
-            AlpakaConfig.instance.islandMinimapArrowColor)
+        // Sixteen ways to look, as on the game's own maps.
+        MapSheet.mark(graphics, MapSheet.Mark.PLAYER, view.originX + point[0], view.originY + point[1], toScreen,
+            AlpakaConfig.instance.islandMinimapArrowColor, Math.round(degrees / 22.5f) * 22.5f)
     }
 
-    /** Finds what is under the mouse for the line below the map, and names an NPC at its head. */
-    private fun drawHover(graphics: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, f: MapSheet.Layout, toScreen: Float,
-                          mx: Double, my: Double, view: MapView, free: Boolean) {
-        val hovering = free && drag == Drag.NONE && f.onMap(mx, my)
+    /** Finds what is under the mouse: an NPC gets a tooltip, everything else is named on the line below the map. */
+    private fun drawHover(graphics: GuiGraphicsExtractor, f: MapSheet.Layout, toScreen: Float, mx: Double, my: Double, view: MapView,
+                          free: Boolean) {
+        val hovering = free && f.onMap(mx, my)
         val head = if (hovering) hoveredHead(mx, my, view) else null
         if (head != null) {
-            NpcHeads.draw(graphics, head.npc.head, head.x, head.y, headPixel, toScreen, MapSheet.RED)
-            val over = Math.round(head.y - headHalf) - MapSheet.LABEL_H - 2
-            tip(graphics, sink, Math.round(head.x), if (over >= f.mapY) over else Math.round(head.y + headHalf) + 2, head.npc.name, toScreen)
-        }
-        clickHint = if (head == null) null
-            else if (Destination.isAt(head.npc.x, head.npc.y, head.npc.z, Islands.current())) "Click to stop leading you there" else "Click to be led there"
-        underMouse = when {
-            head != null -> head.npc.let { "${it.name}: ${it.x} ${it.y} ${it.z}" }
-            hovering -> hovered(f, mx, my, view)
-            else -> null
-        }
+            val npc = head.npc
+            NpcHeads.draw(graphics, npc.head, head.x, head.y, headPixel, toScreen, MapSheet.WHITE)
+            val led = Destination.isAt(npc.x, npc.y, npc.z, Islands.current())
+            tooltip(graphics, mx, my, npc.name,
+                Component.literal("${npc.x} ${npc.y} ${npc.z}").withStyle(ChatFormatting.GRAY),
+                Component.literal("${distanceTo(npc).toInt()}m away").withStyle(ChatFormatting.GRAY),
+                Component.empty(),
+                Component.literal(if (led) "Click to stop leading you!" else "Click to be led there!").withStyle(ChatFormatting.YELLOW))
+        } else if (hovering) underMouse = hovered(f, mx, my, view)
     }
 
     /** The NPC whose head is under the mouse, the frontmost one; none where a waypoint's mark lies on it. */
@@ -758,7 +744,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
             press(button, f)
             return true
         }
-        if (is3d() && onRose(f, mx, my)) {
+        if (is3d() && onCompass(f, mx, my)) {
             AlpakaStyle.click()
             camera.yaw = 0f
             return true
@@ -783,8 +769,8 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         when (button) {
             Button.MODE -> switchMode(f)
             Button.PLAYER -> follow()
-            Button.ZOOM_IN -> zoomMiddle(STAMP_ZOOM)
-            Button.ZOOM_OUT -> zoomMiddle(1 / STAMP_ZOOM)
+            Button.ZOOM_IN -> zoomMiddle(BUTTON_ZOOM)
+            Button.ZOOM_OUT -> zoomMiddle(1 / BUTTON_ZOOM)
             Button.NPCS -> {
                 cfg.islandMinimapNpcs = !cfg.islandMinimapNpcs
                 AlpakaConfig.save()
@@ -909,6 +895,9 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         moveTo(x, y, z)
     }
 
+    /** For the screenshot tour: the map's middle on the screen, where the place it was moved to is. */
+    fun devMiddle(): IntArray = layout().let { intArrayOf(it.originX.toInt(), it.originY.toInt()) }
+
     /** For the screenshot tour: where to click for the search's field, or for a row of its list. */
     fun devSearchPoint(row: Int): IntArray = search.devPoint(layout(), row)
 
@@ -921,7 +910,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
     }
 
     /** For the screenshot tour: where to click for the way to end. */
-    fun devWayEnd(): IntArray = layout().let { intArrayOf(wayX(it) + this.font.width(wayText(it)!!) + WAY_MORE - 6, wayY(it) + 6) }
+    fun devWayEnd(): IntArray = layout().let { intArrayOf(wayX(it) + this.font.width(wayText(it)!!) + WAY_MORE - 5, wayY(it) + 5) }
 
     companion object {
         /** Two pixels a block: a 300 pixel map shows 150 blocks across. */
@@ -937,21 +926,20 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
         private val TURN_SPEED = Math.toRadians(0.5)
         /** How many columns a ray is followed for; it is out of the map long before. */
         private const val PICK_REACH = 4096
-        private const val ARROW = 11f
         /** How many blocks the map shows from bottom to top, at most, when it goes to an NPC. */
         private const val FOUND_HIGH = 60.0
         /** What the slip with the destination is wider than its text by: its margins and the cross. */
-        private const val WAY_MORE = 18
+        private const val WAY_MORE = 13
         private const val WAY_LEAST = 100
         private const val HOVER_REACH = 6f
         /** How close to a waypoint the mouse is on its mark, even with an NPC's head under that. */
         private const val MARK_REACH = 4f
-        /** How far in from the border the island fades into the paper. */
-        private const val FADE = 12f
+        /** How far in from the map's edge the island thins out: four pixels of the paper. */
+        private const val FADE = 8f
         /** How long the bar of the scale may be. */
         private const val BAR_MOST = 70
-        /** What a click on a zoom stamp does; a turn of the wheel does less. */
-        private const val STAMP_ZOOM = 1.6
+        /** What a click on a spyglass does; a turn of the wheel does less. */
+        private const val BUTTON_ZOOM = 1.6
         /** Waypoints' names show from this many pixels a block on. */
         private const val LABELS_FROM = 1.8f
     }

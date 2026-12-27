@@ -14,8 +14,8 @@ import net.minecraft.resources.Identifier;
  * The map's own render pipelines: the island drawn from the ring texture into a quad, cut to a
  * circle or a rounded square (see {@link IslandMapRenderState} and the shaders
  * {@code core/island_map}), the blocks of the 3D map ({@link VoxelPicture},
- * {@code core/island_voxels}), and what the full map is laid on ({@link MapSheet},
- * {@code core/map_sheet} and {@code core/map_picture}).
+ * {@code core/island_voxels}) and their picture on the full map's paper
+ * ({@link VoxelPictureRenderState}, {@code core/map_picture}).
  *
  * Built on vanilla's textured GUI snippet, so it blends and targets the GUI like every other GUI
  * pipeline. Registered through vanilla's registry at client start, before the shader manager
@@ -24,7 +24,6 @@ import net.minecraft.resources.Identifier;
 public final class IslandMapPipelines {
     private static RenderPipeline map;
     private static RenderPipeline voxels;
-    private static RenderPipeline sheet;
     private static RenderPipeline picture;
 
     private IslandMapPipelines() {}
@@ -32,7 +31,6 @@ public final class IslandMapPipelines {
     public static void init() {
         map();
         voxels();
-        sheet();
         picture();
     }
 
@@ -49,27 +47,21 @@ public final class IslandMapPipelines {
         return map;
     }
 
-    /** The parchment and everything drawn on it by shape; the kind is among the quad's numbers ({@link MapSheetRenderState}). */
-    public static RenderPipeline sheet() {
-        if (sheet == null) sheet = onPaper(RenderPipelinesAccessor.alpaka$guiSnippet(), "gui_map_sheet", "map_sheet");
-        return sheet;
-    }
-
-    /** The 3D map's picture on the parchment ({@link VoxelPictureRenderState}). */
+    /**
+     * The 3D map's picture on the paper ({@link VoxelPictureRenderState}). It takes its quad the way the
+     * mod's rounded rectangles do, so it shares their vertex shader.
+     */
     public static RenderPipeline picture() {
-        if (picture == null) picture = onPaper(RenderPipelinesAccessor.alpaka$guiTexturedSnippet(), "gui_map_picture", "map_picture");
+        if (picture == null) {
+            picture = RenderPipelinesAccessor.alpaka$register(
+                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiTexturedSnippet())
+                            .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_map_picture"))
+                            .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
+                            .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/map_picture"))
+                            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+                            .build());
+        }
         return picture;
-    }
-
-    /** Both take their quads the way the mod's rounded rectangles do, so they share those' vertex shader. */
-    private static RenderPipeline onPaper(RenderPipeline.Snippet snippet, String name, String fragmentShader) {
-        return RenderPipelinesAccessor.alpaka$register(
-                RenderPipeline.builder(snippet)
-                        .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/" + name))
-                        .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
-                        .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/" + fragmentShader))
-                        .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                        .build());
     }
 
     /**

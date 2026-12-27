@@ -24,7 +24,9 @@ import org.joml.Matrix3x2fc;
  * @param downX     the block offset from the middle to the middle of the bottom edge
  * @param widthPx   the quad's size in screen pixels
  * @param radiusPx  its corner radius in screen pixels
- * @param fadePx    how far in from its edge it fades out, as the full map does on its paper; 0 for not at all
+ * @param fadePx    how far in from its edge it thins out, as the full map does on its paper; 0 for not at all
+ * @param tint      what its colors are multiplied with; with a {@code fadePx} its alpha is how much of the
+ *                  map is drawn yet
  */
 public record IslandMapRenderState(
         Matrix3x2fc pose,

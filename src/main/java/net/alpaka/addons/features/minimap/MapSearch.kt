@@ -1,16 +1,16 @@
 package net.alpaka.addons.features.minimap
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.alpaka.addons.client.gui.AlpakaGuiElementSink
 import net.alpaka.addons.client.gui.EditableText
 import net.alpaka.addons.features.waypoints.Islands
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.input.KeyEvent
+import kotlin.math.floor
 
 /**
- * The search on the full map: a slip of paper in its upper right corner to write a name on, and under it
- * the NPCs that have it ([NpcSearch]). With nothing written it lists everyone on the island. [distance]
+ * The search on the full map: a field over its right end to write a name in, and under it the
+ * NPCs that have it ([NpcSearch]). With nothing written it lists everyone on the island. [distance]
  * is how far an NPC of this island is from the player, [picked] what choosing one does.
  */
 class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcSearch.Hit) -> Unit) {
@@ -41,27 +41,27 @@ class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcS
         hits = emptyList()
     }
 
-    private fun right(l: MapSheet.Layout) = l.closeX - 5
-    private fun width(l: MapSheet.Layout) = if (open) minOf(LIST_W, right(l) - l.stampX - MapSheet.STAMP - 6) else FIELD_W
+    private fun right(l: MapSheet.Layout) = l.fieldX + MapSheet.FIELD_W
+    /** The list is wider than the field, for names and islands. */
+    private fun width(l: MapSheet.Layout) = minOf(LIST_W, right(l) - l.mapX - 4)
     private fun left(l: MapSheet.Layout) = right(l) - width(l)
-    private fun top(l: MapSheet.Layout) = l.stampY(0) + (MapSheet.STAMP - MapSheet.LABEL_H) / 2
-    private fun listTop(l: MapSheet.Layout) = top(l) + MapSheet.LABEL_H + 2
+    private fun listTop(l: MapSheet.Layout) = l.fieldY + MapSheet.FIELD_H + 6
     /** How many NPCs the list has room for. */
-    private fun rows(l: MapSheet.Layout) = ((l.mapY + l.mapH - 6 - listTop(l) - 2 * PAD) / ROW).coerceIn(1, MOST_ROWS)
-    private fun listHeight(l: MapSheet.Layout) = minOf(rows(l), maxOf(1, hits.size)) * ROW + 2 * PAD
+    private fun rows(l: MapSheet.Layout) = ((l.insideBottom - listTop(l)) / ROW).coerceIn(1, MOST_ROWS)
+    private fun listHeight(l: MapSheet.Layout) = minOf(rows(l), maxOf(1, hits.size)) * ROW
 
     private fun onField(l: MapSheet.Layout, x: Double, y: Double) =
-        x >= left(l) && x < right(l) && y >= top(l) && y < top(l) + MapSheet.LABEL_H
+        x >= l.fieldX && x < right(l) && y >= l.fieldY && y < l.fieldY + MapSheet.FIELD_H
 
     private fun onList(l: MapSheet.Layout, x: Double, y: Double) =
-        open && x >= left(l) && x < right(l) && y >= listTop(l) && y < listTop(l) + listHeight(l)
+        open && x >= left(l) - PAD && x < right(l) + PAD && y >= listTop(l) - PAD && y < listTop(l) + listHeight(l) + PAD
 
     /** Whether the search is what is under the mouse there, not the map. */
     fun covers(l: MapSheet.Layout, x: Double, y: Double) = onField(l, x, y) || onList(l, x, y)
 
     private fun rowAt(l: MapSheet.Layout, x: Double, y: Double): Int {
         if (!onList(l, x, y)) return -1
-        val row = Math.floorDiv((y - listTop(l) - PAD).toInt(), ROW)
+        val row = Math.floorDiv(floor(y - listTop(l)).toInt(), ROW)
         return if (row in 0 until rows(l) && scroll + row < hits.size) scroll + row else -1
     }
 
@@ -83,23 +83,21 @@ class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcS
 
     // ------------------------------------------------------------------------------- drawing
 
-    fun draw(g: GuiGraphicsExtractor, sink: AlpakaGuiElementSink, font: Font, l: MapSheet.Layout, toScreen: Float, mx: Double, my: Double) {
-        val x = left(l)
-        val y = top(l)
+    fun draw(g: GuiGraphicsExtractor, font: Font, l: MapSheet.Layout, toScreen: Float, mx: Double, my: Double) {
         val hovered = onField(l, mx, my)
-        MapSheet.slip(g, sink, x, y, width(l), MapSheet.LABEL_H, toScreen)
-        MapSheet.icon(g, MapSheet.Icon.SEARCH, x + 3f, y + 2f, 9f, if (hovered || open) MapSheet.RED else MapSheet.INK)
-        val textX = x + TEXT_X
-        if (input.isEmpty || !open) g.text(font, MapSheet.text("Find an NPC"), textX, y + 3, if (hovered && !open) MapSheet.INK else MapSheet.INK_FAINT, false)
+        MapSheet.field(g, l, hovered || open)
+        val textX = l.fieldX + TEXT_X
+        val textY = l.fieldY + 3
+        if (input.isEmpty || !open) g.text(font, "Find an NPC", textX, textY, if (hovered && !open) MapSheet.WHITE else HINT, false)
         if (!open) return
         refresh()
-        field(g, font, textX, y, right(l) - 5)
+        field(g, font, textX, textY, right(l) - 3)
 
-        val listY = listTop(l)
-        MapSheet.slip(g, sink, x, listY, width(l), listHeight(l), toScreen)
+        val x = left(l)
+        val y = listTop(l)
+        MapSheet.box(g, x, y, width(l), listHeight(l))
         if (hits.isEmpty()) {
-            val text = if (input.isEmpty) "No NPCs known here" else "No NPC by that name"
-            g.text(font, MapSheet.text(text), x + PAD + 4, listY + PAD + 2, MapSheet.INK_FAINT, false)
+            g.text(font, if (input.isEmpty) "No NPCs known here" else "No NPC by that name", x + 2, y + 2, MapSheet.GRAY, false)
             return
         }
         val moved = mx != lastX || my != lastY
@@ -109,45 +107,45 @@ class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcS
         if (moved && under >= 0) chosen = under
         val shown = rows(l)
         scroll = scroll.coerceIn(0, maxOf(0, hits.size - shown))
-        for (row in 0 until minOf(shown, hits.size)) row(g, font, l, listY + PAD + row * ROW, hits[scroll + row], scroll + row == chosen, toScreen)
+        for (row in 0 until minOf(shown, hits.size)) row(g, font, l, y + row * ROW, hits[scroll + row], scroll + row == chosen, toScreen)
         if (hits.size > shown) {
             val track = shown * ROW
-            val length = maxOf(6, track * shown / hits.size)
-            val at = listY + PAD + (track - length) * scroll / (hits.size - shown)
-            g.fill(right(l) - 4, at, right(l) - 3, at + length, MapSheet.INK_FAINT)
+            val length = maxOf(10, track * shown / hits.size)
+            MapSheet.scroller(g, right(l) - 3, y + (track - length) * scroll / (hits.size - shown), length)
         }
     }
 
     private fun field(g: GuiGraphicsExtractor, font: Font, x: Int, y: Int, end: Int) {
         val text = input.text
-        val caret = width(font, text.substring(0, input.caret))
-        // Longer than the slip, it is shown from where the caret still is on it.
+        val caret = font.width(text.substring(0, input.caret))
+        // Longer than the field, it is shown from where the caret still is in it.
         val shift = maxOf(0, caret + 2 - (end - x))
-        g.enableScissor(x, y, end, y + MapSheet.LABEL_H)
+        g.enableScissor(x, y - 2, end, y + 10)
         if (input.hasSelection()) {
-            g.fill(x - shift + width(font, text.substring(0, input.selectionStart)), y + 2,
-                x - shift + width(font, text.substring(0, input.selectionEnd)), y + MapSheet.LABEL_H - 2, SELECTED)
+            g.fill(x - shift + font.width(text.substring(0, input.selectionStart)), y - 1,
+                x - shift + font.width(text.substring(0, input.selectionEnd)), y + 9, SELECTED)
         }
-        if (text.isNotEmpty()) g.text(font, MapSheet.text(text), x - shift, y + 3, MapSheet.INK, false)
-        if ((System.currentTimeMillis() - caretFrom) / 500 % 2 == 0L) g.fill(x - shift + caret, y + 2, x - shift + caret + 1, y + MapSheet.LABEL_H - 2, MapSheet.RED)
+        if (text.isNotEmpty()) g.text(font, text, x - shift, y, TYPED, false)
+        if ((System.currentTimeMillis() - caretFrom) / 300 % 2 == 0L) {
+            // As in the game's own fields: a line under the next letter, or between two.
+            if (input.caret == text.length) g.text(font, "_", x - shift + caret, y, TYPED, false)
+            else g.fill(x - shift + caret - 1, y - 1, x - shift + caret, y + 9, TYPED)
+        }
         g.disableScissor()
     }
 
     private fun row(g: GuiGraphicsExtractor, font: Font, l: MapSheet.Layout, y: Int, hit: NpcSearch.Hit, chosen: Boolean, toScreen: Float) {
-        val x = left(l) + PAD
-        val end = right(l) - PAD - 4
-        if (chosen) g.fill(x, y, end + 2, y + ROW, SELECTED)
-        NpcHeads.draw(g, hit.npc.head, x + 7f, y + ROW / 2f, maxOf(1, Math.round(toScreen)), toScreen, if (chosen) MapSheet.RED else MapSheet.INK)
+        val x = left(l)
+        val end = right(l) - 5
+        NpcHeads.draw(g, hit.npc.head, x + 5f, y + ROW / 2f, maxOf(1, Math.round(toScreen)), toScreen, MapSheet.BLACK)
         val here = hit.island == searchedOn
         // The name goes first; an island is known by its beginning too.
-        val room = end - (x + 15) - 5
+        val room = end - (x + NAME_X) - 6
         val name = MapSheet.fit(font, hit.npc.name, room - 40)
         val where = MapSheet.fit(font, if (here) "${distance(hit.npc).toInt()}m" else hit.island, room - font.width(name))
-        g.text(font, where, end - font.width(where), y + 2, MapSheet.INK_FAINT, false)
-        g.text(font, name, x + 15, y + 2, if (chosen) MapSheet.RED else MapSheet.INK, false)
+        g.text(font, where, end - font.width(where), y + 2, HINT, true)
+        g.text(font, name, x + NAME_X, y + 2, if (chosen) MapSheet.YELLOW else MapSheet.WHITE, true)
     }
-
-    private fun width(font: Font, text: String) = if (text.isEmpty()) 0 else font.width(MapSheet.text(text))
 
     // --------------------------------------------------------------------------------- input
 
@@ -155,7 +153,7 @@ class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcS
     fun clicked(l: MapSheet.Layout, font: Font, x: Double, y: Double, shift: Boolean): Boolean {
         if (onField(l, x, y)) {
             if (!open) open()
-            else input.setCaretFromX((x - left(l) - TEXT_X).toInt(), { width(font, it) }, shift)
+            else input.setCaretFromX((x - l.fieldX - TEXT_X).toInt(), font::width, shift)
             caretFrom = System.currentTimeMillis()
             return true
         }
@@ -211,15 +209,19 @@ class MapSearch(private val distance: (Npc) -> Double, private val picked: (NpcS
 
     /** For the screenshot tour: the middle of the field, or of row [row] of the list. */
     fun devPoint(l: MapSheet.Layout, row: Int): IntArray =
-        if (row < 0) intArrayOf((left(l) + right(l)) / 2, top(l) + 6) else intArrayOf((left(l) + right(l)) / 2, listTop(l) + PAD + row * ROW + ROW / 2)
+        if (row < 0) intArrayOf(l.fieldX + MapSheet.FIELD_W / 2, l.fieldY + 6) else intArrayOf((left(l) + right(l)) / 2, listTop(l) + row * ROW + ROW / 2)
 
     private companion object {
-        const val FIELD_W = 84
-        const val LIST_W = 172
-        const val TEXT_X = 15
-        const val ROW = 13
+        const val LIST_W = 206
+        const val TEXT_X = 17
+        const val NAME_X = 14
+        const val ROW = 12
+        /** How far the box reaches past the list. */
         const val PAD = 3
         const val MOST_ROWS = 14
-        const val SELECTED = 0x309E2A21
+        // The game's own colors for what is typed, what is not yet, and what is marked.
+        const val TYPED = 0xFFE0E0E0.toInt()
+        const val HINT = 0xFF808080.toInt()
+        const val SELECTED = 0xFF0000FF.toInt()
     }
 }

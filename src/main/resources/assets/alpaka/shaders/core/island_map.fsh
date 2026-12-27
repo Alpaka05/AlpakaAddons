@@ -39,6 +39,26 @@ vec4 block(ivec2 t) {
     return known ? vec4(texel.rgb, 1.0) : vec4(0.0);
 }
 
+// Whether the paper shows here: along the map's edge its pixels thin out in a pattern, as they do at the
+// end of what one of the game's own maps has seen, and while it opens they appear one after the other.
+// at and size are in screen pixels, a pixel of the map is as large as one of the paper's (MapSheet.PIXEL).
+// map_picture.fsh has the same.
+bool isPaper(vec2 at, vec2 size, float fade, float drawn) {
+    const int ORDER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    float pixel = max(fade / 4.0, 1.0);
+    ivec2 cell = ivec2(floor(at / pixel));
+    ivec2 last = ivec2(ceil(size / pixel)) - 1;
+    ivec2 inner = min(cell, last - cell);
+    int edge = min(inner.x, inner.y);
+    float order = (float(ORDER[(cell.y & 3) * 4 + (cell.x & 3)]) + 0.5) / 16.0;
+    if (edge < 4 && order > (float(edge) + 0.5) / 4.0) {
+        return true;
+    }
+    vec3 q = fract(vec3(cell.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z) >= drawn;
+}
+
 void main() {
     // Worked out before anything can discard, so the derivatives are there for every pixel.
     vec2 p = blockPos - 0.5;
@@ -63,11 +83,13 @@ void main() {
     }
 
     vec3 color = c.rgb / c.a;
-    if (fade > 0.0) {
-        // On paper: a little of its color, and gone before the border (as in map_picture.fsh).
-        color = mix(color, dot(color, vec3(0.30, 0.59, 0.11)) * vec3(1.18, 1.02, 0.76), 0.22);
-        coverage *= smoothstep(0.0, fade, -d);
-    }
     vec4 tint = vertexColor * ColorModulator;
+    if (fade > 0.0) {
+        // On paper, where the alpha is how much of the map is drawn yet.
+        if (isPaper(local + halfSize, halfSize * 2.0, fade, vertexColor.a)) {
+            discard;
+        }
+        tint.a = ColorModulator.a;
+    }
     fragColor = vec4(color * tint.rgb, c.a * coverage * tint.a);
 }

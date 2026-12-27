@@ -542,6 +542,8 @@ public class AlpakaConfig {
     public boolean itemProtectionEnabled = true;
     /** A small padlock on a protected item's slot. */
     public boolean itemProtectionShowLock = true;
+    /** In a dungeon run the drop key uses the class ability instead of dropping, so it stays free there. */
+    public boolean itemProtectionDungeonAbilities = true;
     /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.

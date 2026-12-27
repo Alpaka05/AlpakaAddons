@@ -29,6 +29,17 @@ class ItemProtectionTest {
     }
 
     @Test
+    void onlyTheAuctionMenusThatSellTakeItems() {
+        assertTrue(ItemProtectionFeature.takesItems("Auction House"));
+        assertTrue(ItemProtectionFeature.takesItems("Create Auction"));
+        assertFalse(ItemProtectionFeature.takesItems("Auctions Browser"));
+        assertFalse(ItemProtectionFeature.takesItems("Auctions: \"Hyperion\""));
+        assertFalse(ItemProtectionFeature.takesItems("Auction View"));
+        assertFalse(ItemProtectionFeature.takesItems("BIN Auction View"));
+        assertFalse(ItemProtectionFeature.takesItems("Manage Auctions"));
+    }
+
+    @Test
     void shopsByTheirSellSlot() {
         assertTrue(ItemProtectionFeature.isShopSlot("Sell Item",
                 List.of("Click items in your inventory to sell", "them to this Shop!")));

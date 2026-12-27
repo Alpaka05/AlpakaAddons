@@ -4,7 +4,9 @@ import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.party.PartyInviteFeature;
+import net.alpaka.addons.features.ragnarock.RagnarockFeature;
 import net.alpaka.addons.features.resourcepack.ServerPackCache;
+import net.alpaka.addons.features.slayer.MinibossAlert;
 import net.alpaka.addons.utils.ItemData;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -131,13 +133,18 @@ public final class VanguardHelper {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.hud.isHidden() || mc.gui.screen() != null || mc.player == null) return;
         int center = graphics.guiWidth() / 2;
-        int middle = graphics.guiHeight() / 2;
+        int guiScale = Math.max(1, mc.getWindow().getGuiScale());
+        float scale = Math.round(1.5f * guiScale) / (float) guiScale;
+        int lineHeight = Math.round(mc.font.lineHeight * scale) + 3;
+        int top = graphics.guiHeight() / 2 + 10;
+        if (RagnarockFeature.isShowing()) top += 22;
+        if (MinibossAlert.isShowing()) top += lineHeight;
         graphics.pose().pushMatrix();
-        graphics.pose().translate((float) center, (float) (middle - 48));
-        graphics.pose().scale(2f, 2f);
+        graphics.pose().translate((float) center, (float) top);
+        graphics.pose().scale(scale, scale);
         graphics.centeredText(mc.font, "⚠ NO SKELETON KEY ⚠", 0, 0, 0xFFFF5555);
         graphics.pose().popMatrix();
-        graphics.centeredText(mc.font, "Get a key before the warp!", center, middle - 26, 0xFFFFFFFF);
+        graphics.centeredText(mc.font, "Get a key before the warp!", center, top + lineHeight, 0xFFFFFFFF);
     }
 
     public static void devPreview(boolean accepted) {

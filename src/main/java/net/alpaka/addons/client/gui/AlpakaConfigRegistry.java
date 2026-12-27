@@ -1983,37 +1983,6 @@ public class AlpakaConfigRegistry {
                 1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f px", val),
                 "etherwarp line thickness width thin thick px pixels"));
 
-        OPTIONS.add(new ConfigOption("etherwarp_sound", "Custom Warp Sound",
-                "Plays the mod's own sound instead of Hypixel's when you warp.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
-                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
-                "etherwarp sound custom teleport audio warp"));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
-                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
-                v -> {
-                    int index = Math.round(v);
-                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
-                        AlpakaConfig.instance.etherwarpSoundIndex = index;
-                        AlpakaConfig.save();
-                        EtherwarpOverlayFeature.previewWarpSound();
-                    }
-                },
-                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
-                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
-                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Warp Sound Volume",
-                "How loud the custom warp sound plays.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundVolume,
-                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
-                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "etherwarp sound volume loud quiet"));
-
         OPTIONS.add(new ConfigOption("Slayer Tracking", ConfigCategory.SKYBLOCK));
 
 
@@ -3263,7 +3232,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 
         OPTIONS.add(new ConfigOption("custom_sounds", "Custom Sounds",
-                "Main switch for every custom sound below. Still a work in progress.",
+                "Main switch for every custom sound below except Etherwarp Sound. Still a work in progress.",
                 ConfigCategory.SOUND_MISC,
                 () -> AlpakaConfig.instance.customSoundsEnabled,
                 v -> { AlpakaConfig.instance.customSoundsEnabled = v; AlpakaConfig.save(); },
@@ -3444,6 +3413,40 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.lowHpHeartbeatThreshold = v / 100.0f; AlpakaConfig.save(); },
                 5.0f, 80.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "heartbeat low hp health percentage threshold trigger sound volume heartbeat hp threshold"));
+
+        // Last on the page: it has a switch of its own and does not follow Custom Sounds.
+        OPTIONS.add(new ConfigOption("Etherwarp Sound", ConfigCategory.SOUND_MISC));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound", "Etherwarp Sound",
+                "Plays the mod's own sound instead of Hypixel's when you Etherwarp. Works without Custom Sounds and the Etherwarp Overlay.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
+                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
+                "etherwarp sound custom warp sound teleport audio"));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
+                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
+                v -> {
+                    int index = Math.round(v);
+                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
+                        AlpakaConfig.instance.etherwarpSoundIndex = index;
+                        AlpakaConfig.save();
+                        EtherwarpOverlayFeature.previewWarpSound();
+                    }
+                },
+                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
+                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
+                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Volume",
+                "How loud the Etherwarp sound plays.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundVolume,
+                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
+                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "etherwarp sound volume loud quiet"));
 
         registerHudStyleToggles();
         buildCategoryCache();

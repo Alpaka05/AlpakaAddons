@@ -130,7 +130,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Viewmodel:** position, size, rotation and swing of the held item, with presets, an inspect animation, 1.8 sword blocking and a swing trail.
 - **Block Overlay:** custom outline and fill for the targeted block, with chroma and fade-in.
-- **Etherwarp Overlay:** shows where you will land, with a line to the target and optional custom warp sounds.
+- **Etherwarp Overlay:** shows where you will land, with an optional line to the target.
 - **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
 
@@ -159,7 +159,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
 - **Ragnarock:** the cast countdown under your crosshair instead of in the action bar.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
-- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns and a low-HP heartbeat.
+- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns, a low-HP heartbeat and Etherwarp.
 
 </details>
 

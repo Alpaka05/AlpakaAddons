@@ -52,6 +52,7 @@
     "ClientLevelMixin",
     "DownloadedPackSourceAccessor",
     "DownloadedPackSourceMixin",
+    "MinecraftCloseMixin",
     "MinecraftResourceLoadMixin",
     "ConnectScreenPackCacheMixin",
     "ClientPacketListenerPackCacheMixin",

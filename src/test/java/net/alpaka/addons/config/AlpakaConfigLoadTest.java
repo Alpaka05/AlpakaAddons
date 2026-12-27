@@ -141,19 +141,6 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
-    void theAlphaChiefSolverOnlyStaysOnWhereBossHighlightWasOn() throws IOException {
-        AlpakaConfig off = load("{\"slayerBossHighlightEnabled\": false, \"svenAlphaChiefSolver\": true}");
-        assertFalse(off.svenAlphaChiefSolver, "it only ran while Boss Highlight was on");
-        assertFalse(saved().contains("slayerBossHighlightEnabled"), "the old switch is not written again");
-
-        assertTrue(load("{\"slayerBossHighlightEnabled\": true, \"svenAlphaChiefSolver\": true}").svenAlphaChiefSolver);
-        assertFalse(load("{\"slayerBossHighlightEnabled\": true, \"svenAlphaChiefSolver\": false}").svenAlphaChiefSolver);
-
-        // Switched on again after the move, it stays on.
-        assertTrue(load("{\"svenAlphaChiefSolver\": true}").svenAlphaChiefSolver);
-    }
-
-    @Test
     void aHistoryPastTheSlidersEndIsCutOnceAndAShorterOneStays() throws IOException {
         assertEquals(5000, load("{\"configVersion\": 1, \"chatHistoryLimit\": 20000}").chatHistoryLimit);
         assertEquals(3000, load("{\"configVersion\": 1, \"chatHistoryLimit\": 3000}").chatHistoryLimit);

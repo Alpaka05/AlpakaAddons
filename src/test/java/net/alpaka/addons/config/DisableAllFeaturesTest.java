@@ -51,7 +51,7 @@ class DisableAllFeaturesTest {
             "etherwarpOverlayEnabled", "etherwarpSoundEnabled",
             // SkyBlock
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
-            "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled", "svenAlphaChiefSolver",
+            "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
             "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled", "vanguardHelperEnabled",
             "cacheResourcePackEnabled", "priceGuardEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
@@ -90,7 +90,7 @@ class DisableAllFeaturesTest {
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
             "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
-            "slayerHudPauseOutsideArea", "minibossAlertOthers", "svenAlphaChiefSolverLine",
+            "slayerHudPauseOutsideArea", "minibossAlertOthers",
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
             "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",

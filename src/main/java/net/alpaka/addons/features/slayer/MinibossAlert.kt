@@ -218,6 +218,12 @@ object MinibossAlert {
     }
 
     @JvmStatic
+    fun isShowing(): Boolean {
+        val current = shown ?: return false
+        return AlpakaConfig.instance.minibossAlertEnabled && System.currentTimeMillis() - current.at <= SHOWN_MS
+    }
+
+    @JvmStatic
     fun render(graphics: GuiGraphicsExtractor) {
         val current = shown ?: return
         if (!AlpakaConfig.instance.minibossAlertEnabled) return

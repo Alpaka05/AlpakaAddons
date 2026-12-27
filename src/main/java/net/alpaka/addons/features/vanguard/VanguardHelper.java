@@ -135,7 +135,7 @@ public final class VanguardHelper {
         graphics.pose().pushMatrix();
         graphics.pose().translate((float) center, (float) (middle - 48));
         graphics.pose().scale(2f, 2f);
-        graphics.centeredText(mc.font, "⚠ NO SKELETON KEY", 0, 0, 0xFFFF5555);
+        graphics.centeredText(mc.font, "⚠ NO SKELETON KEY ⚠", 0, 0, 0xFFFF5555);
         graphics.pose().popMatrix();
         graphics.centeredText(mc.font, "Get a key before the warp!", center, middle - 26, 0xFFFFFFFF);
     }

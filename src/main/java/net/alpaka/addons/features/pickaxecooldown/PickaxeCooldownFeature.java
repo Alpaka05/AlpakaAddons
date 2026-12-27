@@ -121,14 +121,32 @@ public final class PickaxeCooldownFeature {
         return lines;
     }
 
-    public static void render(GuiGraphicsExtractor graphics) {
+    /** Whether the ring or bar has its place at the crosshair now, an empty one right after a use included. */
+    private static boolean isShown() {
         AlpakaConfig cfg = AlpakaConfig.instance;
-        if (!cfg.pickaxeCooldownEnabled) return;
+        if (!cfg.pickaxeCooldownEnabled) return false;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.hud.isHidden() || mc.level == null || mc.player == null) return;
-        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen)) return;
-        if (!SkyblockUtils.isOnSkyblock() || !TRACKER.knowsAbility()) return;
-        if (cfg.pickaxeCooldownOnlyHolding && !holdingTool) return;
+        if (mc.gui.hud.isHidden() || mc.level == null || mc.player == null) return false;
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen)) return false;
+        if (!SkyblockUtils.isOnSkyblock() || !TRACKER.knowsAbility()) return false;
+        return !cfg.pickaxeCooldownOnlyHolding || holdingTool;
+    }
+
+    /** How far it reaches below the crosshair's centre, or 0 while it is not shown, so text there can make room. */
+    public static float reachBelowCrosshair() {
+        if (!isShown()) return 0.0f;
+        return reachBelowCrosshair(AlpakaConfig.instance.pickaxeCooldownStyle, AlpakaConfig.instance.pickaxeCooldownThickness);
+    }
+
+    static float reachBelowCrosshair(int style, float configuredThickness) {
+        float thickness = Math.clamp(configuredThickness, MIN_THICKNESS, MAX_THICKNESS);
+        return style == STYLE_BAR ? BAR_BELOW + thickness : RING_RADIUS + thickness / 2;
+    }
+
+    public static void render(GuiGraphicsExtractor graphics) {
+        if (!isShown()) return;
+        AlpakaConfig cfg = AlpakaConfig.instance;
+        Minecraft mc = Minecraft.getInstance();
         long now = now();
 
         float progress = TRACKER.progress(now);

@@ -450,6 +450,8 @@ public final class DevScreenshotTour {
     ) : "vanguard".equals(System.getenv(ENV)) ? List.of(
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            // The key warning is for SkyBlock only, which the mod knows by the sidebar.
+            new Stop(null, DevScreenshotTour::fontInChatAndScoreboard, net.alpaka.addons.utils.SkyblockUtils::isOnSkyblock, 20),
             new Stop("vanguard-prompt", () -> {
                 AlpakaConfig.instance.vanguardHelperEnabled = true;
                 AlpakaConfig.instance.vanguardMissingKeyWarning = true;

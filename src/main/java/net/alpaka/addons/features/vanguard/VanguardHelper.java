@@ -4,6 +4,7 @@ import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.party.PartyInviteFeature;
+import net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature;
 import net.alpaka.addons.features.ragnarock.RagnarockFeature;
 import net.alpaka.addons.features.resourcepack.ServerPackCache;
 import net.alpaka.addons.features.slayer.MinibossAlert;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -60,7 +62,7 @@ public final class VanguardHelper {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (warningUntil != 0 && (Util.getMillis() >= warningUntil || !missingKey(mc))) warningUntil = 0;
+            if (warningUntil != 0 && (Util.getMillis() >= warningUntil || keyWarningOff() || hasKey(mc))) warningUntil = 0;
         });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) onChat(message);
@@ -112,12 +114,24 @@ public final class VanguardHelper {
         return List.of(question, Component.literal("No Skeleton Key in inventory!").withStyle(ChatFormatting.RED), keys);
     }
 
+    /**
+     * Whether the player should be told they have no key. Only on SkyBlock: in a lobby or another
+     * game the inventory says nothing about the one they will have in the mineshaft.
+     */
     private static boolean missingKey(Minecraft mc) {
-        if (!isEnabled() || !AlpakaConfig.instance.vanguardMissingKeyWarning || mc.player == null) return false;
+        return mc.player != null && !keyWarningOff() && SkyblockUtils.isOnSkyblock() && !hasKey(mc);
+    }
+
+    private static boolean keyWarningOff() {
+        return !isEnabled() || !AlpakaConfig.instance.vanguardMissingKeyWarning;
+    }
+
+    private static boolean hasKey(Minecraft mc) {
+        if (mc.player == null) return false;
         for (var stack : mc.player.getInventory().getNonEquipmentItems()) {
-            if (!stack.isEmpty() && "SKELETON_KEY".equals(ItemData.id(stack))) return false;
+            if (!stack.isEmpty() && "SKELETON_KEY".equals(ItemData.id(stack))) return true;
         }
-        return true;
+        return false;
     }
 
     private static void warnIfMissing(Minecraft mc) {
@@ -131,20 +145,29 @@ public final class VanguardHelper {
     public static void render(GuiGraphicsExtractor graphics) {
         if (warningUntil == 0 || Util.getMillis() >= warningUntil) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.hud.isHidden() || mc.gui.screen() != null || mc.player == null) return;
+        if (mc.gui.hud.isHidden() || mc.player == null) return;
+        // Stays up behind the chat, as the other titles under the crosshair do.
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen)) return;
         int center = graphics.guiWidth() / 2;
         int guiScale = Math.max(1, mc.getWindow().getGuiScale());
         float scale = Math.round(1.5f * guiScale) / (float) guiScale;
         int lineHeight = Math.round(mc.font.lineHeight * scale) + 3;
-        int top = graphics.guiHeight() / 2 + 10;
-        if (RagnarockFeature.isShowing()) top += 22;
-        if (MinibossAlert.isShowing()) top += lineHeight;
+        int top = graphics.guiHeight() / 2 + belowCrosshair(RagnarockFeature.isShowing(), MinibossAlert.isShowing(),
+                lineHeight, PickaxeCooldownFeature.reachBelowCrosshair());
         graphics.pose().pushMatrix();
         graphics.pose().translate((float) center, (float) top);
         graphics.pose().scale(scale, scale);
         graphics.centeredText(mc.font, "⚠ NO SKELETON KEY ⚠", 0, 0, 0xFFFF5555);
         graphics.pose().popMatrix();
         graphics.centeredText(mc.font, "Get a key before the warp!", center, top + lineHeight, 0xFFFFFFFF);
+    }
+
+    /** How far under the crosshair the warning starts, in whole pixels: below whatever else is there. */
+    static int belowCrosshair(boolean ragnarock, boolean miniboss, int lineHeight, float pickaxeReach) {
+        int below = 10;
+        if (ragnarock) below += 22;
+        if (miniboss) below += lineHeight;
+        return pickaxeReach > 0 ? Math.max(below, (int) Math.ceil(pickaxeReach) + 2) : below;
     }
 
     public static void devPreview(boolean accepted) {

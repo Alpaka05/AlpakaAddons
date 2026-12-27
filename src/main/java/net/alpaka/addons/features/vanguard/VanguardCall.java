@@ -45,7 +45,7 @@ public record VanguardCall(Channel channel, String sender) {
     /**
      * The call in a chat line, or null when the line is none.
      *
-     * @param bridgeBot the guild's Discord bridge bot, or an empty string. What it posts is written
+     * @param bridgeBot the guild's Discord bridge bot, or empty or null when none is set. What it posts is written
      *                  on Discord or is an answer to a bot command, and it cannot warp anyone in.
      */
     public static VanguardCall parse(String line, String bridgeBot) {
@@ -54,7 +54,7 @@ public record VanguardCall(Channel channel, String sender) {
         if (!matcher.matches()) return null;
         if (!CALL.matcher(matcher.group("text").trim()).matches()) return null;
         String sender = matcher.group("sender");
-        if (sender.equalsIgnoreCase(bridgeBot.trim())) return null;
+        if (bridgeBot != null && sender.equalsIgnoreCase(bridgeBot.trim())) return null;
         return new VanguardCall(matcher.group("channel").equals("Guild") ? Channel.GUILD : Channel.PARTY, sender);
     }
 }

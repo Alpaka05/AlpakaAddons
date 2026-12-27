@@ -78,6 +78,31 @@ class VanguardCallTest {
     @Test
     void worksWithoutABridgeBot() {
         assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", ""));
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", "  "));
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", null));
+    }
+
+    @Test
+    void knowsTheBridgeBotInAnyCaseAndWithSpacesAround() {
+        assertNull(VanguardCall.parse("Guild > [VIP] BridgeBot [Helper]: vang", " bridgebot "));
+    }
+
+    @Test
+    void ignoresNoLineAtAll() {
+        assertNull(VanguardCall.parse(null, BOT));
+        assertNull(VanguardCall.parse("", BOT));
+    }
+
+    @Test
+    void theWarningStartsBelowWhateverElseIsUnderTheCrosshair() {
+        assertEquals(10, VanguardHelper.belowCrosshair(false, false, 17, 0));
+        assertEquals(32, VanguardHelper.belowCrosshair(true, false, 17, 0));
+        assertEquals(27, VanguardHelper.belowCrosshair(false, true, 17, 0));
+        assertEquals(49, VanguardHelper.belowCrosshair(true, true, 17, 0));
+        // A pickaxe ring or bar pushes it down only when nothing above it already did.
+        assertEquals(16, VanguardHelper.belowCrosshair(false, false, 17, 14));
+        assertEquals(14, VanguardHelper.belowCrosshair(false, false, 17, 11.25f));
+        assertEquals(32, VanguardHelper.belowCrosshair(true, false, 17, 14));
     }
 
     @Test

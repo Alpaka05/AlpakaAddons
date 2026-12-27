@@ -7,7 +7,7 @@ import net.alpaka.addons.features.clutter.HideVisualClutterFeature;
 import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.mobdeath.HideMobDeathsFeature;
 import net.alpaka.addons.features.playerscale.PlayerScaleFeature;
-import net.alpaka.addons.features.slayer.SlayerBossHighlight;
+import net.alpaka.addons.features.slayer.AlphaChiefSolver;
 import net.alpaka.addons.features.teammateglow.TeammateClassGlow;
 import net.alpaka.addons.utils.AlpakaPerf;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -44,7 +44,7 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
         AlpakaPerf.count(AlpakaPerf.Section.ENTITY_RULES);
         CleanBlazeFeature.shouldHideEntityFire(entity, state);
         TeammateClassGlow.applyOutline(entity, state);
-        SlayerBossHighlight.applyOutline(entity, state);
+        AlphaChiefSolver.applyOutline(entity, state);
         StarredMobsHighlight.applyOutline(entity, state);
     }
 

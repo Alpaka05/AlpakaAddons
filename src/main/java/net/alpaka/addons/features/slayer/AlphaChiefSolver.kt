@@ -3,11 +3,13 @@ package net.alpaka.addons.features.slayer
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.dungeon.render.SolverDraw
 import net.alpaka.addons.utils.AlpakaPerf
+import net.alpaka.addons.utils.EntityHighlight
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
 import net.minecraft.world.entity.Entity
@@ -19,7 +21,7 @@ import net.minecraft.world.phys.Vec3
 
 /**
  * Sven Packmaster V (the Packmaster Soul): marks the wolf to hit, with a glow and a line from the
- * crosshair. A setting of Boss Highlight, so it only runs while that is on.
+ * crosshair. Hypixel makes the boss glow by itself, but not the chief it is hiding in.
  *
  * The boss fights with four Alpha Chiefs (Warrior, Ranger, Howling and Explosive Wolf) and keeps
  * possessing one of them, turning invisible meanwhile. Only killing the possessed chief stuns it and
@@ -96,8 +98,7 @@ object AlphaChiefSolver {
 
     /** Whether a Packmaster Soul of ours is being fought right now. */
     private fun active(): Boolean =
-        AlpakaConfig.instance.slayerBossHighlightEnabled
-            && AlpakaConfig.instance.svenAlphaChiefSolver
+        AlpakaConfig.instance.svenAlphaChiefSolver
             && SlayerQuestDetector.inBossFight
             && SlayerQuestDetector.activeType == SlayerType.WOLF
             && SlayerQuestDetector.tier == 5
@@ -143,14 +144,15 @@ object AlphaChiefSolver {
         targetId = scores.pick()
     }
 
-    /** The entity to highlight, for [SlayerBossHighlight], or -1. */
+    /**
+     * Called from EntityRendererMixin once vanilla has extracted an entity's render state: gives the
+     * wolf to hit the glowing outline vanilla draws for the Glowing effect, in the solver's color.
+     */
     @JvmStatic
-    fun targetId(): Int =
-        if (AlpakaConfig.instance.slayerBossHighlightEnabled && AlpakaConfig.instance.svenAlphaChiefSolver) targetId else -1
-
-    /** Whether [id] is one of this fight's chiefs, so the boss highlight leaves them to this solver. */
-    @JvmStatic
-    fun isChief(id: Int): Boolean = targetId != -1 && chiefs.containsKey(id)
+    fun applyOutline(entity: Entity, state: EntityRenderState) {
+        if (targetId == -1 || entity.id != targetId) return
+        EntityHighlight.outline(state, AlpakaConfig.instance.svenAlphaChiefSolverColor)
+    }
 
     /**
      * Called from ClientPacketListenerMobDeathMixin for every particle packet, on the client thread:

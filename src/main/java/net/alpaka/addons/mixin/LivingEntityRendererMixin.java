@@ -5,7 +5,6 @@ import net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight;
 import net.alpaka.addons.features.hideplayers.HidePlayersFeature;
 import net.alpaka.addons.features.hurtoverlay.HurtOverlayFeature;
 import net.alpaka.addons.features.slayer.BossHighlightRenderState;
-import net.alpaka.addons.features.slayer.SlayerBossHighlight;
 import net.minecraft.util.ARGB;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -28,14 +27,16 @@ public class LivingEntityRendererMixin {
         // TAIL: vanilla has just derived hasRedOverlay from hurtTime/deathTime, and nothing after
         // this point reads it before the layers are drawn.
         HurtOverlayFeature.apply(state);
-        // Boss Highlight first: it clears the overlay left on the reused state by the last mob.
-        SlayerBossHighlight.applyOverlay(entity, (BossHighlightRenderState) state);
-        StarredMobsHighlight.applyOverlay(entity, (BossHighlightRenderState) state);
+        // Render states are reused from one mob to the next: clear the last mob's overlay first, so
+        // only a mob the highlight sets one on keeps it.
+        BossHighlightRenderState highlight = (BossHighlightRenderState) state;
+        highlight.alpaka$setHighlight(0, 0.0f);
+        StarredMobsHighlight.applyOverlay(entity, highlight);
     }
 
     /**
-     * Tints a highlighted slayer boss's model. Taken at the call rather than on getModelTint
-     * itself, which some renderers (the wolf's, for the Sven Packmaster) override.
+     * Tints a highlighted mob's model. Taken at the call rather than on getModelTint itself, which
+     * some renderers (the wolf's, for one) override.
      */
     @ModifyExpressionValue(
             method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
@@ -47,7 +48,7 @@ public class LivingEntityRendererMixin {
     }
 
     /**
-     * Lifts a highlighted slayer boss towards white, for light overlay colors the tint above cannot
+     * Lifts a highlighted mob towards white, for light overlay colors the tint above cannot
      * show. Uses the white flash of a creeper about to explode; the larger of the two wins.
      */
     @ModifyExpressionValue(

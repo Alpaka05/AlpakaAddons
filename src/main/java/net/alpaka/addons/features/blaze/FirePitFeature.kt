@@ -37,10 +37,8 @@ import net.minecraft.world.level.block.state.BlockState
  * built from terracotta, and only a block that was something else a moment ago is a pit. The column
  * stays exactly as long as the block does and goes the moment the server turns it back.
  *
- * The boss's fire pillar is terracotta too, but it is not a pit: it stands on the floor, four blocks
- * high, where there was only air, while a pit takes the place of a floor block. So a block that
- * appears where nothing solid was does not count, and neither does one with more terracotta on top
- * of it: that is the foot of a pillar, and nobody can step on it.
+ * Pits can appear in air, but only the fire pillar stacks newly changed blocks vertically.
+ * Keep its blocks marked until they disappear, even if the server removes them one at a time.
  *
  * Nothing is scanned: the changes are the block updates the server sends this client anyway, read
  * as they arrive (see ClientLevelMixin).
@@ -71,8 +69,38 @@ object FirePitFeature {
     /** Lifts the floor tint off the block's top face, so the two do not z-fight. */
     private const val SURFACE_OFFSET = 0.01f
 
-    /** Pit block and the time it appeared, in insertion order. */
-    private val pits = LinkedHashMap<BlockPos, Long>()
+    internal class PitBlocks {
+        private val changed = LinkedHashSet<BlockPos>()
+        val visible = LinkedHashMap<BlockPos, Long>()
+
+        fun add(pos: BlockPos, previous: BlockState, now: Long): Boolean {
+            if (isPitBlock(previous)) return false
+            if (changed.size >= MAX_PITS || !changed.add(pos)) return false
+            val above = pos.above()
+            val below = pos.below()
+            if (above in changed || below in changed) {
+                visible.remove(above)
+                visible.remove(below)
+            } else {
+                visible[pos] = now
+            }
+            return true
+        }
+
+        fun prune(level: BlockGetter): Boolean = changed.removeIf { pos ->
+            if (isPitBlock(level.getBlockState(pos))) return@removeIf false
+            visible.remove(pos)
+            true
+        }
+
+        fun clear() {
+            changed.clear()
+            visible.clear()
+        }
+    }
+
+    private val tracked = PitBlocks()
+    private val pits = tracked.visible
 
     /**
      * Whether the feature is running this tick. Worked out once per tick rather than per block
@@ -110,7 +138,7 @@ object FirePitFeature {
 
     @JvmStatic
     fun reset() {
-        pits.clear()
+        tracked.clear()
         drawn = null
         active = false
     }
@@ -119,15 +147,14 @@ object FirePitFeature {
         val cfg = AlpakaConfig.instance
         active = cfg.blazeFirePitsEnabled && mc.level != null && (preview || inOwnBlazeFight())
         if (!active) {
-            pits.clear()
+            tracked.clear()
             drawn = null
             return
         }
         // A pit ends when its block stops being clay. An unloaded chunk reads as air, so pits there
-        // go too. The block above is looked at here rather than when the pit's own update arrives:
-        // a pillar's upper blocks may come after its foot.
+        // go too.
         val level = mc.level ?: return
-        if (pits.keys.removeIf { !staysPit(level, it) }) {
+        if (tracked.prune(level)) {
             drawn = null
         }
     }
@@ -144,30 +171,14 @@ object FirePitFeature {
     @JvmStatic
     fun onServerBlockChange(level: ClientLevel, pos: BlockPos, newState: BlockState) {
         if (!active || !isPitBlock(newState)) return
-        if (pits.size >= MAX_PITS || pits.containsKey(pos)) return
-        if (!replacesFloor(level, pos)) return
         val player = Minecraft.getInstance().player ?: return
         if (player.distanceToSqr(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5) > RADIUS * RADIUS) return
         // The packet's position may be a mutable one that is reused for the next block.
-        pits[pos.immutable()] = System.currentTimeMillis()
-        drawn = null
+        if (tracked.add(pos.immutable(), level.getBlockState(pos), System.currentTimeMillis())) drawn = null
     }
 
     private fun isPitBlock(state: BlockState): Boolean =
         state.`is`(Blocks.CLAY) || state.`is`(BlockTags.TERRACOTTA)
-
-    /**
-     * Whether the block at [pos], about to turn into clay, is a piece of floor: something to stand
-     * on, not air, fire or a plant, and not clay already.
-     */
-    internal fun replacesFloor(level: BlockGetter, pos: BlockPos): Boolean {
-        val state = level.getBlockState(pos)
-        return !isPitBlock(state) && !state.getCollisionShape(level, pos).isEmpty
-    }
-
-    /** Whether the pit at [pos] is still clay, with no more of it on top. */
-    internal fun staysPit(level: BlockGetter, pos: BlockPos): Boolean =
-        isPitBlock(level.getBlockState(pos)) && !isPitBlock(level.getBlockState(pos.above()))
 
     private fun submit(context: LevelRenderContext) {
         if (pits.isEmpty()) return

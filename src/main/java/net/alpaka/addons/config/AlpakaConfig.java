@@ -398,12 +398,14 @@ public class AlpakaConfig {
     public Boolean worldAgeHudBlur = null;
     public Boolean worldAgeHudSmoothFont = null;
 
-    /** Performance HUD: the day, FPS, ping and the server's TPS on one line; see PerformanceStats. */
+    /** Performance HUD: the day, FPS, ping and the server's TPS; see PerformanceStats. */
     public boolean performanceHudEnabled = false;
     public boolean performanceHudShowDay = true;
     public boolean performanceHudShowFps = true;
     public boolean performanceHudShowPing = true;
     public boolean performanceHudShowTps = true;
+    /** One value per line instead of all of them on one. */
+    public boolean performanceHudVertical = false;
     public boolean performanceHudAnimate = false;
     public int performanceHudX = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_X;
     public int performanceHudY = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_Y;
@@ -531,7 +533,7 @@ public class AlpakaConfig {
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
     public boolean onlyCritDamageEnabled = false;
-    /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
+    /** Clicks on the nameless glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
     /**
      * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
@@ -989,6 +991,11 @@ public class AlpakaConfig {
     /** The party commands not offered, by PartyCommand name. The ones that can hurt a party start off. */
     public java.util.List<String> partyCommandsDisabled = new java.util.ArrayList<>(java.util.List.of(
             "TRANSFER", "KICK", "KICK_OFFLINE", "PROMOTE", "DEMOTE"));
+
+    /** "vang" in guild or party chat raises a Y/N prompt that answers "inv" there; see VanguardHelper. */
+    public boolean vanguardHelperEnabled = false;
+    public boolean vanguardMissingKeyWarning = true;
+    public boolean vanguardWarningSound = true;
 
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
@@ -2151,6 +2158,7 @@ public class AlpakaConfig {
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
+        this.vanguardHelperEnabled = false;
         this.oldMasterStarsEnabled = false;
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;

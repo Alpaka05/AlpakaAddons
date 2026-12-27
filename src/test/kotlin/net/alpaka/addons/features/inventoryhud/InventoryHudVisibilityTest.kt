@@ -1,6 +1,8 @@
 package net.alpaka.addons.features.inventoryhud
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class InventoryHudVisibilityTest {
@@ -20,6 +22,25 @@ class InventoryHudVisibilityTest {
     @Test
     fun `both off means key press`() {
         assertEquals(InventoryHudVisibility.KEY_PRESS, InventoryHudVisibility.fromLegacy(false, false))
+    }
+
+    @Test
+    fun `the key never hides an always visible panel`() {
+        assertTrue(InventoryHudVisibility.shown(InventoryHudVisibility.ALWAYS, false, false))
+        assertTrue(InventoryHudVisibility.shown(InventoryHudVisibility.ALWAYS, true, false))
+    }
+
+    @Test
+    fun `the key only counts in its own mode`() {
+        assertFalse(InventoryHudVisibility.shown(InventoryHudVisibility.KEY_PRESS, false, false))
+        assertTrue(InventoryHudVisibility.shown(InventoryHudVisibility.KEY_PRESS, true, false))
+        assertFalse(InventoryHudVisibility.shown(InventoryHudVisibility.ITEM_CHANGE, true, false))
+    }
+
+    @Test
+    fun `an item change only counts in its own mode`() {
+        assertTrue(InventoryHudVisibility.shown(InventoryHudVisibility.ITEM_CHANGE, false, true))
+        assertFalse(InventoryHudVisibility.shown(InventoryHudVisibility.KEY_PRESS, false, true))
     }
 
     @Test

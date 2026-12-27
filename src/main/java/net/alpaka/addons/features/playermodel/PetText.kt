@@ -25,7 +25,7 @@ internal object PetText {
 
     /**
      * What a line says: this pet is out now, or with a null [pet], none is. [level] is the pet's
-     * level, or -1 when the line does not say it (summoning names no level).
+     * level, or -1 when the line does not say it.
      */
     class Update(val pet: Pet?, val level: Int = -1)
 
@@ -109,9 +109,16 @@ internal object PetText {
     private val TAB_PET = Regex("^$LEVEL$NAME$")
     private const val TAB_NONE = "No pet selected"
 
-    /** `You summoned your Golden Dragon!`, with ` ✦` after a pet that wears a skin. */
-    private val SUMMONED = Regex("^You summoned your $NAME!$")
-    private val DESPAWNED = Regex("""^You despawned your [\w' -]+?(?: ✦)?!$""")
+    /**
+     * `You summoned your [Lvl 100] Scatha!`, without the level until late 2026, with ` ✦` after a
+     * pet that wears a skin. The name is not always in the rarity's color any more; one in another
+     * color counts as a rarity not said.
+     */
+    private val SUMMONED = Regex("^You summoned your (?:$LEVEL)?$NAME!$")
+    private val DESPAWNED = Regex("^You despawned your (?:$LEVEL)?$NAME!$")
+    /** `Pet: [Lvl 100] Golden Dragon` in a loadout's lore, `Current: ...` on the page to edit it. */
+    private val LOADOUT_PET = Regex("^(?:Pet|Current): (?:$LEVEL)?$NAME$")
+    private const val LOADOUT_NONE = "None"
     /** `Autopet equipped your [Lvl 100] Rabbit ✦! VIEW RULE`; chat mods add a count to repeats. */
     private val AUTOPET = Regex("""^Autopet equipped your $LEVEL$NAME! VIEW RULE(?: \(\d+\))?$""")
 
@@ -154,7 +161,7 @@ internal object PetText {
         val line = message.trimmed()
         val text = line.plain
         if (text.startsWith("You summoned your ")) {
-            return SUMMONED.find(text)?.let { Update(pet(line, it)) }
+            return SUMMONED.find(text)?.let { Update(pet(line, it), level(it)) }
         }
         if (text.startsWith("You despawned your ")) {
             return if (DESPAWNED.matches(text)) Update(null) else null
@@ -165,10 +172,19 @@ internal object PetText {
         return null
     }
 
+    /** What a line of a loadout's lore says about its pet, a null [Update.pet] for none chosen; null for every other line. */
+    fun parseLoadout(row: Colored): Update? {
+        val line = row.trimmed()
+        if (!line.plain.startsWith("Pet: ") && !line.plain.startsWith("Current: ")) return null
+        val match = LOADOUT_PET.find(line.plain) ?: return null
+        if (match.groups["pet"]!!.value == LOADOUT_NONE) return Update(null)
+        return Update(pet(line, match), level(match))
+    }
+
     /**
      * The name tag SkyBlock puts over a pet in the world, "[Lv100] Golden Dragon": the level in gray
      * between dark gray brackets, the name in its rarity's color. Without a known [level] only the
-     * name; summoning does not say it, and the tab list follows a moment later.
+     * name; not every line says it, and the tab list follows a moment later.
      */
     fun nameTag(pet: Pet, level: Int): Component {
         val tag = Component.empty()

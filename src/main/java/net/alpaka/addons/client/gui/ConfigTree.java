@@ -130,10 +130,10 @@ public final class ConfigTree {
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
             // SkyBlock
-            "etherwarp_overlay", "etherwarp_sound",
+            "etherwarp_overlay",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
             "boss_spawn_alert", "miniboss_alert", "slayer_timer", "slayer_hud_enabled",
-            "player_requests", "npc_prompts", "party_commands",
+            "player_requests", "npc_prompts", "party_commands", "vanguard_helper",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "pickaxe_cooldown", "cache_resource_pack",
             "ignore_filler_panes", "item_protection",
             "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
@@ -147,7 +147,7 @@ public final class ConfigTree {
             "custom_sound_button_click", "custom_sound_hotbar_scroll", "custom_sound_inventory_open_close",
             "custom_sound_inventory_click", "custom_sound_rare_drop", "custom_sound_notification",
             "custom_sound_player_hurt", "custom_sound_blaze_death", "custom_sound_zombie_remedy",
-            "custom_sound_successful_hit", "custom_sound_low_hp_heartbeat"
+            "custom_sound_successful_hit", "custom_sound_low_hp_heartbeat", "etherwarp_sound"
     );
 
     /** Settings registered away from their feature. */
@@ -207,7 +207,8 @@ public final class ConfigTree {
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
                             "custom_sound_notification", "custom_sound_player_hurt", "custom_sound_successful_hit",
-                            "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat"}},
+                            "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat",
+                            "etherwarp_sound"}},
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
                             "hide_players", "disable_front_perspective", "zoom"},
@@ -223,11 +224,11 @@ public final class ConfigTree {
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
                             "clean_blaze", "blaze_fire_pits"},
-                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
+                    {"Tools", "etherwarp_overlay", "waypoints", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
                     {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
-                    {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
+                    {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };
 

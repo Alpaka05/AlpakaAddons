@@ -1,6 +1,7 @@
 package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.features.fillerpanes.FillerPaneClicks;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -15,6 +16,6 @@ public abstract class AbstractContainerScreenFillerPaneMixin {
     /** Ignore Filler Panes: a click on an empty SkyBlock menu cell is dropped before vanilla handles it. */
     @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
     private void alpaka$ignoreFillerPane(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo ci) {
-        if (FillerPaneClicks.ignores(slot)) ci.cancel();
+        if (FillerPaneClicks.ignores(slot, ((Screen) (Object) this).getTitle())) ci.cancel();
     }
 }

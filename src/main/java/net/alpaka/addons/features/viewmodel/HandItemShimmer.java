@@ -34,8 +34,11 @@ import java.util.Map;
 final class HandItemShimmer {
     /** Stars per sweep: one at the tip and the others spread along the item's outer edge. */
     static final int STARS = 4;
-    /** How long the band takes from end to end at 1x, and how long a star lives. */
-    private static final double SWEEP_SECONDS = 0.8;
+    /** From the band's middle to where it has faded out, in item pixels. */
+    static final float HALF_WIDTH = 3.0f;
+    /** How long the band takes from end to end, how long until it comes again, and how long a star lives. */
+    private static final double SWEEP_SECONDS = 1.3;
+    private static final double PAUSE_SECONDS = 4.0;
     private static final double STAR_SECONDS = 0.55;
     /** From taking an item in hand to the first sweep: when the equip animation is about over. */
     private static final long FIRST_SWEEP_NANOS = 600_000_000L;
@@ -124,14 +127,9 @@ final class HandItemShimmer {
      *
      * @param projection what the hand is projected with
      * @param view       what its poses are still taken through before that
-     * @param width      half the band's width, item pixels
-     * @param speed      1 for a sweep of {@link #SWEEP_SECONDS}
-     * @param pause      seconds between two sweeps
-     * @param stepped    whether the band moves in the item's own pixels where it can
      * @return false if there is nothing to draw
      */
-    boolean update(Matrix4fc projection, Matrix4fc view, int frameWidth, int frameHeight, long now,
-                   float width, float speed, float pause, boolean stepped) {
+    boolean update(Matrix4fc projection, Matrix4fc view, int frameWidth, int frameHeight, long now) {
         sweeping = false;
         for (Vector4f star : stars) star.zero();
         if (parts.isEmpty()) return false;
@@ -140,14 +138,12 @@ final class HandItemShimmer {
             startNanos = now + FIRST_SWEEP_NANOS;
         }
         if (now < startNanos && devTime < 0.0) return false;
-        double sweep = SWEEP_SECONDS / speed;
-        // A star is lit until the end of its life, so the pause has to be longer than one.
-        double period = sweep + Math.max(pause, STAR_SECONDS);
+        double period = SWEEP_SECONDS + PAUSE_SECONDS;
         double elapsed = (now - startNanos) / 1.0e9;
         long cycle = (long) (elapsed / period);
         double time = elapsed - cycle * period;
         if (devTime >= 0.0) time = devTime;
-        if (time > sweep + STAR_SECONDS) return false;
+        if (time > SWEEP_SECONDS + STAR_SECONDS) return false;
 
         boolean flat = true;
         for (Part part : parts) flat &= part.shape != null && part.shape.flat;
@@ -156,7 +152,7 @@ final class HandItemShimmer {
         if (flat) {
             dirX = parts.getFirst().shape.dirX;
             dirY = parts.getFirst().shape.dirY;
-            grid = stepped ? 1.0f / texel : 0.0f;
+            grid = 1.0f / texel;
         } else {
             dirX = leftward ? -DEEP_X : DEEP_X;
             dirY = DEEP_Y;
@@ -211,10 +207,10 @@ final class HandItemShimmer {
         }
         if (!Float.isFinite(low) || !Float.isFinite(high)) return false;
 
-        float from = low - width - 1.0f;
-        float way = high + width + 1.0f - from;
-        at = from + (float) (time / sweep) * way;
-        sweeping = time <= sweep;
+        float from = low - HALF_WIDTH - 1.0f;
+        float way = high + HALF_WIDTH + 1.0f - from;
+        at = from + (float) (time / SWEEP_SECONDS) * way;
+        sweeping = time <= SWEEP_SECONDS;
         // With the points off the frame after the others: where the outer edge is out of sight, the
         // furthest point still in sight is somewhere on the item, and no place for a star.
         System.arraycopy(hidden, 0, shown, shownCount, hiddenCount);
@@ -226,7 +222,7 @@ final class HandItemShimmer {
                             (s + cycle & 1L) == 0L ? 1.0f : -1.0f, 0.0f, 2.0f);
             if (point < 0 || point >= shownCount) continue;
             float x = shown[point], y = shown[point + 1];
-            double age = (time - (along(x, y) - from) / way * sweep) / STAR_SECONDS;
+            double age = (time - (along(x, y) - from) / way * SWEEP_SECONDS) / STAR_SECONDS;
             if (age <= 0.0 || age >= 1.0) continue;
             float light = Mth.sin((float) (Math.pow(age, 0.6) * Math.PI));
             stars[s].set(Math.round(x), Math.round(y), light * (s == 0 ? 1.0f : 0.6f + 0.3f * random(cycle, s + STARS)), Math.min(1.0f, light * 1.5f));

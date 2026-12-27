@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Enchant Glow: an outline, a soft glow and drifting enchanting runes around the first-person held
- * item, drawn in screen space around its silhouette.
+ * Enchant Glow: an outline around the first-person held item, with a soft glow, a shimmer and
+ * enchanting runes to go with it, drawn in screen space around its silhouette.
  *
  * How the silhouette is found: vanilla gives every item submit an outline color, and an item with
  * one gets a third submit in the outline phase, which draws the item's shape (its texture's alpha)
@@ -33,9 +33,9 @@ import java.util.Set;
  * marker color here, and {@link HandItemGlowRenderer} runs the phase into a mask of its own right
  * after the hand is drawn. Everything else is built from that mask; see there.
  *
- * "Hide Enchant Glint" leaves vanilla's glint off the hand item. The hand item's submits are told
- * apart the way {@link HandItemLightingFeature} does it: the hand renderer flags its submit call,
- * and every item submit created meanwhile is remembered by identity.
+ * Vanilla's glint is left off the hand item, as it would run over the shimmer. The hand item's
+ * submits are told apart the way {@link HandItemLightingFeature} does it: the hand renderer flags
+ * its submit call, and every item submit created meanwhile is remembered by identity.
  */
 public final class HandItemGlowFeature {
 
@@ -52,17 +52,8 @@ public final class HandItemGlowFeature {
     public static final String[] MODE_NAMES = {"Every Item", "Enchanted Only"};
     private static final int MODE_ENCHANTED_ONLY = 1;
 
-    /** The outline styles, by {@link AlpakaConfig#itemGlowOutlineStyle}. */
-    public static final String[] OUTLINE_STYLE_NAMES = {"Pixel", "Smooth"};
     /** The color the outline's copies of each hand's item are drawn into the mask in: without the green. */
     private static final int[] RING_COLORS = {0xFFFF0000, 0xFFFF00FF};
-    static final int OUTLINE_SMOOTH = 1;
-
-    /** What takes the item's rarity color, by {@link AlpakaConfig#itemGlowRarity}; each adds to the one before. */
-    public static final String[] RARITY_NAMES = {"Off", "Glow", "Glow + Outline", "Everything"};
-    static final int RARITY_GLOW = 1;
-    static final int RARITY_OUTLINE = 2;
-    static final int RARITY_RUNES = 3;
     /** The most steps across that {@link #offsets} takes, so a very fine texture stays affordable. */
     private static final int MAX_STEPS = 4;
 
@@ -152,10 +143,10 @@ public final class HandItemGlowFeature {
      * others, so the item's parts, in white, always lie over the whole outline.
      *
      * Together the copies are the item grown as a solid body, as far in depth as across: every pixel
-     * of it becomes a box that sticks out by the width on all sides (Pixel) or a rounded one
-     * (Smooth). So the outline runs parallel to the item's own edges and its corners repeat the
-     * item's corners, the sides seen at an angle included. Grown in its plane alone, the outline
-     * would be narrower along those sides and get a kink at every step.
+     * of it becomes a box that sticks out by the width on all sides. So the outline runs parallel to
+     * the item's own edges and its corners repeat the item's corners, the sides seen at an angle
+     * included. Grown in its plane alone, the outline would be narrower along those sides and get a
+     * kink at every step.
      */
     public static void onSubmitted(SubmitNode submit) {
         if (!submittingMask || outlinePhase == null) return;
@@ -170,17 +161,15 @@ public final class HandItemGlowFeature {
                 SHIMMERS[submittingHand].add(model);
             }
         }
-        float width = Math.clamp(cfg.itemGlowOutlineThickness, 0.0f, 1.5f);
-        if (width <= 0.0f) return;
-        boolean smooth = cfg.itemGlowOutlineStyle == OUTLINE_SMOOTH;
+        float width = Math.clamp(cfg.itemGlowOutlineThickness, 0.05f, 1.5f);
         if (itemPart) {
             ItemFeatureRenderer.Submit item = (ItemFeatureRenderer.Submit) submit;
-            for (float[] offset : offsets(width, smooth, texel(item.quads()))) {
+            for (float[] offset : offsets(width, texel(item.quads()))) {
                 outlinePhase.submit(new ItemFeatureRenderer.Submit(shifted(item.pose(), offset), item.displayContext(),
                         item.lightCoords(), item.overlayCoords(), ring, item.tintLayers(), item.quads(), item.foilType()));
             }
         } else if (submit instanceof ModelFeatureRenderer.Submit<?> model && model.renderType().isOutline()) {
-            for (float[] offset : offsets(width, smooth, 1.0f)) {
+            for (float[] offset : offsets(width, 1.0f)) {
                 outlinePhase.submit(recolored(model, shifted(model.pose(), offset), ring));
             }
         }
@@ -199,28 +188,13 @@ public final class HandItemGlowFeature {
 
     /**
      * Shifts, in item pixels, that together grow a body by {@code width} on every side: the surface
-     * of a cube (Pixel) or of a ball (Smooth). Neighboring shifts are at most as far apart as the
+     * of a cube. Neighboring shifts are at most as far apart as the
      * thinnest part of the item is wide ({@code texel}), so the copies leave no gap between them;
      * for an outline of half a pixel on a 16x texture that is just the cube's eight corners. Depth
      * always steps by whole pixels, as an item is never thinner than one.
      */
-    static List<float[]> offsets(float width, boolean smooth, float texel) {
+    static List<float[]> offsets(float width, float texel) {
         List<float[]> out = new ArrayList<>();
-        if (smooth) {
-            // Circles of latitude from pole to pole, with shifts about as far apart as the circles.
-            int circles = 5;
-            for (int i = 0; i < circles; i++) {
-                double latitude = Math.PI * (i / (double) (circles - 1) - 0.5);
-                float r = (float) Math.cos(latitude) * width;
-                float z = (float) Math.sin(latitude) * width;
-                int count = i == 0 || i == circles - 1 ? 1 : i == circles / 2 ? 16 : 12;
-                for (int k = 0; k < count; k++) {
-                    double a = Math.PI * 2.0 * k / count;
-                    out.add(new float[] {(float) Math.cos(a) * r, (float) Math.sin(a) * r, z});
-                }
-            }
-            return out;
-        }
         int across = Math.clamp((int) Math.ceil(2.0f * width / texel - 1.0e-3f), 1, MAX_STEPS);
         int deep = Math.max(1, (int) Math.ceil(2.0f * width - 1.0e-3f));
         for (int z = 0; z <= deep; z++) {
@@ -245,14 +219,14 @@ public final class HandItemGlowFeature {
 
     /** Called for every item submit the collector creates. */
     public static void onItemSubmitted(Object itemSubmit) {
-        if (capturing && AlpakaConfig.instance.itemGlowNoGlint) {
+        if (capturing) {
             HAND_SUBMITS.add(itemSubmit);
         }
     }
 
     /** Whether the special model being submitted (a trident, a shield) is a hand item to be left without its glint. */
     public static boolean hidesModelGlint() {
-        return capturing && AlpakaConfig.instance.itemGlowNoGlint;
+        return capturing;
     }
 
     /** Whether vanilla's glint is to be left out on this submit. */

@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * Enchant Glow's "Hide Enchant Glint" for items drawn as special models, such as a trident or a
+ * Leaves the glint off for Enchant Glow on items drawn as special models, such as a trident or a
  * shield: those are told here whether to draw themselves with the glint, unlike an item's quads
  * (see ItemFeatureRendererMixin).
  */

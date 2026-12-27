@@ -33,7 +33,7 @@ public abstract class ItemFeatureRendererMixin extends RenderTypeFeatureRenderer
         return HandItemLightingFeature.pickRenderType(renderType);
     }
 
-    // "Hide Enchant Glint" of Enchant Glow: the hand item is drawn as if it had no glint.
+    // Enchant Glow: the hand item is drawn as if it had no glint.
     @ModifyExpressionValue(
             method = "prepareMainSubmit",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit;foilType()Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;")

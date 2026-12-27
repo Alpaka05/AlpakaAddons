@@ -969,38 +969,26 @@ public final class DevScreenshotTour {
             screen("viewmodel-setup-swing", () -> AlpakaConfigScreen.openOn("Viewmodel", "Swing").inSetupMode()),
             new Stop("viewmodel-setup-swinging", net.alpaka.addons.features.viewmodel.SwingPreview::swing, () -> true, 1),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
-            // Enchant Glow on enchanted items only: a plain sword without it, an enchanted one with
-            // it, then without its glint.
+            // Enchant Glow on enchanted items only: a plain sword without it, an enchanted one with it.
             new Stop("enchant-glow-plain", () -> glowSword(false, 1), () -> true, 30),
             new Stop("enchant-glow-enchanted", () -> glowSword(true, 1), () -> true, 30),
-            new Stop("enchant-glow-no-glint", () -> AlpakaConfig.instance.itemGlowNoGlint = true, () -> true, 5),
-            // A wide rainbow outline with a wide glow and big, many runes.
+            // A wide rainbow outline with a wide glow and runes.
             new Stop("enchant-glow-rainbow", () -> {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = true;
-                AlpakaConfig.instance.itemGlowChroma.enabled = true;
                 AlpakaConfig.instance.itemGlowOutlineThickness = 0.75f;
                 AlpakaConfig.instance.itemGlowSize = 40.0f;
-                AlpakaConfig.instance.itemGlowRuneAmount = 1.0f;
-                AlpakaConfig.instance.itemGlowRuneSize = 3.0f;
+                AlpakaConfig.instance.itemGlowRunesEnabled = true;
             }, () -> true, 10),
-            // Outline only, glow only, and a block in hand.
+            // Outline only, and a block in hand.
             new Stop("enchant-glow-outline-only", () -> {
                 AlpakaConfig.instance.itemGlowOutlineChroma.enabled = false;
-                AlpakaConfig.instance.itemGlowChroma.enabled = false;
                 AlpakaConfig.instance.itemGlowSize = 0.0f;
                 AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
                 AlpakaConfig.instance.itemGlowRunesEnabled = false;
             }, () -> true, 5),
-            new Stop("enchant-glow-outline-smooth", () -> AlpakaConfig.instance.itemGlowOutlineStyle = 1, () -> true, 5),
-            new Stop("enchant-glow-glow-only", () -> {
-                AlpakaConfig.instance.itemGlowOutlineStyle = 0;
-                AlpakaConfig.instance.itemGlowOutlineThickness = 0.0f;
-                AlpakaConfig.instance.itemGlowSize = 24.0f;
-            }, () -> true, 5),
             new Stop("enchant-glow-block", () -> {
                 glowSword(false, 0);
-                AlpakaConfig.instance.itemGlowOutlineThickness = 0.3f;
-                AlpakaConfig.instance.itemGlowRunesEnabled = true;
+                AlpakaConfig.instance.itemGlowSize = 24.0f;
                 holdItem(net.minecraft.world.item.Items.GOLD_BLOCK);
             }, () -> true, 30),
             // Shapes with steps, gaps and deep sides at night, where a glow is meant to be seen.
@@ -1016,30 +1004,24 @@ public final class DevScreenshotTour {
             new Stop("enchant-glow-night-trident", () -> holdItem(net.minecraft.world.item.Items.TRIDENT), () -> true, 40),
             new Stop("enchant-glow-night-head", () -> holdItem(net.minecraft.world.item.Items.CREEPER_HEAD), () -> true, 40),
             new Stop("enchant-glow-night-shield", () -> holdItem(net.minecraft.world.item.Items.SHIELD), () -> true, 40),
-            // The shimmer frozen on its way over a sword, then on other shapes, and the rarity colors: one
-            // on each hand, only the glow, and everything.
+            // The shimmer frozen on its way over a sword, then on other shapes, and the rarity colors, another
+            // on each hand.
             new Stop("enchant-glow-shimmer-1", () -> {
                 glowSword(false, 0);
                 tourTime("noon");
                 AlpakaConfig.instance.itemLightingDisabled = true;
-                AlpakaConfig.instance.itemGlowRunesEnabled = false;
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.25);
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.4);
             }, () -> true, 40),
             new Stop("enchant-glow-shimmer-2", () -> {
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.75);
             }, () -> true, 3),
             new Stop("enchant-glow-shimmer-3", () -> {
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.65);
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(1.05);
             }, () -> true, 3),
             new Stop("enchant-glow-shimmer-4", () -> {
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(1.0);
-            }, () -> true, 3),
-            new Stop("enchant-glow-shimmer-smooth", () -> {
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.45);
-                AlpakaConfig.instance.itemGlowOutlineStyle = 1;
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(1.5);
             }, () -> true, 3),
             new Stop("enchant-glow-shimmer-pickaxe", () -> {
-                AlpakaConfig.instance.itemGlowOutlineStyle = 0;
                 holdItem(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
             }, () -> true, 40),
             new Stop("enchant-glow-shimmer-trident", () -> {
@@ -1064,20 +1046,15 @@ public final class DevScreenshotTour {
             screen("enchant-glow-menu", () -> AlpakaConfigScreen.openOn("Viewmodel", "Enchant Glow")),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5),
             new Stop("enchant-glow-rarity-off", () -> {
-                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.4);
+                net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(0.65);
+                AlpakaConfig.instance.itemGlowRarityColor = false;
                 AlpakaConfig.instance.itemGlowRunesEnabled = true;
                 holdRarity("LEGENDARY DUNGEON SWORD", "a MYTHIC BOW a");
             }, () -> true, 40),
-            new Stop("enchant-glow-rarity-glow", () -> {
-                AlpakaConfig.instance.itemGlowRarity = 1;
-            }, () -> true, 3),
-            new Stop("enchant-glow-rarity-outline", () -> {
-                AlpakaConfig.instance.itemGlowRarity = 2;
+            new Stop("enchant-glow-rarity-on", () -> {
+                AlpakaConfig.instance.itemGlowRarityColor = true;
                 tourTime("13000");
             }, () -> true, 20),
-            new Stop("enchant-glow-rarity-everything", () -> {
-                AlpakaConfig.instance.itemGlowRarity = 3;
-            }, () -> true, 3),
             new Stop("enchant-glow-rarity-divine", () -> {
                 holdRarity("DIVINE SWORD", null);
             }, () -> true, 40),
@@ -1086,7 +1063,7 @@ public final class DevScreenshotTour {
             }, () -> true, 40),
             new Stop(null, () -> {
                 net.alpaka.addons.features.viewmodel.HandItemGlowFeature.devShimmer(-1.0);
-                AlpakaConfig.instance.itemGlowRarity = 0;
+                AlpakaConfig.instance.itemGlowRunesEnabled = false;
             }, () -> true, 25),
             // Mid-swing with Disable Item Lighting.
             new Stop(null, () -> {
@@ -1100,11 +1077,8 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {
                 AlpakaConfig.instance.itemLightingDisabled = false;
                 AlpakaConfig defaults = new AlpakaConfig();
-                AlpakaConfig.instance.itemGlowNoGlint = defaults.itemGlowNoGlint;
                 AlpakaConfig.instance.itemGlowSize = defaults.itemGlowSize;
                 AlpakaConfig.instance.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
-                AlpakaConfig.instance.itemGlowRuneAmount = defaults.itemGlowRuneAmount;
-                AlpakaConfig.instance.itemGlowRuneSize = defaults.itemGlowRuneSize;
             }, () -> true, 1),
             // Swing Trail on a swing slowed to a second: early in the strike, and on the way back,
             // when the sweep is left hanging. Then at half speed, with the sword turned and

@@ -24,6 +24,9 @@ class VanguardCallTest {
             "Guild > [312] [VIP] Finder: VANG              | GUILD | gc inv",
             "Guild > Finder [Lemon]: vang join             | GUILD | gc inv",
             "Guild > Finder [Lemon]: found a VanGuard!!    | GUILD | gc inv",
+            "Guild > Finder: VANG!!!                       | GUILD | gc inv",
+            "Party > Finder: found a vang                  | PARTY | pc inv",
+            "Party > Finder: i got a vanguard              | PARTY | pc inv",
             "Party > [MVP++] Finder: vang                  | PARTY | pc inv",
             "Party > Finder: vang?                         | PARTY | pc inv",
             "Party > ♲ [MVP+] Finder: Entered a Vanguard mineshaft! | PARTY | pc inv",
@@ -38,6 +41,14 @@ class VanguardCallTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
+            "Guild > Finder: how much is a vang worth?",
+            "Party > Finder: anyone found a vang yet?",
+            "Guild > Finder: i opened a vanguard yesterday",
+            "Party > Finder: vang is so expensive",
+            "Guild > Finder: when was the last vang?",
+            "Party > Finder: found a vang yesterday",
+            "Guild > Finder: found a vang?",
+            "Guild > BridgeBot [Helper]: vang",
             // Other mods' lines
             "Guild > Finder [Lemon]: [SkyHanni] Profit for Vanguard Corpse: -24.7M",
             "Guild > ♲ [MVP+] Finder [Lemon]: [SkyHanni] Profit for Vanguard Corpse: 31.2M",

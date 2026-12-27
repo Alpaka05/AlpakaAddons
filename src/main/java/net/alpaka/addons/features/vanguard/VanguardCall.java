@@ -7,10 +7,7 @@ import java.util.regex.Pattern;
  * Somebody calling out a Vanguard mineshaft in guild or party chat, read from the color-stripped
  * line: who it was, and the channel an answer belongs in.
  *
- * Nearly every call is the bare word "vang", some come with more ("vang join"), so the word counts
- * anywhere in the message, in any case, but only as a word of its own: "vangs" and "Vanguards" are
- * talk and statistics. What else holds the word without being a call are lines other mods write,
- * SkyHanni's "Profit for Vanguard Corpse" above all, which every looter posts a minute later.
+ * Match the whole message so conversations and loot reports mentioning a Vanguard stay quiet.
  */
 public record VanguardCall(Channel channel, String sender) {
 
@@ -40,11 +37,10 @@ public record VanguardCall(Channel channel, String sender) {
             "^(?<channel>Guild|Party) > (?:\\[\\d+] )?(?:\\S )?(?:\\[[^\\]]+] )?(?<sender>[A-Za-z0-9_]{1,16})"
                     + "(?: [^\\sA-Za-z0-9_\\[:])?(?: \\[[^\\]]+])?: (?<text>.+)$");
 
-    private static final Pattern WORD = Pattern.compile(
-            "(?<![A-Za-z0-9_])vang(?:uard)?(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE);
-
-    /** SkyHanni's profit line, and the corpse coordinates mods share with those already inside. */
-    private static final Pattern WRITTEN_BY_MOD = Pattern.compile("^\\[SkyHanni] |^x: .*\\(Vanguard Corpse\\)");
+    private static final Pattern CALL = Pattern.compile(
+            "(?:(?:i\\s+)?(?:found|got|entered)\\s+(?:a\\s+)?)?"
+                    + "vang(?:uard)?(?:\\s+mineshaft)?(?:\\s+join)?[!.]*|vang(?:uard)?\\?",
+            Pattern.CASE_INSENSITIVE);
 
     /**
      * The call in a chat line, or null when the line is none.
@@ -56,8 +52,7 @@ public record VanguardCall(Channel channel, String sender) {
         if (line == null) return null;
         Matcher matcher = LINE.matcher(line.trim());
         if (!matcher.matches()) return null;
-        String text = matcher.group("text");
-        if (!WORD.matcher(text).find() || WRITTEN_BY_MOD.matcher(text).find()) return null;
+        if (!CALL.matcher(matcher.group("text").trim()).matches()) return null;
         String sender = matcher.group("sender");
         if (sender.equalsIgnoreCase(bridgeBot.trim())) return null;
         return new VanguardCall(matcher.group("channel").equals("Guild") ? Channel.GUILD : Channel.PARTY, sender);

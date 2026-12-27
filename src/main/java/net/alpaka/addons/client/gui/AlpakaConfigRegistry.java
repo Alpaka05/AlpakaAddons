@@ -2365,7 +2365,7 @@ public class AlpakaConfigRegistry {
         }
 
         OPTIONS.add(new ConfigOption("vanguard_helper", "Vanguard Helper",
-                "When someone writes \"vang\" or \"vanguard\" in guild or party chat, a Y/N prompt asks if you want in. Y answers \"inv\" in the same chat, N dismisses it.",
+                "Shows a prompt for Vanguard calls like \"vang\", \"vang join\" or \"found a vanguard\" in guild or party chat. Y answers \"inv\" in the same chat, N dismisses it.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.vanguardHelperEnabled,
                 v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },

@@ -5,6 +5,7 @@ import net.alpaka.addons.client.AlpakaKeyBinds;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 
 /**
  * Zoom: narrows the field of view while the key is held, or from one press to the next in toggle
@@ -71,9 +72,12 @@ public class ZoomFeature {
         return zooming;
     }
 
-    /** Whether a scroll goes to the zoom rather than to the hotbar. */
+    /**
+     * Whether a scroll goes to the zoom rather than to the hotbar. Never with a screen open: in toggle
+     * mode the zoom stays on behind it, and no list, chat or menu could be scrolled.
+     */
     public static boolean handlesScroll() {
-        return AlpakaConfig.instance.zoomScrollEnabled && isZooming();
+        return AlpakaConfig.instance.zoomScrollEnabled && Minecraft.getInstance().gui.screen() == null && isZooming();
     }
 
     public static void onMouseScroll(double scrollDelta) {

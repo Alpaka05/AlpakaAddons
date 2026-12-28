@@ -6,9 +6,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The line shapes are Hypixel's, as the game log has them, with the names changed. */
 class VanguardCallTest {
@@ -56,7 +60,12 @@ class VanguardCallTest {
             "Guild > ♲ [MVP+] Finder [Lemon]: [SkyHanni] Profit for Vanguard Corpse: 31.2M",
             "Party > ♲ [MVP++] Finder: x: -138, y: 4, z: -170 | (Vanguard Corpse)",
             // The bridge bot, relaying Discord or answering a command
-            "Guild > [VIP] BridgeBot [Helper]: Someone: vang",
+            "Guild > [VIP] BridgeBot [Helper]: Someone: vang?",
+            "Guild > [VIP] BridgeBot [Helper]: Someone: how much is a vang worth?",
+            "Guild > [VIP] BridgeBot [Helper]: Reminder: Star Cult is here",
+            "Party > [VIP] BridgeBot: Someone: vang",
+            // Somebody who is not the bot, quoting a call
+            "Guild > Finder [Lime]: Someone: vang",
             "Guild > BridgeBot [Helper]: Someone has entered 137 shafts and looted: 122 Lapis - 0 Vanguards",
             // Not the word itself
             "Guild > Finder [Lime]: how many vangs?",
@@ -73,6 +82,34 @@ class VanguardCallTest {
     })
     void leavesOtherLinesAlone(String line) {
         assertNull(VanguardCall.parse(line, BOT));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "Guild > [VIP] BridgeBot [Helper]: YouGotHelp: Vang           | YouGotHelp",
+            "Guild > ♲ [MVP+] BridgeBot [Helper]: YouGotHelp: found a vang! | YouGotHelp",
+            "Guild > BridgeBot: Two Words: vanguard                       | Two Words",
+            "Guild > [VIP] BridgeBot [Helper]: VultureAir⇾Someone: vang   | VultureAir",
+    })
+    void readsACallTheBridgeBotRelays(String line, String author) {
+        assertEquals(new VanguardCall(VanguardCall.Channel.GUILD, author), VanguardCall.parse(line, BOT));
+    }
+
+    @Test
+    void knowsAVanguardMineshaftByTheSidebar() {
+        assertTrue(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", "12/28/26 m88AP FAIR_1", "Cold: 0❄")));
+        assertTrue(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", " 12/28/26  m88AP FAIR_1 ")));
+        assertFalse(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", "12/28/26 m88AP LITT_L")));
+        assertFalse(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", "12/28/26 m27BD")));
+        assertFalse(VanguardCall.inVanguardShaft(List.of()));
+    }
+
+    @Test
+    void knowsWhenTheSidebarNamesTheServer() {
+        assertTrue(VanguardCall.namesServer(List.of("SKYBLOCK", "12/28/26 m27BD")));
+        assertTrue(VanguardCall.namesServer(List.of("SKYBLOCK", "12/28/26 m88AP FAIR_1")));
+        assertFalse(VanguardCall.namesServer(List.of("SKYBLOCK", "Purse: 3,414,606")));
+        assertFalse(VanguardCall.namesServer(List.of()));
     }
 
     @Test
@@ -109,14 +146,14 @@ class VanguardCallTest {
     void theNoticeNamesTheFinderAndTheKeys() {
         var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.GUILD, "Finder"), false)
                 .stream().map(Component::getString).toList();
-        assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "[Y] Join    [N] Ignore"), lines);
+        assertEquals(List.of("Finder found a Vang, want to open it?", "[Y] Join    [N] Ignore"), lines);
     }
 
     @Test
     void missingKeyDoesNotReplaceTheJoinAction() {
         var lines = VanguardHelper.lines(new VanguardCall(VanguardCall.Channel.PARTY, "Finder"), true)
                 .stream().map(Component::getString).toList();
-        assertEquals(java.util.List.of("Finder found a Vang, want to open it?", "No Skeleton Key in inventory!",
+        assertEquals(List.of("Finder found a Vang, want to open it?", "No Skeleton Key in inventory!",
                 "[Y] Join    [N] Ignore"), lines);
     }
 }

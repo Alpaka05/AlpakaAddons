@@ -32,6 +32,9 @@ import java.util.List;
  * ever sent without the key press. As for a party invite, the keys are only taken while the notice
  * is up and no screen is open, and a party invite's notice, if one is up as well, answers first.
  *
+ * Inside a Vanguard mineshaft no call is shown: mods like SkyHanni write "Entered a Vanguard
+ * mineshaft!" in party chat for everybody who was warped in.
+ *
  * What counts as a call is up to {@link VanguardCall}.
  */
 public final class VanguardHelper {
@@ -56,6 +59,14 @@ public final class VanguardHelper {
     private static VanguardCall last = null;
     private static long lastAtMs = 0L;
 
+    /**
+     * How long a call that came during a warp waits for the sidebar to name the new server. After
+     * that it is shown anyway, for whoever has no sidebar to read.
+     */
+    private static final long SIDEBAR_WAIT_MS = 3_000L;
+    private static VanguardCall waiting = null;
+    private static long waitingUntil = 0L;
+
     public static boolean isEnabled() {
         return AlpakaConfig.instance.vanguardHelperEnabled;
     }
@@ -63,6 +74,7 @@ public final class VanguardHelper {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (warningUntil != 0 && (Util.getMillis() >= warningUntil || keyWarningOff() || hasKey(mc))) warningUntil = 0;
+            tickCalls();
         });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) onChat(message);
@@ -83,7 +95,25 @@ public final class VanguardHelper {
         if (raw.indexOf('>') < 0) return;
         VanguardCall call = VanguardCall.parse(SkyblockUtils.cleanColor(raw), AlpakaConfig.instance.bridgeBotName);
         if (call == null || isSelf(call.sender())) return;
-        show(call);
+        List<String> sidebar = SkyblockUtils.getSidebarLines();
+        if (VanguardCall.inVanguardShaft(sidebar)) return;
+        if (VanguardCall.namesServer(sidebar)) {
+            show(call);
+        } else {
+            waiting = call;
+            waitingUntil = Util.getMillis() + SIDEBAR_WAIT_MS;
+        }
+    }
+
+    /** Lets go of a call once the player is in a Vanguard mineshaft, and shows one that waited for the sidebar. */
+    private static void tickCalls() {
+        if (pending == null && waiting == null) return;
+        List<String> sidebar = SkyblockUtils.getSidebarLines();
+        if (!isEnabled() || VanguardCall.inVanguardShaft(sidebar)) {
+            dismiss();
+        } else if (waiting != null && (VanguardCall.namesServer(sidebar) || Util.getMillis() >= waitingUntil)) {
+            show(waiting);
+        }
     }
 
     private static boolean isSelf(String name) {
@@ -92,6 +122,7 @@ public final class VanguardHelper {
     }
 
     private static void show(VanguardCall call) {
+        waiting = null;
         long now = System.currentTimeMillis();
         if (call.equals(last) && now - lastAtMs < REPEAT_MS) return;
         last = call;
@@ -210,6 +241,7 @@ public final class VanguardHelper {
 
     public static void dismiss() {
         pending = null;
+        waiting = null;
         if (noticeId != 0L) {
             AlpakaNotifications.dismiss(noticeId);
             noticeId = 0L;

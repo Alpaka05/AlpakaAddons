@@ -27,6 +27,11 @@ public record VanguardCall(Channel channel, String sender) {
         public String askForInvite() {
             return chatCommand + " inv";
         }
+
+        /** The command, without its slash, that calls out a Vanguard in this channel. */
+        public String callOut() {
+            return chatCommand + " vang";
+        }
     }
 
     /**
@@ -44,30 +49,46 @@ public record VanguardCall(Channel channel, String sender) {
             Pattern.CASE_INSENSITIVE);
 
     /**
+     * An answer to a call: "inv", "me", "invite me pls". It is typed in a hurry, so stretched letters
+     * and the usual slips ("inmvvv", "mer") count as well.
+     */
+    private static final Pattern REPLY = Pattern.compile(
+            "(?:inm?v+(?:ite)?(?:\\s+me+)?|me+r?(?:\\s+(?:inv+|too))?)(?:\\s+(?:pls+|plz|please))?[!.?]*",
+            Pattern.CASE_INSENSITIVE);
+
+    /** A name the party can be asked to invite. A Discord name need not be one. */
+    private static final Pattern PLAYER = Pattern.compile("[A-Za-z0-9_]{1,16}");
+
+    /**
      * What the bridge bot writes for somebody on Discord: {@code Name: vang}, or {@code Name⇾Other: vang}
      * for a reply, where the first of the two wrote it. A Discord name may have spaces and any letters.
      */
     private static final Pattern RELAY = Pattern.compile("^(?<author>[^:⇾]{1,32})(?:⇾[^:]*)?: (?<text>.+)$");
 
     /** The mineshaft type at the end of the sidebar's date line: {@code 12/28/26 m88AP FAIR_1}. */
-    private static final Pattern VANGUARD_SHAFT = Pattern.compile("^\\d+/\\d+/\\d+ +\\w+ +FAIR_\\w+$");
+    private static final Pattern VANGUARD_SHAFT = Pattern.compile("^\\d+/\\d+/\\d+ +(?<server>\\w+) +FAIR_\\w+$");
 
     /** The date line on any Hypixel server. It names the server, and in a mineshaft its type. */
     private static final Pattern SERVER_LINE = Pattern.compile("^\\d+/\\d+/\\d+ +\\w+.*$");
 
     /** Whether the sidebar, color codes stripped, is that of a Vanguard mineshaft. */
     static boolean inVanguardShaft(List<String> sidebar) {
-        return anyMatches(sidebar, VANGUARD_SHAFT);
+        return vanguardShaft(sidebar) != null;
+    }
+
+    /** The server of the Vanguard mineshaft the sidebar names, or null when it names none. */
+    static String vanguardShaft(List<String> sidebar) {
+        for (String line : sidebar) {
+            Matcher matcher = VANGUARD_SHAFT.matcher(line.trim());
+            if (matcher.matches()) return matcher.group("server");
+        }
+        return null;
     }
 
     /** Whether the sidebar names the server yet, which it does not for a moment after a warp. */
     static boolean namesServer(List<String> sidebar) {
-        return anyMatches(sidebar, SERVER_LINE);
-    }
-
-    private static boolean anyMatches(List<String> lines, Pattern pattern) {
-        for (String line : lines) {
-            if (pattern.matcher(line.trim()).matches()) return true;
+        for (String line : sidebar) {
+            if (SERVER_LINE.matcher(line.trim()).matches()) return true;
         }
         return false;
     }
@@ -80,6 +101,16 @@ public record VanguardCall(Channel channel, String sender) {
      *                  like the answer to a bot command, is no call.
      */
     public static VanguardCall parse(String line, String bridgeBot) {
+        return read(line, bridgeBot, CALL);
+    }
+
+    /** Somebody answering a call in a chat line, with the channel they answered in, or null when the line is no answer. */
+    static VanguardCall parseReply(String line, String bridgeBot) {
+        VanguardCall reply = read(line, bridgeBot, REPLY);
+        return reply != null && PLAYER.matcher(reply.sender()).matches() ? reply : null;
+    }
+
+    private static VanguardCall read(String line, String bridgeBot, Pattern what) {
         if (line == null) return null;
         Matcher matcher = LINE.matcher(line.trim());
         if (!matcher.matches()) return null;
@@ -93,6 +124,6 @@ public record VanguardCall(Channel channel, String sender) {
             text = relay.group("text").trim();
             if (sender.isEmpty()) return null;
         }
-        return CALL.matcher(text).matches() ? new VanguardCall(channel, sender) : null;
+        return what.matcher(text).matches() ? new VanguardCall(channel, sender) : null;
     }
 }

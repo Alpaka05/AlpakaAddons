@@ -155,7 +155,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Inventory Buttons:** your own buttons around the inventory and every menu.
 - **Waypoints:** your own waypoints and routes on any island, walked stop by stop. Imports waypoints from Coleweight, Skytils and SoopyV2.
 - **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
-- **Vanguard Helper:** when someone calls out a Vanguard mineshaft in guild or party chat, press Y to answer `inv`.
+- **Vanguard Helper:** when someone calls out a Vanguard mineshaft in guild or party chat, press Y to answer `inv`. Find one yourself and it offers to call it out, then to invite whoever answers.
 - **Item Protection:** protect an item so it can't be dropped, sold, traded, auctioned or salvaged by accident.
 - **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
 - **Ragnarock:** the cast countdown under your crosshair instead of in the action bar.

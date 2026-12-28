@@ -191,6 +191,8 @@ public final class PartyInviteFeature {
         // No layout name (some keyboards, some platforms): fall back to the US position.
         if (key == InputConstants.KEY_Y) return 'y';
         if (key == InputConstants.KEY_N) return 'n';
+        if (key == InputConstants.KEY_G) return 'g';
+        if (key == InputConstants.KEY_P) return 'p';
         return 0;
     }
 

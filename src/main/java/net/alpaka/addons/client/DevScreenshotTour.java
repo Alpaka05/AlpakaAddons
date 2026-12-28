@@ -458,6 +458,8 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(false);
             }, () -> true, 16),
             new Stop("vanguard-warning", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreview(true), () -> true, 14),
+            new Stop("vanguard-own-offer", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreviewHost(false), () -> true, 16),
+            new Stop("vanguard-own-reply", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreviewHost(true), () -> true, 24),
             screen("vanguard-settings", () -> AlpakaConfigScreen.openOnOption(null, "vanguard_helper"))
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font

@@ -95,8 +95,60 @@ class VanguardCallTest {
         assertEquals(new VanguardCall(VanguardCall.Channel.GUILD, author), VanguardCall.parse(line, BOT));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "Guild > Guest [Lemon]: inv                     | GUILD | party invite Guest",
+            "Guild > ♲ [MVP+] Guest [Lime]: me              | GUILD | party invite Guest",
+            "Guild > Guest [Lime]: inmvvvv                  | GUILD | party invite Guest",
+            "Guild > Guest [Lemon]: mer                     | GUILD | party invite Guest",
+            "Guild > Guest: Invite me pls!                  | GUILD | party invite Guest",
+            "Guild > Guest: me?                             | GUILD | party invite Guest",
+            "Guild > [VIP] BridgeBot [Helper]: Guest: inv   | GUILD | party invite Guest",
+            "Party > [MVP++] Guest: me too                  | PARTY | party warp",
+    })
+    void readsAnAnswerToACall(String line, VanguardCall.Channel channel, String command) {
+        VanguardCall reply = VanguardCall.parseReply(line, BOT);
+        assertEquals(new VanguardCall(channel, "Guest"), reply);
+        assertEquals(command, VanguardHost.commandFor(reply));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "Guild > Guest [Lemon]: vang",
+            "Guild > Guest [Lemon]: meow",
+            "Guild > Guest [Lemon]: inventory full",
+            "Guild > Guest [Lemon]: he invited me",
+            "Guild > Guest [Lemon]: not me",
+            "Guild > BridgeBot [Helper]: inv",
+            // A Discord name no party can invite
+            "Guild > [VIP] BridgeBot [Helper]: Two Words: inv",
+            "Officer > Guest [Lemon]: inv",
+            "From [MVP+] Guest: inv",
+    })
+    void leavesLinesThatAreNoAnswerAlone(String line) {
+        assertNull(VanguardCall.parseReply(line, BOT));
+    }
+
+    @Test
+    void callsOutWhatItReadsAsACallItself() {
+        assertEquals("gc vang", VanguardCall.Channel.GUILD.callOut());
+        assertEquals("pc vang", VanguardCall.Channel.PARTY.callOut());
+        assertNotNull(VanguardCall.parse("Guild > Finder [Lime]: vang", BOT));
+    }
+
+    @Test
+    void theHostsNoticesNameTheKeys() {
+        assertEquals(List.of("You found a Vang, want to share it?", "[G] Guild   [P] Party   [N] Ignore"),
+                VanguardHost.offerLines().stream().map(Component::getString).toList());
+        assertEquals(List.of("Guest wants to join, invite them?", "[Y] Invite    [N] Ignore"),
+                VanguardHost.replyLines(new VanguardCall(VanguardCall.Channel.GUILD, "Guest")).stream().map(Component::getString).toList());
+        assertEquals(List.of("Guest wants to join, warp the party?", "[Y] Warp    [N] Ignore"),
+                VanguardHost.replyLines(new VanguardCall(VanguardCall.Channel.PARTY, "Guest")).stream().map(Component::getString).toList());
+    }
+
     @Test
     void knowsAVanguardMineshaftByTheSidebar() {
+        assertEquals("m88AP", VanguardCall.vanguardShaft(List.of("SKYBLOCK", "12/28/26 m88AP FAIR_1")));
         assertTrue(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", "12/28/26 m88AP FAIR_1", "Cold: 0❄")));
         assertTrue(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", " 12/28/26  m88AP FAIR_1 ")));
         assertFalse(VanguardCall.inVanguardShaft(List.of("SKYBLOCK", "12/28/26 m88AP LITT_L")));

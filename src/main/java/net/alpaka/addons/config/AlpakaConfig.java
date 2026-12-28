@@ -984,6 +984,8 @@ public class AlpakaConfig {
 
     /** "vang" in guild or party chat raises a Y/N prompt that answers "inv" there; see VanguardHelper. */
     public boolean vanguardHelperEnabled = false;
+    /** Offers to call out a Vanguard mineshaft the player found, and to invite whoever answers; see VanguardHost. */
+    public boolean vanguardShareOwn = true;
     public boolean vanguardMissingKeyWarning = true;
     public boolean vanguardWarningSound = true;
 

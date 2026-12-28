@@ -35,7 +35,8 @@ import java.util.List;
  * Inside a Vanguard mineshaft no call is shown: mods like SkyHanni write "Entered a Vanguard
  * mineshaft!" in party chat for everybody who was warped in.
  *
- * What counts as a call is up to {@link VanguardCall}.
+ * What counts as a call is up to {@link VanguardCall}. For a mineshaft the player found themselves,
+ * see {@link VanguardHost}.
  */
 public final class VanguardHelper {
 
@@ -49,7 +50,7 @@ public final class VanguardHelper {
     private static final long REPEAT_MS = 3_000L;
 
     /** The question may wrap for a long name, and the line with the keys must never be the one cut. */
-    private static final int MAX_LINES = 6;
+    static final int MAX_LINES = 6;
     private static final long WARNING_MS = 5_000L;
     private static long warningUntil;
 
@@ -75,6 +76,7 @@ public final class VanguardHelper {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (warningUntil != 0 && (Util.getMillis() >= warningUntil || keyWarningOff() || hasKey(mc))) warningUntil = 0;
             tickCalls();
+            VanguardHost.tick();
         });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) onChat(message);
@@ -92,9 +94,25 @@ public final class VanguardHelper {
         String raw = message.getString();
         // Guild and party chat both have a '>' in front, and stripping color codes only removes
         // characters, so most messages are turned away before the strip.
-        if (raw.indexOf('>') < 0) return;
-        VanguardCall call = VanguardCall.parse(SkyblockUtils.cleanColor(raw), AlpakaConfig.instance.bridgeBotName);
-        if (call == null || isSelf(call.sender())) return;
+        boolean chat = raw.indexOf('>') >= 0;
+        boolean aboutMineshaft = raw.contains("ineshaft") || raw.contains("summoned you");
+        if (!chat && !aboutMineshaft) return;
+        String line = SkyblockUtils.cleanColor(raw);
+        if (aboutMineshaft) VanguardHost.onServerMessage(line, selfName());
+        if (!chat) return;
+
+        String bridgeBot = AlpakaConfig.instance.bridgeBotName;
+        VanguardCall call = VanguardCall.parse(line, bridgeBot);
+        if (call == null) {
+            if (!VanguardHost.takesReplies()) return;
+            VanguardCall reply = VanguardCall.parseReply(line, bridgeBot);
+            if (reply != null && !isSelf(reply.sender())) VanguardHost.onReply(reply);
+            return;
+        }
+        if (isSelf(call.sender())) {
+            VanguardHost.onOwnCall(call.channel());
+            return;
+        }
         List<String> sidebar = SkyblockUtils.getSidebarLines();
         if (VanguardCall.inVanguardShaft(sidebar)) return;
         if (VanguardCall.namesServer(sidebar)) {
@@ -117,8 +135,13 @@ public final class VanguardHelper {
     }
 
     private static boolean isSelf(String name) {
+        return name.equalsIgnoreCase(selfName());
+    }
+
+    /** The player's own name, or empty while there is no player, as during a warp. */
+    private static String selfName() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && mc.player.getGameProfile().name().equalsIgnoreCase(name);
+        return mc.player == null ? "" : mc.player.getGameProfile().name();
     }
 
     private static void show(VanguardCall call) {
@@ -210,6 +233,12 @@ public final class VanguardHelper {
         }
     }
 
+    /** For the screenshot tour: the notices of somebody who found a mineshaft themselves. */
+    public static void devPreviewHost(boolean reply) {
+        dismiss();
+        VanguardHost.devPreview(reply ? new VanguardCall(VanguardCall.Channel.GUILD, "Guildmate") : null);
+    }
+
     /** Whether a call is up and its keys should answer. Clears one whose notice has gone. */
     public static boolean isShowing() {
         if (pending == null) return false;
@@ -223,6 +252,7 @@ public final class VanguardHelper {
 
     /** A key press with no screen open. True when it was the notice's Y or N, which then goes no further. */
     public static boolean onKey(int key, int keycode, boolean repeat) {
+        if (VanguardHost.onKey(key, keycode, repeat)) return true;
         if (!isShowing()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
@@ -250,6 +280,7 @@ public final class VanguardHelper {
 
     public static void reset() {
         dismiss();
+        VanguardHost.reset();
         warningUntil = 0;
         last = null;
     }

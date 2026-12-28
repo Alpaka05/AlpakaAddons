@@ -2311,7 +2311,14 @@ public class AlpakaConfigRegistry {
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.vanguardHelperEnabled,
                 v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },
-                "vanguard helper vang mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
+                "vanguard helper vang found own share host mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
+
+        OPTIONS.add(new ConfigOption("vanguard_share_own", "Share Own Finds",
+                "When you find a Vanguard yourself, offers to call it out in guild or party chat, then to invite whoever answers.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardShareOwn,
+                v -> { AlpakaConfig.instance.vanguardShareOwn = v; AlpakaConfig.save(); },
+                "vanguard share own found find call out announce guild party chat invite warp host"));
 
         OPTIONS.add(new ConfigOption("vanguard_missing_key_warning", "Missing Key Warning",
                 "Warns in the prompt and for up to five seconds after joining if you have no Skeleton Key in your inventory or hotbar.",

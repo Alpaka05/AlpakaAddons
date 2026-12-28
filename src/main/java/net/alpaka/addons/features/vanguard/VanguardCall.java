@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.vanguard;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,18 +44,55 @@ public record VanguardCall(Channel channel, String sender) {
             Pattern.CASE_INSENSITIVE);
 
     /**
+     * What the bridge bot writes for somebody on Discord: {@code Name: vang}, or {@code Name⇾Other: vang}
+     * for a reply, where the first of the two wrote it. A Discord name may have spaces and any letters.
+     */
+    private static final Pattern RELAY = Pattern.compile("^(?<author>[^:⇾]{1,32})(?:⇾[^:]*)?: (?<text>.+)$");
+
+    /** The mineshaft type at the end of the sidebar's date line: {@code 12/28/26 m88AP FAIR_1}. */
+    private static final Pattern VANGUARD_SHAFT = Pattern.compile("^\\d+/\\d+/\\d+ +\\w+ +FAIR_\\w+$");
+
+    /** The date line on any Hypixel server. It names the server, and in a mineshaft its type. */
+    private static final Pattern SERVER_LINE = Pattern.compile("^\\d+/\\d+/\\d+ +\\w+.*$");
+
+    /** Whether the sidebar, color codes stripped, is that of a Vanguard mineshaft. */
+    static boolean inVanguardShaft(List<String> sidebar) {
+        return anyMatches(sidebar, VANGUARD_SHAFT);
+    }
+
+    /** Whether the sidebar names the server yet, which it does not for a moment after a warp. */
+    static boolean namesServer(List<String> sidebar) {
+        return anyMatches(sidebar, SERVER_LINE);
+    }
+
+    private static boolean anyMatches(List<String> lines, Pattern pattern) {
+        for (String line : lines) {
+            if (pattern.matcher(line.trim()).matches()) return true;
+        }
+        return false;
+    }
+
+    /**
      * The call in a chat line, or null when the line is none.
      *
-     * @param bridgeBot the guild's Discord bridge bot, or empty or null when none is set. What it posts is written
-     *                  on Discord or is an answer to a bot command, and it cannot warp anyone in.
+     * @param bridgeBot the guild's Discord bridge bot, or empty or null when none is set. A call it relays is the
+     *                  Discord author's, and an "inv" in guild chat reaches them through it. What it says itself,
+     *                  like the answer to a bot command, is no call.
      */
     public static VanguardCall parse(String line, String bridgeBot) {
         if (line == null) return null;
         Matcher matcher = LINE.matcher(line.trim());
         if (!matcher.matches()) return null;
-        if (!CALL.matcher(matcher.group("text").trim()).matches()) return null;
+        Channel channel = matcher.group("channel").equals("Guild") ? Channel.GUILD : Channel.PARTY;
         String sender = matcher.group("sender");
-        if (bridgeBot != null && sender.equalsIgnoreCase(bridgeBot.trim())) return null;
-        return new VanguardCall(matcher.group("channel").equals("Guild") ? Channel.GUILD : Channel.PARTY, sender);
+        String text = matcher.group("text").trim();
+        if (bridgeBot != null && sender.equalsIgnoreCase(bridgeBot.trim())) {
+            Matcher relay = RELAY.matcher(text);
+            if (channel != Channel.GUILD || !relay.matches()) return null;
+            sender = relay.group("author").trim();
+            text = relay.group("text").trim();
+            if (sender.isEmpty()) return null;
+        }
+        return CALL.matcher(text).matches() ? new VanguardCall(channel, sender) : null;
     }
 }

@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.vanguard;
 
 import net.alpaka.addons.compliance.Outbound;
+import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.notification.AlpakaNotifications;
 import net.alpaka.addons.features.party.PartyInviteFeature;
 import net.alpaka.addons.utils.SkyblockUtils;
@@ -50,8 +51,12 @@ final class VanguardHost {
     /** Whose answer the notice is about, or null when it offers to call the mineshaft out. */
     private static VanguardCall guest = null;
 
+    private static boolean isEnabled() {
+        return VanguardHelper.isEnabled() && AlpakaConfig.instance.vanguardShareOwn;
+    }
+
     static void tick() {
-        if (!VanguardHelper.isEnabled()) {
+        if (!isEnabled()) {
             if (noticeId != 0L || !WAITING.isEmpty()) dismiss();
             return;
         }
@@ -80,6 +85,7 @@ final class VanguardHost {
 
     /** The player called a Vanguard out, by key, by hand or through a mod such as SkyHanni. */
     static void onOwnCall(VanguardCall.Channel channel) {
+        if (!isEnabled()) return;
         // SkyHanni writes in party chat the moment it knows the mineshaft, maybe before the next poll.
         follow();
         if (!SHAFT.inside()) return;
@@ -89,7 +95,7 @@ final class VanguardHost {
     }
 
     static boolean takesReplies() {
-        return SHAFT.inside() && !CALLED.isEmpty();
+        return isEnabled() && SHAFT.inside() && !CALLED.isEmpty();
     }
 
     static void onReply(VanguardCall reply) {
@@ -142,7 +148,7 @@ final class VanguardHost {
 
     /** A key press with no screen open. True when it was one of the notice's, which then goes no further. */
     static boolean onKey(int key, int keycode, boolean repeat) {
-        if (!VanguardHelper.isEnabled() || !isShowing()) return false;
+        if (!isEnabled() || !isShowing()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null || mc.player == null) return false;
         // Hidden with the HUD (F1): the key goes on, and the notice keeps its keys for when it shows again.

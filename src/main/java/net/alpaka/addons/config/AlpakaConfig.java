@@ -262,6 +262,7 @@ public class AlpakaConfig {
     /** What Clean Blaze mutes during a Blaze quest; which sounds each covers is in {@code CleanBlazeSounds}. */
     public boolean cleanBlazeMuteBlazes = false;
     public boolean cleanBlazeMuteFireballs = false;
+    public boolean cleanBlazeMuteVanquishers = false;
     public boolean cleanBlazeMuteExplosions = false;
     public boolean cleanBlazeMuteFerocity = false;
     public boolean cleanBlazeMuteDemons = false;
@@ -2095,6 +2096,7 @@ public class AlpakaConfig {
             cleanBlazeMuteFireLava = true;
             cleanBlazeMuteLightning = true;
             if (Boolean.TRUE.equals(blazeMuteAllWorldAudio)) {
+                cleanBlazeMuteVanquishers = true;
                 cleanBlazeMuteExplosions = true;
                 cleanBlazeMuteFerocity = true;
                 cleanBlazeMuteDemons = true;

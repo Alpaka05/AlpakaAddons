@@ -52,13 +52,6 @@ object DungeonSecrets {
     @JvmField var NEXT_KEY: KeyMapping? = null
     @JvmField var PREVIOUS_KEY: KeyMapping? = null
 
-    /**
-     * An item lies about where its mark says. Secret Routes Mod notes where the player stood when they
-     * had picked it up, which is up to seven blocks away in the routes there are.
-     */
-    private const val ITEM_REACH = 8.0
-    /** Bats fly around before anybody gets to them. */
-    private const val BAT_REACH = 14.0
     /** The bats of a Spirit Sceptre have 6 health and a Vampire Mask's 20; a secret's has 100. */
     private const val OTHER_BATS_HEALTH = 20f
     /** The chat's answer to a click on a chest comes within this. */
@@ -224,12 +217,13 @@ object DungeonSecrets {
     private fun start(room: Room, at: Vec3): RoomRun {
         val routes = AlpakaConfig.instance.dungeonSecretsRoutes
         val route = if (routes) RoomRun.nearestRoute(room.secrets.routes, at.x, at.y, at.z) else null
-        return RoomRun(route, room.secrets.everything, room.memory).also {
+        val steps = route?.let { room.secrets.completed(it, room.info.secrets) }
+        return RoomRun(steps, room.secrets.everything, room.memory).also {
             room.run = it
             room.routed = routes
             it.onDone = { id, why -> log(room, it, id, why) }
             AlpakaAddons.LOGGER.info("Dungeon Secrets: {} {}, {}", room.info.name, room.frame?.rotation(),
-                if (route == null) "${it.targets.size} marks" else "route ${room.secrets.routes.indexOf(route) + 1} of ${room.secrets.routes.size} with ${route.size} steps, at ${it.step + 1}")
+                if (route == null) "${it.targets.size} marks" else "route ${room.secrets.routes.indexOf(route) + 1} of ${room.secrets.routes.size} with ${route.size} steps and ${it.targets.size - route.size} it leaves out, at ${it.step + 1}")
         }
     }
 
@@ -287,12 +281,12 @@ object DungeonSecrets {
         for (bat in bats) if (bat.isDeadOrDying && deadBats.add(bat.id)) {
             // However far it got, the room's only bat is the one that was marked.
             val only = run.waiting(SecretType.BAT).singleOrNull()?.takeIf { run.targets[it].type == SecretType.BAT }
-            gone(run, frame, SecretType.BAT, bat, if (only != null) Double.MAX_VALUE else BAT_REACH)
+            gone(run, frame, SecretType.BAT, bat, if (only != null) Double.MAX_VALUE else RoomSecrets.BAT_REACH)
         }
         for (id in run.waiting(SecretType.BAT)) {
             if (run.targets[id].type != SecretType.BAT) continue
             val pos = Vec3.atCenterOf(worldPos(run, id, frame))
-            if (bats.any { !it.isDeadOrDying && it.distanceToSqr(pos) <= BAT_REACH * BAT_REACH }) run.there(id, ticks)
+            if (bats.any { !it.isDeadOrDying && it.distanceToSqr(pos) <= RoomSecrets.BAT_REACH * RoomSecrets.BAT_REACH }) run.there(id, ticks)
             else if (standsBy(player, pos) && isLoaded(level, pos)) run.missing(id, ticks)
         }
     }
@@ -314,7 +308,7 @@ object DungeonSecrets {
             if (items[item.id] != true) items[item.id] = isSecret(item) ?: continue
             if (items[item.id] != true) continue
             val at = frame.toRel(item.position())
-            val id = run.nearest(SecretType.ITEM, at.x, at.y, at.z, ITEM_REACH) ?: continue
+            val id = run.nearest(SecretType.ITEM, at.x, at.y, at.z, RoomSecrets.ITEM_REACH) ?: continue
             lying += id
             run.there(id, ticks)
         }
@@ -385,8 +379,8 @@ object DungeonSecrets {
         val player = mc.player ?: return
         if (level !== mc.level || entity.distanceToSqr(player) > SEEN_WITHIN * SEEN_WITHIN || !inside(room, entity)) return
         when (entity) {
-            is ItemEntity -> if (secretItem) gone(run, frame, SecretType.ITEM, entity, ITEM_REACH)
-            is Bat -> if (!deadBats.remove(entity.id) && isSecret(entity)) gone(run, frame, SecretType.BAT, entity, BAT_REACH)
+            is ItemEntity -> if (secretItem) gone(run, frame, SecretType.ITEM, entity, RoomSecrets.ITEM_REACH)
+            is Bat -> if (!deadBats.remove(entity.id) && isSecret(entity)) gone(run, frame, SecretType.BAT, entity, RoomSecrets.BAT_REACH)
         }
     }
 

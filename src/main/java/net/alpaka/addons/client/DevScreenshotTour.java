@@ -424,6 +424,8 @@ public final class DevScreenshotTour {
                     () -> net.alpaka.addons.features.dungeonsecrets.RouteDownload.INSTANCE.getRunning() == null, 30),
             new Stop("dungeon-secrets-01d-menu-both", () -> click(((SecretPacksScreen) screen()).devPoint("download", 1)),
                     () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 2, 30),
+            new Stop("dungeon-secrets-01e-menu-all", () -> click(((SecretPacksScreen) screen()).devPoint("download", 2)),
+                    () -> net.alpaka.addons.features.dungeonsecrets.SecretPacks.INSTANCE.all().size() == 3, 30),
             new Stop("dungeon-secrets-02-menu-imported", () -> {
                 secretsPacksFolder();
                 secretsImport(DevScreenshotTour.SECRETS_ROUTE);
@@ -464,8 +466,18 @@ public final class DevScreenshotTour {
                 secretsCommand("execute as @e[type=item] run data merge entity @s {PickupDelay:0s}");
                 secretsStand(20, 46, 0, 20);
             }, () -> true, 20),
-            new Stop("dungeon-secrets-09-exit", () -> {
+            // The route has three of the room's five secrets; the other two come from the list.
+            new Stop("dungeon-secrets-08b-left-out", () -> {
                 secretsLog("item picked up");
+                secretsStand(15, 30, 150, 10);
+            }, () -> true, 30),
+            new Stop(null, () -> secretsOpenChest(6, 70, 25), () -> true, 30),
+            new Stop(null, () -> {
+                secretsLog("left out chest opened");
+                secretsFill(17, 70, 13, 17, 70, 13, "air");
+            }, () -> true, 30),
+            new Stop("dungeon-secrets-09-exit", () -> {
+                secretsLog("left out essence taken");
                 secretsStand(25, 47, -90, 10);
             }, () -> true, 30),
             new Stop(null, () -> secretsStand(40, 47, -90, 10), () -> true, 20),
@@ -1930,8 +1942,8 @@ public final class DevScreenshotTour {
             {"Market-5": [
               {"secretName": "1 - Chest", "category": "chest", "x": 25, "y": 70, "z": 22},
               {"secretName": "1 - Lever", "category": "lever", "x": 20, "y": 71, "z": 15},
-              {"secretName": "2 - Bat", "category": "bat", "x": 11, "y": 72, "z": 14},
-              {"secretName": "3 - Item", "category": "item", "x": 15, "y": 70, "z": 18},
+              {"secretName": "2 - Bat", "category": "bat", "x": 13, "y": 73, "z": 38},
+              {"secretName": "3 - Item", "category": "item", "x": 21, "y": 70, "z": 44},
               {"secretName": "4 - Superboom", "category": "superboom", "x": 5, "y": 70, "z": 18},
               {"secretName": "4 - Chest", "category": "chest", "x": 6, "y": 70, "z": 25},
               {"secretName": "5 - Wither Essence", "category": "wither", "x": 17, "y": 70, "z": 13}

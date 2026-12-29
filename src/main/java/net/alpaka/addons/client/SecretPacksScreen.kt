@@ -21,8 +21,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The packs Dungeon Secrets takes its secrets and routes from: the routes of FlameOfWar and 3ppopka,
- * downloaded at a press of their button, and whatever is imported from the clipboard or by dropping a file onto the
+ * The packs Dungeon Secrets takes its secrets and routes from: the routes of FlameOfWar and 3ppopka
+ * and Dungeon Rooms Mod's list of all secrets, downloaded at a press of their button, and whatever is imported from the clipboard or by dropping a file onto the
  * window. Packs are switched on and off, and deleted. The first pack that is on and
  * knows a room is the one used there, so the list's order matters; it is the files' own.
  *
@@ -144,7 +144,7 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         val textX = f.listX + 8
         val room = downloadX(f, false) - 6 - textX
         graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, source.pack, room)), textX, y + 6, AlpakaStyle.TEXT, false)
-        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, "Routes for ${covered(source.rooms)} Rooms, from Secret Routes Mod", room)), textX, y + 18, AlpakaStyle.TEXT_MUTED, false)
+        graphics.text(this.font, GuiFont.text(AlpakaStyle.ellipsize(this.font, offered(source), room)), textX, y + 18, AlpakaStyle.TEXT_MUTED, false)
         downloadButton(graphics, f, source, y, false, mx, my, inList)
     }
 
@@ -164,6 +164,9 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         if (secrets.isNotEmpty()) parts += "${count(secrets.sum(), "Secret")} in ${count(secrets.size, "Room")}"
         return parts.joinToString(", ").ifEmpty { count(entry.pack.rooms.size, "Room") }
     }
+
+    private fun offered(source: RouteSource) = if (source.list) "Adds what the routes leave out, for ${covered(source.rooms)} Rooms"
+        else "Routes for ${covered(source.rooms)} Rooms, from Secret Routes Mod"
 
     private fun covered(rooms: Int) = "$rooms of ${SecretPacks.roomsWithSecrets.size}"
 
@@ -213,7 +216,7 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
     private fun download(source: RouteSource) {
         if (RouteDownload.running != null) return
         AlpakaStyle.click()
-        RouteDownload.start(source) { report(it, "Routes Downloaded", "Nothing Downloaded") }
+        RouteDownload.start(source) { report(it, if (source.list) "Secrets Downloaded" else "Routes Downloaded", "Nothing Downloaded") }
     }
 
     private fun import(text: String?) = imported(SecretPacks.import(text))
@@ -289,7 +292,7 @@ class SecretPacksScreen(private val parent: Screen?) : Screen(GuiFont.text("Secr
         private const val TOGGLE_H = 10
         private val BUTTONS = listOf("Done" to 44, "Open Folder" to 70, "Import" to 44)
         private val HINTS = listOf(
-            "No packs yet. Download these routes, or bring a pack of your own:",
+            "No packs yet. Download these, or bring a pack of your own:",
             "copy its text and press Import, or drop its file here.",
             "Reads Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin files.",
         )

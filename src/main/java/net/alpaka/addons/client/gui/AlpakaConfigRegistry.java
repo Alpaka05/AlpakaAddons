@@ -1245,19 +1245,19 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("Dungeon Secrets", ConfigCategory.DUNGEON));
         OPTIONS.add(new ConfigOption("dungeon_secrets", "Dungeon Secrets",
-                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack: download the FlameOfWar or 3ppopka routes under Secret Packs, or import your own. The marks show through walls.", ConfigCategory.DUNGEON,
+                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack: download routes and the list of all secrets under Secret Packs, or import your own. The marks show through walls.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsEnabled,
                 v -> { AlpakaConfig.instance.dungeonSecretsEnabled = v; AlpakaConfig.save(); },
                 "dungeon secrets secret routes route waypoints chest bat item essence lever superboom etherwarp pearl import json odin dungeon rooms mod"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_packs", "Secret Packs",
-                "The packs your secrets and routes come from: download the FlameOfWar or 3ppopka routes, import a pack from the clipboard, switch one on or off, or delete it. If several know a room, the top one counts. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
+                "The packs your secrets and routes come from: download the FlameOfWar or 3ppopka routes and the list of all secrets, import a pack from the clipboard, switch one on or off, or delete it. If several have a route for a room, the top one counts. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
                 "Manage Packs",
                 parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.SecretPacksScreen(parent)),
                 "dungeon secrets packs import download flameofwar flame of war fow 3ppopka popka json clipboard file folder routes manage"));
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_routes", "Follow Routes",
-                "Shows a room's route step by step if a pack has one, and moves on once a secret is found. Off shows every secret of the room at once.", ConfigCategory.DUNGEON,
+                "Shows a room's route step by step if a pack has one, and moves on once a secret is found. Secrets the route leaves out follow at its end if a pack lists them. Off shows every secret of the room at once.", ConfigCategory.DUNGEON,
                 () -> AlpakaConfig.instance.dungeonSecretsRoutes,
                 v -> { AlpakaConfig.instance.dungeonSecretsRoutes = v; AlpakaConfig.save(); },
                 "dungeon secrets route follow steps"));

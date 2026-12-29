@@ -76,6 +76,8 @@ class SecretFormatsTest {
         assertEquals("Criss-Cross", all.resolve("Crypts-1"))
         assertEquals("Lower Blaze", all.resolve("Blaze-Room-1-High"))
         assertEquals("Higher Blaze", all.resolve("Blaze-Room-1-Low"))
+        assertEquals("Rare Overgrown", all.resolve("Lava-Skull-3"))
+        assertEquals("Three Floors", all.resolve("Hanging-Vines-1"))
         for (name in listOf("Trap-Hard-4", "Trap Very Hard-3", "Withermancers-4", "Mithril Cave-10", "Blaze-Room-1-high")) assertNotNull(all.resolve(name), name)
     }
 
@@ -96,6 +98,21 @@ class SecretFormatsTest {
         assertEquals(listOf(setOf(1), setOf(1, 2), setOf(3), setOf(4)), points.map { it.groups })
         assertEquals("Push the Button", points[3].title)
         assertEquals("", points[0].title)
+    }
+
+    @Test
+    fun `a list that has a room the other way round is turned, a route and other lists are not`() {
+        val all = RoomNames(DungeonRooms.known())
+        fun chest(name: String) = SecretFormats.parse("""{"$name": [{"secretName": "1 - Chest", "category": "chest", "x": 6, "y": 70, "z": 15}]}""", all)!!
+            .rooms.values.single().points.single().let { Triple(it.x, it.y, it.z) }
+        assertEquals(Triple(120, 70, 15), chest("Sewer-7"))
+        assertEquals(Triple(88, 70, 15), chest("slime-5"))
+        assertEquals(Triple(24, 70, 15), chest("Redstone Skull-3"))
+        assertEquals(Triple(15, 70, 6), chest("Crypts-1"))
+        assertEquals(Triple(6, 70, 15), chest("Market-5"))
+        assertEquals(Triple(6, 70, 15), chest("Pipes"))
+        val route = SecretFormats.parse("""{"Sewer-7": [{"locations": [[1, 70, 2]], "secret": {"type": "bat", "location": [6, 70, 15]}}]}""", all)!!
+        assertEquals(6, route.rooms.getValue("Pipes").routes.single().single().target.x)
     }
 
     @Test

@@ -72,7 +72,7 @@ object SecretFormats {
             if (key.startsWith("f7boss")) continue
             val entries = value.mapNotNull { it as? JsonObject }
             val steps = entries.mapNotNull(::step)
-            val marks = entries.mapNotNull(::mark)
+            val marks = entries.mapNotNull { entry -> mark(entry)?.let { if (entry.has("category")) turned(it, key) else it } }
             if (steps.isEmpty() && marks.isEmpty()) continue
             if (format.isEmpty()) format = when {
                 steps.isNotEmpty() -> "Secret Routes Mod"
@@ -141,6 +141,29 @@ object SecretFormats {
         (json.get(key) as? JsonArray)?.map(::numbers)?.filter(::valid)?.map { point(type, it) }.orEmpty()
 
     // -------------------------------------------------------------------------------- a single mark
+
+    /** How a room's list has to be turned: by half, in a room that ends at [maxX] and [maxZ], or by a quarter. */
+    private class Turn(val maxX: Int, val maxZ: Int, val quarter: Boolean = false)
+
+    /**
+     * The rooms Dungeon Rooms Mod, and Skyblocker after it, has the other way round than everybody
+     * else. Told by laying its list over the routes of FlameOfWar and 3ppopka and over Stella's list,
+     * which agree with each other and, in Pipes, with the game (2026-12).
+     */
+    private val TURNED = mapOf(
+        "Sewer-7" to Turn(126, 30),
+        "Slime-5" to Turn(94, 30),
+        "Lava-Skulls-3" to Turn(30, 30),
+        "Redstone-Skull-3" to Turn(30, 30),
+        "Crypts-1" to Turn(30, 30, quarter = true),
+    )
+
+    /** Only by that mod's own name for the room: a list under the table's name is somebody else's. */
+    private fun turned(point: SecretPoint, room: String): SecretPoint {
+        val turn = TURNED.entries.firstOrNull { it.key.equals(room.replace(' ', '-'), ignoreCase = true) }?.value ?: return point
+        return if (turn.quarter) point.copy(x = turn.maxZ - point.z, z = point.x)
+        else point.copy(x = turn.maxX - point.x, z = turn.maxZ - point.z)
+    }
 
     private fun mark(json: JsonObject): SecretPoint? {
         if (json.has("locations")) return null

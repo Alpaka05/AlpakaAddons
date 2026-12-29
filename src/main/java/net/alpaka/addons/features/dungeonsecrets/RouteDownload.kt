@@ -12,14 +12,19 @@ import java.time.Duration
 import java.util.Optional
 import java.util.concurrent.TimeUnit
 
+private const val SECRET_ROUTES = "https://raw.githubusercontent.com/yourboykyle/SecretRoutes/main/"
+private const val DUNGEON_ROOMS = "https://raw.githubusercontent.com/Quantizr/DungeonRoomsMod/3.x/src/main/resources/assets/dungeonrooms/"
+
 /**
- * A set of routes the Secret Packs menu can download: the pack it becomes, and its file at Secret
- * Routes Mod. [rooms] is how many rooms with secrets it covered in version 1.1.0 (2026-12), shown
- * before the download, when nothing has been asked yet; the pack itself is counted once it is there.
+ * What the Secret Packs menu can download: the pack it becomes, and where its authors keep the file.
+ * [rooms] is how many rooms with secrets it covered in 2026-12, shown before the download, when
+ * nothing has been asked yet; the pack itself is counted once it is there. The last one holds no
+ * routes ([list]) but every room's secrets, for what the routes leave out.
  */
-enum class RouteSource(val pack: String, val file: String, val rooms: Int) {
-    FLAME_OF_WAR("FlameOfWar Routes", "fowroutes.json", 109),
-    POPKA("3ppopka Routes", "3ppopkaroutes.json", 100);
+enum class RouteSource(val pack: String, val url: String, val rooms: Int, val list: Boolean = false) {
+    FLAME_OF_WAR("FlameOfWar Routes", SECRET_ROUTES + "fowroutes.json", 109),
+    POPKA("3ppopka Routes", SECRET_ROUTES + "3ppopkaroutes.json", 100),
+    ALL_SECRETS("Dungeon Rooms Mod Secrets", DUNGEON_ROOMS + "secretlocations.json", 122, true);
 
     companion object {
         /** The source the pack called [name] came from, or null for one the player brought. */
@@ -28,16 +33,13 @@ enum class RouteSource(val pack: String, val file: String, val rooms: Int) {
 }
 
 /**
- * Fetches a [RouteSource] from the place Secret Routes Mod itself takes it from, its repository on
- * GitHub, and keeps it as a pack.
+ * Fetches a [RouteSource] from its authors' repository on GitHub, and keeps it as a pack.
  *
- * They are not part of the mod: that project is under the GPL and this one is not. So the player
+ * They are not part of the mod: those projects are under the GPL and this one is not. So the player
  * gets the authors' own file, with their copyright line in it, and only when they press the button.
  * What is sent is one plain GET to GitHub with nothing about the player.
  */
 object RouteDownload {
-    private const val FOLDER = "https://raw.githubusercontent.com/yourboykyle/SecretRoutes/main/"
-
     private val client: HttpClient by lazy {
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build()
     }
@@ -54,7 +56,7 @@ object RouteDownload {
             return
         }
         running = source
-        val request = HttpRequest.newBuilder(URI.create(FOLDER + source.file))
+        val request = HttpRequest.newBuilder(URI.create(source.url))
             .timeout(Duration.ofSeconds(20))
             .header("User-Agent", "AlpakaAddons")
             .GET()
@@ -69,7 +71,7 @@ object RouteDownload {
                 Optional.ofNullable(SecretPacks.read(response.body()))
             }
             .whenComplete { read, error ->
-                if (error != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.file, error.toString())
+                if (error != null) AlpakaAddons.LOGGER.warn("Could not download {} ({})", source.pack, error.toString())
                 Minecraft.getInstance().execute {
                     running = null
                     done(when {

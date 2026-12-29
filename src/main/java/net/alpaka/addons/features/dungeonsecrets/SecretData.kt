@@ -69,7 +69,14 @@ data class SecretPoint(
     val groups: Set<Int> = emptySet(),
     /** A title of the data's own, shown instead of the type's name. */
     val title: String = "",
-)
+) {
+    fun distanceSq(other: SecretPoint): Int {
+        val dx = x - other.x
+        val dy = y - other.y
+        val dz = z - other.z
+        return dx * dx + dy * dy + dz * dz
+    }
+}
 
 /**
  * The items that lie around as a secret. Mobs drop things next to them all the time, and only the
@@ -117,6 +124,61 @@ class RouteStep(
 
 /** What a pack knows about one room. A room may have several routes, for coming in at different doors. */
 class RoomSecrets(val points: List<SecretPoint>, val routes: List<List<RouteStep>>) {
+    /**
+     * [route] with a step for every secret it leaves out, taken from the room's own list ([points]):
+     * the authors of routes skip what is not worth their time, a bat or an item far down mostly, and
+     * the room is only done with all [total] of them. A route that has them all stays as it is, and so
+     * does one of a room without a list. The added steps come before the way out, each the nearest to
+     * the one before it, with the levers and entrances the list has for them.
+     */
+    fun completed(route: List<RouteStep>, total: Int): List<RouteStep> {
+        val visited = route.map { it.target }.filter { it.type.secret }.distinctBy { Triple(it.x, it.y, it.z) }
+        if (visited.size >= total) return route
+        val left = leftOut(visited)
+        if (left.isEmpty()) return route
+        val out = route.lastOrNull()?.takeIf { it.target.type == SecretType.EXIT }
+        val steps = ArrayList(if (out == null) route else route.dropLast(1))
+        var at = visited.lastOrNull() ?: left[0]
+        while (left.isNotEmpty()) {
+            at = left.minBy { it.distanceSq(at) }
+            left -= at
+            steps += RouteStep(emptyList(), helpersOf(at), emptyList(), at)
+        }
+        if (out != null) steps += out
+        return steps
+    }
+
+    /**
+     * The list's secrets that are none of [visited]. The two never agree to the block: a route notes
+     * where its author stood when they had the item, or where the bat died. So the closest pairs are
+     * matched first, and each secret only once.
+     */
+    private fun leftOut(visited: List<SecretPoint>): MutableList<SecretPoint> {
+        val left = points.filter { it.type.secret }.toMutableList()
+        val open = visited.toMutableList()
+        val pairs = open.flatMap { a -> left.filter { b -> sameSecret(a, b) }.map { b -> a to b } }.sortedBy { (a, b) -> a.distanceSq(b) }
+        for ((a, b) in pairs) if (a in open && b in left) {
+            open -= a
+            left -= b
+        }
+        return left
+    }
+
+    private fun sameSecret(a: SecretPoint, b: SecretPoint): Boolean {
+        val reach = when {
+            a.type == SecretType.SECRET || b.type == SecretType.SECRET -> if (a.type == SecretType.BAT || b.type == SecretType.BAT) BAT_REACH else ITEM_REACH
+            a.type == SecretType.BAT && b.type == SecretType.BAT -> BAT_REACH
+            a.type == SecretType.ITEM && b.type == SecretType.ITEM -> ITEM_REACH
+            a.type in BLOCKS && b.type in BLOCKS -> BLOCK_REACH
+            else -> return false
+        }
+        return a.distanceSq(b) <= reach * reach
+    }
+
+    private fun helpersOf(secret: SecretPoint) = points.filter { point ->
+        !point.type.secret && point.type != SecretType.FAIRY_SOUL && point.groups.any { it in secret.groups }
+    }
+
     /** Whether both come from the same reading of the same packs. */
     fun sameAs(other: RoomSecrets) = points === other.points && routes === other.routes
 
@@ -132,6 +194,19 @@ class RoomSecrets(val points: List<SecretPoint>, val routes: List<List<RouteStep
                     if (step.target.type == SecretType.EXIT) emptyList() else listOf(step.target.copy(groups = group))
             }
         }
+    }
+
+    companion object {
+        /**
+         * An item lies about where its mark says. Secret Routes Mod notes where the player stood when they
+         * had picked it up, which is up to seven blocks away in the routes there are.
+         */
+        const val ITEM_REACH = 8.0
+        /** Bats fly around before anybody gets to them. */
+        const val BAT_REACH = 14.0
+        /** The other half of a double chest, or a slip by a block or two. */
+        private const val BLOCK_REACH = 3.0
+        private val BLOCKS = setOf(SecretType.CHEST, SecretType.ESSENCE, SecretType.CLICK)
     }
 }
 

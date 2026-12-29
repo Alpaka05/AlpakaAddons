@@ -858,11 +858,11 @@ public class AlpakaConfigRegistry {
                 "message filter hide spam chat block remove clean hypixel skyblock"));
 
         OPTIONS.add(new ConfigOption("message_filter_custom", "Custom Filters",
-                "Your own filters: paste a copied message and pick whether it must match exactly, at the start, anywhere, or as a regex.",
+                "Your own filters: paste a copied message, then hide it, get a title or a notification with a sound when it arrives, or both.",
                 ConfigCategory.VISUALS,
                 "Edit Filters",
                 parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.MessageFilterScreen(parent)),
-                "message filter custom own add copied message regex starts with contains equals exact hide block list"));
+                "message filter custom own add copied message regex starts with contains equals exact hide block list alert title warning notification notify sound"));
 
         OPTIONS.add(new ConfigOption("mention_notification", "Chat Mentions",
                 "Slides in a notification when somebody says your name in chat.",

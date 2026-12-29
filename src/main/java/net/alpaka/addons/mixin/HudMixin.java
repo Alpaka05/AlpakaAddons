@@ -36,6 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HudMixin implements ChatOverHud.Late {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private boolean isHidden;
+    @Shadow private int titleTime;
 
     /**
      * Better Chat: the chat and the player list after the whole HUD, under the same conditions as
@@ -80,6 +81,7 @@ public class HudMixin implements ChatOverHud.Late {
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.render(graphicsExtractor);
         net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);
         net.alpaka.addons.features.vanguard.VanguardHelper.render(graphicsExtractor);
+        net.alpaka.addons.features.chat.MessageAlerts.render(graphicsExtractor, this.titleTime > 0);
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_INVENTORY);
         try {
             InventoryHudRenderer.render(graphicsExtractor, deltaTracker);

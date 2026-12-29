@@ -95,7 +95,7 @@ class CommandShortcutsConfigScreen(private val parent: Screen) : Screen(GuiFont.
             y += h
         }
         add(Kind.SECTION, 0, SECTION_H, "Command Aliases")
-        add(Kind.HINT, 0, HINT_H, "\"/v\" for \"/visit\": /v Steve sends /visit Steve.")
+        add(Kind.HINT, 0, HINT_H, "Runs the command when the alias is typed in chat.")
         for (i in aliases.indices) { add(Kind.ALIAS, i, ITEM_H); y += ITEM_GAP }
         add(Kind.ADD_ALIAS, 0, ITEM_H)
         y += SECTION_GAP

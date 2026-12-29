@@ -113,6 +113,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.leapmenu.LeapMenu.register();
         net.alpaka.addons.features.dungeonmap.DoorHighlight.register();
         net.alpaka.addons.features.notification.MentionNotifier.register();
+        net.alpaka.addons.features.chat.MessageAlerts.register();
         net.alpaka.addons.features.party.PartyInviteFeature.register();
         net.alpaka.addons.features.prompts.ChatPromptsFeature.register();
         net.alpaka.addons.features.quickjoin.QuickJoin.register();

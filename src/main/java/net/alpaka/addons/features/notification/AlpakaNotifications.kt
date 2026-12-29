@@ -195,12 +195,13 @@ object AlpakaNotifications {
      * Queues a notice whose body lines carry their own styling. Each line is wrapped on its own.
      *
      * [maxLines] is for a notice that is a list of things to pick from, such as an NPC's dialog
-     * choices, where dropping the lines past the usual limit would drop choices.
+     * choices, where dropping the lines past the usual limit would drop choices. [sound] is as in
+     * [send].
      */
     @JvmStatic
     @JvmOverloads
-    fun sendLines(title: String, lines: List<Component>, accent: Int = 0, holdMs: Long = 0L, maxLines: Int = MAX_BODY_LINES): Long =
-        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines, true)
+    fun sendLines(title: String, lines: List<Component>, accent: Int = 0, holdMs: Long = 0L, maxLines: Int = MAX_BODY_LINES, sound: Boolean = true): Long =
+        enqueue(title, lines.flatMap { wrap(it) }, accent, holdMs, maxLines, sound)
 
     /** Whether the notice is on screen and not yet on its way out. */
     @JvmStatic

@@ -318,6 +318,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         this.search.setText(initialSearch == null ? "" : initialSearch.trim());
         this.wasSearchingState = searching();
         this.mouseControlsAnim = mouseControlsOpen ? 1.0f : 0.0f;
+        ConfigTree.refresh();
         List<ConfigTree.Group> groups = ConfigTree.groups();
         if (!groups.isEmpty() && !groups.get(0).sections.isEmpty()) {
             selectSection(groups.get(0).sections.get(0));
@@ -346,6 +347,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
      * right click. Null when no feature holds it.
      */
     public static AlpakaConfigScreen openOnOption(Screen parent, String optionId) {
+        ConfigTree.refresh();
         for (ConfigTree.Group group : ConfigTree.groups()) {
             for (ConfigTree.Section section : group.sections) {
                 for (ConfigTree.Feature feature : section.features) {

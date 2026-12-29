@@ -17,12 +17,15 @@ public final class ModVersion {
 
     /** The mod's own version, e.g. {@code 1.0.64}, taken from the jar's fabric.mod.json. */
     public static String mod() {
-        if (modVersion == null) {
-            modVersion = FabricLoader.getInstance()
-                    .getModContainer(MOD_ID)
-                    .map(container -> container.getMetadata().getVersion().getFriendlyString())
-                    .orElse("unknown");
-        }
+        return modVersion == null ? reread() : modVersion;
+    }
+
+    /** {@link #mod()} looked up anew: Hotwire can swap another build into the running game. */
+    public static String reread() {
+        modVersion = FabricLoader.getInstance()
+                .getModContainer(MOD_ID)
+                .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                .orElse("unknown");
         return modVersion;
     }
 

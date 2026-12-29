@@ -259,8 +259,6 @@ public class AlpakaConfig {
     public boolean cleanBlazeFire = true;
     public boolean cleanBlazeFireballs = true;
     public boolean cleanBlazeLightning = true;
-    /** Off by default: the health on blaze name tags is what a grinder watches. */
-    public boolean cleanBlazeNameTags = false;
     /** What Clean Blaze mutes during a Blaze quest; which sounds each covers is in {@code CleanBlazeSounds}. */
     public boolean cleanBlazeMuteBlazes = false;
     public boolean cleanBlazeMuteFireballs = false;
@@ -275,6 +273,8 @@ public class AlpakaConfig {
     public boolean cleanBlazeMutePlayersHurt = false;
     /** Every world sound without a switch above. The UI, master, voice and music channels never are. */
     public boolean cleanBlazeMuteOtherSounds = false;
+    /** Off by default: the health on blaze name tags is what a grinder watches. */
+    public boolean cleanBlazeNameTags = false;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */

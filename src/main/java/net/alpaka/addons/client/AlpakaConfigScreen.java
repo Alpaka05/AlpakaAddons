@@ -90,14 +90,13 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     // ---- State ----------------------------------------------------------------------------------
 
     private final Screen parent;
-    /** The version under the logo; it cannot change while the game runs. */
-    private final String versionLabel = "v" + ModVersion.mod().split("\\+")[0];
+    /** The version under the logo; set as the menu opens, since a live update can change it. */
+    private final String versionLabel;
     /**
      * The build part after it, {@code +133.bc91868}, so a test build says which commit it is. Empty
      * on a release build.
      */
-    private final String buildLabel = ModVersion.mod().contains("+")
-            ? ModVersion.mod().substring(ModVersion.mod().indexOf('+')) : "";
+    private final String buildLabel;
     private final EditableText search = new EditableText(MAX_SEARCH_LENGTH);
     /** How far the search text is scrolled left to keep the caret in view, this frame. */
     private int searchScrollPx = 0;
@@ -319,6 +318,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         this.wasSearchingState = searching();
         this.mouseControlsAnim = mouseControlsOpen ? 1.0f : 0.0f;
         ConfigTree.refresh();
+        String version = ModVersion.mod();
+        this.versionLabel = "v" + version.split("\\+")[0];
+        this.buildLabel = version.contains("+") ? version.substring(version.indexOf('+')) : "";
         List<ConfigTree.Group> groups = ConfigTree.groups();
         if (!groups.isEmpty() && !groups.get(0).sections.isEmpty()) {
             selectSection(groups.get(0).sections.get(0));

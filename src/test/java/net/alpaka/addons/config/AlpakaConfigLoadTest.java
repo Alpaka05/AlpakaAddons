@@ -3,6 +3,8 @@ package net.alpaka.addons.config;
 import com.google.gson.JsonObject;
 import net.alpaka.addons.features.slayer.SlayerType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
@@ -361,6 +363,7 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "setWritable(false) cannot write-protect a folder on Windows")
     void aDamagedFileThatCannotBeMovedAsideIsNotWrittenOver() throws IOException {
         Path file = dir.resolve("alpaka.json");
         Files.writeString(file, "{ not json", StandardCharsets.UTF_8);

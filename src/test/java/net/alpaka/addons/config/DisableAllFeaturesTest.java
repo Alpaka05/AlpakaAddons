@@ -98,6 +98,8 @@ class DisableAllFeaturesTest {
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",
+            // Ragnarock
+            "ragnarockStrengthMessage",
             // Wide Health Bar, Always Sprint, Price History
             "wideHealthBarCentered", "wideHealthBarAbsorption", "alwaysSprintIgnoreGarden",
             "marketPriceHistoryRange",

@@ -142,6 +142,44 @@ public final class DevScreenshotTour {
             }, () -> true, 5),
             new Stop("menu-chat-8-message-sent", () -> rawKey(InputConstants.KEY_RETURN, InputConstants.PRESS), () -> true, 20),
             new Stop("menu-chat-9-closed", () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 10)
+    ) : "message-filter".equals(System.getenv(ENV)) ? List.of(
+            // The Message Filter's own filters: the list, a row opened with an alert and without, the
+            // sound list, then the messages themselves, sent by the server as Hypixel's are.
+            screen("message-filter-0-config", () -> AlpakaConfigScreen.openOnOption(null, "message_filter_custom")),
+            screen("message-filter-1-list", DevScreenshotTour::messageFilters),
+            screen("message-filter-2-title", () -> messageFilters().devOpen(1)),
+            new Stop("message-filter-3-sounds", () -> ((MessageFilterScreen) screen()).devPickSound(), () -> true, 10),
+            screen("message-filter-4-notification", () -> messageFilters().devOpen(0)),
+            screen("message-filter-5-hide-only", () -> messageFilters().devOpen(2)),
+            screen("message-filter-6-own-title", () -> messageFilters().devOpen(6)),
+            screen("message-filter-6-last", () -> messageFilters().devOpen(8)),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("message-filter-7-world-title", () -> {
+                AlpakaConfig.instance.inventoryHudEnabled = false;
+                Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+                serverSays("§e[NPC] §bMort§f: Here, I found this map when I first entered the dungeon.",
+                        "§cThere are blocks in the way!", "§aYour §9Bonzo's Mask §asaved your life!");
+            }, () -> true, 25),
+            new Stop("message-filter-8-world-own-words-none", () -> serverSays("            §aYour §5Spirit Mask §asaved your life!"),
+                    () -> true, 25),
+            new Stop("message-filter-9-world-long", () -> serverSays(
+                    "§r§4[BOSS] The Watcher§r§f: Things feel a little more roomy now, eh? Let's see how you can handle this."), () -> true, 25),
+            // A title of the server's at the same time: ours moves out of its way.
+            new Stop("message-filter-a-world-server-title", () -> {
+                Minecraft.getInstance().gui.hud.setTitle(Component.literal("§c§lBOSS"));
+                Minecraft.getInstance().gui.hud.setSubtitle(Component.literal("§eis spawning"));
+                serverSays("§aYour §9Bonzo's Mask §asaved your life! ");
+            }, () -> true, 25),
+            // Hidden from the chat and shown as a notification, under its own words.
+            new Stop(null, () -> {}, () -> true, 110),
+            new Stop("message-filter-b-world-notification", () -> serverSays(
+                    "§dParty Finder §f> §bAlpaka05 §ejoined the dungeon group! (§bMage Level 32§e)", "§cYou were killed by §eCrypt Lurker§c."),
+                    () -> true, 25),
+            // Only the filter's own title, without the message: as a title and as a notification.
+            new Stop(null, () -> {}, () -> true, 110),
+            new Stop("message-filter-c-world-own-title", () -> serverSays("§aYour §dPhoenix Pet §asaved you from certain death!",
+                    "§eA §5Wither Key §ewas picked up!"), () -> true, 25)
     ) : "chat-heads".equals(System.getenv(ENV)) ? List.of(
             // Chat Heads: the dev player is the one player in the lobby, so its lines get its head
             // in every channel; a stranger, an NPC and Hypixel's notices get none.
@@ -1600,6 +1638,49 @@ public final class DevScreenshotTour {
             new Stop("rare-drop-over-menu", () -> {}, () -> true, 40),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5)
     );
+
+    /** The Message Filter's sub menu with a filter of every kind. */
+    private static MessageFilterScreen messageFilters() {
+        java.util.List<net.alpaka.addons.features.chat.CustomMessageFilter> filters = new java.util.ArrayList<>(List.of(
+                messageFilter("Party Finder >", "STARTS_WITH", true, "NOTIFICATION", "Party Finder", 2),
+                messageFilter("Your Bonzo's Mask saved your life!", "CONTAINS", false, "TITLE", "Bonzo Popped!", 5),
+                messageFilter("There are blocks in the way!", "EQUALS", true, "OFF", "", -1),
+                messageFilter("^This ability is on cooldown for \\d+s\\.$", "REGEX", true, "OFF", "", -1),
+                messageFilter("Your Spirit Mask saved your life!", "EQUALS", false, "TITLE", "", 1),
+                messageFilter("You were killed by", "STARTS_WITH", false, "NOTIFICATION", "", -1),
+                withoutMessage(messageFilter("Phoenix Pet saved you", "CONTAINS", true, "TITLE", "Phoenix Popped!", 5)),
+                withoutMessage(messageFilter("Wither Key was picked up!", "CONTAINS", true, "NOTIFICATION", "Wither Key", 2)),
+                messageFilter("[BOSS] The Watcher:", "STARTS_WITH", true, "TITLE", "", -1)));
+        AlpakaConfig.instance.messageFilterEnabled = true;
+        AlpakaConfig.instance.messageFilterCustom = filters;
+        return new MessageFilterScreen(new TitleScreen());
+    }
+
+    private static net.alpaka.addons.features.chat.CustomMessageFilter messageFilter(String text, String mode, boolean hide,
+                                                                                    String alert, String title, int sound) {
+        var filter = new net.alpaka.addons.features.chat.CustomMessageFilter(text,
+                net.alpaka.addons.features.chat.CustomMessageFilter.Mode.valueOf(mode));
+        filter.hide = hide;
+        filter.alert = net.alpaka.addons.features.chat.CustomMessageFilter.Alert.valueOf(alert);
+        filter.title = title;
+        filter.sound = sound;
+        return filter;
+    }
+
+    private static net.alpaka.addons.features.chat.CustomMessageFilter withoutMessage(
+            net.alpaka.addons.features.chat.CustomMessageFilter filter) {
+        filter.showMessage = false;
+        return filter;
+    }
+
+    /** Chat lines from the integrated server, so they take the same way as Hypixel's. */
+    private static void serverSays(String... lines) {
+        net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            for (String line : lines) server.getPlayerList().broadcastSystemMessage(Component.literal(line), false);
+        });
+    }
 
     private static net.minecraft.client.gui.screens.Screen screen() {
         return Minecraft.getInstance().gui.screen();

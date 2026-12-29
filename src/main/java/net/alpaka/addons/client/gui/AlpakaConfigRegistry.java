@@ -1427,14 +1427,6 @@ public class AlpakaConfigRegistry {
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "rotation roll z angle side tilt side to side"));
 
-        OPTIONS.add(new ConfigOption("item_swing_speed", "Swing Speed",
-                "How fast the swing animation plays. 1.00x is vanilla.",
-                ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemSwingSpeed,
-                v -> { AlpakaConfig.instance.itemSwingSpeed = v; AlpakaConfig.save(); },
-                0.1f, 1.5f, val -> String.format(Locale.ROOT, "%.2fx", val),
-                "swing speed attack animation fast slow multiplier"));
-
         OPTIONS.add(new ConfigOption("item_sway_disabled", "Disable Hand Sway",
                 "Stops the hand from swaying when you turn the camera.",
                 ConfigCategory.VIEWMODEL,
@@ -1471,6 +1463,14 @@ public class AlpakaConfigRegistry {
                 "Test Swing",
                 parent -> net.alpaka.addons.features.viewmodel.SwingPreview.swing(),
                 "swing test preview try animation hand item"));
+
+        OPTIONS.add(new ConfigOption("item_swing_speed", "Swing Speed",
+                "How fast the swing animation plays. 1.00x is vanilla.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemSwingSpeed,
+                v -> { AlpakaConfig.instance.itemSwingSpeed = v; AlpakaConfig.save(); },
+                0.1f, 1.5f, val -> String.format(Locale.ROOT, "%.2fx", val),
+                "swing speed attack animation fast slow multiplier"));
 
         OPTIONS.add(new ConfigOption("swing_drift_x", "Swing Drift X",
                 "How far the item drifts sideways during a swing.",

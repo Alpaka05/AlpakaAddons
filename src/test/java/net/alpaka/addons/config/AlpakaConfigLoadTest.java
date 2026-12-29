@@ -194,14 +194,18 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
-    void hideExplosionsIsSwitchedOffAndHidesNothingNew() throws IOException {
+    void hideExplosionsBecomesHideVisualClutterWithOnlyExplosions() throws IOException {
         AlpakaConfig had = load("{\"configVersion\": 3, \"hideExplosions\": true}");
-        assertFalse(had.hideVisualClutter, "explosions are no longer hidden, so the old switch goes off");
+        assertTrue(had.hideVisualClutter, "the old switch turns the new feature on");
+        assertTrue(had.clutterExplosions);
         assertFalse(had.clutterFallingBlocks, "nothing hides that was not hidden before");
         assertFalse(had.clutterHitParticles);
         assertFalse(had.clutterFireworks);
         assertFalse(had.clutterDragonDeath);
-        assertTrue(saved().contains("\"hideVisualClutter\": false"));
+        assertFalse(had.clutterAttachedArrows);
+        assertFalse(had.clutterLightning);
+        assertFalse(had.clutterBurningEntities);
+        assertTrue(saved().contains("\"hideVisualClutter\": true"));
 
         AlpakaConfig hadNot = load("{\"configVersion\": 3, \"hideExplosions\": false}");
         assertFalse(hadNot.hideVisualClutter);

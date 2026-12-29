@@ -286,12 +286,14 @@ public class AlpakaConfig {
     /** With Hide Mob Deaths: also no puff of smoke when the server removes the body. */
     public boolean hideMobDeathSmoke = false;
     /**
-     * Hide Visual Clutter, the master switch over the effects below. It was Hide Explosions, whose
-     * effect is gone since, so {@link #migrateTo4} switches an older file's value off again.
+     * Hide Visual Clutter, the master switch over the effects below. It was Hide Explosions, so an
+     * older file's value still turns it on, and {@link #migrateTo4} keeps such a file to explosions.
      * Cosmetic only.
      */
     @SerializedName(value = "hideVisualClutter", alternate = "hideExplosions")
     public boolean hideVisualClutter = false;
+    /** Explosion particles from the server, and the flash and debris of explode packets. */
+    public boolean clutterExplosions = true;
     /** Falling block entities are never added. */
     public boolean clutterFallingBlocks = true;
     /** Critical and enchanted hit sparks, and the crit trail of arrows. */
@@ -302,6 +304,10 @@ public class AlpakaConfig {
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
+    /** Lightning bolts and the sky flash they cause. */
+    public boolean clutterLightning = true;
+    /** The flames on burning mobs and players, and on yourself in third person. */
+    public boolean clutterBurningEntities = true;
     /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
     public boolean hidePlayersEnabled = false;
     /** How close, in blocks, another player has to be to be hidden. */
@@ -1908,17 +1914,19 @@ public class AlpakaConfig {
     }
 
     /**
-     * Layout 3 to 4: Hide Explosions became Hide Visual Clutter, with other effects. Explosions are
-     * no longer hidden, so nothing of what Hide Explosions did is left: the switch goes off, and the
-     * effects wait to be switched on, so nothing hides that was not hidden before.
+     * Layout 3 to 4: Hide Explosions became Hide Visual Clutter, with more effects than explosions.
+     * Whoever had Hide Explosions on keeps exactly that; the other effects wait to be switched on.
      */
     private void migrateTo4() {
         if (!hideVisualClutter) return;
-        hideVisualClutter = false;
+        clutterExplosions = true;
         clutterFallingBlocks = false;
         clutterHitParticles = false;
         clutterFireworks = false;
         clutterDragonDeath = false;
+        clutterAttachedArrows = false;
+        clutterLightning = false;
+        clutterBurningEntities = false;
     }
 
     /** The keys that had a default before every key of the mod started unbound, with that default. */

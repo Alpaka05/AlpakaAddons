@@ -355,11 +355,29 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
+                "Hides effects that only cost frames: explosions, falling blocks, hit sparks, fireworks, dying dragons, stuck arrows, lightning and the flames on burning mobs.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
+                "hide visual clutter performance fps lag particles effects explosions falling blocks fireworks dragon arrows lightning fire burning"));
+        OPTIONS.add(new ConfigOption("hide_clutter_burning_entities", "Burning Entities",
+                "The flames on burning mobs and players, and on yourself in third person.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterBurningEntities,
+                v -> { AlpakaConfig.instance.clutterBurningEntities = v; AlpakaConfig.save(); },
+                "hide burning entities entity mob player fire flame flames burn on fire overlay boss blaze"));
+        OPTIONS.add(new ConfigOption("hide_clutter_explosions", "Explosions",
+                "The flash, smoke and debris of explosions, like Hyperion, Bonzo's Staff, TNT and creepers.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterExplosions,
+                v -> { AlpakaConfig.instance.clutterExplosions = v; AlpakaConfig.save(); },
+                "hide explosion explosions explode tnt creeper hyperion wither impact implosion bonzo particles flash cloud smoke"));
+        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
+                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterLightning,
+                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
+                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,

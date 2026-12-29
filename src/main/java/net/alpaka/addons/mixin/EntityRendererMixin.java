@@ -42,6 +42,7 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
     private void onExtractRenderState(T entity, S state, float partialTick, CallbackInfo ci) {
         AlpakaPerf.count(AlpakaPerf.Section.ENTITY_RULES);
         CleanBlazeFeature.shouldHideEntityFire(entity, state);
+        HideVisualClutterFeature.hideFlames(state);
         TeammateClassGlow.applyOutline(entity, state);
         StarredMobsHighlight.applyOutline(entity, state);
     }

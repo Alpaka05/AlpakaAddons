@@ -29,7 +29,7 @@ public class MultiPlayerGameModeMixin {
 
     @Inject(method = "attack", at = @At("HEAD"))
     private void onAttack(Player player, Entity target, CallbackInfo ci) {
-        LocalAttackTracker.noteAttack(target.getId());
+        LocalAttackTracker.noteAttack(target);
     }
 
     /** A right-click with an item, noted the same read-only way. */

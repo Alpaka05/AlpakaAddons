@@ -32,7 +32,7 @@ class DisableAllFeaturesTest {
     /**
      * Every feature's own switch, and the lone switches that belong to no feature. A new feature puts
      * its switch both here and in the method. Every custom sound is a feature of its own here, as
-     * ConfigTree.MASTERS has it.
+     * ConfigTree.masters() has it.
      */
     private static final Set<String> SWITCHES = Set.of(
             // General

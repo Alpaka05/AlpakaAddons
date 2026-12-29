@@ -43,7 +43,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes.init();
         net.alpaka.addons.client.gui.AlpakaGuiPipelines.init();
         net.alpaka.addons.features.chat.ChatBlurFeature.init();
-        net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.init();
+        net.alpaka.addons.features.viewmodel.HandItemGlowFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemLightingFeature.init();
         CustomSoundFeature.register();
@@ -79,6 +79,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 client -> net.alpaka.addons.config.AlpakaStats.tick());
         net.alpaka.addons.features.market.Markets.register();
+        net.alpaka.addons.features.market.PriceGuard.register();
         ZoomFeature.register();
         net.alpaka.addons.features.viewmodel.ItemInspectFeature.register();
         net.alpaka.addons.features.chat.ChatPeekFeature.register();
@@ -102,8 +103,6 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.blaze.FirePitFeature.register();
         net.alpaka.addons.features.cosmetics.AuraFeature.register();
         net.alpaka.addons.features.cosmetics.RareDropAnimation.register();
-        net.alpaka.addons.features.slayer.SlayerBossHighlight.register();
-        net.alpaka.addons.features.slayer.AlphaChiefSolver.register();
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.register();
         net.alpaka.addons.utils.DungeonState.register();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.register();
@@ -118,6 +117,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.prompts.ChatPromptsFeature.register();
         net.alpaka.addons.features.quickjoin.QuickJoin.register();
         net.alpaka.addons.features.party.PartyCommandsFeature.register();
+        net.alpaka.addons.features.vanguard.VanguardHelper.register();
         net.alpaka.addons.features.chat.MessageFilterFeature.register();
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();

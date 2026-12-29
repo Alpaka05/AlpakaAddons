@@ -340,6 +340,11 @@ object WaypointsFeature {
         return 1
     }
 
+    /**
+     * What deletes a waypoint or goes through the clipboard (remove, import, export) works only when
+     * typed, so a chat line a server made clickable cannot do either; the same as /alpaka's commands
+     * that delete data. The others only add something, which [Undo] takes back, or move the route on.
+     */
     private fun commands(alias: String): LiteralArgumentBuilder<FabricClientCommandSource> {
         fun text(context: com.mojang.brigadier.context.CommandContext<FabricClientCommandSource>, name: String) =
             StringArgumentType.getString(context, name)
@@ -369,6 +374,7 @@ object WaypointsFeature {
                                     run { addAt(x, y, z, name) }
                                 })))))
             .then(ClientCommands.literal("remove")
+                .requires(FabricClientCommandSource::attended)
                 .executes { run { remove(null) } }
                 .then(ClientCommands.argument("stop", IntegerArgumentType.integer(1))
                     .executes { context -> int(context, "stop").let { run { remove(it) } } }))
@@ -395,10 +401,12 @@ object WaypointsFeature {
                         run { newRoute(name).let { say("New route §f${it.name}§7 on §f${islandName(it.island)}§7. The Add Waypoint key and §f/$alias add§7 now add its stops." + offHint()) } }
                     }))
             .then(ClientCommands.literal("import")
+                .requires(FabricClientCommandSource::attended)
                 .executes { run { importCommand("") } }
                 .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .executes { context -> text(context, "name").let { run { importCommand(it) } } }))
             .then(ClientCommands.literal("export")
+                .requires(FabricClientCommandSource::attended)
                 .executes { run { exportCommand("") } }
                 .then(ClientCommands.argument("group", StringArgumentType.greedyString())
                     .suggests { _, builder -> groupNames(builder) }

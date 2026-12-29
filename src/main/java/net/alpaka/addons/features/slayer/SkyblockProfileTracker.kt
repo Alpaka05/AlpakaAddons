@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.AlpakaAddons
+import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 
@@ -54,8 +55,23 @@ object SkyblockProfileTracker {
      */
     private var announcedFor: String? = null
 
+    /** Account and profile the slayer session was last known to belong to. Outlives a disconnect. */
+    private var sessionOwner: String? = null
+
     /** The profile announced to [account], or null when none was announced to that account. */
     fun currentFor(account: String): String? = if (account == announcedFor) current else null
+
+    /**
+     * The profile [account] played last, from an earlier session if none was announced yet. Only a
+     * guess, since the profile can be switched elsewhere: fine for picking what to show, never for
+     * deciding where something is filed.
+     */
+    fun lastPlayedBy(account: String): String? =
+        currentFor(account) ?: AlpakaConfig.instance.lastSkyblockProfiles[account]
+
+    internal fun rememberLastPlayed(account: String, profile: String) {
+        if (AlpakaConfig.instance.lastSkyblockProfiles.put(account, profile) != profile) AlpakaConfig.save()
+    }
 
     fun register() {
         ClientReceiveMessageEvents.GAME.register { message, overlay ->
@@ -77,13 +93,21 @@ object SkyblockProfileTracker {
         val match = PROFILE_PATTERN.find(clean) ?: return
         val name = match.groups["profile"]?.value?.trim()?.lowercase() ?: return
         if (name.isEmpty()) return
+        val account = net.minecraft.client.Minecraft.getInstance().user?.profileId?.toString()
+        // What the old profile earned is filed before the new one is known, or it lands there.
+        if (current != null && (name != current || account != announcedFor)) SlayerDropTracker.settle()
+        val owner = "$account/$name"
+        // The session on the HUD belongs to one profile. Rejoining on the same one keeps it.
+        if (sessionOwner != null && sessionOwner != owner) SlayerSessionTracker.reset()
+        sessionOwner = owner
         if (name != current) {
             // Logged because the record is keyed by this: when kills land in the wrong bucket, the
             // first question is whether the profile was ever recognised.
             AlpakaAddons.LOGGER.info("Skyblock profile: {}", name)
         }
         current = name
-        announcedFor = net.minecraft.client.Minecraft.getInstance().user?.profileId?.toString()
+        announcedFor = account
+        if (account != null) rememberLastPlayed(account, name)
     }
 
     /** Forgets the profile, for a disconnect. The next join announces it again. */

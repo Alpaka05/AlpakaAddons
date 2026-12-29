@@ -686,7 +686,7 @@ public class AlpakaConfigRegistry {
                 "skyblock inventory equipment necklace cloak belt gloves bracelet recipe book crafting grid hide skin character"));
 
         OPTIONS.add(new ConfigOption("skyblock_inventory_equipment", "Show Equipment",
-                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. A slot not seen yet shows a question mark; click it to open Stats & Equipment.",
+                "Your necklace, cloak, belt and gloves in a column right of your character. Hypixel only shows them in its menus, so this is what Stats & Equipment, Loadouts or the equipment wardrobe last showed, or a right-click that equipped a piece. After a loadout it shows the pieces the Loadouts menu last listed for it. A slot not known shows a question mark; click it to open Stats & Equipment.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.skyblockInventoryShowEquipment,
                 v -> { AlpakaConfig.instance.skyblockInventoryShowEquipment = v; AlpakaConfig.save(); },
@@ -1017,7 +1017,7 @@ public class AlpakaConfigRegistry {
                 "player model hud avatar pet name tag label level rarity above"));
 
         OPTIONS.add(new ConfigOption("player_model_show_equipment", "Show Equipment",
-                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours.",
+                "Shows your SkyBlock equipment (necklace, cloak, belt, gloves) beside the avatar. Learned from Stats & Equipment, Loadouts and Equipment Sets, and when you right-click a piece to equip it; open /equipment once so it knows yours. After a loadout it shows the pieces the Loadouts menu last listed for it.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.playerModelShowEquipment,
                 v -> { AlpakaConfig.instance.playerModelShowEquipment = v; AlpakaConfig.save(); },
@@ -1046,33 +1046,26 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.performanceHudEnabled = v; AlpakaConfig.save(); },
                 "performance hud fps frames ping latency ms tps ticks server lag day world age"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_day", "Show Day",
-                "The server's world age in days: green below 25, orange to 30, red above.",
+        OPTIONS.add(new ConfigOption("performance_hud_values", "Shown Values",
+                "Pick which values the HUD shows. The day is the server's world age: green below 25, orange to 30, red above. "
+                        + "The ping is measured with one small ping every 5 seconds while shown, none while F3 or another mod "
+                        + "already measures it. TPS is counted from packets the server sends anyway; 20 is full speed.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowDay,
-                v -> { AlpakaConfig.instance.performanceHudShowDay = v; AlpakaConfig.save(); },
-                "performance hud day world age server days time skyblock"));
+                java.util.List.of(
+                        toggle("Day", c -> c.performanceHudShowDay, (c, v) -> c.performanceHudShowDay = v),
+                        toggle("FPS", c -> c.performanceHudShowFps, (c, v) -> c.performanceHudShowFps = v),
+                        toggle("Ping", c -> c.performanceHudShowPing, (c, v) -> c.performanceHudShowPing = v),
+                        toggle("TPS", c -> c.performanceHudShowTps, (c, v) -> c.performanceHudShowTps = v)
+                ),
+                "performance hud pick which show day world age server days time skyblock fps frames per second framerate "
+                        + "ping latency ms connection delay tps ticks lag"));
 
-        OPTIONS.add(new ConfigOption("performance_hud_fps", "Show FPS",
-                "Your frames per second, from the game's own counter.",
+        OPTIONS.add(new ConfigOption("performance_hud_vertical", "Vertical Layout",
+                "Puts the values under each other instead of next to each other on one line.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowFps,
-                v -> { AlpakaConfig.instance.performanceHudShowFps = v; AlpakaConfig.save(); },
-                "performance hud fps frames per second framerate"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_ping", "Show Ping",
-                "Your round trip to the server. Measured with one small ping every 5 seconds while shown, none while F3 or another mod already measures it.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowPing,
-                v -> { AlpakaConfig.instance.performanceHudShowPing = v; AlpakaConfig.save(); },
-                "performance hud ping latency ms connection delay"));
-
-        OPTIONS.add(new ConfigOption("performance_hud_tps", "Show TPS",
-                "The server's ticks per second, counted from packets it sends anyway. 20 is full speed.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.performanceHudShowTps,
-                v -> { AlpakaConfig.instance.performanceHudShowTps = v; AlpakaConfig.save(); },
-                "performance hud tps ticks per second server lag"));
+                () -> AlpakaConfig.instance.performanceHudVertical,
+                v -> { AlpakaConfig.instance.performanceHudVertical = v; AlpakaConfig.save(); },
+                "performance hud vertical horizontal layout orientation stacked column list lines rows"));
 
         OPTIONS.add(new ConfigOption("performance_hud_animate", "Animate Changes",
                 "When a number changes, its digits roll out and fade while the new ones roll in, like a flip clock.",
@@ -1583,39 +1576,73 @@ public class AlpakaConfigRegistry {
                 20.0f, 200.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "equip animation speed fast slow duration time pace percent"));
 
-        OPTIONS.add(new ConfigOption("Starlight", ConfigCategory.VIEWMODEL));
+        OPTIONS.add(new ConfigOption("Enchant Glow", ConfigCategory.VIEWMODEL));
 
-        OPTIONS.add(new ConfigOption("item_starlight", "Starlight Effect",
-                "Draws a drifting, twinkling galaxy over the held item, on every item or in place of the enchantment glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow", "Enchant Glow",
+                "Draws an outline around the held item, in place of the enchantment glint.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightEnabled,
-                v -> { AlpakaConfig.instance.itemStarlightEnabled = v; AlpakaConfig.save(); },
-                "starlight galaxy stars space nebula glint shimmer overlay effect held item cosmic"));
+                () -> AlpakaConfig.instance.itemGlowEnabled,
+                v -> { AlpakaConfig.instance.itemGlowEnabled = v; AlpakaConfig.save(); },
+                "enchant glow enchanted outline halo aura shine glint runes glyphs held item hand sword effect"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_mode", "Shown On",
-                "Every held item, or only items with an enchantment glint, in place of the glint.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_mode", "Shown On",
+                "Every held item, or only items with an enchantment glint.",
                 ConfigCategory.VIEWMODEL,
-                () -> (float) AlpakaConfig.instance.itemStarlightMode,
-                v -> { AlpakaConfig.instance.itemStarlightMode = Math.round(v); AlpakaConfig.save(); },
-                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES.length - 1),
-                val -> net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES[Math.round(val)],
-                "starlight mode glint enchant replace enchanted only every item replace enchant glint glinting")
-                .choices(net.alpaka.addons.features.viewmodel.HandItemStarlightFeature.MODE_NAMES));
+                () -> (float) AlpakaConfig.instance.itemGlowMode,
+                v -> { AlpakaConfig.instance.itemGlowMode = Math.round(v); AlpakaConfig.save(); },
+                0.0f, (float) (net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES.length - 1),
+                val -> net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES[Math.round(val)],
+                "enchant glow mode enchanted only every item glint")
+                .choices(net.alpaka.addons.features.viewmodel.HandItemGlowFeature.MODE_NAMES));
 
-        OPTIONS.add(ConfigOption.color("item_starlight_color", "Starlight Color",
-                "The nebula's color. The stars are tinged with it.",
+        OPTIONS.add(new ConfigOption("item_enchant_glow_rarity", "Rarity Color",
+                "Colors the outline like the item's SkyBlock rarity, gold for Legendary for example. Items without a rarity use the color below.",
                 ConfigCategory.VIEWMODEL,
-                c -> c.itemStarlightColor,
-                v -> { AlpakaConfig.instance.itemStarlightColor = v; AlpakaConfig.save(); },
-                "starlight galaxy color nebula tint purple"));
+                () -> AlpakaConfig.instance.itemGlowRarityColor,
+                v -> { AlpakaConfig.instance.itemGlowRarityColor = v; AlpakaConfig.save(); },
+                "enchant glow rarity color tier common uncommon rare epic legendary mythic divine special skyblock automatic"));
 
-        OPTIONS.add(new ConfigOption("item_starlight_strength", "Starlight Strength",
-                "How strongly the galaxy covers the item.",
+        OPTIONS.add(ConfigOption.color("item_enchant_glow_outline_color", "Outline Color",
+                "The color of the outline and its glow. Switch on Chroma in the picker for a rainbow.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemStarlightStrength,
-                v -> { AlpakaConfig.instance.itemStarlightStrength = Math.round(v * 100.0f) / 100.0f; AlpakaConfig.save(); },
-                0.1f, 1.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "starlight galaxy strength opacity intensity"));
+                c -> c.itemGlowOutlineColor,
+                v -> { AlpakaConfig.instance.itemGlowOutlineColor = v; AlpakaConfig.save(); },
+                "enchant glow outline border edge halo color purple rainbow chroma")
+                .withChroma(c -> c.itemGlowOutlineChroma, true));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
+                "How thick the outline is, in the item's own pixels, so it grows with the item.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowOutlineThickness,
+                v -> { AlpakaConfig.instance.itemGlowOutlineThickness = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.05f, 1.5f, val -> {
+                    float w = Math.round(val * 20.0f) / 20.0f;
+                    return new java.math.BigDecimal(String.format(Locale.ROOT, "%.2f", w)).stripTrailingZeros().toPlainString()
+                            + (w == 1.0f ? " Item Pixel" : " Item Pixels");
+                },
+                "enchant glow outline width thickness size border"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_size", "Glow",
+                "How far a soft glow reaches out from the outline.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowSize,
+                v -> { AlpakaConfig.instance.itemGlowSize = (float) Math.round(v); AlpakaConfig.save(); },
+                0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f", val),
+                "enchant glow size radius reach spread halo bloom"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_shimmer", "Shimmer",
+                "A band of light runs over the item and its outline every few seconds.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowShimmerEnabled,
+                v -> { AlpakaConfig.instance.itemGlowShimmerEnabled = v; AlpakaConfig.save(); },
+                "enchant glow shimmer sheen shine sweep band light animation"));
+
+        OPTIONS.add(new ConfigOption("item_enchant_glow_runes", "Enchant Runes",
+                "Glyphs of the enchanting table drift up around the item and fade away.",
+                ConfigCategory.VIEWMODEL,
+                () -> AlpakaConfig.instance.itemGlowRunesEnabled,
+                v -> { AlpakaConfig.instance.itemGlowRunesEnabled = v; AlpakaConfig.save(); },
+                "enchant glow runes glyphs letters galactic alphabet enchanting table particles"));
 
         OPTIONS.add(new ConfigOption("Swing Trail", ConfigCategory.VIEWMODEL));
 
@@ -1699,13 +1726,13 @@ public class AlpakaConfigRegistry {
                 "sword block transition smooth animation speed time duration instant snap fade ease"));
 
         OPTIONS.add(new ConfigOption("item_viewmodel_reset", "Reset Viewmodel Settings",
-                "Resets every viewmodel and swing value, Starlight, Swing Trail and Equip Animation included. Presets are kept.",
+                "Resets every viewmodel and swing value, Enchant Glow, Swing Trail and Equip Animation included. Presets are kept.",
                 ConfigCategory.VIEWMODEL,
                 "Reset Viewmodel Settings",
                 parent -> AlpakaConfig.instance.resetItemViewmodel(),
-                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing starlight trail")
+                "reset viewmodel default defaults revert restore clear hand item size offset rotation swing enchant glow trail")
                 .confirm("Reset Viewmodel Settings",
-                        "Puts every viewmodel and swing value back to its default and turns Starlight, Swing Trail and Equip Animation off. "
+                        "Puts every viewmodel and swing value back to its default and turns Enchant Glow, Swing Trail and Equip Animation off. "
                                 + "Viewmodel Modifiers stays as it is, and saved presets are kept. This cannot be undone.",
                         "Reset", true));
 
@@ -1990,37 +2017,6 @@ public class AlpakaConfigRegistry {
                 1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f px", val),
                 "etherwarp line thickness width thin thick px pixels"));
 
-        OPTIONS.add(new ConfigOption("etherwarp_sound", "Custom Warp Sound",
-                "Plays the mod's own sound instead of Hypixel's when you warp.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
-                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
-                "etherwarp sound custom teleport audio warp"));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
-                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
-                v -> {
-                    int index = Math.round(v);
-                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
-                        AlpakaConfig.instance.etherwarpSoundIndex = index;
-                        AlpakaConfig.save();
-                        EtherwarpOverlayFeature.previewWarpSound();
-                    }
-                },
-                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
-                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
-                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
-
-        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Warp Sound Volume",
-                "How loud the custom warp sound plays.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpSoundVolume,
-                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
-                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
-                "etherwarp sound volume loud quiet"));
-
         OPTIONS.add(new ConfigOption("Slayer Tracking", ConfigCategory.SKYBLOCK));
 
 
@@ -2113,60 +2109,6 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudEnabled,
                 v -> { AlpakaConfig.instance.slayerTimerHudEnabled = v; AlpakaConfig.save(); },
                 "slayer boss timer hud live overlay screen"));
-
-        OPTIONS.add(new ConfigOption("Slayer Boss Highlight", ConfigCategory.SKYBLOCK));
-
-
-        OPTIONS.add(new ConfigOption("slayer_boss_highlight", "Boss Highlight",
-                "Highlights your own slayer boss so it stands out from the crowd.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.slayerBossHighlightEnabled,
-                v -> { AlpakaConfig.instance.slayerBossHighlightEnabled = v; AlpakaConfig.save(); },
-                "slayer boss highlight glow outline hitbox box overlay tint color own mark"));
-
-        OPTIONS.add(new ConfigOption("slayer_boss_highlight_style", "Highlight Style",
-                "Outline glows around the boss, Hitbox draws a box around it, Overlay tints its model.",
-                ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.slayerBossHighlightStyle,
-                v -> { AlpakaConfig.instance.slayerBossHighlightStyle = Math.round(v); AlpakaConfig.save(); },
-                0.0f, (float) (net.alpaka.addons.utils.EntityHighlight.STYLE_NAMES.length - 1),
-                val -> net.alpaka.addons.utils.EntityHighlight.STYLE_NAMES[Math.round(val)],
-                "slayer boss highlight style mode outline glow hitbox box overlay tint").choices(net.alpaka.addons.utils.EntityHighlight.STYLE_NAMES));
-
-        OPTIONS.add(ConfigOption.color("slayer_boss_highlight_color", "Highlight Color",
-                "Color of the boss highlight.",
-                ConfigCategory.SKYBLOCK,
-                c -> c.slayerBossHighlightColor,
-                v -> { AlpakaConfig.instance.slayerBossHighlightColor = v; AlpakaConfig.save(); },
-                "slayer boss highlight color colour picker"));
-
-        OPTIONS.add(new ConfigOption("slayer_boss_highlight_attunement", "Blaze Attunement Colors",
-                "On the Blaze slayer, uses the color of the current attunement for the boss and its demons.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.slayerBossHighlightAttunement,
-                v -> { AlpakaConfig.instance.slayerBossHighlightAttunement = v; AlpakaConfig.save(); },
-                "blaze slayer inferno demonlord attunement hellion shield ashen spirit crystal auric dagger demon quazii typhoeus color"));
-
-        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver", "Sven Alpha Chief Solver",
-                "On Sven Packmaster V, highlights the Alpha Chief the boss is possessing, or the boss while it is visible.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.svenAlphaChiefSolver,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolver = v; AlpakaConfig.save(); },
-                "sven packmaster soul wolf slayer tier 5 v t5 alpha chief council possessed solver highlight warrior ranger howling explosive"));
-
-        OPTIONS.add(new ConfigOption("sven_alpha_chief_solver_line", "Alpha Chief Line",
-                "Draws a line from your crosshair to the wolf the solver marks.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.svenAlphaChiefSolverLine,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolverLine = v; AlpakaConfig.save(); },
-                "sven alpha chief solver line tracer crosshair"));
-
-        OPTIONS.add(ConfigOption.color("sven_alpha_chief_solver_color", "Alpha Chief Color",
-                "Color of the solver's highlight and line.",
-                ConfigCategory.SKYBLOCK,
-                c -> c.svenAlphaChiefSolverColor,
-                v -> { AlpakaConfig.instance.svenAlphaChiefSolverColor = v; AlpakaConfig.save(); },
-                "sven alpha chief solver color colour"));
 
         OPTIONS.add(new ConfigOption("Slayer Session HUD", ConfigCategory.SKYBLOCK));
 
@@ -2371,14 +2313,42 @@ public class AlpakaConfigRegistry {
                     "party commands pick which " + text[1].toLowerCase(java.util.Locale.ROOT)));
         }
 
+        OPTIONS.add(new ConfigOption("vanguard_helper", "Vanguard Helper",
+                "Alerts you to Vanguard calls in guild or party chat. Press Y to reply \"inv\" or N to dismiss.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardHelperEnabled,
+                v -> { AlpakaConfig.instance.vanguardHelperEnabled = v; AlpakaConfig.save(); },
+                "vanguard helper vang found own share host mineshaft glacite corpse guild party chat inv invite warp gambling prompt y n key mining"));
+
+        OPTIONS.add(new ConfigOption("vanguard_share_own", "Share Own Finds",
+                "When you find a Vanguard yourself, offers to call it out in guild or party chat, then to invite whoever answers.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardShareOwn,
+                v -> { AlpakaConfig.instance.vanguardShareOwn = v; AlpakaConfig.save(); },
+                "vanguard share own found find call out announce guild party chat invite warp host"));
+
+        OPTIONS.add(new ConfigOption("vanguard_missing_key_warning", "Missing Key Warning",
+                "Warns in the prompt and for up to five seconds after joining if you have no Skeleton Key in your inventory or hotbar.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardMissingKeyWarning,
+                v -> { AlpakaConfig.instance.vanguardMissingKeyWarning = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning inventory hotbar"));
+
+        OPTIONS.add(new ConfigOption("vanguard_warning_sound", "Warning Sound",
+                "Plays a short tone when the Missing Key Warning appears after you press Y.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.vanguardWarningSound,
+                v -> { AlpakaConfig.instance.vanguardWarningSound = v; AlpakaConfig.save(); },
+                "vanguard skeleton key warning sound alert"));
+
         OPTIONS.add(new ConfigOption("Commands", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("ignore_filler_panes", "Ignore Filler Panes",
-                "Clicks on the empty black glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up.",
+                "Clicks on the empty glass panes in SkyBlock menus do nothing, so a missed click doesn't pick one up. Covers the black ones everywhere and the colored ones in menus like the Bazaar, the Auction House and the anvils.",
                 ConfigCategory.SKYBLOCK,
                 () -> AlpakaConfig.instance.ignoreFillerPanesEnabled,
                 v -> { AlpakaConfig.instance.ignoreFillerPanesEnabled = v; AlpakaConfig.save(); },
-                "ignore filler glass pane black empty menu click misclick pick up gui inventory skyblock"));
+                "ignore filler glass pane black colored pink bazaar auction empty menu click misclick pick up gui inventory skyblock"));
 
         OPTIONS.add(new ConfigOption("item_protection", "Item Protection",
                 "Press the Item Protection key over an item in a menu to protect it. A protected item can't be dropped, sold to an NPC shop, traded in, salvaged or put up for auction by accident. Press the key over it again to remove the protection. Works for items with an id of their own: weapons, armor, tools, accessories and pets.",
@@ -2392,6 +2362,13 @@ public class AlpakaConfigRegistry {
                 ConfigCategory.SKYBLOCK,
                 () -> net.alpaka.addons.features.itemprotection.ItemProtectionFeature.KEY,
                 "item protection protect lock key"));
+
+        OPTIONS.add(new ConfigOption("item_protection_dungeon_abilities", "Allow Dungeon Abilities",
+                "Lets the drop key through while you hold a protected item in a dungeon run, where it uses your class ability instead of dropping the item. Dropping it out of a menu stays blocked.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.itemProtectionDungeonAbilities,
+                v -> { AlpakaConfig.instance.itemProtectionDungeonAbilities = v; AlpakaConfig.save(); },
+                "item protection dungeon catacombs class ability ultimate drop key q ctrl allow"));
 
         OPTIONS.add(new ConfigOption("item_protection_show_lock", "Show Lock",
                 "Draws a small padlock on the slot of a protected item.",
@@ -2426,6 +2403,13 @@ public class AlpakaConfigRegistry {
                 0.0f, (float) (net.alpaka.addons.features.market.PriceHistory.Range.LABELS.length - 1),
                 val -> net.alpaka.addons.features.market.PriceHistory.Range.LABELS[Math.round(val)],
                 "price history range time span day week month all").choices(net.alpaka.addons.features.market.PriceHistory.Range.LABELS));
+
+        OPTIONS.add(new ConfigOption("price_guard", "Price Guard",
+                "Catches typos in a price: one for a Bazaar order or a BIN auction that would cost you dearly, such as 1.27 instead of 1.27m, has to be confirmed twice. Works on Hypixel's sign and with Custom Sign Input. BIN auctions need Network Features.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.priceGuardEnabled,
+                v -> { AlpakaConfig.instance.priceGuardEnabled = v; AlpakaConfig.save(); },
+                "price guard typo mistake warning confirm protect scam loss sell offer buy order bazaar auction bin sign"));
 
         OPTIONS.add(new ConfigOption("custom_sign_input", "Custom Sign Input",
                 "Replaces Hypixel's sign for searches, prices and amounts with an input bar that shows what an amount like 1.5m means.",
@@ -3256,7 +3240,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Custom Sounds", ConfigCategory.SOUND_MISC));
 
         OPTIONS.add(new ConfigOption("custom_sounds", "Custom Sounds",
-                "Main switch for every custom sound below. Still a work in progress.",
+                "Main switch for every custom sound below except Etherwarp Sound. Still a work in progress.",
                 ConfigCategory.SOUND_MISC,
                 () -> AlpakaConfig.instance.customSoundsEnabled,
                 v -> { AlpakaConfig.instance.customSoundsEnabled = v; AlpakaConfig.save(); },
@@ -3437,6 +3421,40 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.lowHpHeartbeatThreshold = v / 100.0f; AlpakaConfig.save(); },
                 5.0f, 80.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "heartbeat low hp health percentage threshold trigger sound volume heartbeat hp threshold"));
+
+        // Last on the page: it has a switch of its own and does not follow Custom Sounds.
+        OPTIONS.add(new ConfigOption("Etherwarp Sound", ConfigCategory.SOUND_MISC));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound", "Etherwarp Sound",
+                "Plays the mod's own sound instead of Hypixel's when you Etherwarp. Works without Custom Sounds and the Etherwarp Overlay.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundEnabled,
+                v -> { AlpakaConfig.instance.etherwarpSoundEnabled = v; AlpakaConfig.save(); },
+                "etherwarp sound custom warp sound teleport audio"));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_type", "Warp Sound",
+                "Which sound plays. Whoosh sweeps down, Pling and Chime ring, Thud is dull and short, Pop is a blip. Plays a preview when changed.",
+                ConfigCategory.SOUND_MISC,
+                () -> (float) AlpakaConfig.instance.etherwarpSoundIndex,
+                v -> {
+                    int index = Math.round(v);
+                    if (index != AlpakaConfig.instance.etherwarpSoundIndex) {
+                        AlpakaConfig.instance.etherwarpSoundIndex = index;
+                        AlpakaConfig.save();
+                        EtherwarpOverlayFeature.previewWarpSound();
+                    }
+                },
+                0.0f, (float) (EtherwarpOverlayFeature.SOUND_NAMES.length - 1),
+                val -> EtherwarpOverlayFeature.SOUND_NAMES[Math.round(val)],
+                "etherwarp sound type whoosh pling thud chime pop bell dull").choices(EtherwarpOverlayFeature.SOUND_NAMES));
+
+        OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Volume",
+                "How loud the Etherwarp sound plays.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.etherwarpSoundVolume,
+                v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
+                0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
+                "etherwarp sound volume loud quiet"));
 
         registerHudStyleToggles();
         buildCategoryCache();

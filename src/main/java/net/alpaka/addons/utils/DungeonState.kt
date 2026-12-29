@@ -1,7 +1,9 @@
 package net.alpaka.addons.utils
 
+import net.alpaka.addons.features.dungeon.room.DungeonRooms
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 
 /**
@@ -12,6 +14,9 @@ import net.minecraft.network.chat.Component
  * The boss room is entered when the floor's boss first speaks in chat - `[BOSS] Maxor: ...` - which
  * is how SkyHanni's DungeonApi tells it too. The Watcher speaks during the clear, before any boss
  * room, so his lines never count, and neither does another floor's boss.
+ *
+ * A player who rejoins in the middle of the boss has missed that line, and on floor 7 Maxor never
+ * speaks again. So standing where the floor's boss room is built counts as well.
  *
  * Reset on every world change: a run, its floor and its boss room all end with the world.
  */
@@ -28,9 +33,20 @@ object DungeonState {
     var floor: String? = null
         private set
 
+    /** Whether the floor's boss was heard in chat; false after a rejoin that missed it. */
     @JvmStatic
-    var inBossRoom: Boolean = false
+    var bossSpoke: Boolean = false
         private set
+
+    /** Whether the player is in the floor's boss room, by the boss's line or by where they stand. */
+    @JvmStatic
+    val inBossRoom: Boolean
+        get() {
+            if (bossSpoke) return true
+            val current = floor ?: return false
+            val player = Minecraft.getInstance().player ?: return false
+            return DungeonRooms.bossArea(current, player.x, player.z)
+        }
 
     private var ticks = 0
 
@@ -49,7 +65,7 @@ object DungeonState {
     @JvmStatic
     fun reset() {
         floor = null
-        inBossRoom = false
+        bossSpoke = false
     }
 
     private fun tick() {
@@ -68,11 +84,11 @@ object DungeonState {
 
     private fun onChat(message: Component) {
         val current = floor ?: return
-        if (inBossRoom) return
+        if (bossSpoke) return
         val name = BOSS_LINE.find(SkyblockUtils.cleanColor(message.string))?.groups?.get("name")?.value?.trim() ?: return
         val boss = bossOf(current) ?: return
         // Livid speaks with a color word in front of her name ("Hockey Livid"), hence endsWith.
-        if (name != "The Watcher" && name.endsWith(boss)) inBossRoom = true
+        if (name != "The Watcher" && name.endsWith(boss)) bossSpoke = true
     }
 
     private fun bossOf(floor: String): String? = when (floor.drop(1)) {

@@ -1,7 +1,7 @@
 package net.alpaka.addons.features.slayer;
 
 /**
- * Carries {@link SlayerBossHighlight}'s overlay on a living entity's render state, from extraction,
+ * Carries a mob highlight's overlay (Starred Mobs) on a living entity's render state, from extraction,
  * where the entity is known, to submission, where the model is drawn and only the state is.
  * Implemented by LivingEntityRenderStateMixin.
  */

@@ -19,6 +19,7 @@ class LowestBinTest {
                  {"count":1,"startingBid":100,"auctioneerId":"ccc","bin":false}]""";
         assertEquals(400_000_000.0, LowestBin.cheapestEach(json, "me"));
         assertTrue(Double.isNaN(LowestBin.cheapestEach("[]", "me")));
+        assertEquals(new LowestBin.Cheapest(400_000_000.0, 2), LowestBin.cheapest(json, "me"));
     }
 
     @Test

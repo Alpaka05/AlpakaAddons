@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.wheel
 
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.resourcepack.ServerPackCache
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
 import net.minecraft.client.Minecraft
 
@@ -40,9 +41,23 @@ object CommandWheelPages {
     /** The profile's name as Hypixel shows it; the tracker keeps it lowercased. */
     fun profileName(key: String): String = key.substringAfter(':').replaceFirstChar { it.titlecase() }
 
-    /** The wheel the key opens right now: the profile's own if it has one, the shared one otherwise. */
+    /**
+     * The wheel the key opens right now: the profile's own if it has one, the shared one otherwise.
+     *
+     * On Hypixel the profile played last counts until the current one is named. That takes a moment
+     * after joining, and a wheel opened before it showed the shared commands on a profile with its own.
+     */
     @JvmStatic
-    fun activeWheel(): String? = currentProfileKey()?.takeIf { hasOwnWheel(it) }
+    fun activeWheel(): String? {
+        val mc = Minecraft.getInstance()
+        val account = mc.user?.profileId?.toString() ?: return null
+        return wheelFor(account, onHypixel = ServerPackCache.isHypixel(mc.currentServer))
+    }
+
+    internal fun wheelFor(account: String, onHypixel: Boolean): String? {
+        val profile = if (onHypixel) SkyblockProfileTracker.lastPlayedBy(account) else SkyblockProfileTracker.currentFor(account)
+        return profile?.let { profileKey(account, it) }?.takeIf { hasOwnWheel(it) }
+    }
 
     fun hasOwnWheel(profileKey: String): Boolean = AlpakaConfig.instance.commandWheelProfilePages.containsKey(profileKey)
 

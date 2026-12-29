@@ -6,8 +6,10 @@ import net.alpaka.addons.client.AlpakaKeyCategory;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.AlpakaPrefix;
+import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.alpaka.addons.utils.TextInputFocus;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -55,6 +57,10 @@ public final class ItemProtectionFeature {
     private static final long MESSAGE_GAP_MS = 1500;
     private static long lastBlockedMessage;
 
+    /** How often a protection that couldn't be written to disk is tried again: every 30 seconds. */
+    private static final int RETRY_SAVE_TICKS = 600;
+    private static int ticks;
+
     // The padlock drawn in a protected item's slot corner.
     private static final int LOCK_BODY = 0xFFFFC233;
     private static final int LOCK_SHACKLE = 0xFFE6E6E6;
@@ -94,7 +100,10 @@ public final class ItemProtectionFeature {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (enabled()) ProtectedItems.count();
         });
+        // A change that couldn't be written is tried again until it is on disk, and once more on quitting.
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ProtectedItems.retrySave());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (++ticks % RETRY_SAVE_TICKS == 0) ProtectedItems.retrySave();
             if (client.player == null) return;
             String problem = ProtectedItems.takeProblem();
             if (problem != null) message(Component.literal(problem).withStyle(ChatFormatting.RED));
@@ -131,14 +140,13 @@ public final class ItemProtectionFeature {
             text.append(Component.literal("Protected ").withStyle(ChatFormatting.GREEN));
             text.append(stack.getHoverName());
             text.append(Component.literal(". It can't be dropped, sold or salvaged now.").withStyle(ChatFormatting.GRAY));
-            if (!ProtectedItems.saving()) {
-                text.append(Component.literal(" Not saved: the protected items list couldn't be read.").withStyle(ChatFormatting.RED));
-            }
         } else {
             text.append(Component.literal("Removed the protection from ").withStyle(ChatFormatting.YELLOW));
             text.append(stack.getHoverName());
             text.append(Component.literal(".").withStyle(ChatFormatting.GRAY));
         }
+        String unsaved = ProtectedItems.notSavedReason();
+        if (unsaved != null) text.append(Component.literal(" " + unsaved).withStyle(ChatFormatting.RED));
         message(text);
         play(now ? 1.6f : 0.9f, SoundEvents.NOTE_BLOCK_PLING.value());
         return true;
@@ -170,9 +178,13 @@ public final class ItemProtectionFeature {
         return refuse(ownProtected ? clicked : swapProtected ? swapped : carried);
     }
 
-    /** The drop key outside a menu: false keeps the selected hotbar item when it is protected. */
+    /**
+     * The drop key outside a menu: false keeps the selected hotbar item when it is protected. In a
+     * dungeon run the same key is the class ability and drops nothing, so there it goes through.
+     */
     public static boolean allowDrop(LocalPlayer player) {
         if (!enabled() || player == null) return true;
+        if (AlpakaConfig.instance.itemProtectionDungeonAbilities && DungeonState.inDungeon()) return true;
         ItemStack selected = player.getInventory().getSelectedItem();
         return !ProtectedItems.isProtected(selected) || refuse(selected);
     }
@@ -199,13 +211,16 @@ public final class ItemProtectionFeature {
     }
 
     /**
-     * Menus known by their title: Trades, Salvage, the Auction House's (which puts it up for sale)
-     * and the trade with another player, titled "You", a run of spaces and the other player's name.
+     * Menus known by their title: Trades, Salvage, the Auction House and its "Create Auction" and
+     * "Create BIN Auction" (which put it up for sale) and the trade with another player, titled "You",
+     * a run of spaces and the other player's name. The menus for browsing and buying ("Auctions
+     * Browser", "BIN Auction View") take nothing, so the player's items stay free to move there.
      */
     static boolean takesItems(String title) {
         String t = title.trim();
         // Trimming only touches the ends, so the spaces between "You" and the name are still there.
-        return t.equals("Trades") || t.startsWith("Salvage") || t.contains("Auction") || t.startsWith("You    ");
+        return t.equals("Trades") || t.startsWith("Salvage") || t.endsWith("Auction House")
+                || t.startsWith("Create ") && t.endsWith("Auction") || t.startsWith("You    ");
     }
 
     static boolean isShopSlot(String name, java.util.List<String> lore) {

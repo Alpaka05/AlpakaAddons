@@ -36,8 +36,10 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     private class Button(val target: LeapTarget, val x: Int, val y: Int)
 
     private val buttons = ArrayList<Button>()
-    /** The teammate under the mouse, on a button or on the map. */
+    /** The teammate under the mouse at the last frame, on a button or on the map. Only for drawing. */
     private var hovered: String? = null
+    /** Where the map was drawn and its teammates on it, for a click on one; null without the map. */
+    private var map: DungeonMapRenderer.LeapMap? = null
 
     /** The heads as last read, and the chest they were read from, by its stacks' identities. */
     private var cachedTargets: List<LeapTarget> = emptyList()
@@ -93,16 +95,15 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
 
         var gridX = left + (totalW - gridW) / 2
         var gridY = top + (totalH - gridH) / 2
-        var mapHovered: String? = null
+        map = null
         if (mapSize > 0) {
             val mapX = if (beside) left else left + (totalW - mapSize) / 2
             val mapY = if (beside) top + (totalH - mapSize) / 2 else top
             if (beside) gridX = left + mapSize + MAP_GAP else gridY = top + mapSize + MAP_GAP
             ModernGuiUtils.drawRoundedRect(graphics, mapX - 4, mapY - 4, mapSize + 8, mapSize + 8, 6, 0xD0141414.toInt())
             val buttonHovered = buttonAt(mouseX.toDouble(), mouseY.toDouble())?.target?.name
-            mapHovered = DungeonMapRenderer.drawLeapMap(graphics, mapX, mapY, mapSize, mouseX, mouseY, buttonHovered,
+            map = DungeonMapRenderer.drawLeapMap(graphics, mapX, mapY, mapSize, mouseX, mouseY, buttonHovered,
                 preview, ::mapColor)
-                ?.takeIf { name -> targets.any { it.name.equals(name, true) && !it.dead } }
         }
 
         buttons.clear()
@@ -117,7 +118,7 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
             val by = gridY + (index / columns) * (BUTTON_H + GAP)
             buttons += Button(target, bx, by)
         }
-        hovered = buttonAt(mouseX.toDouble(), mouseY.toDouble())?.target?.takeUnless { it.dead }?.name ?: mapHovered
+        hovered = targetAt(mouseX.toDouble(), mouseY.toDouble())?.name
         for (button in buttons) drawButton(graphics, button)
     }
 
@@ -161,10 +162,22 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     private fun buttonAt(x: Double, y: Double): Button? =
         buttons.firstOrNull { x >= it.x && x < it.x + BUTTON_W && y >= it.y && y < it.y + BUTTON_H }
 
+    /** The living teammate at a point of the menu as it was last drawn, on a button or on the map. */
+    private fun targetAt(x: Double, y: Double): LeapTarget? {
+        val button = buttonAt(x, y)?.target
+        if (button != null && !button.dead) return button
+        val name = map?.nameAt(x, y) ?: return null
+        return buttons.firstOrNull { it.target.name.equals(name, true) }?.target?.takeUnless { it.dead }
+    }
+
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (event.button() != MouseButtons.LEFT) return true
-        val name = hovered ?: return true
-        val target = buttons.firstOrNull { it.target.name.equals(name, true) }?.target ?: return true
+        // Where the click itself was, not what the last frame lit: the mouse moves on between the two,
+        // and a quick flick onto a teammate leapt to the one it came from.
+        val aimed = targetAt(event.x(), event.y()) ?: return true
+        // The chest may have changed since that frame, so the head is looked up where it is now. One
+        // that is gone or died meanwhile isn't clicked, and neither is whoever took its slot.
+        val target = targets().firstOrNull { it.name.equals(aimed.name, true) } ?: return true
         if (target.dead) return true
         AlpakaStyle.click()
         if (!preview) Outbound.menuClick(menu, target.slot, 0, ContainerInput.PICKUP, Outbound.Cause.MENU_CLICK)

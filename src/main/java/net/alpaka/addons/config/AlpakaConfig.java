@@ -398,12 +398,14 @@ public class AlpakaConfig {
     public Boolean worldAgeHudBlur = null;
     public Boolean worldAgeHudSmoothFont = null;
 
-    /** Performance HUD: the day, FPS, ping and the server's TPS on one line; see PerformanceStats. */
+    /** Performance HUD: the day, FPS, ping and the server's TPS; see PerformanceStats. */
     public boolean performanceHudEnabled = false;
     public boolean performanceHudShowDay = true;
     public boolean performanceHudShowFps = true;
     public boolean performanceHudShowPing = true;
     public boolean performanceHudShowTps = true;
+    /** One value per line instead of all of them on one. */
+    public boolean performanceHudVertical = false;
     public boolean performanceHudAnimate = false;
     public int performanceHudX = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_X;
     public int performanceHudY = net.alpaka.addons.client.hud.HudDefaults.PERFORMANCE_Y;
@@ -504,18 +506,6 @@ public class AlpakaConfig {
     public boolean slayerTimerChatEnabled = true;
     /** Show the running time on screen while the boss is up. */
     public boolean slayerTimerHudEnabled = true;
-    /** Highlight the player's own slayer boss. */
-    public boolean slayerBossHighlightEnabled = false;
-    /** How the boss is highlighted, an index into EntityHighlight.STYLE_NAMES. */
-    public int slayerBossHighlightStyle = 0;
-    public int slayerBossHighlightColor = 0xFFFF5555;
-    /** On the Blaze slayer, color the boss and its demons by their current attunement. */
-    public boolean slayerBossHighlightAttunement = true;
-    /** Boss Highlight on Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
-    public boolean svenAlphaChiefSolver = true;
-    /** Draw a line from the crosshair to that wolf. */
-    public boolean svenAlphaChiefSolverLine = true;
-    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
@@ -539,7 +529,7 @@ public class AlpakaConfig {
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
     public boolean onlyCritDamageEnabled = false;
-    /** Clicks on the nameless black glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
+    /** Clicks on the nameless glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
     /**
      * Items protected with the Item Protection key can't be dropped, sold or salvaged; see
@@ -548,6 +538,8 @@ public class AlpakaConfig {
     public boolean itemProtectionEnabled = true;
     /** A small padlock on a protected item's slot. */
     public boolean itemProtectionShowLock = true;
+    /** In a dungeon run the drop key uses the class ability instead of dropping, so it stays free there. */
+    public boolean itemProtectionDungeonAbilities = true;
     /**
      * The mod draws damage splashes itself, animated and in gradients, in place of Hypixel's.
      * Off by default while it is being tried out.
@@ -998,8 +990,18 @@ public class AlpakaConfig {
     public java.util.List<String> partyCommandsDisabled = new java.util.ArrayList<>(java.util.List.of(
             "TRANSFER", "KICK", "KICK_OFFLINE", "PROMOTE", "DEMOTE"));
 
+    /** "vang" in guild or party chat raises a Y/N prompt that answers "inv" there; see VanguardHelper. */
+    public boolean vanguardHelperEnabled = false;
+    /** Offers to call out a Vanguard mineshaft the player found, and to invite whoever answers; see VanguardHost. */
+    public boolean vanguardShareOwn = true;
+    public boolean vanguardMissingKeyWarning = true;
+    public boolean vanguardWarningSound = true;
+
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
+
+    /** Holds back a typed price that is far off the market until it is confirmed again; see PriceGuard. */
+    public boolean priceGuardEnabled = false;
 
     /** Hypixel's sign prompts - a search, a price, an amount - as an input bar; see MarketInputScreen. */
     public boolean customSignInputEnabled = false;
@@ -1058,6 +1060,12 @@ public class AlpakaConfig {
      * listed here opens its own wheel; every other one opens {@link #commandWheelPages}.
      */
     public java.util.Map<String, java.util.List<java.util.List<String>>> commandWheelProfilePages = new java.util.HashMap<>();
+
+    /**
+     * The Skyblock profile each account last played, by account uuid. Hypixel only names the profile
+     * a moment after joining Skyblock; until then the wheel opens for this one.
+     */
+    public Map<String, String> lastSkyblockProfiles = new HashMap<>();
 
     /**
      * Off: hold the wheel key to open the wheel, release it to run the aimed command. On: one press
@@ -1276,14 +1284,23 @@ public class AlpakaConfig {
     public boolean itemSwingAlwaysFinishEnabled = false;
     public boolean itemIgnoreEmptyHandEnabled = false;
 
-    // Starlight: a drifting, twinkling galaxy over the held item; see HandItemStarlightFeature.
-    public boolean itemStarlightEnabled = false;
-    /** The nebula's color; the stars are tinged with it. */
-    public int itemStarlightColor = 0xFF9B5CFF;
-    /** How strongly the galaxy covers the item, 0..1. */
-    public float itemStarlightStrength = 0.8f;
-    /** 0: over every held item. 1: in place of the enchantment glint, so only on glinting items. */
-    public int itemStarlightMode = 0;
+    // Enchant Glow: an outline around the first-person held item, with a glow and a shimmer; see HandItemGlowFeature.
+    public boolean itemGlowEnabled = false;
+    /** 0: every held item. 1: only items with an enchantment glint. */
+    public int itemGlowMode = 0;
+    /** Items with a SkyBlock rarity take its color instead of the one below. */
+    public boolean itemGlowRarityColor = true;
+    /** The color of the outline, and of the glow and the runes with it. */
+    public int itemGlowOutlineColor = 0xFFD7B4FF;
+    public Chroma itemGlowOutlineChroma = new Chroma(false, 0.5f, 40.0f, 70.0f);
+    /** Outline width in the item's own pixels (a sixteenth of the item), 0.05..1.5. */
+    public float itemGlowOutlineThickness = 0.3f;
+    /** How much of the glow reaches far out, 0..64; 0 draws none. */
+    public float itemGlowSize = 24.0f;
+    /** A band of light that runs over the item and its outline every few seconds. */
+    public boolean itemGlowShimmerEnabled = true;
+    /** Glyphs of the enchanting table drifting up around the item. */
+    public boolean itemGlowRunesEnabled = false;
 
     // Swing trail: the tip of the held item draws a sweep in the air while it strikes; see SwingTrailFeature.
     public boolean itemSwingTrailEnabled = false;
@@ -1455,10 +1472,16 @@ public class AlpakaConfig {
         this.itemNoEquipEnabled = false;
         this.itemSwingAlwaysFinishEnabled = false;
         this.itemIgnoreEmptyHandEnabled = false;
-        this.itemStarlightEnabled = false;
-        this.itemStarlightColor = 0xFF9B5CFF;
-        this.itemStarlightStrength = 0.8f;
-        this.itemStarlightMode = 0;
+        AlpakaConfig defaults = new AlpakaConfig();
+        this.itemGlowEnabled = false;
+        this.itemGlowMode = defaults.itemGlowMode;
+        this.itemGlowRarityColor = defaults.itemGlowRarityColor;
+        this.itemGlowOutlineColor = defaults.itemGlowOutlineColor;
+        this.itemGlowOutlineChroma = defaults.itemGlowOutlineChroma;
+        this.itemGlowOutlineThickness = defaults.itemGlowOutlineThickness;
+        this.itemGlowSize = defaults.itemGlowSize;
+        this.itemGlowShimmerEnabled = defaults.itemGlowShimmerEnabled;
+        this.itemGlowRunesEnabled = defaults.itemGlowRunesEnabled;
         this.itemSwingTrailEnabled = false;
         this.itemSwingTrailColor = 0xFFFFFFFF;
         this.itemSwingTrailDuration = 250.0f;
@@ -2073,7 +2096,6 @@ public class AlpakaConfig {
         this.hideInventoryEffects = false;
         this.cleanBlazeEnabled = false;
         this.blazeFirePitsEnabled = false;
-        this.slayerBossHighlightEnabled = false;
         this.stopBlazeSpinning = false;
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
@@ -2100,6 +2122,7 @@ public class AlpakaConfig {
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;
+        this.priceGuardEnabled = false;
         this.pickaxeCooldownEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
@@ -2138,7 +2161,7 @@ public class AlpakaConfig {
         this.bridgeBotFormatterEnabled = false;
         this.guildPrefixEnabled = false;
         this.itemSizeFeatureEnabled = false;
-        this.itemStarlightEnabled = false;
+        this.itemGlowEnabled = false;
         // Features added after the list above was written; the dialog promises every feature.
         this.updateNotificationsEnabled = false;
         this.scrollableTooltipsEnabled = false;
@@ -2155,6 +2178,7 @@ public class AlpakaConfig {
         this.playerRequestsEnabled = false;
         this.npcPromptsEnabled = false;
         this.partyCommandsEnabled = false;
+        this.vanguardHelperEnabled = false;
         this.oldMasterStarsEnabled = false;
         this.cacheResourcePackEnabled = false;
         this.zoomEnabled = false;
@@ -2214,7 +2238,6 @@ public class AlpakaConfig {
         this.mentionNotificationEnabled = true;
         this.rareDropAnimationEnabled = true;
         this.slayerTimerEnabled = true;
-        this.slayerBossHighlightEnabled = true;
         this.minibossAlertEnabled = true;
         this.dungeonMapEnabled = true;
         this.leapMenuEnabled = true;

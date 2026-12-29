@@ -13,6 +13,14 @@ class SlayerBossOwnerLineTest {
     }
 
     @Test
+    fun aNameEndingInAnSHasOnlyAnApostrophe() {
+        assertEquals(true, SlayerBossEntityTracker.ownerLine("§ecutelybarks' §c§lSLAYER BOSS", "cutelybarks"))
+        assertEquals(false, SlayerBossEntityTracker.ownerLine("§ecutelybarks' §c§lSLAYER BOSS", "cutelybark"))
+        assertNull(SlayerBossEntityTracker.ownerLine("§c§lSLAYER BOSS", "Alpakaa"))
+        assertNull(SlayerBossEntityTracker.ownerLine("§eTHE §c§lSLAYER BOSS", "Alpakaa"))
+    }
+
+    @Test
     fun aNameThatOnlyContainsOursIsNotOurs() {
         assertEquals(false, SlayerBossEntityTracker.ownerLine("§eXAlpakaa's §c§lSLAYER BOSS", "Alpakaa"))
     }

@@ -78,7 +78,11 @@ class CommandWheelScreen(
 
     /** Per segment, 0 = idle and 1 = fully highlighted; eased towards its target every frame. */
     private var highlight = FloatArray(0)
+    /** The segment lit at the last frame, or -1. Only for drawing; what is sent is [aimedAt] the moment it is sent. */
     private var selectedIndex = -1
+
+    /** Whether the current page has been drawn yet. Nothing on a page the player hasn't seen is sent. */
+    private var pageShown = false
 
     /**
      * False from the moment a hovered arrow turned the page until the mouse has clearly moved away
@@ -131,6 +135,7 @@ class CommandWheelScreen(
         labelWidths = IntArray(labels.size) { this.font.width(labels[it]) }
         highlight = FloatArray(commands.size)
         selectedIndex = -1
+        pageShown = false
         cachedLayout = null
     }
 
@@ -168,7 +173,10 @@ class CommandWheelScreen(
         if (key != null && key.matches(event)) {
             keyHeld = false
             // In toggle mode this is just the press that opened the wheel letting go.
-            if (!AlpakaConfig.instance.commandWheelToggleMode) runSelectedAndClose()
+            if (!AlpakaConfig.instance.commandWheelToggleMode) {
+                val mc = this.minecraft ?: Minecraft.getInstance()
+                runAndClose(aimedAt(mc.mouseHandler.getScaledXPos(mc.window), mc.mouseHandler.getScaledYPos(mc.window)))
+            }
             return true
         }
         return super.keyReleased(event)
@@ -185,8 +193,9 @@ class CommandWheelScreen(
             MouseButtons.LEFT -> {
                 // Hovering an arrow already turned the page; a click on it must not run a command.
                 if (arrowAt(event.x(), event.y()) >= 0) return true
-                if (selectedIndex >= 0) {
-                    runSelectedAndClose()
+                val index = aimedAt(event.x(), event.y())
+                if (index >= 0) {
+                    runAndClose(index)
                     return true
                 }
             }
@@ -203,7 +212,7 @@ class CommandWheelScreen(
         val key = CommandWheelFeature.COMMAND_WHEEL_KEY
         if (key != null && key.matchesMouse(event)) {
             keyHeld = false
-            if (!AlpakaConfig.instance.commandWheelToggleMode) runSelectedAndClose()
+            if (!AlpakaConfig.instance.commandWheelToggleMode) runAndClose(aimedAt(event.x(), event.y()))
             return true
         }
         return super.mouseReleased(event)
@@ -223,14 +232,24 @@ class CommandWheelScreen(
     }
 
     /**
-     * Sends the selected command, once, and closes the wheel. The only thing the wheel ever sends:
+     * The command at a point of the wheel right now, or -1. Asked when the key or button goes, not
+     * taken from the last frame: a quick flick moves the mouse on between the two, and the wheel sent
+     * the command it had just left, or one although the mouse was back in the middle.
+     */
+    private fun aimedAt(mouseX: Double, mouseY: Double): Int {
+        if (!pageShown || commands.isEmpty() || arrowAt(mouseX, mouseY) >= 0) return -1
+        return pick(layout(commands.size), mouseX, mouseY, commands.size)
+    }
+
+    /**
+     * Sends the command at [index], once, and closes the wheel. The only thing the wheel ever sends:
      * one command per explicit release or click, nothing on hover, timers or events, and never a
      * sequence of commands.
      */
-    private fun runSelectedAndClose() {
-        if (selectedIndex in commands.indices) {
+    private fun runAndClose(index: Int) {
+        if (index in commands.indices) {
             // An alias from Command Shortcuts ("/blaze") goes out as what it stands for.
-            Outbound.command(CommandShortcuts.resolve(commands[selectedIndex]), Outbound.Cause.WHEEL)
+            Outbound.command(CommandShortcuts.resolve(commands[index]), Outbound.Cause.WHEEL)
         }
         close()
     }
@@ -328,9 +347,9 @@ class CommandWheelScreen(
     private fun segmentAngle(layout: Layout, index: Int): Float = -TAU / 4f + index * layout.sweep
 
     /** The segment the mouse is pointing at, or -1 while it rests inside the hub. */
-    private fun pick(layout: Layout, mouseX: Int, mouseY: Int, count: Int): Int {
-        val dx = mouseX - layout.cx
-        val dy = mouseY - layout.cy
+    private fun pick(layout: Layout, mouseX: Double, mouseY: Double, count: Int): Int {
+        val dx = (mouseX - layout.cx).toFloat()
+        val dy = (mouseY - layout.cy).toFloat()
         if (sqrt(dx * dx + dy * dy) < DEAD_ZONE * layout.scale) return -1
         var bearing = atan2(dy, dx) + TAU / 4f + layout.sweep / 2f
         bearing = ((bearing % TAU) + TAU) % TAU
@@ -418,7 +437,8 @@ class CommandWheelScreen(
         val layout = layout(count)
         // Aiming at a page arrow is not aiming at the wheel, so nothing lights up behind it.
         val previousIndex = selectedIndex
-        selectedIndex = if (hoveredArrow >= 0) -1 else pick(layout, mouseX, mouseY, count)
+        selectedIndex = if (hoveredArrow >= 0) -1 else pick(layout, mouseX.toDouble(), mouseY.toDouble(), count)
+        pageShown = true
         // A tick each time the aim lands on another command, not when it leaves the wheel.
         if (selectedIndex >= 0 && selectedIndex != previousIndex) CustomSoundFeature.playCommandWheelHoverSound()
 

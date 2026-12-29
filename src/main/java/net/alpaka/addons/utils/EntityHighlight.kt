@@ -10,8 +10,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.world.phys.AABB
 
 /**
- * The three ways a mob can be highlighted, shared by the slayer Boss Highlight and the dungeon
- * Starred Mobs Highlight: a glowing outline, a box around its hitbox, or a color laid over its model.
+ * The three ways a mob can be highlighted, used by the dungeon Starred Mobs Highlight: a glowing
+ * outline, a box around its hitbox, or a color laid over its model.
  */
 object EntityHighlight {
 

@@ -107,8 +107,8 @@ public final class ConfigTree {
     private static final Set<String> MASTERS = Set.of(
             // General
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
-            // SkyBlock, kept apart from the list below so it does not collide with other changes there
-            "slayer_boss_highlight",
+            // Markets, kept apart the same way
+            "price_guard",
             // Dungeon, kept apart the same way
             "starred_mobs_highlight", "teammate_class_glow",
             // Waypoints, kept apart the same way
@@ -123,15 +123,15 @@ public final class ConfigTree {
             "mention_notification", "chat_peek", "chat_in_menus", "chat_tabs",
             "player_model_enabled", "performance_hud_enabled", "inventory_hud_enabled", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled",
             // Item viewmodel: the adjustments are the modifiers' own settings
-            "item_size_feature", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
+            "item_size_feature", "item_enchant_glow", "item_swing_trail", "item_equip_animation", "item_inspect", "item_sword_block",
             "item_viewmodel_reset",
             // Block overlay: one feature, outline, fill, animation and filters its settings
             "block_overlay_enabled",
             // SkyBlock
-            "etherwarp_overlay", "etherwarp_sound",
+            "etherwarp_overlay",
             "slayer_drop_tracker", "slayer_rng_drop_guild_chat",
             "boss_spawn_alert", "miniboss_alert", "slayer_timer", "slayer_hud_enabled",
-            "player_requests", "npc_prompts", "party_commands",
+            "player_requests", "npc_prompts", "party_commands", "vanguard_helper",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "pickaxe_cooldown", "cache_resource_pack",
             "ignore_filler_panes", "item_protection",
             "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
@@ -145,7 +145,7 @@ public final class ConfigTree {
             "custom_sound_button_click", "custom_sound_hotbar_scroll", "custom_sound_inventory_open_close",
             "custom_sound_inventory_click", "custom_sound_rare_drop", "custom_sound_notification",
             "custom_sound_player_hurt", "custom_sound_blaze_death", "custom_sound_zombie_remedy",
-            "custom_sound_successful_hit", "custom_sound_low_hp_heartbeat"
+            "custom_sound_successful_hit", "custom_sound_low_hp_heartbeat", "etherwarp_sound"
     );
 
     /** Settings registered away from their feature. */
@@ -205,7 +205,8 @@ public final class ConfigTree {
                     {"Sounds", "custom_sounds", "custom_sound_button_click", "custom_sound_hotbar_scroll",
                             "custom_sound_inventory_open_close", "custom_sound_inventory_click", "custom_sound_rare_drop",
                             "custom_sound_notification", "custom_sound_player_hurt", "custom_sound_successful_hit",
-                            "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat"}},
+                            "custom_sound_zombie_remedy", "custom_sound_blaze_death", "custom_sound_low_hp_heartbeat",
+                            "etherwarp_sound"}},
             {{"Visuals"},
                     {"World", "fullbright", "block_overlay_enabled", "hide_hurt_overlay", "hide_mob_deaths", "hide_visual_clutter",
                             "hide_players", "disable_front_perspective", "zoom"},
@@ -213,19 +214,19 @@ public final class ConfigTree {
                             "scrollable_tooltips", "persistent_item_name", "old_master_stars", "storage_preview", "skyblock_inventory", "wide_health_bar", "#Scoreboard"},
                     {"Chat", "better_chat", "chat_tabs", "chat_search", "chat_copy", "chat_heads", "chat_peek", "chat_in_menus", "compact_chat",
                             "message_filter", "expand_chat_history", "mention_notification"},
-                    {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_starlight", "item_swing_trail", "item_equip_animation", "item_inspect",
+                    {"Viewmodel", "item_size_feature", "#Swing Customizations", "item_enchant_glow", "item_swing_trail", "item_equip_animation", "item_inspect",
                             "item_sword_block", "render_hand_third_person", "#Viewmodel Presets", "item_viewmodel_reset"},
                     {"Cosmetics", "custom_name_tag", "custom_damage_tags", "chroma_hat", "aura", "player_scale", "rare_drop_animation", "inventory_snow"}},
             {{"SkyBlock"},
                     {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
-                            "slayer_rng_drop_guild_chat", "slayer_boss_highlight",
+                            "slayer_rng_drop_guild_chat",
                             "clean_blaze", "blaze_fire_pits"},
-                    {"Tools", "etherwarp_overlay", "etherwarp_sound", "waypoints", "only_crit_damage",
+                    {"Tools", "etherwarp_overlay", "waypoints", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard"},
-                    {"Markets", "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip"},
-                    {"Social", "player_requests", "npc_prompts", "party_commands", "guild_prefix", "bridge_bot_formatter",
+                    {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
+                    {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
     };
 

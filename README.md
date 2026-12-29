@@ -64,7 +64,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Slayer Drop Tracker:** counts kills and rare drops per slayer, with a sound on rare drops and optional share buttons for the rarest one. `/alpakaslayer since <item>` tells you how many bosses ago a drop last came.
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
-- **Boss Spawn Alert**, **Miniboss Alert** and **Boss Highlight**, so your own boss stands out from the crowd.
+- **Boss Spawn Alert** and **Miniboss Alert**.
 - **Clean Blaze** and **Fire Pit Highlight** for the Blaze slayer.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
 
@@ -86,6 +86,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Item Value:** press a key over an item to see what it is worth, split into enchantments, stars, gemstones and upgrades at current prices, with its price history.
 - **Chest Value:** press a key in a chest, backpack or your inventory to see what everything in it is worth.
 - **Price Tooltip:** lowest BIN, Auction House average and Bazaar prices under every item's tooltip.
+- **Price Guard:** a price typed for a Bazaar order or a BIN auction that is far off the market, such as `1.27` instead of `1.27m`, has to be confirmed twice. Auction prices come from SkyCofl, asked for by item.
 - **Profile Dashboard:** `/alpakaprofile [name]` shows a profile's networth, skills, dungeons, slayers, pets, collections, museum and inventories, with graphs of its progress.
 - **Custom Sign Input:** a search, price or amount bar instead of Hypixel's sign, which shows what `1.5m` means.
 
@@ -115,7 +116,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Player Model HUD:** a small 3D version of yourself on screen, with your active pet and equipment.
 - **SkyBlock Inventory:** your equipment beside the player in the inventory, and your pet in the offhand slot.
 - **Wide Health Bar:** both heart rows in one line, since SkyBlock has no hunger.
-- **Performance HUD:** the server's day, FPS, ping and TPS on one line, each part optional.
+- **Performance HUD:** the server's day, FPS, ping and TPS on one line or below each other, each part optional.
 - **Notifications** for mentions, boss spawns and party invites, in any corner or at the top center.
 - **Player Requests:** accept a party invite or a trade, friend, guild or duel request with Y, or dismiss it with N.
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
@@ -130,7 +131,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Viewmodel:** position, size, rotation and swing of the held item, with presets, an inspect animation, 1.8 sword blocking and a swing trail.
 - **Block Overlay:** custom outline and fill for the targeted block, with chroma and fade-in.
-- **Etherwarp Overlay:** shows where you will land, with a line to the target and optional custom warp sounds.
+- **Etherwarp Overlay:** shows where you will land, with an optional line to the target.
 - **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
 
@@ -154,11 +155,12 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Inventory Buttons:** your own buttons around the inventory and every menu.
 - **Waypoints:** your own waypoints and routes on any island, walked stop by stop. Imports waypoints from Coleweight, Skytils and SoopyV2.
 - **Party Commands:** when a party member writes `!warp` or `!pt`, a Y/N prompt offers to run it for them.
+- **Vanguard Helper:** when someone calls out a Vanguard mineshaft in guild or party chat, press Y to answer `inv`. Find one yourself and it offers to call it out, then to invite whoever answers.
 - **Item Protection:** protect an item so it can't be dropped, sold, traded, auctioned or salvaged by accident.
 - **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
 - **Ragnarock:** the cast countdown under your crosshair instead of in the action bar.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
-- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns and a low-HP heartbeat.
+- **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns, a low-HP heartbeat and Etherwarp.
 
 </details>
 

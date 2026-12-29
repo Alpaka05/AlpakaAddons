@@ -94,6 +94,19 @@ class SlayerKillLogTest {
     }
 
     @Test
+    fun aDropKeepsTheProfileItCameFrom() {
+        val book = SlayerKillLog.Book(utc)
+        book.kill(kill(t0))
+        // Another profile's drop, close enough in time to be taken for that boss's.
+        book.drop(SlayerKillLog.Drop(t0 + 2_000L, SlayerType.BLAZE, "Kelvin Inverter", 1, null, "Alpaka05", "Peach"))
+        val rows = book.take(t0 + 1, all = true).map { fields(it) }
+        assertEquals("", rows[0][11])
+        assertEquals("Peach", rows[1][3])
+        assertEquals("", rows[1][1])
+        assertEquals("", rows[1][9])
+    }
+
+    @Test
     fun quitWritesEverythingHeld() {
         val book = SlayerKillLog.Book(utc)
         book.kill(kill(t0))

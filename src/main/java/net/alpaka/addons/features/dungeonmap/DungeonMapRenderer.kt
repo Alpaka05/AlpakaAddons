@@ -125,7 +125,7 @@ object DungeonMapRenderer {
      */
     @JvmStatic
     fun drawLeapMap(g: GuiGraphicsExtractor, x: Int, y: Int, size: Int, mouseX: Int, mouseY: Int, highlight: String?,
-                    preview: Boolean, colorOf: (String) -> Int): String? {
+                    preview: Boolean, colorOf: (String) -> Int): LeapMap? {
         val source = if (preview) this.preview else DungeonMapFeature.snapshot
         if (source.colors == null) return null
         val mc = Minecraft.getInstance()
@@ -145,33 +145,21 @@ object DungeonMapRenderer {
         }
         g.pose().popMatrix()
 
-        class Spot(val x: Float, val y: Float, val name: String?, val self: Boolean, val skin: PlayerSkin?)
-        val spots = ArrayList<Spot>()
+        val spots = ArrayList<LeapSpot>()
         if (preview) {
-            spots += Spot(83f, 65f, "Teammate", false, previewTeammateSkin)
-            spots += Spot(33f, 95f, "Healer", false, DefaultPlayerSkin.get(UUID(0L, 5L)))
-            spots += Spot(40f, 40f, mc.player?.name?.string, true, previewOwnSkin())
+            spots += LeapSpot(83f, 65f, "Teammate", false, previewTeammateSkin)
+            spots += LeapSpot(33f, 95f, "Healer", false, DefaultPlayerSkin.get(UUID(0L, 5L)))
+            spots += LeapSpot(40f, 40f, mc.player?.name?.string, true, previewOwnSkin())
         } else {
             val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
             val now = DungeonMapFeature.now()
             for (player in DungeonMapFeature.players) {
                 val at = DungeonMapFeature.locate(player, partialTick, now) ?: continue
-                spots += Spot(at.x, at.y, player.name, player.self, player.skin)
+                spots += LeapSpot(at.x, at.y, player.name, player.self, player.skin)
             }
         }
-        // The closest teammate within reach of the mouse, in map pixels.
-        val mapMouseX = (mouseX - x) / scale
-        val mapMouseY = (mouseY - y) / scale
-        var hovered: String? = null
-        var best = LEAP_REACH
-        for (spot in spots) {
-            if (spot.self || spot.name == null) continue
-            val distance = kotlin.math.hypot(spot.x - mapMouseX, spot.y - mapMouseY)
-            if (distance < best) {
-                best = distance
-                hovered = spot.name
-            }
-        }
+        val map = LeapMap(x, y, scale, spots)
+        val hovered = map.nameAt(mouseX.toDouble(), mouseY.toDouble())
         g.enableScissor(x, y, x + size, y + size)
         try {
             for (spot in spots) {
@@ -193,7 +181,31 @@ object DungeonMapRenderer {
         } finally {
             g.disableScissor()
         }
-        return hovered
+        return map
+    }
+
+    /** One player on the Leap Menu's map, in map pixels. */
+    internal class LeapSpot(val x: Float, val y: Float, val name: String?, val self: Boolean, val skin: PlayerSkin?)
+
+    /** The Leap Menu's map as it was drawn, to tell who a click on it means. */
+    class LeapMap internal constructor(private val x: Int, private val y: Int, private val scale: Float,
+                                       private val spots: List<LeapSpot>) {
+        /** The closest teammate within reach of a point on the screen, or null. */
+        fun nameAt(mouseX: Double, mouseY: Double): String? {
+            val mapX = ((mouseX - x) / scale).toFloat()
+            val mapY = ((mouseY - y) / scale).toFloat()
+            var found: String? = null
+            var best = LEAP_REACH
+            for (spot in spots) {
+                if (spot.self || spot.name == null) continue
+                val distance = kotlin.math.hypot(spot.x - mapX, spot.y - mapY)
+                if (distance < best) {
+                    best = distance
+                    found = spot.name
+                }
+            }
+            return found
+        }
     }
 
     private const val LEAP_REACH = 9f

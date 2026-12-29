@@ -31,6 +31,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Blocks;
@@ -106,6 +107,7 @@ public final class DevClutterBenchmark {
 
     private static void defineScenarios(String wanted) {
         List<Scenario> all = List.of(
+                new Scenario("explosions", on -> AlpakaConfig.instance.clutterExplosions = on, DevClutterBenchmark::explosions, null),
                 new Scenario("falling_blocks", on -> AlpakaConfig.instance.clutterFallingBlocks = on, DevClutterBenchmark::fallingBlocks, null),
                 new Scenario("hit_particles", on -> AlpakaConfig.instance.clutterHitParticles = on, DevClutterBenchmark::critArrows, DevClutterBenchmark::hitSparks),
                 new Scenario("fireworks", on -> AlpakaConfig.instance.clutterFireworks = on, DevClutterBenchmark::fireworks, null),
@@ -200,6 +202,9 @@ public final class DevClutterBenchmark {
         AlpakaConfig config = AlpakaConfig.instance;
         // In memory only: the benchmark never saves.
         config.hideVisualClutter = true;
+        config.clutterExplosions = false;
+        config.clutterLightning = false;
+        config.clutterBurningEntities = false;
         config.clutterFallingBlocks = false;
         config.clutterHitParticles = false;
         config.clutterFireworks = false;
@@ -311,6 +316,15 @@ public final class DevClutterBenchmark {
     private static double az() { return oz + 7 + RANDOM.nextDouble() * 12; }
 
     // Workloads (server thread, once per client tick) --------------------------------------------
+
+    /** Hyperion spam: three explosions a tick, each with an explosion particle packet like Hypixel's. */
+    private static void explosions(ServerLevel level) {
+        for (int i = 0; i < 3; i++) {
+            double x = ax(), y = oy + 1 + RANDOM.nextDouble() * 2, z = az();
+            level.explode(null, x, y, z, 3.0f, Level.ExplosionInteraction.NONE);
+            level.sendParticles(ParticleTypes.EXPLOSION, x, y, z, 8, 1.5, 1.0, 1.5, 0.0);
+        }
+    }
 
     /** Molten Wave: fifteen gold blocks a tick hanging in the air for two seconds. */
     private static void fallingBlocks(ServerLevel level) {

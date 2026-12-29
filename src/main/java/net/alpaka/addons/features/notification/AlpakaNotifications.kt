@@ -117,8 +117,12 @@ object AlpakaNotifications {
      */
     private const val GLYPH_HEIGHT = 9
 
-    /** At most this many wrapped lines of body text; the rest is dropped rather than shown cut. */
-    private const val MAX_BODY_LINES = 2
+    /**
+     * At most this many wrapped lines of body text; the rest is dropped. Room for two sentences: at
+     * two lines the mod's own longer notices lost their end, the test notice's last word included.
+     * The box is only as tall as the lines it has, so a short notice stays small.
+     */
+    private const val MAX_BODY_LINES = 4
 
     /** The most a caller may ask for instead, for a notice that lists choices. */
     private const val MAX_LIST_LINES = 10
@@ -191,7 +195,7 @@ object AlpakaNotifications {
      * Queues a notice whose body lines carry their own styling. Each line is wrapped on its own.
      *
      * [maxLines] is for a notice that is a list of things to pick from, such as an NPC's dialog
-     * choices, where dropping the lines past the second would drop choices.
+     * choices, where dropping the lines past the usual limit would drop choices.
      */
     @JvmStatic
     @JvmOverloads

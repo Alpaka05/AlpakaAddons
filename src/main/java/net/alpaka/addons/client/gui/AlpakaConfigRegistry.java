@@ -2379,6 +2379,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.cacheResourcePackEnabled = v; AlpakaConfig.save(); },
                 "cache resource pack server pack texture loading screen reload join hypixel skyblock fast"));
 
+        OPTIONS.add(new ConfigOption("original_textures", "Original Textures",
+                "Hides Hypixel's resource pack: items, tooltips and text colors look like vanilla or your own resource pack. Items that never had another look keep Hypixel's. Switching reloads the resources once.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.originalTextures,
+                v -> { AlpakaConfig.instance.originalTextures = v; AlpakaConfig.save(); },
+                "original vanilla textures disable hide remove turn off hypixel server resource pack texture pack own custom old items legacy skyblock"));
+
         OPTIONS.add(new ConfigOption("Markets", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("market_price_history", "Price History",

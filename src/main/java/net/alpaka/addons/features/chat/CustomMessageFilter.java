@@ -8,16 +8,18 @@ import java.util.regex.PatternSyntaxException;
 
 /**
  * One filter the player made themselves in the Message Filter's sub menu, usually from a message
- * they copied out of the chat. Saved in the config as it is, so the fields stay plain.
+ * they copied out of the chat. What it does with a message it matches is two separate choices: hide
+ * it from the chat, and alert the player with a title or a notification (see {@link MessageAlerts}).
+ * Saved in the config as it is, so the fields stay plain.
  */
 public final class CustomMessageFilter {
 
     /** How the filter's text is compared with a message. */
     public enum Mode {
-        EQUALS("Equals", "Hides a message that is exactly this text."),
-        STARTS_WITH("Starts With", "Hides every message that starts with this text."),
-        CONTAINS("Contains", "Hides every message that contains this text anywhere."),
-        ENDS_WITH("Ends With", "Hides every message that ends with this text."),
+        EQUALS("Equals", "Matches a message that is exactly this text."),
+        STARTS_WITH("Starts With", "Matches every message that starts with this text."),
+        CONTAINS("Contains", "Matches every message that contains this text anywhere."),
+        ENDS_WITH("Ends With", "Matches every message that ends with this text."),
         REGEX("Regex", "A regular expression; it matches anywhere unless anchored with ^ and $.");
 
         public final String label;
@@ -34,10 +36,33 @@ public final class CustomMessageFilter {
         }
     }
 
+    /** What shows up when a message matches. */
+    public enum Alert {
+        OFF("Off"),
+        TITLE("Title"),
+        NOTIFICATION("Notification");
+
+        public final String label;
+
+        Alert(String label) {
+            this.label = label;
+        }
+    }
+
+    /** {@link #sound} of an alert that makes none. */
+    public static final int NO_SOUND = -1;
+
     public String text = "";
     public Mode mode = Mode.EQUALS;
     public boolean ignoreCase = false;
     public boolean enabled = true;
+    /** On by default: filters saved before there were alerts all hide their message. */
+    public boolean hide = true;
+    public Alert alert = Alert.OFF;
+    /** The alert's own words; blank for the message alone. */
+    public String title = "";
+    /** Which of the notification sounds goes with the alert, or {@link #NO_SOUND}. */
+    public int sound = NO_SOUND;
 
     // The compiled regex, kept until the text or the case switch changes; not saved.
     private transient Pattern compiled;
@@ -59,8 +84,18 @@ public final class CustomMessageFilter {
         this.mode = mode;
     }
 
+    /** The alert, also for a value in the settings file this version does not know. */
+    public Alert alert() {
+        return alert == null ? Alert.OFF : alert;
+    }
+
+    /** The alert's own words, never null. */
+    public String title() {
+        return title == null ? "" : title;
+    }
+
     /**
-     * Whether a color-stripped message is hidden by this filter.
+     * Whether this filter is about a color-stripped message.
      *
      * Messages are compared without color codes and outer spaces, and so is the filter's own text
      * unless it is a regex: a message copied with its color codes, or centered with spaces the way

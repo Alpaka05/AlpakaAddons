@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  */
 object MessageAlerts {
 
-    /** The heading of a notification whose filter has no words of its own. */
+    /** Stands in for a filter's own words where an alert cannot do without any. */
     const val DEFAULT_HEADING = "Chat Alert"
 
     /** The same message again within this time raises no second alert. */
@@ -55,7 +55,7 @@ object MessageAlerts {
     /** How far above the middle the server's title reaches, with a little air. */
     private const val SERVER_TITLE_TOP = 45
 
-    private class Shown(val title: Component?, val message: Component, val at: Long)
+    private class Shown(val title: Component?, val message: Component?, val at: Long)
 
     private var shown: Shown? = null
     private var lastText = ""
@@ -91,16 +91,25 @@ object MessageAlerts {
     fun alertFor(text: String, filters: List<CustomMessageFilter?>): CustomMessageFilter? =
         filters.firstOrNull { it != null && it.alert() != CustomMessageFilter.Alert.OFF && it.matches(text) }
 
+    /**
+     * What stands above the message, or alone without it: the filter's own words, or null for a title
+     * that is only the message. A notification always has a heading, and an alert always says something.
+     */
+    @JvmStatic
+    fun headingOf(filter: CustomMessageFilter): String? = filter.title().trim().ifEmpty {
+        if (filter.showMessage && filter.alert() == CustomMessageFilter.Alert.TITLE) null else DEFAULT_HEADING
+    }
+
     private fun raise(filter: CustomMessageFilter, message: Component) {
-        val words = filter.title().trim()
-        val line = tidy(message)
+        val heading = headingOf(filter)
+        val line = if (filter.showMessage) tidy(message) else null
         when (filter.alert()) {
             CustomMessageFilter.Alert.TITLE -> shown = Shown(
-                if (words.isEmpty()) null else Component.literal(words).withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                heading?.let { Component.literal(it).withStyle(ChatFormatting.RED, ChatFormatting.BOLD) },
                 line, System.currentTimeMillis())
             // Silent itself: which sound plays, or none, is the filter's choice.
             CustomMessageFilter.Alert.NOTIFICATION ->
-                AlpakaNotifications.sendLines(words.ifEmpty { DEFAULT_HEADING }, listOf(line), sound = false)
+                AlpakaNotifications.sendLines(heading ?: DEFAULT_HEADING, listOfNotNull(line), sound = false)
             CustomMessageFilter.Alert.OFF -> return
         }
         if (filter.sound >= 0) CustomSoundFeature.playNotificationSound(filter.sound)
@@ -160,9 +169,9 @@ object MessageAlerts {
         val font = mc.font
         val room = graphics.guiWidth() - 2 * SIDE_MARGIN
         // Next to a title of the server's there is only room for a message of one large line.
-        val large = font.split(current.message, room / 2)
+        val large = current.message?.let { font.split(it, room / 2) } ?: emptyList()
         val messageScale = if (large.size <= if (serverTitle) 1 else LARGE_LINES) 2 else 1
-        val lines = if (messageScale == 2) large else font.split(current.message, room).take(SMALL_LINES)
+        val lines = if (messageScale == 2 || current.message == null) large else font.split(current.message, room).take(SMALL_LINES)
 
         val below = (MESSAGE_Y + lines.size * LINE_HEIGHT) * messageScale
         val middle = graphics.guiHeight() / 2 - if (serverTitle) SERVER_TITLE_TOP + below else 0

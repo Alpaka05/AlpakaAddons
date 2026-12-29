@@ -61,6 +61,8 @@ public final class CustomMessageFilter {
     public Alert alert = Alert.OFF;
     /** The alert's own words; blank for the message alone. */
     public String title = "";
+    /** Whether the alert shows the message too, or only its own words. */
+    public boolean showMessage = true;
     /** Which of the notification sounds goes with the alert, or {@link #NO_SOUND}. */
     public int sound = NO_SOUND;
 

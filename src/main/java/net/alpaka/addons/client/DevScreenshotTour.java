@@ -151,7 +151,8 @@ public final class DevScreenshotTour {
             new Stop("message-filter-3-sounds", () -> ((MessageFilterScreen) screen()).devPickSound(), () -> true, 10),
             screen("message-filter-4-notification", () -> messageFilters().devOpen(0)),
             screen("message-filter-5-hide-only", () -> messageFilters().devOpen(2)),
-            screen("message-filter-6-last", () -> messageFilters().devOpen(6)),
+            screen("message-filter-6-own-title", () -> messageFilters().devOpen(6)),
+            screen("message-filter-6-last", () -> messageFilters().devOpen(8)),
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
             new Stop("message-filter-7-world-title", () -> {
@@ -174,7 +175,11 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {}, () -> true, 110),
             new Stop("message-filter-b-world-notification", () -> serverSays(
                     "§dParty Finder §f> §bAlpaka05 §ejoined the dungeon group! (§bMage Level 32§e)", "§cYou were killed by §eCrypt Lurker§c."),
-                    () -> true, 25)
+                    () -> true, 25),
+            // Only the filter's own title, without the message: as a title and as a notification.
+            new Stop(null, () -> {}, () -> true, 110),
+            new Stop("message-filter-c-world-own-title", () -> serverSays("§aYour §dPhoenix Pet §asaved you from certain death!",
+                    "§eA §5Wither Key §ewas picked up!"), () -> true, 25)
     ) : "chat-heads".equals(System.getenv(ENV)) ? List.of(
             // Chat Heads: the dev player is the one player in the lobby, so its lines get its head
             // in every channel; a stranger, an NPC and Hypixel's notices get none.
@@ -1643,6 +1648,8 @@ public final class DevScreenshotTour {
                 messageFilter("^This ability is on cooldown for \\d+s\\.$", "REGEX", true, "OFF", "", -1),
                 messageFilter("Your Spirit Mask saved your life!", "EQUALS", false, "TITLE", "", 1),
                 messageFilter("You were killed by", "STARTS_WITH", false, "NOTIFICATION", "", -1),
+                withoutMessage(messageFilter("Phoenix Pet saved you", "CONTAINS", true, "TITLE", "Phoenix Popped!", 5)),
+                withoutMessage(messageFilter("Wither Key was picked up!", "CONTAINS", true, "NOTIFICATION", "Wither Key", 2)),
                 messageFilter("[BOSS] The Watcher:", "STARTS_WITH", true, "TITLE", "", -1)));
         AlpakaConfig.instance.messageFilterEnabled = true;
         AlpakaConfig.instance.messageFilterCustom = filters;
@@ -1657,6 +1664,12 @@ public final class DevScreenshotTour {
         filter.alert = net.alpaka.addons.features.chat.CustomMessageFilter.Alert.valueOf(alert);
         filter.title = title;
         filter.sound = sound;
+        return filter;
+    }
+
+    private static net.alpaka.addons.features.chat.CustomMessageFilter withoutMessage(
+            net.alpaka.addons.features.chat.CustomMessageFilter filter) {
+        filter.showMessage = false;
         return filter;
     }
 

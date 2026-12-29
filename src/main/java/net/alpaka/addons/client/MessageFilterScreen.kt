@@ -327,6 +327,17 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
         }
 
         label(graphics, "Alert", e, e.alertY)
+        if (filter.alert() != Alert.OFF) {
+            val sx = messageX(e)
+            AlpakaStyle.toggle(graphics, sx, e.alertY + (CTRL_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, if (filter.showMessage) 1f else 0f)
+            if (messageLabelFits(e)) {
+                graphics.text(this.font, GuiFont.text(MESSAGE_LABEL), sx + SWITCH_W + 6, e.alertY + (CTRL_H - 8) / 2, AlpakaStyle.TEXT_SOFT, false)
+            }
+            if (inside(mouseX, mouseY, sx, e.alertY, e.right - sx, CTRL_H)) {
+                hoverHint = if (filter.showMessage) "The alert shows the message. Click to show only your own title."
+                    else "The alert shows only your own title. Click to show the message too."
+            }
+        }
         for (alert in Alert.entries) {
             val bx = e.alertX(alert)
             val bw = ALERT_W[alert.ordinal]
@@ -335,17 +346,19 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
                 if (alert == filter.alert()) ButtonKind.PRIMARY else ButtonKind.PLAIN)
             if (hover) hoverHint = when (alert) {
                 Alert.OFF -> "No alert when the message arrives."
-                Alert.TITLE -> "Shows the message big in the middle of the screen."
-                Alert.NOTIFICATION -> "Shows the message as a notification, where the others slide in."
+                Alert.TITLE -> "Shows up big in the middle of the screen."
+                Alert.NOTIFICATION -> "Shows up as a notification, where the others slide in."
             }
         }
 
         if (filter.alert() == Alert.OFF) return
         label(graphics, "Title", e, e.titleY)
-        val placeholder = if (filter.alert() == Alert.TITLE) "Only the message" else MessageAlerts.DEFAULT_HEADING
+        val placeholder = if (filter.alert() == Alert.TITLE && filter.showMessage) "Only the message" else MessageAlerts.DEFAULT_HEADING
         if (selected) drawField(graphics, Field.TITLE, e.left, e.titleY, e.titleW, CTRL_H, placeholder, mouseX, mouseY)
         else AlpakaStyle.textField(graphics, this.font, e.left, e.titleY, e.titleW, CTRL_H, filter.title(), placeholder, false, false, 0L)
-        if (inside(mouseX, mouseY, e.left, e.titleY, e.titleW, CTRL_H)) hoverHint = "Your own words above the message."
+        if (inside(mouseX, mouseY, e.left, e.titleY, e.titleW, CTRL_H)) {
+            hoverHint = if (filter.showMessage) "Your own words above the message." else "Your own words, shown without the message."
+        }
         drawSpeaker(graphics, e.soundX - 12, e.titleY + (CTRL_H - 7) / 2, AlpakaStyle.TEXT_MUTED)
         AlpakaStyle.selectField(graphics, this.font, e.soundX, e.titleY, SOUND_W, CTRL_H, soundName(filter.sound), selected && picker == Picker.SOUND)
         if (inside(mouseX, mouseY, e.soundX, e.titleY, SOUND_W, CTRL_H)) hoverHint = "The sound that goes with the alert."
@@ -504,6 +517,10 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
         return y
     }
     private fun hideW() = SWITCH_W + 6 + GuiFont.width(this.font, HIDE_LABEL)
+    private fun messageLabelW() = SWITCH_W + 6 + GuiFont.width(this.font, MESSAGE_LABEL)
+    /** In the narrowest window only the switch fits beside the alert's buttons; its hint says what it does. */
+    private fun messageLabelFits(e: Editor) = e.right - messageLabelW() >= e.alertX(Alert.NOTIFICATION) + ALERT_W.last() + 8
+    private fun messageX(e: Editor) = e.right - if (messageLabelFits(e)) messageLabelW() else SWITCH_W
     private fun doneX(f: Frame) = f.winX + f.winW - DONE_W - AlpakaStyle.PAD
     private fun doneY(f: Frame) = f.winY + (AlpakaStyle.HEADER_H - AlpakaStyle.BUTTON_H) / 2
     private fun modeBtnX(f: Frame) = f.listX + f.inputW + 6
@@ -595,6 +612,7 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
             alerts && inside(mouseX, mouseY, e.soundX, e.titleY, SOUND_W, CTRL_H) -> picker = Picker.SOUND
             inside(mouseX, mouseY, e.caseX, e.matchY, CTRL_H, CTRL_H) -> filter.ignoreCase = !filter.ignoreCase
             inside(mouseX, mouseY, e.left, e.chatY, hideW(), CTRL_H) -> filter.hide = !filter.hide
+            alerts && inside(mouseX, mouseY, messageX(e), e.alertY, e.right - messageX(e), CTRL_H) -> filter.showMessage = !filter.showMessage
             chosen != null -> {
                 filter.alert = chosen
                 // The row grew or shrank by a line.
@@ -723,6 +741,7 @@ class MessageFilterScreen(private val parent: Screen) : Screen(GuiFont.text("Cus
         private const val SWITCH_H = 11
         private const val PICKER_PAD = 4
         private const val HIDE_LABEL = "Hide From Chat"
+        private const val MESSAGE_LABEL = "Show Message"
         private const val UNFOLD_LAMBDA = 14.0f
         /** What stays free under a row scrolled into view, so its edge is clear of the fade there. */
         private const val REVEAL_GAP = 6

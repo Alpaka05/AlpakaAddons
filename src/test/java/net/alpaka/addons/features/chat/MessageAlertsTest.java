@@ -61,6 +61,18 @@ class MessageAlertsTest {
         assertEquals(Alert.OFF, old.alert());
         assertEquals("", old.title());
         assertEquals(CustomMessageFilter.NO_SOUND, old.sound);
+        assertTrue(old.showMessage);
+    }
+
+    @Test
+    void anAlertWithoutTheMessageAlwaysHasWords() {
+        CustomMessageFilter title = filter("Bonzo", false, Alert.TITLE);
+        assertNull(MessageAlerts.headingOf(title));
+        title.showMessage = false;
+        assertEquals(MessageAlerts.DEFAULT_HEADING, MessageAlerts.headingOf(title));
+        title.title = " Bonzo Popped! ";
+        assertEquals("Bonzo Popped!", MessageAlerts.headingOf(title));
+        assertEquals(MessageAlerts.DEFAULT_HEADING, MessageAlerts.headingOf(filter("Bonzo", false, Alert.NOTIFICATION)));
     }
 
     @Test

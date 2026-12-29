@@ -20,10 +20,24 @@ object CleanBlazeSounds {
             "entity.blaze.ambient", "entity.blaze.burn", "entity.blaze.hurt", "entity.blaze.shoot", "entity.blaze.death",
         ),
 
-        /** Hypixel plays the ghast's shot, far louder than the blaze's own, for the fireballs. */
+        /**
+         * Hypixel plays the ghast's shot for the slayer's fireballs too, so the two can't be told apart.
+         * It carries 160 blocks, the blaze's own only 32.
+         */
         FIREBALLS(
             { it.cleanBlazeMuteFireballs },
             "entity.ghast.shoot", "entity.ghast.warn", "item.firecharge.use",
+            "entity.ghast.ambient", "entity.ghast.hurt", "entity.ghast.scream", "entity.ghast.death",
+        ),
+
+        /**
+         * Vanquishers are withers. Their spawn sound stays, since it tells the player that one is there;
+         * their skulls land with the sound under Explosions.
+         */
+        VANQUISHERS(
+            { it.cleanBlazeMuteVanquishers },
+            "entity.wither.shoot", "entity.wither.ambient", "entity.wither.hurt", "entity.wither.death",
+            "entity.wither.break_block",
         ),
 
         /** The boss's pillar when it blows up, and abilities such as Wither Impact. */

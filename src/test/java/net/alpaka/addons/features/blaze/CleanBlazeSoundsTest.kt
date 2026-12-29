@@ -38,6 +38,14 @@ class CleanBlazeSoundsTest {
     }
 
     @Test
+    fun `muted vanquishers can still be heard spawning`() {
+        val cfg = AlpakaConfig()
+        cfg.cleanBlazeMuteVanquishers = true
+        assertTrue(muted(cfg, "entity.wither.shoot"))
+        assertFalse(muted(cfg, "entity.wither.spawn"))
+    }
+
+    @Test
     fun `an alert another mod plays as a UI sound is never muted`() {
         val cfg = AlpakaConfig()
         cfg.cleanBlazeMuteExplosions = true

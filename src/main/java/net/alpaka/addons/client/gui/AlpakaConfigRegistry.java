@@ -312,9 +312,12 @@ public class AlpakaConfigRegistry {
                         new ConfigOption.ToggleEntry("Blazes",
                                 () -> AlpakaConfig.instance.cleanBlazeMuteBlazes,
                                 v -> { AlpakaConfig.instance.cleanBlazeMuteBlazes = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Fireballs",
+                        new ConfigOption.ToggleEntry("Fireballs & Ghasts",
                                 () -> AlpakaConfig.instance.cleanBlazeMuteFireballs,
                                 v -> { AlpakaConfig.instance.cleanBlazeMuteFireballs = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Vanquishers",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteVanquishers,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteVanquishers = v; AlpakaConfig.save(); }),
                         new ConfigOption.ToggleEntry("Explosions",
                                 () -> AlpakaConfig.instance.cleanBlazeMuteExplosions,
                                 v -> { AlpakaConfig.instance.cleanBlazeMuteExplosions = v; AlpakaConfig.save(); }),
@@ -346,7 +349,7 @@ public class AlpakaConfigRegistry {
                                 () -> AlpakaConfig.instance.cleanBlazeMuteOtherSounds,
                                 v -> { AlpakaConfig.instance.cleanBlazeMuteOtherSounds = v; AlpakaConfig.save(); })
                 ),
-                "mute silence quiet blaze slayer noise audio sound ghast fireball explosion explode pillar ferocity demon quazii typhoeus wither skeleton pigman piglin fire lava lightning thunder flare firework hit crit sweep damage hurt immolate world"));
+                "mute silence quiet blaze slayer noise audio sound ghast fireball vanquisher wither skull shoot explosion explode pillar ferocity demon quazii typhoeus wither skeleton pigman piglin fire lava lightning thunder flare firework hit crit sweep damage hurt immolate world"));
 
         OPTIONS.add(new ConfigOption("blaze_fire_pits", "Fire Pit Highlight",
                 "Marks the fire pits on the floor with a glowing column during your Blaze slayer boss.",

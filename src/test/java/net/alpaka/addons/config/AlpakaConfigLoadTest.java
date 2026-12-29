@@ -204,6 +204,7 @@ class AlpakaConfigLoadTest {
         AlpakaConfig all = load("{\"muteVanillaSoundsInBlazeSlayer\": true, \"blazeMuteAllWorldAudio\": true}");
         assertTrue(all.cleanBlazeMuteBlazes);
         assertTrue(all.cleanBlazeMuteFerocity);
+        assertTrue(all.cleanBlazeMuteVanquishers);
         assertTrue(all.cleanBlazeMuteOtherSounds);
 
         AlpakaConfig off = load("{\"muteVanillaSoundsInBlazeSlayer\": false, \"blazeMuteAllWorldAudio\": true}");

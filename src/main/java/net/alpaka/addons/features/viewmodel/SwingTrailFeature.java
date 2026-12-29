@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -155,12 +154,12 @@ public final class SwingTrailFeature {
                 lastTips[hand] = tip;
             }
             AlpakaConfig config = AlpakaConfig.instance;
-            long lifeNanos = (long) (Mth.clamp(config.itemSwingTrailDuration, MIN_LENGTH_MS, MAX_LENGTH_MS) * 1_000_000.0f);
+            long lifeNanos = (long) (Math.clamp(config.itemSwingTrailDuration, MIN_LENGTH_MS, MAX_LENGTH_MS) * 1_000_000.0f);
             trail.update(now, currentProgress, point, texel, lifeNanos);
             if (trail.isEmpty()) {
                 return;
             }
-            int floats = trail.build(now, texel, lifeNanos, Mth.clamp(config.itemSwingTrailWidth, MIN_WIDTH, MAX_WIDTH),
+            int floats = trail.build(now, texel, lifeNanos, Math.clamp(config.itemSwingTrailWidth, MIN_WIDTH, MAX_WIDTH),
                     eye.x, eye.y, eye.z, quads);
             if (floats == 0) {
                 return;

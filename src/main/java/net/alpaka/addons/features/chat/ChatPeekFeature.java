@@ -12,7 +12,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.util.Mth;
 
 /**
  * Holds the chat open for reading while the player keeps moving - or keeps a menu open.
@@ -103,11 +102,11 @@ public final class ChatPeekFeature {
      * The HUD's copy underneath is skipped meanwhile ({@link #hidesHudChat()}), otherwise the blurred
      * lines would show through the translucent line backgrounds.
      */
-    public static void renderOverMenu(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    public static void renderOverMenu(GuiGraphicsExtractor graphics) {
         if (!isPeekingInMenu()) return;
         Minecraft mc = Minecraft.getInstance();
         graphics.nextStratum();
-        mc.gui.hud.getChat().extractRenderState(graphics, mc.font, mc.gui.hud.getGuiTicks(), mouseX, mouseY,
+        mc.gui.hud.getChat().extractRenderState(graphics, mc.font, mc.gui.hud.getGuiTicks(),
                 ChatComponent.DisplayMode.FOREGROUND, false);
         ChatTabsFeature.renderWhilePeeking(graphics);
     }
@@ -126,7 +125,7 @@ public final class ChatPeekFeature {
     public static boolean onScroll(double yOffset) {
         if (!isPeeking()) return false;
         if (yOffset == 0) return true;
-        double amount = Mth.clamp(yOffset, -1.0, 1.0);
+        double amount = Math.clamp(yOffset, -1.0, 1.0);
         Minecraft mc = Minecraft.getInstance();
         if (!mc.hasShiftDown()) {
             amount *= ChatScreen.MOUSE_SCROLL_SPEED;

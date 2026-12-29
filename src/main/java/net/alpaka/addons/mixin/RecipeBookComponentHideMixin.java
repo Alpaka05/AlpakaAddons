@@ -26,7 +26,7 @@ public abstract class RecipeBookComponentHideMixin {
     @Unique private boolean alpaka$hidden;
 
     @Inject(method = "init", at = @At("HEAD"))
-    private void alpaka$decideHidden(int width, int height, Minecraft minecraft, boolean widthTooNarrow, CallbackInfo ci) {
+    private void alpaka$decideHidden(int width, int height, Minecraft minecraft, CallbackInfo ci) {
         alpaka$hidden = SkyblockInventory.hidesRecipeBook(menu);
     }
 

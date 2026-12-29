@@ -1,17 +1,15 @@
 package net.alpaka.addons.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.alpaka.addons.client.gui.GuiFont;
 import net.minecraft.client.gui.font.FontTexture;
-import net.minecraft.client.gui.font.GlyphRenderTypes;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.function.Supplier;
 
 /**
  * Samples the glyph pages of the mod's TrueType menu fonts linearly.
@@ -26,12 +24,12 @@ import java.util.function.Supplier;
  * Only the mod's own fonts are touched; every other font keeps vanilla's sampler.
  */
 @Mixin(FontTexture.class)
-public abstract class FontTextureMixin extends AbstractTexture {
+public abstract class FontTextureMixin {
 
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void alpaka$sampleSmoothFontsLinearly(Supplier<String> label, GlyphRenderTypes renderTypes, boolean colored, CallbackInfo ci) {
-        if (GuiFont.usesSmoothSampling(label.get())) {
-            this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
-        }
+    @ModifyExpressionValue(method = "<init>", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/SamplerCache;getRepeat(Lcom/mojang/renderpearl/api/textures/FilterMode;)Lcom/mojang/renderpearl/api/textures/GpuSampler;"))
+    private GpuSampler alpaka$sampleSmoothFontsLinearly(GpuSampler nearest, @Local(argsOnly = true) Identifier textureId) {
+        return GuiFont.usesSmoothSampling(textureId.toString())
+                ? RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR) : nearest;
     }
 }

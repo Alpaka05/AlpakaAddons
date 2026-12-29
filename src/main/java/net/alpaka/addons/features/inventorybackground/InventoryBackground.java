@@ -15,8 +15,9 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -119,6 +120,8 @@ public final class InventoryBackground {
     private static String loadingKey;
     private static String failedKey;
     private static PendingUpload pendingUpload;
+    /** The texture registered under {@link #TEXTURE_ID}, to free it once it is replaced. */
+    private static TextureResources shownTexture;
     private static long lastUploadStepNanos;
     /** Counts resource reloads, so a reload reads the pack's pictures again. */
     private static int packGeneration;
@@ -443,6 +446,14 @@ public final class InventoryBackground {
         if (mc != null && mc.getTextureManager() != null) {
             mc.getTextureManager().release(TEXTURE_ID);
         }
+        closeShownTexture();
+    }
+
+    /** Since 26.4 the texture manager does not free a texture it was handed, only forgets its name. */
+    private static void closeShownTexture() {
+        TextureResources shown = shownTexture;
+        shownTexture = null;
+        if (shown != null) shown.close();
     }
 
     /** Advances any incremental GPU upload and checks for window enlargement that warrants a sharper decode. */
@@ -864,9 +875,9 @@ public final class InventoryBackground {
             return;
         }
         cancelPendingUpload();
-        BackgroundTexture texture;
+        TextureResources texture;
         try {
-            texture = new BackgroundTexture(image.width, image.height);
+            texture = createTexture(image.width, image.height);
         } catch (RuntimeException e) {
             image.close();
             failedKey = key;
@@ -887,7 +898,7 @@ public final class InventoryBackground {
         lastUploadStepNanos = System.nanoTime();
         try {
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            GpuTexture gpuTexture = upload.texture.getTexture();
+            GpuTexture gpuTexture = upload.texture.texture();
             int width = upload.image.width;
             int height = upload.image.height;
             int stripRows = rowsPerStrip(width, height);
@@ -916,7 +927,9 @@ public final class InventoryBackground {
             textureSourceHeight = srcH;
             lastCheckedFbW = upload.targetFbW;
             lastCheckedFbH = upload.targetFbH;
-            Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, upload.texture);
+            Minecraft.getInstance().getTextureManager().registerProvider(TEXTURE_ID, new ExternalTextureProvider(upload.texture));
+            closeShownTexture();
+            shownTexture = upload.texture;
             textureKey = upload.key;
             failedKey = null;
         }
@@ -989,7 +1002,7 @@ public final class InventoryBackground {
             v = (textureHeight - srcH) / 2.0f;
         }
         int color = (alpha << 24) | 0x00FFFFFF;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, 0, 0, u, v, width, height,
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE_ID, 0, 0, u, v, width, height,
                 srcW, srcH, textureWidth, textureHeight, color);
         return true;
     }
@@ -1035,12 +1048,12 @@ public final class InventoryBackground {
     private static final class PendingUpload {
         final String key;
         final DecodedImage image;
-        final BackgroundTexture texture;
+        final TextureResources texture;
         final int targetFbW;
         final int targetFbH;
         int nextRow;
 
-        PendingUpload(String key, DecodedImage image, BackgroundTexture texture, int targetFbW, int targetFbH) {
+        PendingUpload(String key, DecodedImage image, TextureResources texture, int targetFbW, int targetFbH) {
             this.key = key;
             this.image = image;
             this.texture = texture;
@@ -1054,25 +1067,20 @@ public final class InventoryBackground {
         }
     }
 
-    /**
-     * GPU-only texture with linear filtering and clamp-to-edge sampling. Unlike DynamicTexture, it
-     * retains no CPU-side NativeImage after upload.
-     */
-    private static final class BackgroundTexture extends AbstractTexture {
-        BackgroundTexture(int width, int height) {
-            try {
-                GpuDevice device = RenderSystem.getDevice();
-                this.texture = device.createTexture(
-                        () -> "Alpaka inventory background",
-                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                        GpuFormat.RGBA8_UNORM,
-                        width, height, 1, 1);
-                this.textureView = device.createTextureView(this.texture);
-                this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            } catch (RuntimeException e) {
-                close();
-                throw e;
-            }
+    /** GPU-only texture with linear filtering and clamp-to-edge sampling; nothing of it stays in memory. */
+    private static TextureResources createTexture(int width, int height) {
+        GpuDevice device = RenderSystem.getDevice();
+        GpuTexture texture = device.createTexture(
+                () -> "Alpaka inventory background",
+                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                GpuFormat.RGBA8_UNORM,
+                width, height, 1, 1);
+        try {
+            return new TextureResources(texture, device.createTextureView(texture),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        } catch (RuntimeException e) {
+            texture.close();
+            throw e;
         }
     }
 }

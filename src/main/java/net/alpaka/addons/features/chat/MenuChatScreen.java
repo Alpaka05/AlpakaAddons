@@ -3,7 +3,12 @@ package net.alpaka.addons.features.chat;
 import net.alpaka.addons.compliance.Outbound;
 import net.alpaka.addons.features.shortcuts.CommandShortcuts;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.alpaka.addons.mixin.ChatScreenAccessor;
+import net.alpaka.addons.mixin.CommandSuggestionsAccessor;
+import net.alpaka.addons.mixin.SuggestionsListAccessor;
+import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
@@ -58,6 +63,24 @@ public final class MenuChatScreen extends ChatScreen {
      */
     void keepTextInput() {
         this.minecraft.textInputManager().startTextInput(this.input);
+    }
+
+    /**
+     * Since 26.4 only the left button counts as a click on the input line or the suggestions. Any
+     * other one on them is still the chat's: the menu behind would take it for a click on the slot
+     * there, or beside itself.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return super.mouseClicked(event, doubleClick) || this.input.isMouseOver(event.x(), event.y())
+                || this.isOverSuggestions(event.x(), event.y());
+    }
+
+    private boolean isOverSuggestions(double x, double y) {
+        CommandSuggestions suggestions = ((ChatScreenAccessor) (Object) this).alpaka$commandSuggestions();
+        CommandSuggestions.SuggestionsList list = suggestions == null ? null
+                : ((CommandSuggestionsAccessor) suggestions).alpaka$suggestions();
+        return list != null && ((SuggestionsListAccessor) list).alpaka$rect().contains((int) x, (int) y);
     }
 
     /** Escape: vanilla would clear the game's screen here. */

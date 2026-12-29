@@ -112,7 +112,7 @@ public class ChatScreenMixin {
      */
     @Inject(
             method = "mouseClicked",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/MouseButtonEvent;button()I", ordinal = 0),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/MouseButtonEvent;isLeftMouse()Z", ordinal = 0),
             cancellable = true
     )
     private void alpaka$clickChatTab(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
@@ -125,11 +125,11 @@ public class ChatScreenMixin {
     /** Draws the tab row before the command suggestions, so a popup covers the tabs and not the reverse. */
     @Inject(
             method = "extractRenderState",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/CommandSuggestions;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/CommandSuggestions;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
     )
-    private void alpaka$drawChatTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void alpaka$drawChatTabs(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         ChatScreen self = (ChatScreen) (Object) this;
-        ChatTabsFeature.render(graphics, self.height, mouseX, mouseY);
+        ChatTabsFeature.render(graphics, self.height, graphics.mouseX(), graphics.mouseY());
     }
 
     /**

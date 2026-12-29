@@ -17,7 +17,7 @@ import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.FluidTags
@@ -301,12 +301,12 @@ object InventoryHudRenderer {
                 // frame from the foot of the GUI. The only seam is above the foot, between two rows
                 // of frame that are identical grey anyway.
                 graphics.blit(
-                    RenderPipelines.GUI_TEXTURED, CHEST_TEXTURE, 0, 0, 0.0f, 0.0f,
+                    GuiPipeline.TEXTURED, CHEST_TEXTURE, 0, 0, 0.0f, 0.0f,
                     CHEST_WIDTH, CHEST_HEAD_HEIGHT + CHEST_ROWS_HEIGHT,
                     CHEST_WIDTH, CHEST_HEAD_HEIGHT + CHEST_ROWS_HEIGHT, SHEET, SHEET, tint
                 )
                 graphics.blit(
-                    RenderPipelines.GUI_TEXTURED, CHEST_TEXTURE, 0, CHEST_HEAD_HEIGHT + CHEST_ROWS_HEIGHT,
+                    GuiPipeline.TEXTURED, CHEST_TEXTURE, 0, CHEST_HEAD_HEIGHT + CHEST_ROWS_HEIGHT,
                     0.0f, CHEST_FOOT_V.toFloat(),
                     CHEST_WIDTH, CHEST_FRAME_HEIGHT, CHEST_WIDTH, CHEST_FRAME_HEIGHT, SHEET, SHEET, tint
                 )

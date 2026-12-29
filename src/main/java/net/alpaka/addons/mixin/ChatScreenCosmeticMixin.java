@@ -39,25 +39,25 @@ public class ChatScreenCosmeticMixin {
      */
     @Inject(method = "extractRenderState",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0))
-    private void alpaka$lowerInputBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void alpaka$lowerInputBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         this.alpaka$pushInputSlide(graphics);
     }
 
     @Inject(method = "extractRenderState",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0, shift = At.Shift.AFTER))
-    private void alpaka$restoreAfterInputBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void alpaka$restoreAfterInputBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         graphics.pose().popMatrix();
     }
 
     @Inject(method = "extractRenderState",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"))
-    private void alpaka$lowerInputBox(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void alpaka$lowerInputBox(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         this.alpaka$pushInputSlide(graphics);
     }
 
     @Inject(method = "extractRenderState",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V", shift = At.Shift.AFTER))
-    private void alpaka$restoreAfterInputBox(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER))
+    private void alpaka$restoreAfterInputBox(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         graphics.pose().popMatrix();
     }
 

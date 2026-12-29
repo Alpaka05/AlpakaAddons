@@ -185,7 +185,7 @@ void main() {
     #ifdef RENDERPEARL_EXPLICIT_DEPTH_INVARIANCE
     gl_FragDepth = gl_FragCoord.z;
     #endif
-    fragColor = color * sampleTransmittance(ivec2(gl_FragCoord.xy), normalizeDepth(gl_FragCoord.z), 1.0 - color.a);
+    fragColor = color * sampleTransmittance(normalizeDepth(gl_FragCoord.z), 1.0 - color.a);
     #else
     fragColor = color;
     #endif

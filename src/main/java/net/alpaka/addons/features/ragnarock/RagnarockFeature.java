@@ -156,7 +156,7 @@ public final class RagnarockFeature {
             return message;
         }
         List<Piece> pieces = new ArrayList<>();
-        message.visit((style, text) -> {
+        message.visitWithoutResult((style, text) -> {
             pieces.add(new Piece(style, text));
             return Optional.empty();
         }, Style.EMPTY);

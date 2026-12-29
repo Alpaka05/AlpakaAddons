@@ -176,7 +176,7 @@ public class DamageTagFeature {
                 if (!isTagChar(c)) return FormattedText.STOP_ITERATION;
             }
             return Optional.empty();
-        }).isEmpty();
+        }, Unit.INSTANCE).isEmpty();
     }
 
     /** A character a damage tag can contain, once its formatting codes are set aside. Both pre-filters share it. */

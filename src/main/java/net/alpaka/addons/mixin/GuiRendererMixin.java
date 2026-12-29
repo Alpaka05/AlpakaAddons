@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public class GuiRendererMixin {
 
     @WrapOperation(
-        method = "enableScissor(Lnet/minecraft/client/gui/navigation/ScreenRectangle;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",
+        method = "tryEnableScissor",
         at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/RenderPass;enableScissor(IIII)V")
     )
     private void alpaka$clampScissorToWindow(RenderPass pass, int x, int y, int width, int height, Operation<Void> original) {

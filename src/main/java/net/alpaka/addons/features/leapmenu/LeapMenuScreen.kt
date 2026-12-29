@@ -2,6 +2,7 @@ package net.alpaka.addons.features.leapmenu
 
 import net.alpaka.addons.utils.MouseButtons
 import net.alpaka.addons.client.gui.AlpakaStyle
+import net.alpaka.addons.client.gui.DrawsNoSlots
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
@@ -10,6 +11,7 @@ import net.alpaka.addons.features.dungeonmap.DungeonMapRenderer
 import net.alpaka.addons.utils.DungeonState
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.PlayerFaceExtractor
+import net.minecraft.client.gui.components.inventory.SlotWidget
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
@@ -31,7 +33,7 @@ import net.minecraft.world.inventory.ContainerInput
  * underneath, and dead teammates, whom Hypixel won't leap to, aren't clicked at all.
  */
 class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, private val preview: Boolean = false) :
-    ContainerScreen(menu, inventory, title) {
+    ContainerScreen(menu, inventory, title), DrawsNoSlots {
 
     private class Button(val target: LeapTarget, val x: Int, val y: Int)
 
@@ -46,7 +48,7 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     private var targetsSignature = 0L
     private var targetsRead = false
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         AlpakaStyle.backdrop(graphics, width, height)
     }
 
@@ -65,7 +67,9 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
         return cachedTargets
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         val targets = targets().take(MAX_BUTTONS)
         val columns = if (targets.size <= 1) 1 else 2
         val rows = maxOf(1, (targets.size + 1) / 2)
@@ -189,6 +193,11 @@ class LeapMenuScreen(menu: ChestMenu, inventory: Inventory, title: Component, pr
     override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean = true
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean = true
+
+    /** No slot is shown here, so none is under the mouse or has the keyboard's focus; see [DrawsNoSlots]. */
+    override fun getHoveredSlot(): SlotWidget? = null
+
+    override fun getFocusedSlotWidget(): SlotWidget? = null
 
     override fun keyPressed(event: KeyEvent): Boolean {
         // Vanilla's number and drop keys would act on the slot under the mouse, which isn't the one

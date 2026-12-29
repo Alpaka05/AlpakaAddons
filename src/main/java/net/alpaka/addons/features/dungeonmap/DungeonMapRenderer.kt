@@ -19,8 +19,8 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.client.gui.screens.ChatScreen
-import net.minecraft.client.renderer.RenderPipelines
-import net.minecraft.client.renderer.texture.DynamicTexture
+import net.minecraft.client.gui.GuiPipeline
+import net.alpaka.addons.utils.PixelTexture
 import net.minecraft.client.resources.DefaultPlayerSkin
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
@@ -531,8 +531,8 @@ object DungeonMapRenderer {
         g.pose().translate(x - size / 2f, y - size / 2f)
         g.pose().scale(size / ArrowTextures.SIZE, size / ArrowTextures.SIZE)
         val side = ArrowTextures.SIZE
-        g.blit(RenderPipelines.GUI_TEXTURED, textures.first, 0, 0, 0f, 0f, side, side, side, side, 0xC0000000.toInt())
-        g.blit(RenderPipelines.GUI_TEXTURED, textures.second, 0, 0, 0f, 0f, side, side, side, side, color)
+        g.blit(GuiPipeline.TEXTURED, textures.first, 0, 0, 0f, 0f, side, side, side, side, 0xC0000000.toInt())
+        g.blit(GuiPipeline.TEXTURED, textures.second, 0, 0, 0f, 0f, side, side, side, side, color)
         g.pose().popMatrix()
     }
 
@@ -576,7 +576,7 @@ object DungeonMapRenderer {
 
     private class MapTexture(name: String, private val size: Int = 128) {
         private val id = Identifier.fromNamespaceAndPath("alpaka", name)
-        private var texture: DynamicTexture? = null
+        private var texture: PixelTexture? = null
         private var revision = -1
         private var lastPalette = intArrayOf()
         private var lastCover = 0
@@ -590,7 +590,8 @@ object DungeonMapRenderer {
             if (revision == snapshot.revision && palette === lastPalette && coverRevision == lastCover) return
             val colors = snapshot.colors ?: return
             val inks = snapshot.inks ?: return
-            val (current, image) = image() ?: return
+            val current = texture()
+            val image = current.pixels()
             val custom = palette[0] != 0
             for (pixel in colors.indices) {
                 var i = pixel
@@ -608,22 +609,19 @@ object DungeonMapRenderer {
 
         fun upload(pixels: IntArray, version: Int) {
             if (revision == version) return
-            val (current, image) = image() ?: return
+            val current = texture()
+            val image = current.pixels()
             for (i in pixels.indices) image.setPixel(i % size, i / size, pixels[i])
             current.upload()
             revision = version
         }
 
-        private fun image(): Pair<DynamicTexture, NativeImage>? {
-            val current = texture ?: DynamicTexture({ id.toString() }, NativeImage(size, size, false)).also {
-                texture = it
-                Minecraft.getInstance().textureManager.register(id, it)
-            }
-            return current to (current.pixels ?: return null)
-        }
+        private fun texture(): PixelTexture = texture
+            ?: PixelTexture(id, NativeImage(size, size, false), RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST))
+                .also { texture = it }
 
         fun draw(g: GuiGraphicsExtractor) {
-            g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0f, 0f, size, size, size, size)
+            g.blit(GuiPipeline.TEXTURED, id, 0, 0, 0f, 0f, size, size, size, size)
         }
     }
 
@@ -642,9 +640,9 @@ object DungeonMapRenderer {
 
         /** The edge, then the arrow. */
         val ids: Pair<Identifier, Identifier> by lazy {
-            val manager = Minecraft.getInstance().textureManager
-            manager.register(EDGE, SmoothTexture("Alpaka map arrow edge", image(2.5f)))
-            manager.register(FILL, SmoothTexture("Alpaka map arrow", image(0f)))
+            val smooth = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+            PixelTexture(EDGE, image(2.5f), smooth)
+            PixelTexture(FILL, image(0f), smooth)
             EDGE to FILL
         }
 
@@ -684,12 +682,6 @@ object DungeonMapRenderer {
                 j = i
             }
             return best
-        }
-    }
-
-    private class SmoothTexture(label: String, image: NativeImage) : DynamicTexture({ label }, image) {
-        init {
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
         }
     }
 

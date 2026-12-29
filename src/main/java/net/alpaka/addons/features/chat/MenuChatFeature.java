@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.hud.HudBounds;
 import net.alpaka.addons.compat.MacOSInputFixesCompat;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.TextInputFocus;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -198,7 +197,7 @@ public final class MenuChatFeature {
         finishIfAsked(open);
         taken = taken || screen instanceof AbstractContainerScreen<?> container
                 && !container.getMenu().getCarried().isEmpty()
-                && ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot() == null
+                && net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(container) == null
                 && overChatBox(event.x(), event.y(), screen.width, screen.height);
         if (taken) {
             if (heldIn != screen) heldButtons = 0;
@@ -267,11 +266,11 @@ public final class MenuChatFeature {
      * Draws the chat on top of the menu, from the Screen hook Chat Peek uses: after the menu's own
      * content, before its tooltips, in a stratum of its own above the menu's blur and dimming.
      */
-    public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public static void render(Screen screen, GuiGraphicsExtractor graphics) {
         swallowCharacters = false;
         if (!isOpenOver(screen)) return;
         graphics.nextStratum();
-        chat.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        chat.extractRenderState(graphics);
     }
 
     private static void finishIfAsked(MenuChatScreen open) {

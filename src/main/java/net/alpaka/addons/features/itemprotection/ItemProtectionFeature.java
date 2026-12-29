@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.AlpakaKeyBinds;
 import net.alpaka.addons.client.AlpakaKeyCategory;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.AlpakaPrefix;
 import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
@@ -125,7 +124,7 @@ public final class ItemProtectionFeature {
     static boolean keyPressed(Screen screen) {
         if (!enabled() || TextInputFocus.isTyping(screen)) return false;
         if (!(screen instanceof AbstractContainerScreen<?> container)) return false;
-        Slot slot = ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot();
+        Slot slot = net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(container);
         if (slot == null || !slot.hasItem()) return false;
         ItemStack stack = slot.getItem();
         String uuid = ProtectedItems.uuidOf(stack);
@@ -279,6 +278,6 @@ public final class ItemProtectionFeature {
     }
 
     private static void play(float pitch, net.minecraft.sounds.SoundEvent sound) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 0.6f));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), pitch, 0.6f));
     }
 }

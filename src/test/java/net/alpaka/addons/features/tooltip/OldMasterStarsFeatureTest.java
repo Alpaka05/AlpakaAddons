@@ -56,7 +56,7 @@ class OldMasterStarsFeatureTest {
 
     private static List<TextColor> starColors(Component c) {
         List<TextColor> colors = new ArrayList<>();
-        c.visit((Style style, String text) -> {
+        c.visitWithoutResult((Style style, String text) -> {
             text.chars().filter(ch -> ch == '✪').forEach(ch -> colors.add(style.getColor()));
             return Optional.empty();
         }, Style.EMPTY);

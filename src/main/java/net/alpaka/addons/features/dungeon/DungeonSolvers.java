@@ -28,7 +28,7 @@ import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -288,7 +288,7 @@ public final class DungeonSolvers {
 
     // --- drawing ---
 
-    private static void submit(LevelRenderContext context) {
+    private static void submit(LevelSubmitContext context) {
         if (RUNNING.isEmpty()) return;
         long t = AlpakaPerf.begin(AlpakaPerf.Section.DUNGEON_SOLVERS);
         try {

@@ -351,7 +351,7 @@ object WaypointsFeature {
         fun int(context: com.mojang.brigadier.context.CommandContext<FabricClientCommandSource>, name: String) =
             IntegerArgumentType.getInteger(context, name)
         fun groupNames(builder: com.mojang.brigadier.suggestion.SuggestionsBuilder) =
-            net.minecraft.commands.SharedSuggestionProvider.suggest(WaypointStore.groups.map { it.name }, builder)
+            net.minecraft.commands.suggestions.SuggestionContext.suggest(WaypointStore.groups.map { it.name }, builder)
 
         return ClientCommands.literal(alias)
             .executes { run { Minecraft.getInstance().gui.setScreen(WaypointsScreen(null)) } }

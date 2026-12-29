@@ -3,7 +3,6 @@ package net.alpaka.addons.features.storagepreview;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.AlpakaKeyBinds;
 import net.alpaka.addons.client.AlpakaKeyCategory;
-import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.utils.TextInputFocus;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -20,7 +19,6 @@ import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2ic;
@@ -121,7 +119,7 @@ public final class StoragePreviewFreeze {
         boolean wasPinned = screen == in;
         // On the pinned tooltip the menu is told the mouse is nowhere, so no slot is hovered: the key
         // there lets go.
-        Slot slot = ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot();
+        Slot slot = net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(container);
         ItemStack stack = slot == null || coversMouse(in) ? ItemStack.EMPTY : slot.getItem();
         StoragePreviewTooltip found = StoragePreviewFeature.previewFor(container, stack);
         if (found == null) {
@@ -188,12 +186,15 @@ public final class StoragePreviewFreeze {
         return mx >= boxX - FRAME && mx < boxX + width + FRAME && my >= boxY - FRAME && my < boxY + height + FRAME;
     }
 
-    /** The wheel on a pinned tooltip taller than the screen moves it, so its bottom can be read. */
+    /**
+     * The wheel on a pinned tooltip taller than the screen moves it, so its bottom can be read. On
+     * any other it does nothing, rather than turn a bundle in the slot under it.
+     */
     private static boolean scrolled(Screen in, double amount) {
         if (!coversMouse(in) || amount == 0) return false;
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        if (height + 2 * EDGE <= guiHeight) return false;
-        pinnedY = Mth.clamp(pinnedY + (int) Math.signum(amount) * SCROLL_STEP, guiHeight - EDGE - height, EDGE);
+        if (height + 2 * EDGE <= guiHeight) return true;
+        pinnedY = Math.clamp(pinnedY + (int) Math.signum(amount) * SCROLL_STEP, guiHeight - EDGE - height, EDGE);
         return true;
     }
 
@@ -212,10 +213,10 @@ public final class StoragePreviewFreeze {
         int guiWidth = graphics.guiWidth();
         int guiHeight = graphics.guiHeight();
         // Kept on screen, also after the window was made smaller.
-        boxX = Mth.clamp(pinnedX, EDGE, Math.max(EDGE, guiWidth - EDGE - width));
+        boxX = Math.clamp(pinnedX, EDGE, Math.max(EDGE, guiWidth - EDGE - width));
         boxY = height + 2 * EDGE <= guiHeight
-                ? Mth.clamp(pinnedY, EDGE, guiHeight - EDGE - height)
-                : Mth.clamp(pinnedY, guiHeight - EDGE - height, EDGE);
+                ? Math.clamp(pinnedY, EDGE, guiHeight - EDGE - height)
+                : Math.clamp(pinnedY, guiHeight - EDGE - height, EDGE);
 
         graphics.nextStratum();
         TooltipRenderUtil.extractTooltipBackground(graphics, boxX, boxY, width, height, style);

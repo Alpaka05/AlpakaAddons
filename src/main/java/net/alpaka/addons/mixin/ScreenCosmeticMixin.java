@@ -24,7 +24,7 @@ public abstract class ScreenCosmeticMixin {
     @Shadow public int height;
 
     @Inject(method = "extractBackground", at = @At("TAIL"))
-    private void onExtractBackground(GuiGraphicsExtractor graphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo info) {
+    private void onExtractBackground(GuiGraphicsExtractor graphicsExtractor, CallbackInfo info) {
         // Container screens only, as the option says; the main menu draws its own. It used to fall
         // behind every screen, the command wheel and the config included.
         if (AlpakaConfig.instance.inventorySnowEnabled

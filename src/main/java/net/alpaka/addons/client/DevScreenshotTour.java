@@ -96,6 +96,9 @@ public final class DevScreenshotTour {
             new Stop("onboarding-9-config", () -> {}, () -> true, 40)
     ) : "leap-menu".equals(System.getenv(ENV)) ? List.of(
             screen("leap-menu-settings", () -> AlpakaConfigScreen.openOnOption(null, "leap_menu_enabled")),
+            // The preview's chest holds items, which cannot be made before a world is loaded.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
             screen("leap-menu-map", () -> leapMenuPreview(true)),
             screen("leap-menu-buttons", () -> leapMenuPreview(false))
     ) : "menu-chat".equals(System.getenv(ENV)) ? List.of(
@@ -851,7 +854,7 @@ public final class DevScreenshotTour {
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
                     net.alpaka.addons.features.market.MarketKind.AUCTION_HOUSE, "aotd")), () -> true, 10),
             new Stop("market-input-suggest-initials", () -> screen().keyPressed(
-                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0)), () -> true, 5),
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0, false)), () -> true, 5),
             new Stop("market-input-suggest-bazaar", () -> Minecraft.getInstance().gui.setScreen(net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "", "^^^^^^^^^^^^^^^", "Enter query"},
                     net.alpaka.addons.features.market.MarketKind.BAZAAR, "ench hay")), () -> true, 20),
@@ -867,8 +870,8 @@ public final class DevScreenshotTour {
             screen("market-input-rancher", () -> net.alpaka.addons.features.market.MarketPreview.input(
                     new String[] {"", "^^^^^^", "Set your", "speed cap!"}, null, null)),
             new Stop("market-input-rancher-keys", () -> {
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0, false));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_DOWN, 0, 0, false));
             }, () -> true, 5),
             screen("market-config-price-history", () -> AlpakaConfigScreen.openOn("Markets", "Price History")),
             // The custom terminal window for each F7/M7 terminal, on chests filled locally.
@@ -1613,7 +1616,7 @@ public final class DevScreenshotTour {
 
     /** A key press on the open screen, with these modifier bits held. */
     private static void key(int key, int modifiers) {
-        screen().keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, modifiers));
+        screen().keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, modifiers, false));
     }
 
     /** Typing this text into the open screen, one character at a time. */
@@ -1812,7 +1815,7 @@ public final class DevScreenshotTour {
             java.lang.reflect.Method keyPress = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress",
                     long.class, int.class, net.minecraft.client.input.KeyEvent.class);
             keyPress.setAccessible(true);
-            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0));
+            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0, false));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -1839,10 +1842,10 @@ public final class DevScreenshotTour {
                     long.class, int.class, net.minecraft.client.input.KeyEvent.class);
             keyPress.setAccessible(true);
             keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action,
-                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0));
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0, false));
             if (action == InputConstants.PRESS) {
                 keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), InputConstants.RELEASE,
-                        new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0));
+                        new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F8, 0, 0, false));
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -2045,7 +2048,7 @@ public final class DevScreenshotTour {
                     long.class, int.class, net.minecraft.client.input.KeyEvent.class);
             keyPress.setAccessible(true);
             for (int action : new int[]{InputConstants.PRESS, InputConstants.RELEASE}) {
-                keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0));
+                keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new net.minecraft.client.input.KeyEvent(key, 0, 0, false));
             }
         } catch (ReflectiveOperationException e) {
             AlpakaAddons.LOGGER.warn("Screenshot tour: could not press a key", e);

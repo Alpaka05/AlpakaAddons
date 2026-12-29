@@ -2,7 +2,7 @@ package net.alpaka.addons.features.healthbar;
 
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -168,7 +168,7 @@ public final class WideHealthBarFeature {
     }
 
     private static void blit(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, HEART_SIZE, HEART_SIZE);
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, HEART_SIZE, HEART_SIZE);
     }
 
     /** Vanilla's heart sprites by name; its own enum for them is private, so this mirrors it. */

@@ -1,5 +1,6 @@
 package net.alpaka.addons.mixin;
 
+import net.alpaka.addons.client.gui.MenuMouse;
 import net.alpaka.addons.features.chat.ChatPeekFeature;
 import net.alpaka.addons.features.chat.MenuChatFeature;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,10 +24,19 @@ public abstract class ScreenMixin {
      */
     @Inject(
         method = "extractRenderStateWithTooltipAndSubtitles",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements()V")
     )
-    private void alpaka$peekChatOverMenu(GuiGraphicsExtractor graphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        ChatPeekFeature.renderOverMenu(graphicsExtractor, mouseX, mouseY);
-        MenuChatFeature.render((Screen) (Object) this, graphicsExtractor, mouseX, mouseY, partialTick);
+    private void alpaka$peekChatOverMenu(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
+        Screen self = (Screen) (Object) this;
+        Runnable chat = () -> {
+            ChatPeekFeature.renderOverMenu(graphicsExtractor);
+            MenuChatFeature.render(self, graphicsExtractor);
+        };
+        // The mod's own windows over the menu lie over the chat too.
+        if (MenuMouse.covered(self)) {
+            graphicsExtractor.extractWithoutMouse(chat);
+        } else {
+            chat.run();
+        }
     }
 }

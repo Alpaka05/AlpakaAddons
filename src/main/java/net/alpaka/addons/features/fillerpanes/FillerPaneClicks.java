@@ -7,9 +7,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 
 import java.util.regex.Pattern;
@@ -58,7 +58,7 @@ public final class FillerPaneClicks {
         if (slot.container instanceof Inventory) return false;
         ItemStack stack = slot.getItem();
         if (!(stack.getItem() instanceof BlockItem item) || !(item.getBlock() instanceof StainedGlassPaneBlock pane)) return false;
-        if (!isFiller(pane.getColor() == DyeColor.BLACK, stack.getHoverName().getString(), hasLore(stack), title.getString())) return false;
+        if (!isFiller(pane == Blocks.STAINED_GLASS_PANE.black(), stack.getHoverName().getString(), hasLore(stack), title.getString())) return false;
         return SkyblockUtils.isOnSkyblock();
     }
 

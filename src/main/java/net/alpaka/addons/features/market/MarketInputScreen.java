@@ -180,6 +180,11 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
         }
     }
 
+    /** Not vanilla's field for the sign's first line, which is not on this screen. */
+    @Override
+    protected void setInitialFocus() {
+    }
+
     /** The sign's four lines, which vanilla sends when the editor closes. */
     private String[] lines() {
         return ((AbstractSignEditScreenAccessor) this).alpaka$messages();
@@ -277,12 +282,14 @@ public class MarketInputScreen extends SignEditScreen implements net.alpaka.addo
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         AlpakaStyle.backdrop(graphics, this.width, this.height);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int realMouseX, int realMouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int realMouseX = graphics.mouseX();
+        int realMouseY = graphics.mouseY();
         hits.clear();
         frameChips = null;
         boolean scaling = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);

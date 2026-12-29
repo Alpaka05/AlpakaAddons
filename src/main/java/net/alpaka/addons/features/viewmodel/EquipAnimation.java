@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 
@@ -83,7 +82,7 @@ public final class EquipAnimation {
 
     /** The Speed setting as a factor of vanilla's pace, never so low that a switch drags on. */
     static float speed() {
-        return Mth.clamp(AlpakaConfig.instance.itemEquipAnimationSpeed / 100.0f, 0.2f, 2.0f);
+        return Math.clamp(AlpakaConfig.instance.itemEquipAnimationSpeed / 100.0f, 0.2f, 2.0f);
     }
 
     /**
@@ -188,13 +187,13 @@ public final class EquipAnimation {
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
         pose.translate(side * 0.56f, -0.52f, -0.72f);
         float strength = AlpakaConfig.instance.itemEquipAnimationIntensity / 100.0f;
-        transform(pose, style(), phase == Phase.ARRIVING, Mth.clamp(equipProgress, 0.0f, 1.0f), strength, side);
+        transform(pose, style(), phase == Phase.ARRIVING, Math.clamp(equipProgress, 0.0f, 1.0f), strength, side);
         return true;
     }
 
     public static Style style() {
         Style[] styles = Style.values();
-        return styles[Mth.clamp(AlpakaConfig.instance.itemEquipAnimationStyle, 0, styles.length - 1)];
+        return styles[Math.clamp(AlpakaConfig.instance.itemEquipAnimationStyle, 0, styles.length - 1)];
     }
 
     /**

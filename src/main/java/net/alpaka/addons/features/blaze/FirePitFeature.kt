@@ -8,7 +8,7 @@ import net.alpaka.addons.features.slayer.SlayerType
 import net.alpaka.addons.utils.AlpakaPerf
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -193,7 +193,7 @@ object FirePitFeature {
     private fun isPitBlock(state: BlockState): Boolean =
         state.`is`(Blocks.CLAY) || state.`is`(BlockTags.TERRACOTTA)
 
-    private fun submit(context: LevelRenderContext) {
+    private fun submit(context: LevelSubmitContext) {
         if (pits.isEmpty()) return
         val camera = context.levelState().cameraRenderState.pos
         val poseStack = context.poseStack()

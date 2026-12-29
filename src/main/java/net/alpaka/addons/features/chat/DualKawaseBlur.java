@@ -5,7 +5,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -14,8 +14,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.alpaka.addons.mixin.RenderPipelinesAccessor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.alpaka.addons.client.gui.AlpakaPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryStack;
 
@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * The dual Kawase blur behind the blurred panels.
@@ -76,19 +75,17 @@ final class DualKawaseBlur {
     }
 
     private static RenderPipeline register(String name) {
-        return RenderPipelinesAccessor.alpaka$register(
-                RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-                        .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/" + name))
-                        .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+        return AlpakaPipelines.register(
+                AlpakaPipelines.fullscreen()
+                        .withLocation(AlpakaPipelines.id(name))
                         .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "post/" + name))
                         .withBindGroupLayout(BindGroupLayout.builder()
                                 .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("BlurConfig", UniformType.UNIFORM_BUFFER)
                                 .build())
-                        // Since 26.3 a pipeline draws to no target unless it names one, and the
-                        // target's format has to be the one named: the levels are made in it.
+                        // Since 26.3 a pipeline draws to no target unless it names one.
                         .withColorTargetState(ColorTargetState.DEFAULT)
-                        .build());
+                        .build(), RenderPassLayouts.COLOR_ONLY);
     }
 
     /**
@@ -130,7 +127,8 @@ final class DualKawaseBlur {
      * to close once nothing can sample them any more.
      */
     void resize(int frameWidth, int frameHeight, List<TextureTarget> retired) {
-        GpuFormat format = ColorTargetState.DEFAULT.format();
+        // The format the pass layout names; a target in another one is refused.
+        GpuFormat format = RenderPassLayouts.COLOR_ONLY.attachmentFormats().getFirst();
         retired.addAll(levels);
         levels.clear();
         width = frameWidth;
@@ -186,8 +184,8 @@ final class DualKawaseBlur {
     private void pass(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView input, int level,
                       GpuSampler sampler, GpuBuffer config, List<int[]> areas) {
         TextureTarget target = levels.get(level);
-        try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka blur", target.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka blur", RenderPassLayouts.COLOR_ONLY, target.getColorTextureView())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("BlurConfig", config);
             pass.setUniform("InSampler", input, sampler);

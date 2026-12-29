@@ -12,7 +12,7 @@ import net.alpaka.addons.utils.EntityCache
 import net.alpaka.addons.utils.ExpiringIds
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -260,7 +260,7 @@ object CustomDamageTagFeature {
         tags.addLast(tag)
     }
 
-    private fun submit(context: LevelRenderContext) {
+    private fun submit(context: LevelSubmitContext) {
         if (tags.isEmpty()) return
         // Not gated on the setting: with it off, only preview tags are ever added.
         val cfg = AlpakaConfig.instance

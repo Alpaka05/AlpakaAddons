@@ -32,7 +32,7 @@ public final class TextInputFocus {
         // The usual case first: the focused field of the screen itself.
         if (container.getFocused() instanceof EditBox box && box.canConsumeInput()) return true;
         for (GuiEventListener child : container.children()) {
-            if (child instanceof AbstractWidget widget && !widget.visible) continue;
+            if (child instanceof AbstractWidget widget && !widget.isVisible()) continue;
             if (child instanceof EditBox box) {
                 if (box.canConsumeInput()) return true;
             } else if (child instanceof ContainerEventHandler nested && typingIn(nested, depth + 1)) {

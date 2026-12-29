@@ -26,7 +26,7 @@ public abstract class ChatScreenScrollbarMixin extends Screen {
     /** After the command suggestions have had the click, so an open popup keeps it. */
     @Inject(
             method = "mouseClicked",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/MouseButtonEvent;button()I", ordinal = 0),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/MouseButtonEvent;isLeftMouse()Z", ordinal = 0),
             cancellable = true
     )
     private void alpaka$grabScrollbar(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {

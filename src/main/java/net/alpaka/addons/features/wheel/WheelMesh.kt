@@ -1,13 +1,12 @@
 package net.alpaka.addons.features.wheel
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.client.gui.AlpakaGuiPipelines
 import net.alpaka.addons.features.chat.ChatBlurFeature
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
 import org.joml.Matrix3x2f
 import org.joml.Matrix3x2fc
@@ -447,7 +446,7 @@ class WheelMesh @JvmOverloads constructor(private val feather: Float, private va
             }
         }
 
-        override fun pipeline(): RenderPipeline = if (blurActive()) AlpakaGuiPipelines.blurRect() else RenderPipelines.GUI
+        override fun pipeline(): GuiPipeline = if (blurActive()) AlpakaGuiPipelines.blurRect() else GuiPipeline.DEFAULT
         override fun textureSetup(): TextureSetup = if (blurActive()) ChatBlurFeature.textureSetup() else TextureSetup.noTexture()
         override fun scissorArea(): ScreenRectangle? = scissor
         override fun bounds(): ScreenRectangle = bounds

@@ -1,7 +1,6 @@
 package net.alpaka.addons.features.tooltip;
 
 import net.alpaka.addons.config.AlpakaConfig;
-import net.minecraft.util.Mth;
 import org.joml.Vector2i;
 import org.joml.Vector2ic;
 
@@ -102,7 +101,7 @@ public final class ScrollableTooltipsFeature {
             minScroll = maxScroll = 0;
             return vanilla;
         }
-        scroll = Mth.clamp(scroll, minScroll, maxScroll);
+        scroll = Math.clamp(scroll, minScroll, maxScroll);
         if (cfg.scrollableTooltipsSmooth && sinceLast <= GONE_MS) {
             shown += (scroll - shown) * (1.0f - (float) Math.exp(-sinceLast / SMOOTH_TAU_MS));
             if (Math.abs(scroll - shown) < 0.5f) shown = scroll;
@@ -127,7 +126,7 @@ public final class ScrollableTooltipsFeature {
             int step = Math.max(1, Math.round(AlpakaConfig.instance.scrollableTooltipsSpeed));
             int delta = Math.max(step, (int) Math.round(Math.abs(yOffset) * step));
             int direction = (int) Math.signum(yOffset) * (AlpakaConfig.instance.scrollableTooltipsInvert ? -1 : 1);
-            scroll = Mth.clamp(scroll - direction * delta, minScroll, maxScroll);
+            scroll = Math.clamp(scroll - direction * delta, minScroll, maxScroll);
         }
         return true;
     }

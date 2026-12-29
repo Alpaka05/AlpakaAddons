@@ -66,7 +66,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentMixin implements AlpakaChatScroll {
     private static final String EXTRACT_PUBLIC =
-        "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+        "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
     private static final String EXTRACT_PRIVATE =
         "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V";
     private static final String FOR_EACH_LINE =
@@ -690,7 +690,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
         if (this.alpaka$reveal >= 0.0f) {
             // In both passes: the panel's height is the sum of the line boxes' alphas, so it grows
             // with the lines instead of standing at full height behind them.
-            float uncovered = Mth.clamp(this.alpaka$reveal - (index - this.chatScrollbarPos), 0.0f, 1.0f);
+            float uncovered = Math.clamp(this.alpaka$reveal - (index - this.chatScrollbarPos), 0.0f, 1.0f);
             if (uncovered < 1.0f) alpha *= Math.max(uncovered, 0.001f);
         }
         if (this.chatScrollbarPos != 0 || !SmoothChatFeature.isEnabled()) return alpha;
@@ -732,19 +732,21 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
 
     /** Times the chat's extraction for the frame, every hook of the mod in it included. */
     @WrapMethod(method = EXTRACT_PUBLIC, require = 0)
-    private void alpaka$timeExtraction(GuiGraphicsExtractor graphics, Font font, int ticks, int mouseX, int mouseY,
+    private void alpaka$timeExtraction(GuiGraphicsExtractor graphics, Font font, int ticks,
                                        ChatComponent.DisplayMode mode, boolean focused, Operation<Void> original) {
         long t = AlpakaPerf.begin(AlpakaPerf.Section.CHAT_EXTRACT);
         try {
-            original.call(graphics, font, ticks, mouseX, mouseY, mode, focused);
+            original.call(graphics, font, ticks, mode, focused);
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.CHAT_EXTRACT, t);
         }
     }
 
     @Inject(method = EXTRACT_PUBLIC, at = @At("HEAD"))
-    private void alpaka$beginBlurExtraction(GuiGraphicsExtractor graphics, Font font, int ticks, int mouseX, int mouseY,
+    private void alpaka$beginBlurExtraction(GuiGraphicsExtractor graphics, Font font, int ticks,
                                             ChatComponent.DisplayMode mode, boolean focused, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         ChatBlurFeature.beginExtraction(graphics, mouseX, mouseY);
         this.alpaka$graphics = graphics;
         this.alpaka$mouseX = mouseX;
@@ -794,7 +796,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
     }
 
     @Inject(method = EXTRACT_PUBLIC, at = @At("RETURN"))
-    private void alpaka$endBlurExtraction(GuiGraphicsExtractor graphics, Font font, int ticks, int mouseX, int mouseY,
+    private void alpaka$endBlurExtraction(GuiGraphicsExtractor graphics, Font font, int ticks,
                                           ChatComponent.DisplayMode mode, boolean focused, CallbackInfo ci) {
         ChatBlurFeature.endExtraction();
         this.alpaka$graphics = null;
@@ -949,7 +951,7 @@ public abstract class ChatComponentMixin implements AlpakaChatScroll {
      * opacity plus the scrollbar - the chat screen's look, without the chat screen.
      */
     @ModifyVariable(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
         at = @At("HEAD"),
         argsOnly = true
     )

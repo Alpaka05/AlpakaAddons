@@ -2,7 +2,7 @@ package net.alpaka.addons.features.dungeon.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -157,7 +157,7 @@ public final class SolverDraw {
     }
 
     /** Hands this frame's primitives to the renderer. */
-    public void submit(LevelRenderContext context) {
+    public void submit(LevelSubmitContext context) {
         if (isEmpty()) return;
         CameraRenderState camera = context.levelState().cameraRenderState;
         Vec3 cam = camera.pos;

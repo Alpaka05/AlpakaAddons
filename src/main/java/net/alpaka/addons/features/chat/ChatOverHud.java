@@ -8,6 +8,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 
+import java.util.function.Supplier;
+
 /**
  * Better Chat keeps the chat above the rest of the HUD - the action bar, the held item's name, the
  * mod's overlays - the way the chat screen has it, whether the chat is just showing new messages,
@@ -31,7 +33,7 @@ public final class ChatOverHud {
 
     /** Implemented by the HUD's mixin: its chat and player list, drawn now. */
     public interface Late {
-        void alpaka$extractChatLate(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker);
+        void alpaka$extractChatLate(GuiGraphicsExtractor graphics);
     }
 
     /** The chat as the HUD registry handed it over this frame, or null while it has handed none. */
@@ -40,12 +42,22 @@ public final class ChatOverHud {
     private static HudElement playerList;
 
     /** In the chat's place in the HUD: the chat, unless Better Chat draws it after the HUD. */
-    private static final HudElement CHAT_IN_PLACE = (graphics, deltaTracker) -> {
-        if (!isEnabled() && chat != null) chat.extractRenderState(graphics, deltaTracker);
-    };
-    private static final HudElement PLAYER_LIST_IN_PLACE = (graphics, deltaTracker) -> {
-        if (!isEnabled() && playerList != null) playerList.extractRenderState(graphics, deltaTracker);
-    };
+    private static final HudElement CHAT_IN_PLACE = new InPlace(() -> chat);
+    private static final HudElement PLAYER_LIST_IN_PLACE = new InPlace(() -> playerList);
+
+    private record InPlace(Supplier<HudElement> element) implements HudElement {
+        @Override
+        public void update(DeltaTracker deltaTracker) {
+            HudElement taken = element.get();
+            if (taken != null) taken.update(deltaTracker);
+        }
+
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
+            HudElement taken = element.get();
+            if (!isEnabled() && taken != null) taken.extractRenderState(graphics);
+        }
+    }
 
     private ChatOverHud() {}
 
@@ -69,14 +81,14 @@ public final class ChatOverHud {
     }
 
     /** Right after the HUD: the chat and the player list, on top of all of it. */
-    public static void extractAfterHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public static void extractAfterHud(Hud hud, GuiGraphicsExtractor graphics) {
         if (!isEnabled()) return;
-        ((Late) hud).alpaka$extractChatLate(graphics, deltaTracker);
+        ((Late) hud).alpaka$extractChatLate(graphics);
     }
 
     /** The chat and the player list the registry handed over, for {@link Late}. */
-    public static void extractElements(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        if (chat != null) chat.extractRenderState(graphics, deltaTracker);
-        if (playerList != null) playerList.extractRenderState(graphics, deltaTracker);
+    public static void extractElements(GuiGraphicsExtractor graphics) {
+        if (chat != null) chat.extractRenderState(graphics);
+        if (playerList != null) playerList.extractRenderState(graphics);
     }
 }

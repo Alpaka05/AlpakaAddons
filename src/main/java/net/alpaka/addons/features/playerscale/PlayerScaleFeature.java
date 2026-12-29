@@ -6,7 +6,6 @@ import net.alpaka.addons.features.nametag.CustomNameTagFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.phys.Vec3;
 
@@ -133,6 +132,6 @@ public final class PlayerScaleFeature {
     }
 
     private static float clamp(float value) {
-        return Mth.clamp(value, MIN_SCALE, MAX_SCALE);
+        return Math.clamp(value, MIN_SCALE, MAX_SCALE);
     }
 }

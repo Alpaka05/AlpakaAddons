@@ -11,6 +11,9 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
@@ -39,6 +42,8 @@ import java.util.function.Supplier;
 public final class SignPriceGuard {
     /** The line of Hypixel's price signs that takes the answer. */
     private static final int ANSWER = 0;
+    /** Darker than the menus' red, which is made for dark panels and hard to read on oak. */
+    private static final int PRICE_RED = 0xFFA80000;
 
     /** What the player did that may be closing the editor right now. */
     private enum Input { NONE, KEY, CLICK }
@@ -50,7 +55,8 @@ public final class SignPriceGuard {
     private final Supplier<PriceCheck.Market> market;
     private final PriceHold hold = new PriceHold();
     private Input input = Input.NONE;
-    private int lineBefore = ANSWER;
+    /** What had the focus: a line of the sign, or Done reached with Tab. */
+    private GuiEventListener focusBefore = null;
     /** The answer as typed, before anything that hooks Done rewrites the line. */
     private String typedBefore = "";
     /** Whether this key press or click was held back. */
@@ -113,10 +119,10 @@ public final class SignPriceGuard {
             end();
             return consumed;
         });
-        ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
+        ScreenEvents.afterExtract(screen).register((s, graphics) -> {
             // No key or click is being handled while a frame is drawn, whatever became of the last one.
             input = Input.NONE;
-            draw(graphics, mouseX, mouseY);
+            draw(graphics, graphics.mouseX(), graphics.mouseY());
         });
     }
 
@@ -129,10 +135,29 @@ public final class SignPriceGuard {
         return line == null ? "" : line;
     }
 
+    /**
+     * The sign's lines as the editor types them: since 26.4 each is a text field of its own. By
+     * their class, so a field another mod put on the screen is not taken for one.
+     */
+    private List<EditBox> fields() {
+        List<EditBox> fields = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof EditBox field && field.getClass().getEnclosingClass() == AbstractSignEditScreen.class) fields.add(field);
+        }
+        return fields;
+    }
+
+    /** Writes the answer on the sign and into its field, which would otherwise keep the old one. */
+    private void write(String text) {
+        List<EditBox> fields = fields();
+        if (fields.size() > ANSWER && !fields.get(ANSWER).getValue().equals(text)) fields.get(ANSWER).setValue(text);
+        sign().alpaka$setMessage(ANSWER, text);
+    }
+
     private void begin(Input by) {
         input = by;
         heldNow = false;
-        lineBefore = sign().alpaka$getLine();
+        focusBefore = screen.getFocused();
         typedBefore = line();
     }
 
@@ -141,12 +166,16 @@ public final class SignPriceGuard {
         input = Input.NONE;
         if (!heldNow) return;
         heldNow = false;
-        moveTo(lineBefore);
+        if (focusBefore instanceof EditBox field && fields().contains(field)) {
+            moveTo(field);
+        } else if (focusBefore != null) {
+            screen.setFocused(focusBefore);
+        }
     }
 
-    private void moveTo(int line) {
-        sign().alpaka$setLine(line);
-        sign().alpaka$signField().setCursorToEnd();
+    private void moveTo(EditBox field) {
+        screen.setFocused(field);
+        field.moveCursorToEnd(false);
     }
 
     /**
@@ -179,7 +208,7 @@ public final class SignPriceGuard {
         }
         heldNow = true;
         heldValue = value;
-        sign().alpaka$messages()[ANSWER] = typedBefore;
+        write(typedBefore);
         return false;
     }
 
@@ -194,10 +223,10 @@ public final class SignPriceGuard {
         AlpakaNotifications.sendLines("Price Not Sent", warning.notSent().stream().map(line -> (Component) Component.literal(line)).toList());
     }
 
-    /** The answer line's color: red while the warning shows. */
-    public static boolean marks(AbstractSignEditScreen screen, String line) {
-        SignPriceGuard guard = of(screen);
-        return guard != null && !line.isEmpty() && line.equals(guard.line()) && guard.warning() != null;
+    /** Writes the answer in red while the warning shows, and in the sign's own color again after. */
+    private void mark(boolean suspicious) {
+        List<EditBox> fields = fields();
+        if (fields.size() > ANSWER) fields.get(ANSWER).setTextColor(suspicious ? PRICE_RED : sign().alpaka$textColor());
     }
 
     /** The warning to show for what is typed, null for none or while the player is still typing. */
@@ -211,15 +240,16 @@ public final class SignPriceGuard {
 
     /** Puts the suggested price on the sign, in plain digits: not every prompt of Hypixel's reads "1.27m". */
     private void accept() {
-        sign().alpaka$setLine(ANSWER);
-        sign().alpaka$setMessage(Coins.plain(suggestion, true));
-        moveTo(ANSWER);
+        write(Coins.plain(suggestion, true));
+        List<EditBox> fields = fields();
+        if (fields.size() > ANSWER) moveTo(fields.get(ANSWER));
         buttonW = 0;
     }
 
     private void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         buttonW = 0;
         PriceCheck.Warning warning = warning();
+        mark(warning != null && PriceGuard.enabled() && !line().isEmpty());
         if (warning == null) return;
         Font font = Minecraft.getInstance().font;
         // Right of the sign, which is 94 wide: under it sits Done, and over it Skyblocker writes its sum.
@@ -232,9 +262,10 @@ public final class SignPriceGuard {
         if (hint.size() == 1 && GuiFont.width(font, escape) <= inner) hint.add(GuiFont.text(escape).getVisualOrderText());
         int buttonH = warning.hasSuggestion() ? AlpakaStyle.BUTTON_H + 7 : 0;
         int h = 2 * AlpakaStyle.PAD + PriceWarning.TITLE_H + table.height() + 4 + buttonH + hint.size() * 10 - 2;
-        // Level with the sign, and higher where it would otherwise reach over Done, which vanilla puts here.
-        int done = screen.height / 4 + 144;
-        int y = Math.max(6, Math.min(60, done - 6 - h));
+        // Level with the sign, which stands in the middle, and higher where it would otherwise reach
+        // over Done, which vanilla puts in a footer of this height.
+        int done = screen.height - HeaderAndFooterLayout.DEFAULT_HEADER_AND_FOOTER_HEIGHT;
+        int y = Math.max(6, Math.min((screen.height - h) / 2, done - 6 - h));
 
         AlpakaStyle.panel(graphics, x, y, w, h);
         int tx = x + AlpakaStyle.PAD;

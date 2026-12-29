@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState
 import net.minecraft.network.chat.Component
+import net.minecraft.world.entity.EntityAttachment
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.decoration.ArmorStand
@@ -29,6 +30,7 @@ import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.sin
 
 /**
@@ -96,13 +98,17 @@ object PlayerModelRenderer {
     /**
      * The pet's name tag: its size in blocks per font pixel, a little under vanilla's 0.025, at which
      * "[Lv100] Golden Dragon" came out wider than the avatar is tall. [PET_TAG_BOTTOM] is how high
-     * above the anchor its bottom edge sits: just over the head at the top of its bob, and ending
-     * where the avatar's own name tag begins. [PET_TAG_HALF_WIDTH] is the room kept for it to
+     * above the anchor its bottom edge sits: just over the avatar's head, and ending where
+     * the avatar's own name tag (or the health line below the name) begins. [PET_TAG_HALF_WIDTH] is the room kept for it to
      * either side of the pet, enough for "[Lv100] Golden Dragon".
      */
     private const val NAME_TAG_SCALE = 0.02f
-    private const val PET_TAG_BOTTOM = 2.1f
+    private const val PET_TAG_BOTTOM = 2.05f
     private const val PET_TAG_HALF_WIDTH = 1.2f
+
+    /** Vanilla's name tag size, in blocks per font pixel, and the room kept beside it, in font pixels. */
+    private const val AVATAR_TAG_SCALE = 0.025f
+    private const val AVATAR_TAG_MARGIN = 4
 
     /**
      * The equipment column left of the avatar, as multiples of the scale: how far left of the anchor
@@ -412,10 +418,22 @@ object PlayerModelRenderer {
         state.outlineColor = EntityRenderState.NO_OUTLINE
         // The HUD avatar never burns, even while the real player is on fire.
         state.displayFireAnimation = false
-        // The name tag above the avatar is optional; without it only the model is drawn. The line
-        // below the name (health on Hypixel) is a field of its own that vanilla draws even
-        // without a name, so it has to go too.
-        if (!AlpakaConfig.instance.playerModelShowNameTag) {
+        // The room to either side the name needs, in GUI pixels from the avatar's middle.
+        var tagHalfWidth = 0
+        if (AlpakaConfig.instance.playerModelShowNameTag && !entity.isInvisible) {
+            // Vanilla never gives the camera entity a name, so the extracted state only has one
+            // when another mod shows the player their own tag in the world. The HUD's switch does
+            // not depend on that, so the name and where it goes are filled in here. The place is
+            // set back to the avatar's size, which is always 1.
+            val name = entity.displayName
+            state.nameTag = name
+            state.nameTagAttachment = entity.attachments
+                .getNullable(EntityAttachment.NAME_TAG, 0, entity.getYRot(1.0f))
+                ?.scale(1.0 / entity.scale)
+            tagHalfWidth = nameTagHalfWidth(name, size)
+        } else {
+            // Without the tag only the model is drawn. The line below the name (health on Hypixel)
+            // is a field of its own that vanilla draws even without a name, so it has to go too.
             state.nameTag = null
             state.scoreText = null
         }
@@ -444,17 +462,29 @@ object PlayerModelRenderer {
             state.scale = 1.0f
         }
 
+        val sideRoom = maxOf(0, tagHalfWidth - (x1 - x0) / 2)
         graphics.entity(
             state,
             size.toFloat(),
             Vector3f(0.0f, state.boundingBoxHeight / 2.0f + Y_OFFSET, 0.0f),
             bodyFlip,
             pitchRot,
-            x0,
+            // A long name with its rank is wider than the padded box and would be cut at both ends.
+            // Growing both sides alike keeps the middle, and with it the avatar, where it is.
+            x0 - sideRoom,
             y0,
-            x1,
+            x1 + sideRoom,
             y1
         )
+    }
+
+    /** Half of what the avatar's name tag takes up on screen, in GUI pixels, with a little to spare. */
+    private fun nameTagHalfWidth(name: Component, size: Int): Int {
+        val cfg = AlpakaConfig.instance
+        // Custom Name Tag draws the avatar's tag too, in the size set there.
+        val tagScale = if (cfg.customNameTagEnabled) maxOf(1.0f, cfg.nameTagScale) else 1.0f
+        val width = Minecraft.getInstance().font.width(name) + 2 * AVATAR_TAG_MARGIN
+        return ceil(width * AVATAR_TAG_SCALE * tagScale * size / 2.0f).toInt()
     }
 
     private const val PET_STAND_ID = -0x414C51

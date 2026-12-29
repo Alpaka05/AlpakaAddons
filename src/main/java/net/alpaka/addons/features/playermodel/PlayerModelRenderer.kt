@@ -412,8 +412,13 @@ object PlayerModelRenderer {
         state.outlineColor = EntityRenderState.NO_OUTLINE
         // The HUD avatar never burns, even while the real player is on fire.
         state.displayFireAnimation = false
-        // The name tag above the avatar is optional; without it only the model is drawn.
-        if (!AlpakaConfig.instance.playerModelShowNameTag) state.nameTag = null
+        // The name tag above the avatar is optional; without it only the model is drawn. The line
+        // below the name (health on Hypixel) is a field of its own that vanilla draws even
+        // without a name, so it has to go too.
+        if (!AlpakaConfig.instance.playerModelShowNameTag) {
+            state.nameTag = null
+            state.scoreText = null
+        }
 
         if (state is LivingEntityRenderState) {
             val cfg = AlpakaConfig.instance

@@ -191,6 +191,27 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
+    void theBlazeMuteCarriesOverToItsSounds() throws IOException {
+        AlpakaConfig noise = load("{\"muteVanillaSoundsInBlazeSlayer\": true, \"blazeMuteAllWorldAudio\": false}");
+        assertTrue(noise.cleanBlazeMuteBlazes);
+        assertTrue(noise.cleanBlazeMuteFireballs);
+        assertTrue(noise.cleanBlazeMuteFireLava);
+        assertTrue(noise.cleanBlazeMuteLightning);
+        assertFalse(noise.cleanBlazeMuteFerocity, "it was not muted before");
+        assertFalse(noise.cleanBlazeMuteOtherSounds);
+        assertFalse(saved().contains("muteVanillaSoundsInBlazeSlayer"), "the old switch is gone from the file");
+
+        AlpakaConfig all = load("{\"muteVanillaSoundsInBlazeSlayer\": true, \"blazeMuteAllWorldAudio\": true}");
+        assertTrue(all.cleanBlazeMuteBlazes);
+        assertTrue(all.cleanBlazeMuteFerocity);
+        assertTrue(all.cleanBlazeMuteOtherSounds);
+
+        AlpakaConfig off = load("{\"muteVanillaSoundsInBlazeSlayer\": false, \"blazeMuteAllWorldAudio\": true}");
+        assertFalse(off.cleanBlazeMuteBlazes);
+        assertFalse(off.cleanBlazeMuteOtherSounds, "it only counted with the mute on");
+    }
+
+    @Test
     void aFileFromANewerVersionGetsNoStepsAndKeepsItsNumber() throws IOException {
         JsonObject newer = new JsonObject();
         newer.addProperty("configVersion", 99);

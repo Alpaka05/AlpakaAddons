@@ -261,6 +261,20 @@ public class AlpakaConfig {
     public boolean cleanBlazeLightning = true;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
     public boolean cleanBlazeNameTags = false;
+    /** What Clean Blaze mutes during a Blaze quest; which sounds each covers is in {@code CleanBlazeSounds}. */
+    public boolean cleanBlazeMuteBlazes = false;
+    public boolean cleanBlazeMuteFireballs = false;
+    public boolean cleanBlazeMuteExplosions = false;
+    public boolean cleanBlazeMuteFerocity = false;
+    public boolean cleanBlazeMuteDemons = false;
+    public boolean cleanBlazeMuteFirePillar = false;
+    public boolean cleanBlazeMuteFireLava = false;
+    public boolean cleanBlazeMuteLightning = false;
+    public boolean cleanBlazeMuteFlares = false;
+    public boolean cleanBlazeMuteAttacks = false;
+    public boolean cleanBlazeMutePlayersHurt = false;
+    /** Every world sound without a switch above. The UI, master, voice and music channels never are. */
+    public boolean cleanBlazeMuteOtherSounds = false;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
@@ -323,12 +337,12 @@ public class AlpakaConfig {
     public float customSoundZombieRemedyVolume = 1.0f;
     public float customSoundSuccessfulHitVolume = 1.0f;
     public float customSoundLowHpHeartbeatVolume = 1.0f;
-    public boolean muteVanillaSoundsInBlazeSlayer = false;
     /**
-     * With the Blaze slayer mute on: every world sound instead of only the fight's own noise
-     * (blazes, fire, lava, ghasts, lightning). The UI, master, voice and music channels never are.
+     * Legacy, before Clean Blaze's Muted Sounds had a switch per sound: the fight's own noise, or
+     * with the second one every world sound. Read once by {@link #migrateBlazeMute} and then cleared.
      */
-    public boolean blazeMuteAllWorldAudio = false;
+    public Boolean muteVanillaSoundsInBlazeSlayer = null;
+    public Boolean blazeMuteAllWorldAudio = null;
     public float lowHpHeartbeatThreshold = 0.30f;
     public int menuAccentColor = 0xFF29B6B2; // Default teal
     /** Index into {@code AlpakaStyle.Theme}: how the Alpaka menus look. 0 is the dark default. */
@@ -1768,6 +1782,7 @@ public class AlpakaConfig {
         boolean chromaMoved = instance.migrateChroma();
         instance.migrateInventoryHudVisibility();
         instance.migrateWorldAgeHud();
+        boolean blazeMuteMoved = instance.migrateBlazeMute();
         // Inventory buttons laid out for 18 px move to where they belong at 22 px; each button
         // carries the size it was laid out for, so this needs no number either.
         boolean buttonsMoved = net.alpaka.addons.features.inventorybuttons.InventoryButtonLayout.migrate(instance.inventoryButtons);
@@ -1784,7 +1799,7 @@ public class AlpakaConfig {
             instance.activeItemPresetIndex = -1;
         }
 
-        if (!existedAtStart || sanitized > 0 || migrated || buttonsMoved || chromaMoved) save();
+        if (!existedAtStart || sanitized > 0 || migrated || buttonsMoved || chromaMoved || blazeMuteMoved) save();
         applyMenuTheme();
     }
 
@@ -1986,6 +2001,34 @@ public class AlpakaConfig {
     }
 
     /**
+     * Clean Blaze's two mute switches became one per kind of sound; whoever had them on keeps hearing
+     * just as little. Returns whether anything moved, so the file is written without the old fields.
+     */
+    private boolean migrateBlazeMute() {
+        if (muteVanillaSoundsInBlazeSlayer == null && blazeMuteAllWorldAudio == null) return false;
+        // The second switch only did something while the first was on.
+        if (Boolean.TRUE.equals(muteVanillaSoundsInBlazeSlayer)) {
+            cleanBlazeMuteBlazes = true;
+            cleanBlazeMuteFireballs = true;
+            cleanBlazeMuteFireLava = true;
+            cleanBlazeMuteLightning = true;
+            if (Boolean.TRUE.equals(blazeMuteAllWorldAudio)) {
+                cleanBlazeMuteExplosions = true;
+                cleanBlazeMuteFerocity = true;
+                cleanBlazeMuteDemons = true;
+                cleanBlazeMuteFirePillar = true;
+                cleanBlazeMuteFlares = true;
+                cleanBlazeMuteAttacks = true;
+                cleanBlazeMutePlayersHurt = true;
+                cleanBlazeMuteOtherSounds = true;
+            }
+        }
+        muteVanillaSoundsInBlazeSlayer = null;
+        blazeMuteAllWorldAudio = null;
+        return true;
+    }
+
+    /**
      * The World Age HUD became the Performance HUD's Show Day. Whoever had it on keeps seeing the
      * day where and how it was; if the Performance HUD was off, it comes on with only the day shown,
      * so nothing appears that was not there before.
@@ -2109,7 +2152,6 @@ public class AlpakaConfig {
         this.customSoundInventoryClick = false;
         this.customSoundZombieRemedy = false;
         this.customSoundSuccessfulHit = false;
-        this.muteVanillaSoundsInBlazeSlayer = false;
         this.playerModelEnabled = false;
         this.performanceHudEnabled = false;
         this.slayerHudEnabled = false;

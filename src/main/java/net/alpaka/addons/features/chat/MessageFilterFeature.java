@@ -292,7 +292,7 @@ public final class MessageFilterFeature {
     static boolean matchesCustom(String text, java.util.List<CustomMessageFilter> filters) {
         if (filters == null) return false;
         for (CustomMessageFilter filter : filters) {
-            if (filter != null && filter.matches(text)) return true;
+            if (filter != null && filter.hide && filter.matches(text)) return true;
         }
         return false;
     }

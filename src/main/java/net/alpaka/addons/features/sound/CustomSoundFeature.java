@@ -217,10 +217,18 @@ public class CustomSoundFeature {
     }
 
     private static void playSelectedNotificationSound() {
+        playNotificationSound(AlpakaConfig.instance.notificationSoundIndex);
+    }
+
+    /**
+     * Plays one of the notification sounds, at their volume, whatever is chosen for the
+     * notifications: a Message Filter alert picks its own.
+     */
+    public static void playNotificationSound(int index) {
         // Checked first: before register() (and in unit tests) there is no sound and no game.
         SoundEvent[] sounds = NOTIFICATION_SOUNDS;
         if (sounds.length == 0) return;
-        SoundEvent sound = sounds[Math.clamp(AlpakaConfig.instance.notificationSoundIndex, 0, sounds.length - 1)];
+        SoundEvent sound = sounds[Math.clamp(index, 0, sounds.length - 1)];
         float vol = AlpakaConfig.instance.notificationSoundVolume;
         if (sound == null || vol <= 0.0f) return;
         Minecraft mc = Minecraft.getInstance();

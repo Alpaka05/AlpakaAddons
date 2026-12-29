@@ -52,6 +52,7 @@ public final class SessionLifecycle {
 
     private static void onDisconnect() {
         disconnectedAtMs = System.currentTimeMillis();
+        net.alpaka.addons.features.slayer.SmolderingPolarization.save();
         // First, while the profile that earned them is still known.
         SlayerDropTracker.settle();
         AlpakaStats.onLeave();
@@ -98,6 +99,7 @@ public final class SessionLifecycle {
 
     /** Nothing waiting to be written is lost on exit. */
     private static void onStopping() {
+        net.alpaka.addons.features.slayer.SmolderingPolarization.save();
         AlpakaConfig.endDeferredSaves();
         SlayerDropTracker.settle();
         AlpakaStats.flushOnExit();

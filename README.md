@@ -100,7 +100,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
 - **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
-- **Message Filter:** hides the messages your own filters match.
+- **Message Filter:** hides the Hypixel spam you pick, and whatever your own filters match.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
 - **Chat Bubbles:** every message in a bubble of its own, colored by its channel.

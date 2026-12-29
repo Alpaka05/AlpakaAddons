@@ -534,6 +534,8 @@ public final class DevScreenshotTour {
             screen("config-search-more", () -> new AlpakaConfigScreen(null, "blaze").withMoreOptionsOpen()),
             screen("config-inventory-hud", () -> AlpakaConfigScreen.openOn("Interface", "Inventory HUD")),
             screen("config-hud-style", () -> AlpakaConfigScreen.openOn("Design", "HUD Style")),
+            screen("config-message-filter", () -> AlpakaConfigScreen.openOnOption(null, "message_filter_types")),
+            screen("config-message-filter-slayer", () -> AlpakaConfigScreen.openOnOption(null, "message_filter_slayer")),
             screen("config-better-chat", () -> AlpakaConfigScreen.openOn("Chat", "Better Chat")),
             screen("config-style-timer", () -> AlpakaConfigScreen.openOn("Slayer", "Slayer Boss Timer")),
             screen("config-reset-all", () -> AlpakaConfigScreen.openOn("Main", "Setup & Reset")),

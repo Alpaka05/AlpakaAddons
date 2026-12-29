@@ -22,7 +22,7 @@ private const val DUNGEON_ROOMS = "https://raw.githubusercontent.com/Quantizr/Du
  * routes ([list]) but every room's secrets, for what the routes leave out.
  */
 enum class RouteSource(val pack: String, val url: String, val rooms: Int, val list: Boolean = false) {
-    FLAME_OF_WAR("FlameOfWar Routes", SECRET_ROUTES + "fowroutes.json", 109),
+    FLAME_OF_WAR("FlameOfWar Routes", SECRET_ROUTES + "fowroutes.json", 108),
     POPKA("3ppopka Routes", SECRET_ROUTES + "3ppopkaroutes.json", 100),
     ALL_SECRETS("Dungeon Rooms Mod Secrets", DUNGEON_ROOMS + "secretlocations.json", 122, true);
 

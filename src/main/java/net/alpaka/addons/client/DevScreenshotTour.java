@@ -1995,7 +1995,9 @@ public final class DevScreenshotTour {
         secretsFill(5, 70, 18, 5, 70, 18, "cracked_stone_bricks");
         secretsFill(6, 70, 25, 6, 70, 25, "chest");
         secretsFill(17, 70, 13, 17, 70, 13, "wither_skeleton_skull");
-        secretsCommand("summon bat " + (SECRETS_CORNER - 16 + 0.5) + " 72 " + (SECRETS_CORNER - 41 + 0.5) + " {NoAI:1b}");
+        secretsCommand("summon bat " + (SECRETS_CORNER - 16 + 0.5) + " 72 " + (SECRETS_CORNER - 41 + 0.5)
+                // A secret's bat has 100 health; one with a plain bat's 6 does not count.
+                + " {NoAI:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100.0}]}");
         secretsCommand("summon item " + (SECRETS_CORNER - 20 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)
                 + " {Item:{id:\"ender_pearl\",count:1,components:{\"minecraft:custom_name\":\"Spirit Leap\"}},PickupDelay:32767}");
         secretsCommand("summon item " + (SECRETS_CORNER - 21 + 0.5) + " 70 " + (SECRETS_CORNER - 46 + 0.5)

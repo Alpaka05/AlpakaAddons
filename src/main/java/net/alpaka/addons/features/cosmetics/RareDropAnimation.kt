@@ -3,7 +3,6 @@ package net.alpaka.addons.features.cosmetics
 import com.google.gson.JsonObject
 import com.mojang.serialization.JsonOps
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink
-import net.alpaka.addons.client.gui.GlowRenderState
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.cosmetics.RareDrops.Kind
 import net.alpaka.addons.features.itemvalue.ItemPrices
@@ -34,57 +33,53 @@ import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ResolvableProfile
-import org.joml.Matrix3x2f
 import java.util.Locale
 import java.util.Optional
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.math.abs
-import kotlin.random.Random
 
 /**
- * A rare drop flies onto the screen: the item alone, no text, big and in 3D. It shoots up from below
- * the screen's edge, tumbling end over end, lands in the middle with a flash and a shock wave,
- * whirls round and settles facing the player, then turns on show in its light until it spins up
- * and vanishes in a sparkle. The light is the drop's own ([Effect]): crossed greatswords and a
- * spiked crest in the slayer's color for a slayer drop, a rainbow behind the item for a dye, a
- * rotating runic magic circle for a dungeon reward, unfurling guardian wings and floating hearts
- * for a pet, and diagonal shooting stars streaking behind the item with sparkling comet tails for
- * the rest; Special Effects off leaves the item alone. Bound to the screen, not the world, so it
- * stays where it is while the player turns, and it is drawn over an open menu too.
+ * A rare drop pops up on the screen, plain and big: the item in 3D with a white outline round it,
+ * its name over it in its rarity's color and what it sells for under it, both in Minecraft's bold
+ * font. It grows in with a swing, throwing off a few pixel sparks, the name follows, the price
+ * counts up from nothing; then it sways gently until all of it fades away. Name, price and sparks
+ * can each be switched off. Bound to the screen, not the world, so it stays where it is while the
+ * player turns, and it is drawn over an open menu too.
  *
  * Which drops count is read off Hypixel's chat lines ([RareDrops]): a slayer's rarest drop, a dye
  * the player finds, a dungeon chest's rare reward, and any other drop, pets included, whose price is
  * known and at least the set minimum. Client-side only: nothing is sent and nobody else sees
- * it. The item is drawn by [RareDropItemRenderer]; the light from soft shapes ([GlowRenderState]).
+ * it. The item and its outline are drawn by [RareDropItemRenderer].
  *
  * The item's look comes by its id in Hypixel's and SkyCofl's item lists ([ItemIcons], [ItemNames]),
- * the price for the Minimum Value from the Bazaar or the lowest BIN ([ItemPrices]); both only with
+ * the price, shown and for the Minimum Value, from the Bazaar or the lowest BIN ([ItemPrices]); both only with
  * Network Features on. A slayer's headline drop looks right without them, from textures that ship
  * with the mod.
  */
 object RareDropAnimation {
 
-    /** How long the item flies, from below the screen to resting in its place, in seconds. */
-    private const val FLY_SECONDS = 0.9f
+    /** How long the item takes to grow to its size, and how long to swing round to the front, in seconds. */
+    private const val GROW_SECONDS = 0.45f
+    private const val SWING_SECONDS = 0.8f
 
-    /**
-     * How far the flight overshoots its place before it settles back: the back-easing's constant.
-     * It first reaches its place at [FLY_SECONDS] / (1 + this), the moment it lands.
-     */
-    private const val OVERSHOOT = 1.6f
+    /** When the item stands there, and the chime starts, in seconds. */
+    private const val LAND = 0.12f
 
-    /** When the item first reaches its place, with the flash, the shock wave and the chime, in seconds. */
-    private const val LAND = FLY_SECONDS / (1f + OVERSHOOT)
+    /** When the name comes in, and the price after it, and how long either takes to, in seconds. */
+    private const val NAME_AT = 0.45f
+    private const val PRICE_AT = 0.9f
+    private const val TEXT_SECONDS = 0.2f
 
-    /** How long the end takes, the item spinning up and shrinking into a sparkle, in seconds. */
-    private const val FADE_SECONDS = 0.9f
+    /** How long the price counts up, in seconds. */
+    private const val COUNT_SECONDS = 1.2f
 
-    /** How often the item makes a full turn on show, in seconds, and how long that turn takes. */
-    private const val TURN_EVERY = 3.2f
-    private const val TURN_SECONDS = 1.1f
+    /** How long the sparks fly, in seconds, and how many there are. */
+    private const val SPARK_SECONDS = 0.9f
+    private const val SPARKS = 26
+
+    /** How long all of it takes to fade away at the end, in seconds. */
+    private const val FADE_SECONDS = 0.45f
 
     /**
      * Where SkyHanni's titles stand by default, in GUI pixels from the top: the big line at three
@@ -97,7 +92,14 @@ object RareDropAnimation {
     private const val HOTBAR_PX = 52f
 
     /** How big the item is at Size 1, in GUI pixels. */
-    private const val ITEM_PX = 56f
+    private const val ITEM_PX = 60f
+
+    /** How big the name and the price are at Size 1, in times the font's own size. */
+    private const val NAME_SCALE = 1.5f
+    private const val PRICE_SCALE = 1.75f
+
+    /** The gap between the item and its texts, for an item 1 across. */
+    private const val TEXT_GAP = 0.13f
 
     /** Drops that come while one plays wait their turn; more than this many are let go. */
     private const val QUEUE_MAX = 3
@@ -106,19 +108,15 @@ object RareDropAnimation {
     private const val REPEAT_MS = 10_000L
 
     /**
-     * How long the item's look is looked for while the lists load before it flies in anyway, in
-     * seconds: it only sets off once it has something to show.
+     * How long the item's look is looked for while the lists load before it comes in anyway, in
+     * seconds: it only comes in once it has something to show.
      */
     private const val RESOLVE_SECONDS = 3f
 
-    // Gold, from the white-hot center out to the deep amber at the edges of the light.
-    private const val GOLD_PALE = 0xFFF4C0
-    private const val GOLD = 0xFFD447
-    private const val GOLD_DEEP = 0xFFA51F
-    private const val AMBER = 0xFF7A12
+    private const val GOLD = 0xFFAA00
 
     /**
-     * The chime as the item lands: a rising major arpeggio on bells, the top note doubled by a
+     * The chime as the item comes in: a rising major arpeggio on bells, the top note doubled by a
      * chime and the first by an amethyst shimmer. Each note is (seconds after the landing, pitch).
      */
     private val NOTES = floatArrayOf(
@@ -131,30 +129,20 @@ object RareDropAnimation {
     /** SkyBlock's rarities by the color of their names, in SkyCofl's order for pet ids. */
     private val RARITY_COLORS = intArrayOf(0xFFFFFF, 0x55FF55, 0x5555FF, 0xAA00AA, 0xFFAA00, 0xFF55FF)
 
-    /** Which light a drop gets, by what it is: a dye does not look like a slayer drop. */
-    private enum class Effect {
-        /** A slayer's headline drop: crossed greatswords, a spiked boss crest and rising embers in the slayer's color. */
-        GOLDEN,
-        /** A dye: a broad rainbow drawing itself over the item, glittering; confetti raining down. */
-        PRISM,
-        /** A dungeon reward: a rotating Catacombs runic magic circle with inscribed glyphs and a hexagram seal. */
-        ARCANE,
-        /** A pet: layered guardian wings unfurling behind the item with floating taming hearts. */
-        BLOOM,
-        /** Any other valuable drop: diagonal shooting stars with luminous comet tails and trailing sparks. */
-        STARBURST,
-    }
-
-    private class Drop(val kind: Kind, val name: String, val nameColor: Int, val accent: Int, val effect: Effect) {
+    /** [samplePrice] stands in for the price of the config's test drops while there is none. */
+    private class Drop(val kind: Kind, val name: String, val nameColor: Int, val samplePrice: Double? = null) {
         /** When the drop's turn came; its item is looked for from then on. */
         var queuedNanos = 0L
 
-        /** When the item set off, once its look was found; 0 while it is still looked for. */
+        /** When the item came in, once its look was found; 0 while it is still looked for. */
         var startNanos = 0L
         var notesPlayed = 0
 
-        /** Which side the item comes in from, -1 for the left and 1 for the right, and which way it turns. */
-        val side = if (Random.nextBoolean()) 1f else -1f
+        /** What it sells for and when that was known, [startNanos] or later; null until then. */
+        var price: Double? = null
+        var priceNanos = 0L
+
+        val title: Component = Component.literal(name).withStyle(ChatFormatting.BOLD)
 
         var id: String? = null
         var stack: ItemStack = ItemStack.EMPTY
@@ -229,25 +217,17 @@ object RareDropAnimation {
             }
         }
         if (!wanted) return
-        show(found.kind, found.name, color, if (headline) boss else null)
+        show(found.kind, found.name, color)
     }
 
-    private fun show(kind: Kind, name: String, color: Int?, slayer: SlayerType?) {
+    private fun show(kind: Kind, name: String, color: Int?, samplePrice: Double? = null) {
         val now = System.currentTimeMillis()
         recent.entries.removeIf { now - it.value > REPEAT_MS }
         val key = name.lowercase(Locale.ROOT)
         if (key in recent) return
         recent[key] = now
 
-        val accent = if (slayer != null) accentOf(slayer) else color ?: AMBER
-        val effect = when {
-            slayer != null -> Effect.GOLDEN
-            kind == Kind.DYE -> Effect.PRISM
-            kind == Kind.DUNGEON -> Effect.ARCANE
-            kind == Kind.PET -> Effect.BLOOM
-            else -> Effect.STARBURST
-        }
-        val drop = Drop(kind, name, color ?: GOLD, accent, effect)
+        val drop = Drop(kind, name, color ?: GOLD, samplePrice)
         if (current == null) start(drop) else if (queue.size < QUEUE_MAX) queue.addLast(drop)
     }
 
@@ -276,33 +256,19 @@ object RareDropAnimation {
         recent.remove(sample.name.lowercase(Locale.ROOT))
         current = null
         queue.clear()
-        show(sample.kind, sample.name, sample.color, sample.slayer)
+        show(sample.kind, sample.name, sample.color, sample.price)
     }
 
-    private class Sample(val kind: Kind, val name: String, val color: Int, val slayer: SlayerType?)
+    private class Sample(val kind: Kind, val name: String, val color: Int, val price: Double)
 
     private val SAMPLES = listOf(
-        Sample(Kind.DROP, "Judgement Core", 0xFFAA00, SlayerType.ENDERMAN),
-        Sample(Kind.DYE, "Necron Dye", 0xFFAA00, null),
-        Sample(Kind.DUNGEON, "Necron's Handle", 0xAA00AA, null),
-        Sample(Kind.PET, "Ender Dragon", 0xFFAA00, null),
-        Sample(Kind.DROP, "Smoldering VI", 0x5555FF, null),
-        Sample(Kind.DROP, "High Class Archfiend Dice", 0xFFAA00, SlayerType.BLAZE),
+        Sample(Kind.DROP, "Judgement Core", 0xFFAA00, 210_000_000.0),
+        Sample(Kind.DYE, "Necron Dye", 0xFFAA00, 95_000_000.0),
+        Sample(Kind.DUNGEON, "Necron's Handle", 0xAA00AA, 430_000_000.0),
+        Sample(Kind.PET, "Ender Dragon", 0xFFAA00, 550_000_000.0),
+        Sample(Kind.DROP, "Smoldering VI", 0x5555FF, 24_000_000.0),
+        Sample(Kind.DROP, "High Class Archfiend Dice", 0xFFAA00, 60_000_000.0),
     )
-
-    /**
-     * Each slayer's own color, woven into the gold of its headline drop: the blade edges and
-     * fullers, the crest's channel and gems, the landing slash and the rising embers.
-     */
-    private fun accentOf(type: SlayerType): Int = when (type) {
-        SlayerType.ZOMBIE -> 0x4CE862
-        SlayerType.SPIDER -> 0xF03838
-        SlayerType.WOLF -> 0x6EC8FF
-        SlayerType.ENDERMAN -> 0xB85CFF
-        SlayerType.BLAZE -> 0xFF5E1A
-        SlayerType.VAMPIRE -> 0xEB224B
-        else -> AMBER
-    }
 
     /**
      * The color of the character at [index] of the line's plain text: the color Hypixel gave the
@@ -365,7 +331,7 @@ object RareDropAnimation {
      */
     private fun resolve(drop: Drop, wait: Float) {
         if (drop.resolved) return
-        // A slayer's headline drop ships with the mod: it needs no list and flies in at once.
+        // A slayer's headline drop ships with the mod: it needs no list and comes in at once.
         bundled(drop.name)?.let {
             drop.stack = it
             drop.resolved = true
@@ -399,7 +365,7 @@ object RareDropAnimation {
             if (drop.stack.isEmpty) drop.stack = fallbackStack(drop)
             drop.resolved = true
         } else if (wait > RESOLVE_SECONDS && drop.stack.isEmpty) {
-            // Slow lists: something flies in meanwhile, and the right look takes over once it comes.
+            // Slow lists: something comes in meanwhile, and the right look takes over once it comes.
             drop.stack = fallbackStack(drop)
             drop.standIn = true
         }
@@ -481,7 +447,7 @@ object RareDropAnimation {
         val cfg = AlpakaConfig.instance
         val now = System.nanoTime()
         if (drop.startNanos == 0L) {
-            // The item only sets off once there is something to show: at once when the lists are in,
+            // The item only comes in once there is something to show: at once when the lists are in,
             // a few seconds at most while they load.
             val wait = ((now - drop.queuedNanos) / 1e9).toFloat()
             resolve(drop, wait)
@@ -497,538 +463,151 @@ object RareDropAnimation {
         resolve(drop, RESOLVE_SECONDS + t)
         playDueNotes(drop, t)
 
+        findPrice(drop, now)
+
         val size = cfg.rareDropAnimationSize.coerceIn(0.5f, 2.5f)
         val r = ITEM_PX * size
-        val width = graphics.guiWidth().toFloat()
-        val height = graphics.guiHeight().toFloat()
-        // Where it rests, and where it sets off: below the screen's bottom edge, off to one side.
-        val cx = width / 2f
-        val cy = restY(height, r)
-        val fromX = cx + drop.side * minOf(0.3f * width, 3.5f * r)
-        val fromY = height + 1.3f * r
-
-        val p = (t / FLY_SECONDS).coerceIn(0f, 1f)
-        val sinceLand = t - LAND
+        val fadeIn = smooth((t / 0.2f).coerceIn(0f, 1f))
         // How far the end has got: 0 until the last FADE_SECONDS, then up to 1.
-        val end = ((t - (duration - FADE_SECONDS)) / FADE_SECONDS).coerceIn(0f, 1f)
-        // How much it has calmed down after landing, for the slow sway and bob of the show.
-        val calm = smooth((sinceLand / 1.2f).coerceIn(0f, 1f))
+        val end = smooth(((t - (duration - FADE_SECONDS)) / FADE_SECONDS).coerceIn(0f, 1f))
+        val alpha = 1f - end
 
-        val ix = flightX(t, fromX, cx)
-        val iy = flightY(t, fromY, cy) - 0.6f * r * end * end
-        val bob = 0.05f * r * sin((t - FLY_SECONDS) * 2.4f) * smooth(((t - FLY_SECONDS) / 0.8f).coerceIn(0f, 1f))
+        mc.itemModelResolver.updateForTopItem(drop.itemState, drop.stack, ItemDisplayContext.FIXED, level, null, 0)
+        // A head or a block shows three of its sides, standing on a corner; a flat item its front.
+        val solid = drop.itemState.usesBlockLight()
 
-        // Small far off and growing as it comes near, a jolt when it lands, a last swell before it
-        // shrinks away to nothing.
-        val near = 0.45f + 0.55f * easeOutCubic(p)
-        val jolt = if (sinceLand > 0f) 0.22f * (sinceLand * 10f) * exp(1f - sinceLand * 10f) else 0f
-        val away = (1f - easeInBack(end)).coerceAtLeast(0f)
-        val grow = near * (1f + jolt) * away
+        // The name over the item and the price under it, close to it, and the whole of it in place.
+        val scale = mc.window.guiScale
+        val room = graphics.guiWidth() - 16f
+        val price = drop.price
+        val nameScale = if (cfg.rareDropAnimationName) textScale(mc, drop.title, NAME_SCALE * size, room, scale) else 0f
+        val fullPrice = if (cfg.rareDropAnimationPrice && price != null) coins(price) else null
+        val priceScale = if (fullPrice != null) textScale(mc, fullPrice, PRICE_SCALE * size, room, scale) else 0f
+        val half = (if (solid) 0.78f else 0.7f) * r
+        val gap = TEXT_GAP * r
+        val above = half + if (nameScale > 0f) gap + CAPS_PX * nameScale else 0f
+        val below = half + if (cfg.rareDropAnimationPrice) gap + CAPS_PX * PRICE_SCALE * size else 0f
+        val cx = graphics.guiWidth() / 2f
+        val cy = restY(graphics.guiHeight().toFloat(), above, below) + 0.08f * r * end
 
-        // Two flips end over end on the way up, banking into the curve; two whirls round that
-        // slow down to face the player; on show a full turn every few seconds over a gentle sway;
-        // at the end it spins up faster and faster.
-        val tumble = -4f * PI.toFloat() * (1f - easeOutCubic((t / (FLY_SECONDS * 1.15f)).coerceIn(0f, 1f)))
-        val whirl = 4f * PI.toFloat() * (1f - exp(-t * 2.2f))
-        val onShow = t - 2.4f
-        val turns = if (onShow <= 0f) 0f else {
-            val n = kotlin.math.floor(onShow / TURN_EVERY)
-            n + easeInOutCubic(((onShow - n * TURN_EVERY) / TURN_SECONDS).coerceIn(0f, 1f))
-        }
-        val spin = drop.side * (whirl + 2f * PI.toFloat() * turns + 14f * end * end * end) + 0.3f * sin(t * 1.2f) * calm
-        val tilt = -0.18f + tumble + 0.1f * sin(t * 1.4f) * calm
-        val roll = -drop.side * 0.6f * (1f - easeOutCubic(p)) + 0.07f * sin(t * 0.9f + 1f) * calm
+        if (cfg.rareDropAnimationEffects) drawSparks(graphics, drop, cx, cy, r, t, alpha)
 
-        val landed = smooth((sinceLand / 0.25f).coerceIn(0f, 1f))
-        val fade = smooth(((duration - t) / FADE_SECONDS).coerceIn(0f, 1f))
-
-        val sink = graphics as AlpakaGuiElementSink
-        val pose = Matrix3x2f(graphics.pose())
-        if (cfg.rareDropAnimationEffects) {
-            drawFlight(sink, pose, drop, t, r, fromX, fromY, cx, cy, landed)
-            if (drop.effect == Effect.PRISM) drawRainbow(sink, pose, cx, cy, r, sinceLand, landed, end)
-            drawLight(sink, pose, drop, ix, iy, r, sinceLand, landed * fade)
-            drawVanish(sink, pose, drop, ix, iy, r, end, sinceLand)
-        }
-
-        // The item over its light: a later stratum is drawn after the light's.
+        // The item over its sparks: a later stratum is drawn after the earlier.
         graphics.nextStratum()
-        // An item frame's view of the item (FIXED) is half a block across: twice r makes it r wide.
-        val itemScale = 2f * r * grow
-        if (itemScale > 1f && !drop.stack.isEmpty) {
-            mc.itemModelResolver.updateForTopItem(drop.itemState, drop.stack, ItemDisplayContext.FIXED, level, null, 0)
-            // A fixed box, a little bigger than the item at its biggest and turned any way, so the
-            // picture's texture is made once rather than again every frame. The box sits on whole
-            // GUI pixels; the rest of the way is moved inside the picture, so the flight glides.
-            val half = (r * 1.25f).toInt()
-            val x = ix.toInt()
-            val y = iy.toInt()
-            sink.`alpaka$submitPicture`(RareDropItemRenderer.State(drop.itemState, spin, tilt, roll,
-                ix - x, iy - y + bob, x - half, y - half, x + half, y + half, itemScale))
+        val grown = easeOutBack((t / GROW_SECONDS).coerceIn(0f, 1f), 1.4f)
+        val swing = 1f - easeOutCubic((t / SWING_SECONDS).coerceIn(0f, 1f))
+        val spin = (if (solid) SOLID_SPIN else 0f) - 2.4f * swing + (if (solid) 0.22f else 0.3f) * sin(t * 1.5f)
+        val tilt = (if (solid) SOLID_TILT else 0f) + 0.05f * sin(t * 1.1f + 1f)
+        // An item frame's view of the item (FIXED) is half a block across for a head or a block, and
+        // a whole one for a flat item, which gets a little more for being only a picture.
+        val itemScale = (if (solid) 2f else 1.4f) * r * (0.5f + 0.5f * grown) * (1f - 0.1f * end)
+        // A fixed box, big enough for the item turned any way with its outline and shadow, so the
+        // picture's texture is made once rather than again every frame. The box sits on whole GUI
+        // pixels; the rest of the way is moved inside the picture, so it glides.
+        val box = (r * 1.25f).toInt()
+        val x = cx.toInt()
+        val y = cy.toInt()
+        (graphics as AlpakaGuiElementSink).`alpaka$submitPicture`(RareDropItemRenderer.State(drop.itemState, spin, tilt, 0f,
+            cx - x, cy - y, x - box, y - box, x + box, y + box, itemScale, fadeIn * alpha))
+
+        graphics.nextStratum()
+        if (nameScale > 0f) {
+            val shown = smooth(((t - NAME_AT) / TEXT_SECONDS).coerceIn(0f, 1f))
+            drawText(graphics, mc, drop.title, cx, cy - half - gap - CAPS_PX * nameScale, nameScale, scale, drop.nameColor, shown * alpha)
         }
+        if (fullPrice != null && price != null) {
+            // From its turn, or from when it was known if the prices took longer than that.
+            val since = t - maxOf(PRICE_AT, ((drop.priceNanos - drop.startNanos) / 1e9).toFloat())
+            val counted = easeOutCubic((since / COUNT_SECONDS).coerceIn(0f, 1f))
+            val shown = smooth((since / TEXT_SECONDS).coerceIn(0f, 1f))
+            drawText(graphics, mc, if (counted >= 1f) fullPrice else coins(price * counted), cx, cy + half + gap,
+                priceScale, scale, GOLD, shown * alpha)
+        }
+    }
+
+    /** How high the font's capitals and digits are, in its own pixels. */
+    private const val CAPS_PX = 7f
+
+    /** How a head or a block stands: turned a little to the side and tipped forward, its top in view. */
+    private const val SOLID_SPIN = 0.6f
+    private const val SOLID_TILT = 0.45f
+
+    /** Takes the price as soon as the item's id and the prices are in; it stays what it was then. */
+    private fun findPrice(drop: Drop, now: Long) {
+        // Before that the id is only a guess, and the price could be another item's.
+        if (drop.price != null || !drop.resolved) return
+        // The slayers' headline drops come with their look but without an id.
+        if (drop.id == null) drop.id = idFor(drop.kind, drop.name, drop.nameColor)
+        val found = ItemPrices.quote(drop.id)?.price()?.takeIf { it >= 1.0 }
+            ?: drop.samplePrice.takeIf { !ItemPrices.loading() || !AlpakaConfig.instance.allowApiCalls } ?: return
+        drop.price = found
+        drop.priceNanos = now
+    }
+
+    private fun coins(amount: Double): Component =
+        Component.literal(String.format(Locale.ROOT, "%,d coins", amount.toLong())).withStyle(ChatFormatting.BOLD)
+
+    /**
+     * The scale to draw a text at: near [wanted], small enough for [room] GUI pixels, and such that
+     * each of the font's pixels covers a whole number of the screen's, which keeps them all alike.
+     */
+    private fun textScale(mc: Minecraft, text: Component, wanted: Float, room: Float, guiScale: Int): Float {
+        val fits = minOf(wanted, room / mc.font.width(text).coerceAtLeast(1))
+        val pixels = if (fits < wanted) kotlin.math.floor(fits * guiScale) else kotlin.math.round(fits * guiScale)
+        return pixels.coerceAtLeast(1f) / guiScale
+    }
+
+    /** A text centered on [cx] with its top at [top], both moved onto the screen's own pixels. */
+    private fun drawText(graphics: GuiGraphicsExtractor, mc: Minecraft, text: Component, cx: Float, top: Float,
+                         scale: Float, guiScale: Int, rgb: Int, alpha: Float) {
+        // Below this the font takes the color for one without an alpha and draws it solid.
+        if (alpha < 0.02f) return
+        // The font counts the empty pixel after the last letter.
+        val left = cx - (mc.font.width(text) - 1) * scale / 2f
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate(kotlin.math.round(left * guiScale) / guiScale, kotlin.math.round(top * guiScale) / guiScale)
+        pose.scale(scale, scale)
+        graphics.text(mc.font, text, 0, 0, argb(rgb, alpha), true)
+        pose.popMatrix()
     }
 
     /**
-     * How far down the item rests, in GUI pixels, for an item [r] across on a screen [height] high:
-     * clear of the title SkyHanni shows for a rare drop, which stands at a fixed height from the
-     * top. Under it where there is room above the hotbar, else over it.
+     * Small pixel sparks thrown out from behind the item as it comes in, squares and diamonds in a
+     * pale shade of the name's color, that slow down, sink a little and shrink away.
      */
-    private fun restY(height: Float, r: Float): Float {
-        val reach = 0.62f * r
-        val below = TITLE_BOTTOM + reach
-        if (below <= height - HOTBAR_PX - reach) return below
-        return minOf(TITLE_TOP - reach, height * 0.36f).coerceAtLeast(reach + 4f)
-    }
-
-    /** Where the item is across the screen [t] seconds after it set off: it swings in from its side early. */
-    private fun flightX(t: Float, fromX: Float, cx: Float): Float =
-        fromX + (cx - fromX) * easeOutQuint((t / FLY_SECONDS).coerceIn(0f, 1f))
-
-    /** Where the item is up the screen [t] seconds after it set off: it shoots up, past its place and back. */
-    private fun flightY(t: Float, fromY: Float, cy: Float): Float =
-        fromY + (cy - fromY) * easeOutBack((t / FLY_SECONDS).coerceIn(0f, 1f), OVERSHOOT)
-
-    /**
-     * The color of the [i]th piece of light of a drop's effect, [t] seconds after it landed: gold and
-     * the slayer's color for a slayer drop, the whole rainbow running round for a dye, and the drop's
-     * rarity color with paler light for the rest.
-     */
-    private fun tint(drop: Drop, i: Int, t: Float): Int = when (drop.effect) {
-        Effect.GOLDEN -> when (i % 3) { 0 -> GOLD_PALE; 1 -> GOLD; else -> drop.accent }
-        Effect.PRISM -> hue(fract(i * 0.137f + t * 0.25f))
-        Effect.ARCANE -> if (i % 2 == 0) AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f) else drop.accent
-        Effect.BLOOM -> when (i % 3) { 0 -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.55f); 1 -> drop.accent; else -> 0xFFD6E8 }
-        Effect.STARBURST -> when (i % 3) { 0 -> GOLD_PALE; 1 -> GOLD; else -> vibrantRarity(drop.accent) }
-    }
-
-    /** A bright, not quite full color at [h] round the color wheel, from 0 to 1. */
-    private fun hue(h: Float): Int {
-        val k = h * 6f
-        fun channel(n: Float): Int {
-            val x = fract((n + k) / 6f) * 6f
-            val v = 1f - 0.85f * maxOf(0f, minOf(x, 4f - x, 1f))
-            return (v * 255f).toInt().coerceIn(0, 255)
-        }
-        return (channel(5f) shl 16) or (channel(3f) shl 8) or channel(1f)
-    }
-
-    /**
-     * The flight's light: a glow around the item on its way up and a trail of light behind it along
-     * the path it came, both going out as it lands ([landed] from 0 to 1).
-     */
-    private fun drawFlight(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, t: Float, r: Float,
-                           fromX: Float, fromY: Float, cx: Float, cy: Float, landed: Float) {
-        val left = 1f - landed
-        if (left <= 0f) return
-        val x = flightX(t, fromX, cx)
-        val y = flightY(t, fromY, cy)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, 0.9f * r, GlowRenderState.GLOW, 0, argb(tint(drop, 1, t), 0.7f * left)))
-        val trail = 14
-        for (k in 1..trail) {
-            val tk = t - k * 0.022f
-            if (tk < 0f) break
-            val fall = 1f - k / (trail + 1f)
-            val px = flightX(tk, fromX, cx)
-            val py = flightY(tk, fromY, cy)
-            val near = 0.45f + 0.55f * easeOutCubic((tk / FLY_SECONDS).coerceIn(0f, 1f))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, px, py, (0.5f * fall + 0.1f) * r * near,
-                GlowRenderState.GLOW, 0, argb(tint(drop, k, t), 0.75f * fall * left)))
-            // Sparks shed along the trail, drifting off it a little.
-            val seed = AuraEffects.hash(k * 29 + 5)
-            val drift = (seed - 0.5f) * 0.8f * r * (k / trail.toFloat())
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, px + drift, py + 0.2f * r * fall, (0.08f + 0.08f * seed) * r,
-                GlowRenderState.SPARKLE, 0, argb(tint(drop, k * 2, t), fall * left)))
-        }
-    }
-
-    /**
-     * The end: as the item shrinks away ([end] from 0 to 1) a star of light flares up where it was,
-     * with a ring running out from it, and goes out with it.
-     */
-    private fun drawVanish(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, x: Float, y: Float, r: Float, end: Float, t: Float) {
-        val u = ((end - 0.55f) / 0.45f).coerceIn(0f, 1f)
-        if (u <= 0f || u >= 1f) return
-        val flare = sin(u * PI.toFloat())
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.6f + 0.9f * u) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), 0.7f * flare)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.3f + 0.8f * flare) * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, flare)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.3f + 1.6f * easeOutCubic(u)) * r, GlowRenderState.RING, 70,
-            argb(tint(drop, 1, t), 0.8f * (1f - u))))
-    }
-
-    /**
-     * Everything that glows around the resting item at (cx, cy), for an item [r] across, [t] seconds
-     * after it landed: the landing's flash, then the drop's own effect, all at [light].
-     */
-    private fun drawLight(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        if (light <= 0f) return
-        drawLanding(sink, pose, drop, cx, cy, r, t)
-        when (drop.effect) {
-            Effect.GOLDEN -> drawGolden(sink, pose, drop, cx, cy, r, t, light)
-            Effect.PRISM -> drawPrism(sink, pose, drop, cx, cy, r, t, light)
-            Effect.ARCANE -> drawArcane(sink, pose, drop, cx, cy, r, t, light)
-            Effect.BLOOM -> drawBloom(sink, pose, drop, cx, cy, r, t, light)
-            Effect.STARBURST -> drawStarburst(sink, pose, drop, cx, cy, r, t, light)
-        }
-    }
-
-    /** The landing burst: tailored to the drop's effect, with PRISM's classic shock rings unchanged. */
-    private fun drawLanding(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float) {
-        val burst = (t / 0.85f).coerceIn(0f, 1f)
-        if (burst >= 1f) return
-        val k = easeOutCubic(burst)
-        val gone = 1f - burst
-        if (drop.effect == Effect.PRISM) {
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.6f + 2.2f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * 0.9f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 3.2f * k) * r, GlowRenderState.RING, 90, argb(tint(drop, 1, t), gone * 0.9f)))
-            val late = easeOutCubic(((t - 0.12f) / 0.8f).coerceIn(0f, 1f))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.3f + 2.0f * late) * r, GlowRenderState.RING, 50, argb(tint(drop, 2, t), (1f - late) * 0.7f)))
-            val sparks = 18
-            for (i in 0 until sparks) {
-                val seed = AuraEffects.hash(i * 41 + 11)
-                val angle = i * (2f * PI.toFloat() / sparks) + seed
-                val dist = (0.5f + (1.6f + 1.2f * seed) * k) * r
-                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * dist, cy + sin(angle) * dist + 0.5f * r * burst * burst,
-                    (0.09f + 0.07f * seed) * r * gone + 1f, GlowRenderState.SPARKLE, 0, argb(tint(drop, i, t), gone)))
-            }
-            return
-        }
-
-        // Brief bright center flash + crisp shock ring for the landing impact.
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.5f + 1.5f * k) * r, GlowRenderState.GLOW, 0, argb(tint(drop, 0, t), gone * gone * 0.85f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.4f + 2.1f * k) * r, GlowRenderState.RING, 65, argb(tint(drop, 1, t), gone * gone * 0.8f)))
-
-        // Slayer: twin diagonal slash flashes along the crossed sword axes.
-        if (drop.effect == Effect.GOLDEN && t < 0.45f) {
-            val slash = 1f - (t / 0.45f)
-            val reach = (1.6f + 0.8f * easeOutCubic(1f - slash)) * r
-            for (angle in floatArrayOf(-0.838f, -PI.toFloat() + 0.838f)) {
-                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach, 0.12f * r * slash, angle,
-                    GlowRenderState.GLOW, 0, argb(drop.accent, slash * 0.85f)))
-                sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, cx, cy, reach * 0.92f, 0.045f * r * slash, angle,
-                    GlowRenderState.GLOW, 0, argb(0xFFFFFF, slash * 0.95f)))
-            }
-        }
-
-        // Dungeon: an arcane shaft descends briefly as the seal ignites.
-        if (drop.effect == Effect.ARCANE) {
-            val pillarCol = vibrantRarity(drop.accent)
-            sink.`alpaka$submitElement`(GlowRenderState.ray(pose, cx, cy, 0f, -1f, 0f, cy * (1f - k * 0.2f), (1.3f - 0.6f * k) * r,
-                argb(pillarCol, gone * gone * 0.75f)))
-        }
-
-        val sparks = 14
-        for (i in 0 until sparks) {
-            val seed = AuraEffects.hash(i * 41 + 11)
-            val angle = i * (2f * PI.toFloat() / sparks) + seed * 0.5f
-            val dist = (0.5f + (1.3f + 0.9f * seed) * k) * r
-            val shape = if (drop.effect == Effect.BLOOM && i % 3 == 0) GlowRenderState.HEART else GlowRenderState.SPARKLE
-            val size = (if (shape == GlowRenderState.HEART) 0.14f else 0.08f + 0.06f * seed) * r * gone + 1f
-            val col = if (shape == GlowRenderState.HEART) 0xFF6B9D else tint(drop, i, t)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx + cos(angle) * dist, cy + sin(angle) * dist + 0.35f * r * burst * burst,
-                size, shape, 0, argb(col, gone)))
-        }
-    }
-
-    /**
-     * A slayer's headline drop: two beveled greatswords slashing into a cross behind the item over
-     * a spiked golden boss trophy crest, glowing in the slayer's own color, with rising embers.
-     */
-    private fun drawGolden(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val reveal = easeOutBack((t / 0.52f).coerceIn(0f, 1f), 1.15f).coerceIn(0f, 1.04f)
-        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-        val param = (reveal.coerceIn(0f, 1f) * 1000f).toInt()
-        val quadR = 1.80f * r * (0.94f + 0.06f * reveal)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, quadR,
-            GlowRenderState.SLAYER_CREST, param, timeMs, 0, argb(GOLD, light), drop.accent))
-
-        // Rising slayer embers & forge sparks drifting upward around the crossed blades.
-        val embers = 18
-        for (i in 0 until embers) {
+    private fun drawSparks(graphics: GuiGraphicsExtractor, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, alpha: Float) {
+        val life = t / SPARK_SECONDS
+        if (life <= 0f || life >= 1f) return
+        val color = argb(AuraEffects.mix(drop.nameColor, 0xFFFFFF, 0.45f), alpha)
+        val pose = graphics.pose()
+        for (i in 0 until SPARKS) {
             val seed = AuraEffects.hash(i * 31 + 7)
-            val period = 1.6f + 1.1f * seed
-            val life = fract(t / period + AuraEffects.hash(i * 17 + 3))
-            val spread = (AuraEffects.hash(i * 13 + 1) - 0.5f) * 2.8f * r
-            val sway = sin(life * 5.2f + i * 1.9f) * 0.16f * r
-            val x = cx + spread + sway
-            val y = cy + (1.0f - 2.25f * life) * r
-            val twinkle = sin(life * PI.toFloat())
-            val col = when (i % 3) {
-                0 -> drop.accent
-                1 -> GOLD_PALE
-                else -> AuraEffects.mix(drop.accent, 0xFFFFFF, 0.45f)
-            }
-            val size = (0.08f + 0.09f * seed) * r
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size * 1.4f, GlowRenderState.GLOW, 0, argb(col, light * twinkle * 0.55f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, size, GlowRenderState.SPARKLE, 0, argb(col, light * twinkle)))
+            val angle = (i + 0.7f * AuraEffects.hash(i * 17 + 3)) * (2f * PI.toFloat() / SPARKS)
+            val distance = (0.35f + (0.35f + 0.6f * seed) * easeOutCubic(life)) * r
+            // Each goes out at a time of its own in the second half.
+            val left = 1f - smooth(((life - 0.4f - 0.3f * AuraEffects.hash(i * 13 + 1)) / 0.3f).coerceIn(0f, 1f))
+            val size = (0.012f + 0.016f * AuraEffects.hash(i * 23 + 5)) * r * left
+            if (size <= 0.1f) continue
+            pose.pushMatrix()
+            pose.translate(cx + cos(angle) * distance * 1.15f, cy + sin(angle) * distance + 0.12f * r * life * life)
+            if (i % 2 == 0) pose.rotate(PI.toFloat() / 4f)
+            pose.scale(size, size)
+            graphics.fill(-1, -1, 1, 1, color)
+            pose.popMatrix()
         }
     }
 
     /**
-     * A dye: a real rainbow, broad, arching over the item behind it. It draws itself from left to
-     * right, a star at its tip, glitters along its whole length once it stands, twinkles while it
-     * stays and at the end dissolves into sparkles. A color-shifting glow behind the item and confetti raining down.
+     * How far down the item rests, in GUI pixels, on a screen [height] high, when it and its texts
+     * reach [above] and [below] that: clear of the title SkyHanni shows for a rare drop, which
+     * stands at a fixed height from the top. Under it where there is room above the hotbar, else
+     * over it.
      */
-    private fun drawPrism(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val breathe = 0.5f + 0.5f * sin(t * 2.2f)
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.7f + 0.25f * breathe) * r, GlowRenderState.GLOW, 0, argb(hue(fract(t * 0.12f)), light * 0.4f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (0.95f + 0.15f * breathe) * r, GlowRenderState.GLOW, 0, argb(hue(fract(t * 0.12f + 0.5f)), light * 0.45f)))
-
-        // Confetti raining down past the item, swaying as it falls.
-        val confetti = 30
-        for (i in 0 until confetti) {
-            val seed = AuraEffects.hash(i * 31 + 7)
-            val life = fract(t / (1.6f + 1.0f * seed) + AuraEffects.hash(i * 17 + 3))
-            val x = cx + (AuraEffects.hash(i * 13 + 1) - 0.5f) * 3.6f * r + sin(life * 6f + i) * 0.25f * r
-            val y = cy - 1.8f * r + 3.6f * r * life
-            val fade = sin(life * PI.toFloat())
-            // Each piece a little slip of paper turning over as it falls.
-            val turn = abs(cos(life * 9f + i))
-            sink.`alpaka$submitElement`(GlowRenderState.ellipse(pose, x, y, 0.09f * r, (0.02f + 0.06f * turn) * r, i + life * 4f,
-                GlowRenderState.GLOW, 0, argb(hue(seed), light * fade)))
-        }
-    }
-
-    /**
-     * The dye's rainbow, a broad arc over the item resting at (cx, cy) and behind it; see [drawPrism].
-     */
-    private fun drawRainbow(sink: AlpakaGuiElementSink, pose: Matrix3x2f, cx: Float, cy: Float, r: Float,
-                            t: Float, landed: Float, end: Float) {
-        if (landed <= 0f) return
-        // Its middle a little below the item, so the item stands under the top of the arc.
-        val radius = 2.3f * r
-        val ccx = cx
-        val ccy = cy + 0.8f * r
-        val reveal = easeInOutCubic(((t - 0.1f) / 1.3f).coerceIn(0f, 1f))
-        val alpha = 0.75f * landed * (1f - smooth(end))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, ccx, ccy, radius, GlowRenderState.RAINBOW,
-            (reveal * 1000f).toInt().coerceIn(0, 1000), argb(0xFFFFFF, alpha)))
-
-        val bandIn = radius * 0.7f
-        val bandW = radius * 0.3f
-        fun pointX(along: Float, across: Float) = ccx + (bandIn + bandW * across) * cos(PI.toFloat() * (1f - along))
-        fun pointY(along: Float, across: Float) = ccy - (bandIn + bandW * across) * sin(PI.toFloat() * (1f - along))
-
-        // The star at the tip as it draws itself.
-        if (reveal in 0.001f..0.999f) {
-            val x = pointX(reveal, 0.5f)
-            val y = pointY(reveal, 0.5f)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, 0.7f * r, GlowRenderState.GLOW, 0, argb(0xFFFFFF, 0.7f * landed)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.4f + 0.08f * sin(t * 30f)) * r, GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, landed)))
-        }
-
-        // Glitter running along it from left to right as it stands complete, then a slow twinkle,
-        // and a shower of sparkles as it fades away at the end.
-        val run = (t - 1.4f) / 1.1f
-        val sparkles = 36
-        for (i in 0 until sparkles) {
-            // Kept off the faded feet of the arc.
-            val along = 0.08f + 0.84f * AuraEffects.hash(i * 23 + 5)
-            val across = AuraEffects.hash(i * 7 + 2)
-            val wave = if (run in -0.3f..1.3f) exp(-((run * 1.3f - 0.15f - along).let { it * it }) * 80f) else 0f
-            val twinkle = if (run > 0f) maxOf(0f, sin(t * (2f + AuraEffects.hash(i * 3 + 1) * 2f) + i)).let { it * it * it * it } * 0.6f else 0f
-            val shower = sin(end * PI.toFloat()) * maxOf(0f, sin(t * 9f + i * 1.3f))
-            val flash = maxOf(wave, twinkle, shower) * landed
-            if (flash < 0.03f || reveal < along) continue
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, pointX(along, across), pointY(along, across),
-                (0.12f + 0.16f * flash) * r, GlowRenderState.SPARKLE, 0, argb(AuraEffects.mix(hue(0.78f * (1f - across)), 0xFFFFFF, 0.5f), flash)))
-        }
-    }
-
-    /**
-     * A dungeon reward: an ancient Catacombs runic magic circle tracing itself around the item,
-     * with 12 rotating arcane glyphs, a counter-rotating hexagram seal, and rising essence motes.
-     */
-    private fun drawArcane(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val primary = vibrantRarity(drop.accent)
-        // Pair purple dungeon drops with Wither-gold inner seal, and gold dungeon drops with mystic violet.
-        val secondary = if (drop.accent == 0xFFAA00) 0xC46BFF else 0xFFD97D
-        val reveal = easeInOutCubic((t / 0.72f).coerceIn(0f, 1f))
-        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-        val param = (reveal * 1000f).toInt().coerceIn(0, 1000)
-
-        // The Catacombs Runic Seal (outer ticks at ~1.48r, cleanly clear of the screen edge).
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, 1.68f * r,
-            GlowRenderState.RUNIC_CIRCLE, param, timeMs, 0, argb(primary, light), secondary))
-
-        // Ascending arcane essence motes drifting softly upward around the magic circle.
-        val motes = 16
-        for (i in 0 until motes) {
-            val seed = AuraEffects.hash(i * 29 + 11)
-            val period = 2.0f + 1.2f * seed
-            val life = fract(t / period + AuraEffects.hash(i * 19 + 5))
-            val ang = AuraEffects.hash(i * 13 + 7) * 2f * PI.toFloat() + t * 0.25f
-            val dist = (1.05f + 0.65f * seed) * r
-            val x = cx + cos(ang) * dist
-            val y = cy + sin(ang) * dist * 0.45f + (0.60f - 1.45f * life) * r
-            val fade = sin(life * PI.toFloat())
-            val col = if (i % 3 == 0) secondary else AuraEffects.mix(primary, 0xFFFFFF, 0.45f)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.07f + 0.08f * seed) * r,
-                GlowRenderState.SPARKLE, 0, argb(col, light * fade * reveal)))
-        }
-    }
-
-    /**
-     * A pet drop: symmetrical layered guardian wings unfurling gracefully behind the pet and gently
-     * breathing, accompanied by warm floating taming hearts and delicate spirit sparkles.
-     */
-    private fun drawBloom(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val base = vibrantRarity(drop.accent)
-        val tip = AuraEffects.mix(base, 0xFFF9E6, 0.72f)
-        val open = easeOutBack((t / 0.65f).coerceIn(0f, 1f), 1.15f).coerceIn(0f, 1.04f)
-        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-        val param = (open.coerceIn(0f, 1f) * 1000f).toInt()
-
-        // Wide isotropic quad (aspect 1.75) for the sweeping luminous wings.
-        sink.`alpaka$submitElement`(GlowRenderState.box(pose, cx, cy, 2.485f * r, 1.42f * r,
-            GlowRenderState.PET_WINGS, param, timeMs, 0, argb(base, light), tip))
-
-        // Delicate glowing Minecraft-inspired taming hearts drifting upward around the wings.
-        val hearts = 8
-        for (i in 0 until hearts) {
-            val seed = AuraEffects.hash(i * 37 + 5)
-            val period = 2.2f + 1.0f * seed
-            val life = fract(t / period + AuraEffects.hash(i * 17 + 9))
-            val side = if (i % 2 == 0) -1f else 1f
-            val x = cx + side * (0.72f + 1.20f * seed) * r + sin(life * 5.0f + i * 2.1f) * 0.20f * r
-            val y = cy + (0.70f - 1.95f * life) * r
-            val fade = sin(life * PI.toFloat())
-            val heartCol = if (i % 3 == 0) 0xFF568D else AuraEffects.mix(0xFF669A, base, 0.24f)
-            val hSize = (0.14f + 0.06f * seed) * r * (0.88f + 0.12f * sin(t * 4f + i))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, hSize, GlowRenderState.HEART, 0, argb(heartCol, light * fade * 0.94f)))
-        }
-
-        // Warm spirit sparkles twinkling gently off the wingtips.
-        val sparkles = 14
-        for (i in 0 until sparkles) {
-            val seed = AuraEffects.hash(i * 23 + 3)
-            val life = fract(t / (1.8f + 0.9f * seed) + AuraEffects.hash(i * 11 + 2))
-            val side = if (i % 2 == 0) -1f else 1f
-            val x = cx + side * (1.05f + 1.30f * seed) * r
-            val y = cy + (AuraEffects.hash(i * 7 + 1) - 0.55f) * 1.6f * r - 0.45f * life * r
-            val tw = sin(life * PI.toFloat())
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.08f + 0.08f * seed) * r,
-                GlowRenderState.SPARKLE, 0, argb(tip, light * tw * 0.9f)))
-        }
-    }
-
-    /**
-     * Any other valuable drop: a diagonal shower of luminous shooting stars streaking openly past
-     * the item with gently curved gold and rarity-tinted comet tails, bright star heads, and
-     * trailing sparks peeling off their wake.
-     */
-    private fun drawStarburst(sink: AlpakaGuiElementSink, pose: Matrix3x2f, drop: Drop, cx: Float, cy: Float, r: Float, t: Float, light: Float) {
-        val accent = if (drop.accent == 0xFFAA00) 0xFF9E2C else vibrantRarity(drop.accent)
-        val breathe = 0.5f + 0.5f * sin(t * 2.2f)
-        val timeMs = (t.coerceIn(0f, 30f) * 1000f).toInt()
-
-        // Soft, open celestial backdrop glow cradling the item (no ring or closed outline).
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.85f + 0.16f * breathe) * r,
-            GlowRenderState.GLOW, 0, argb(GOLD, light * 0.42f)))
-        sink.`alpaka$submitElement`(GlowRenderState.disc(pose, cx, cy, (1.18f + 0.10f * breathe) * r,
-            GlowRenderState.GLOW, 0, argb(accent, light * 0.34f)))
-
-        // Diagonal shooting stars sweeping upper-right -> lower-left across open lanes around the item.
-        // Perpendicular vector (px, py) = (-dy, dx) points up-left; positive lanes stay within 0.72r
-        // so tails remain cleanly below the top screen edge even on compact 480p displays.
-        val baseAngle = 2.74f // ~23° below horizontal, upper-right to lower-left
-        val lanes = floatArrayOf(0.58f, -0.78f, 0.14f, -0.34f, 0.72f, -0.96f, -0.10f, 0.38f)
-        val lengths = floatArrayOf(2.45f, 2.35f, 2.20f, 1.95f, 1.65f, 1.85f, 1.75f, 1.95f)
-        val widths = floatArrayOf(0.34f, 0.32f, 0.30f, 0.28f, 0.25f, 0.28f, 0.25f, 0.27f)
-        val periods = floatArrayOf(1.75f, 1.88f, 1.68f, 1.58f, 1.50f, 1.62f, 1.46f, 1.70f)
-        val phases = floatArrayOf(0.04f, 0.17f, 0.29f, 0.42f, 0.54f, 0.67f, 0.79f, 0.91f)
-        val headScales = floatArrayOf(1.18f, 1.14f, 1.06f, 0.96f, 0.90f, 0.98f, 0.88f, 0.94f)
-
-        for (i in lanes.indices) {
-            val seed = AuraEffects.hash(i * 37 + 13)
-            val ang = baseAngle + (seed - 0.5f) * 0.08f
-            val dx = cos(ang)
-            val dy = sin(ang)
-            val bx = -dx
-            val by = -dy
-            val px = -dy
-            val py = dx
-
-            val life = fract(t / periods[i] + phases[i])
-            val vis = smooth((life / 0.14f).coerceIn(0f, 1f)) * smooth(((1f - life) / 0.18f).coerceIn(0f, 1f))
-            if (vis <= 0.01f) continue
-
-            // Center the comet + trailing tail around the item so both left and right sides stay lively.
-            val travel = (-1.65f + 4.55f * life) * r
-            val laneOff = lanes[i] * r
-            val hx = cx + dx * travel + px * laneOff
-            val hy = cy + dy * travel + py * laneOff
-
-            val curLen = lengths[i] * r * (0.42f + 0.58f * smooth((life / 0.24f).coerceIn(0f, 1f)))
-            val halfW = widths[i] * r
-            // Slight natural gravity arc (curveParam > 500 curves the trailing tail gently upward).
-            val curveParam = (605 + (seed * 70f).toInt()).coerceIn(560, 710)
-            val curve = (curveParam / 1000f - 0.5f) * 0.72f
-
-            val goldLead = (i % 2 == 0)
-            val headCol = if (goldLead) GOLD_PALE else AuraEffects.mix(accent, 0xFFFFFF, 0.42f)
-            val tailCol = if (goldLead) GOLD else accent
-
-            // Curved luminous comet tail.
-            sink.`alpaka$submitElement`(GlowRenderState.comet(pose, hx, hy, dx, dy, curLen, halfW,
-                curveParam, timeMs + i * 310, argb(headCol, light * vis * 0.96f), tailCol))
-
-            // Crisp cascade of sparks shedding off and drifting slightly downward behind each comet.
-            val sparks = if (i < 4) 9 else 7
-            for (k in 0 until sparks) {
-                val u = ((k + 0.28f + 0.48f * AuraEffects.hash(i * 53 + k * 17 + 3)) / sparks).coerceIn(0.06f, 0.94f)
-                val jitter = (AuraEffects.hash(i * 29 + k * 11 + 7) - 0.5f) * 0.85f
-                val vOff = (curve * u * u + jitter * (0.34f + 0.65f * u)) * halfW
-                val sx = hx + bx * (u * curLen) + px * vOff
-                val sy = hy + by * (u * curLen) + py * vOff + 0.14f * u * u * r
-                val tw = maxOf(0f, sin(t * (8.0f + 3.2f * seed) + i * 2.1f + k * 1.9f)).let { 0.48f + 0.52f * it * it }
-                val sAlpha = light * vis * (1f - u * 0.62f) * tw
-                if (sAlpha <= 0.03f) continue
-                val sCol = if (k % 3 == 0) 0xFFFFFF else if (goldLead) GOLD_PALE else AuraEffects.mix(accent, 0xFFFFFF, 0.30f)
-                val sSize = (0.085f + 0.085f * (1f - u * 0.65f)) * headScales[i] * r
-                if (k % 2 == 0) {
-                    sink.`alpaka$submitElement`(GlowRenderState.disc(pose, sx, sy, sSize * 1.65f,
-                        GlowRenderState.GLOW, 0, argb(tailCol, sAlpha * 0.58f)))
-                }
-                sink.`alpaka$submitElement`(GlowRenderState.disc(pose, sx, sy, sSize,
-                    GlowRenderState.SPARKLE, 0, argb(sCol, sAlpha)))
-            }
-
-            // Radiant star head at the leading tip of the shooting star.
-            val hs = headScales[i]
-            val pulse = 0.90f + 0.10f * sin(t * 14f + i * 1.7f)
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, hx, hy, 0.40f * hs * r,
-                GlowRenderState.GLOW, 0, argb(tailCol, light * vis * 0.74f)))
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, hx, hy, 0.28f * hs * pulse * r,
-                GlowRenderState.SPARKLE, 0, argb(0xFFFFFF, light * vis)))
-        }
-
-        // Balanced ambient starlight twinkles framing both sides of the meteor shower.
-        val stars = 12
-        for (i in 0 until stars) {
-            val seed = AuraEffects.hash(i * 31 + 19)
-            val life = fract(t / (1.8f + 1.1f * seed) + AuraEffects.hash(i * 17 + 5))
-            val side = if (i % 2 == 0) -1f else 1f
-            val x = cx + side * (0.95f + 1.55f * AuraEffects.hash(i * 13 + 3)) * r
-            val y = cy + (AuraEffects.hash(i * 23 + 11) - 0.44f) * 2.0f * r
-            val fade = sin(life * PI.toFloat()).let { it * it }
-            if (fade < 0.04f) continue
-            val col = when (i % 3) {
-                0 -> 0xFFFFFF
-                1 -> GOLD_PALE
-                else -> AuraEffects.mix(accent, 0xFFFFFF, 0.42f)
-            }
-            sink.`alpaka$submitElement`(GlowRenderState.disc(pose, x, y, (0.07f + 0.075f * seed) * r,
-                GlowRenderState.SPARKLE, 0, argb(col, light * fade * 0.88f)))
-        }
-    }
-
-    /** Keeps dark or pure-white rarity colors vivid and legible on sculpted light effects. */
-    private fun vibrantRarity(rgb: Int): Int = when (rgb) {
-        0xAA00AA -> 0xB845FF // Epic: lift dark magenta into rich arcane violet
-        0xFFFFFF -> 0x8CE4FF // Common: luminous crystal ice instead of flat white
-        0x5555FF -> 0x4E82FF // Rare: crisp royal sapphire
-        0x55FF55 -> 0x3CE86E // Uncommon: rich emerald
-        else -> rgb
+    private fun restY(height: Float, above: Float, below: Float): Float {
+        val under = TITLE_BOTTOM + above
+        if (under <= height - HOTBAR_PX - below) return under
+        return minOf(TITLE_TOP - below, height * 0.36f).coerceAtLeast(above + 6f)
     }
 
     private fun argb(rgb: Int, alpha: Float): Int = ARGB.color((alpha * 255f).toInt().coerceIn(0, 255), rgb)
@@ -1038,28 +617,11 @@ object RareDropAnimation {
         return 1f - inv * inv * inv
     }
 
-    private fun easeOutQuint(x: Float): Float {
-        val inv = 1f - x
-        return 1f - inv * inv * inv * inv * inv
-    }
-
-    private fun easeInOutCubic(x: Float): Float =
-        if (x < 0.5f) 4f * x * x * x else 1f - (-2f * x + 2f).let { it * it * it } / 2f
-
-    /** Overshoots past 1 and settles back, by more the bigger [c1] is: what makes a move read as landing. */
+    /** Overshoots past 1 and settles back, by more the bigger [c1] is. */
     private fun easeOutBack(x: Float, c1: Float): Float {
-        val c3 = c1 + 1f
         val m = x - 1f
-        return 1f + c3 * m * m * m + c1 * m * m
-    }
-
-    /** Draws back a little below 0 first, then runs to 1: a last swell before something shrinks away. */
-    private fun easeInBack(x: Float): Float {
-        val c1 = 1.7f
-        return (c1 + 1f) * x * x * x - c1 * x * x
+        return 1f + (c1 + 1f) * m * m * m + c1 * m * m
     }
 
     private fun smooth(x: Float): Float = x * x * (3f - 2f * x)
-
-    private fun fract(x: Float): Float = x - kotlin.math.floor(x)
 }

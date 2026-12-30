@@ -143,7 +143,7 @@ public class AlpakaConfig {
     /** How strongly the aura glows, in percent. */
     public float auraBrightness = 80.0f;
     /**
-     * A rare drop flies onto the screen as a big spinning item in a golden glow, the item alone.
+     * A rare drop pops up on the screen as a big item with a white outline, its name and its price.
      * Drawn by this client only. Off by default while it is being tried out.
      */
     public boolean rareDropAnimationEnabled = false;
@@ -160,16 +160,17 @@ public class AlpakaConfig {
     public boolean rareDropAnimationValuable = true;
     /** What another drop has to be worth for the animation, in millions of coins. */
     public float rareDropAnimationMinValue = 5.0f;
-    /** How big the item and its glow are, as a factor. */
+    /** How big the item and its texts are, as a factor. */
     public float rareDropAnimationSize = 1.0f;
     /** How long the animation stays, in seconds. */
     public float rareDropAnimationDuration = 6.0f;
-    /** A rising chime as the item lands, heard only by this client. */
+    /** A rising chime as the item comes in, heard only by this client. */
     public boolean rareDropAnimationSound = true;
-    /**
-     * The light around the item (glow, rays, sparkles, the landing's flash), a different effect for
-     * slayer drops, dyes, dungeon rewards, pets and other drops. Off shows the item alone.
-     */
+    /** The item's name over it, in its rarity's color. */
+    public boolean rareDropAnimationName = true;
+    /** What the item sells for, counting up under it. Needs the network features for the price. */
+    public boolean rareDropAnimationPrice = true;
+    /** The small pixel sparks the item throws off as it comes in. */
     public boolean rareDropAnimationEffects = true;
 
     // Player scale. The model is drawn stretched or shrunk per axis, in the world only; the hitbox,

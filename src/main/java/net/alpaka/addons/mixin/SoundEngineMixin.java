@@ -32,6 +32,9 @@ import java.util.Set;
  * volume of zero, which vanilla answers by not starting it; a replacement is started once
  * {@code play} has returned, so nothing re-enters it halfway through. Cancelling at the head, as
  * this used to, hid those sounds from SkyHanni and broke its Hyperion cooldown.
+ *
+ * With Raise Sound Limit Simplified all of this runs on the sound engine's thread instead of the
+ * client thread, so nothing in here may search the level for entities; see {@link LocalAttackTracker}.
  */
 @Mixin(SoundEngine.class)
 public class SoundEngineMixin {

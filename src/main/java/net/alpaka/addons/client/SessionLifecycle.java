@@ -76,6 +76,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.worldage.WorldClockTracker.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
+        net.alpaka.addons.features.sound.LocalAttackTracker.reset();
         AlpakaStats.flushNow();
         net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.flushNow();
     }
@@ -93,6 +94,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.ragnarock.RagnarockFeature.reset();
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
+        net.alpaka.addons.features.sound.LocalAttackTracker.reset();
     }
 
     /** Nothing waiting to be written is lost on exit. */

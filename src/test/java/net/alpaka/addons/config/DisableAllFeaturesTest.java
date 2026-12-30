@@ -93,9 +93,9 @@ class DisableAllFeaturesTest {
             "slayerHudPauseOutsideArea", "minibossAlertOthers",
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
-            "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "cleanBlazeWispPools",
-            "etherwarpLineEnabled",
+            "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
+            "cleanBlazeWispPools",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",

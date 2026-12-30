@@ -18,6 +18,14 @@ internal class BearTimer(savedMs: Long? = null) {
     /** Until when the tab list may still show the time from before the last bear. */
     private var tabBehindUntilMs = 0L
 
+    /** The last of [WARN_AT_MS] chat was told about, so that a corrected time does not warn twice. */
+    private var warnedAtMs = Long.MAX_VALUE
+
+    /** Whether the effect was active when [notice] last looked. */
+    private var wasActive = remainingMs > 0L
+    private var remindersLeft = 0
+    private var lastNoticeMs = 0L
+
     /** Time the effect ran down for. */
     fun advance(elapsedMs: Long) {
         remainingMs = maxOf(0L, remainingMs - elapsedMs)
@@ -30,9 +38,47 @@ internal class BearTimer(savedMs: Long? = null) {
         tabBehindUntilMs = nowMs + TAB_LAG_MS
     }
 
+    /** The player took the effects off, so there is nothing to tell them. */
     fun clear() {
         remainingMs = 0L
         known = true
+        wasActive = false
+    }
+
+    /**
+     * What chat has to say now, or null. A single line is easily missed between the slayer messages,
+     * so the end is counted down with some time in between, and [remind]ed of a few times after.
+     */
+    fun notice(nowMs: Long, remind: Boolean): String? {
+        if (remainingMs > 0L) {
+            wasActive = true
+            if (remainingMs > WARN_AT_MS.first() + MINUTE_MS) warnedAtMs = Long.MAX_VALUE
+            val due = WARN_AT_MS.lastOrNull { remainingMs <= it } ?: return null
+            if (due >= warnedAtMs) return null
+            warnedAtMs = due
+            return "§eYour Polar Bear runs out in ${inWords()}."
+        }
+        if (wasActive) {
+            wasActive = false
+            warnedAtMs = Long.MAX_VALUE
+            remindersLeft = REMINDERS
+            lastNoticeMs = nowMs
+            return "§cYour Polar Bear ran out!"
+        }
+        if (!remind || remindersLeft == 0 || nowMs - lastNoticeMs < MINUTE_MS) return null
+        remindersLeft--
+        lastNoticeMs = nowMs
+        return "§cYour Polar Bear is inactive."
+    }
+
+    /** The time left for a sentence: whole minutes, or seconds in the last one. */
+    private fun inWords(): String {
+        val seconds = (remainingMs + 999) / 1000
+        val minutes = (seconds + 30) / 60
+        return when {
+            seconds < 55 -> if (seconds == 1L) "1 second" else "$seconds seconds"
+            else -> if (minutes == 1L) "1 minute" else "$minutes minutes"
+        }
     }
 
     /**
@@ -72,7 +118,14 @@ internal class BearTimer(savedMs: Long? = null) {
     }
 
     companion object {
-        const val BEAR_MS = 60 * 60_000L
+        private const val MINUTE_MS = 60_000L
+        const val BEAR_MS = 60 * MINUTE_MS
+
+        /** How long before the end chat says so, longest first. */
+        private val WARN_AT_MS = listOf(5 * MINUTE_MS, MINUTE_MS, 10_000L)
+
+        /** How often chat says once more, a minute apart, that the effect is over. */
+        private const val REMINDERS = 3
 
         /** How long the tab list gets to catch up with a bear just eaten. */
         private const val TAB_LAG_MS = 10_000L

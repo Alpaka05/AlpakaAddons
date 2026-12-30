@@ -103,15 +103,17 @@ object SmolderingPolarization {
         val active = timer.remainingMs > 0L
         if (active != wasActive || (active && now - lastSaveMs >= SAVE_INTERVAL_MS)) save()
 
-        if (!cfg.slayerHudEnabled || !cfg.slayerHudBearMessages) return
-        if (wasActive && !active) SlayerDropTracker.sendModMessage("§cYour Re-heated Gummy Polar Bear ran out.")
-        tellIfUnclear(cfg)
-    }
-
-    /** Says once that the effect cannot be told, and only during a quest it matters for. */
-    private fun tellIfUnclear(cfg: AlpakaConfig) {
         val quest = SlayerQuestDetector.activeType
         val matters = quest != null && (!cfg.slayerHudBearBlazeOnly || quest == SlayerType.BLAZE)
+        // Asked even with the messages off, or switching them on would bring up an old one.
+        val notice = timer.notice(now, remind = matters)
+        if (!cfg.slayerHudEnabled || !cfg.slayerHudBearMessages) return
+        if (notice != null) SlayerDropTracker.sendModMessage(notice)
+        tellIfUnclear(matters)
+    }
+
+    /** Says once that the effect cannot be told, and only during a quest it [matters] for. */
+    private fun tellIfUnclear(matters: Boolean) {
         unclearReads = if (unclear && matters) unclearReads + 1 else 0
         if (unclearReads < UNCLEAR_READS || !toldUnclear.add(timerKey ?: return)) return
         SlayerDropTracker.sendModMessage(

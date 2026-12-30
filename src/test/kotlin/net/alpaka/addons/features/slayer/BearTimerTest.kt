@@ -110,4 +110,60 @@ class BearTimerTest {
         assertEquals("3d", BearTimer(72 * hour).text())
         assertNull(BearTimer(-5L).text())
     }
+
+    /** Every line chat gets while the timer runs for [seconds], with the second it came at. */
+    private fun BearTimer.run(seconds: Int, remind: Boolean = true): List<String> = (1..seconds).mapNotNull {
+        advance(second)
+        notice(now + it * second, remind)?.let { line -> "$it ${line.drop(2)}" }
+    }
+
+    @Test
+    fun countsTheEndDownInChatAndRemindsAfter() {
+        assertEquals(
+            listOf(
+                "60 Your Polar Bear runs out in 5 minutes.",
+                "300 Your Polar Bear runs out in 1 minute.",
+                "350 Your Polar Bear runs out in 10 seconds.",
+                "360 Your Polar Bear ran out!",
+                "420 Your Polar Bear is inactive.",
+                "480 Your Polar Bear is inactive.",
+                "540 Your Polar Bear is inactive.",
+            ),
+            BearTimer(6 * minute).run(1200),
+        )
+    }
+
+    @Test
+    fun remindsOnlyDuringAQuestAndUntilTheNextBear() {
+        val timer = BearTimer(5 * second)
+        assertEquals(listOf("1 Your Polar Bear runs out in 4 seconds.", "5 Your Polar Bear ran out!"), timer.run(600, remind = false))
+        assertEquals("§cYour Polar Bear is inactive.", timer.notice(now + 601 * second, remind = true))
+        timer.ate(now + 602 * second)
+        assertNull(timer.notice(now + 700 * second, remind = true))
+        // The next end is counted down like the first.
+        assertEquals("3300 Your Polar Bear runs out in 5 minutes.", timer.run(3300).single())
+    }
+
+    @Test
+    fun aCorrectedTimeWarnsOnlyOnce() {
+        val timer = BearTimer(5 * minute + second)
+        assertEquals(1, timer.run(2).size)
+        timer.follow("5m 3s", now)
+        assertEquals(emptyList<String>(), timer.run(10))
+        // Far less left than counted: the time that is really left, not the warning's own.
+        val late = BearTimer(hour)
+        assertNull(late.notice(now, true))
+        late.follow("3m", now)
+        assertEquals("§eYour Polar Bear runs out in 4 minutes.", late.notice(now + second, true))
+    }
+
+    @Test
+    fun saysNothingAboutAnEffectThatIsOverOrWasCleared() {
+        assertEquals(emptyList<String>(), BearTimer().run(300))
+        assertEquals(emptyList<String>(), BearTimer(0L).run(300))
+        val timer = BearTimer(hour)
+        timer.notice(now, true)
+        timer.clear()
+        assertEquals(emptyList<String>(), timer.run(300))
+    }
 }

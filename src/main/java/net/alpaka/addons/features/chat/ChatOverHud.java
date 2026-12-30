@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.chat;
 
+import net.alpaka.addons.compat.GnetumCompat;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -7,8 +8,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
-
-import java.util.function.Supplier;
 
 /**
  * Better Chat keeps the chat above the rest of the HUD - the action bar, the held item's name, the
@@ -25,9 +24,15 @@ import java.util.function.Supplier;
  *
  * What is drawn there is the chat and the player list as Fabric's HUD registry has them: vanilla's,
  * or what another mod replaced them with, or nothing where one removed them. The registry hands
- * them over in their place in the HUD each frame ({@link #register}), and they are drawn there
- * unless Better Chat draws them after the HUD. Elements another mod attached after the chat stay
- * in the HUD, below the chat.
+ * them over once ({@link #register}), and they are drawn in their place in the HUD unless Better
+ * Chat draws them after it. Elements another mod attached after the chat stay in the HUD, below
+ * the chat.
+ *
+ * An element handed over draws nothing until the HUD has come past its place in the same frame:
+ * since 26.4 the registry empties every element as it updates them at the start of a frame, and
+ * fills each again where the HUD draws it. Gnetum comes past an element it caches only every few
+ * frames, and in the others the chat was gone: it flickered. So both are kept out of its cache.
+ * Where the player forced one into the cache, it stays in its place in the HUD.
  */
 public final class ChatOverHud {
 
@@ -36,44 +41,45 @@ public final class ChatOverHud {
         void alpaka$extractChatLate(GuiGraphicsExtractor graphics);
     }
 
-    /** The chat as the HUD registry handed it over this frame, or null while it has handed none. */
-    private static HudElement chat;
-    /** The player list, likewise. */
-    private static HudElement playerList;
+    private static final String REASON = "AlpakaAddons draws the chat and the player list after the HUD";
 
-    /** In the chat's place in the HUD: the chat, unless Better Chat draws it after the HUD. */
-    private static final HudElement CHAT_IN_PLACE = new InPlace(() -> chat);
-    private static final HudElement PLAYER_LIST_IN_PLACE = new InPlace(() -> playerList);
+    private static final InPlace CHAT = new InPlace();
+    private static final InPlace PLAYER_LIST = new InPlace();
 
-    private record InPlace(Supplier<HudElement> element) implements HudElement {
+    /** In an element's place in the HUD: the element, unless Better Chat draws it after the HUD. */
+    private static final class InPlace implements HudElement {
+        /** The element as the HUD registry handed it over, or null while it has handed none. */
+        private HudElement element;
+        /** Whether the HUD left the element to be drawn after it when it last came past here. */
+        private boolean late;
+
+        HudElement take(HudElement previous) {
+            element = previous;
+            return this;
+        }
+
         @Override
         public void update(DeltaTracker deltaTracker) {
-            HudElement taken = element.get();
-            if (taken != null) taken.update(deltaTracker);
+            if (element != null) element.update(deltaTracker);
         }
 
         @Override
         public void extractRenderState(GuiGraphicsExtractor graphics) {
-            HudElement taken = element.get();
-            if (!isEnabled() && taken != null) taken.extractRenderState(graphics);
+            late = isEnabled() && GnetumCompat.keepOutOfCache(REASON);
+            if (!late && element != null) element.extractRenderState(graphics);
+        }
+
+        void extractLate(GuiGraphicsExtractor graphics) {
+            if (late && element != null) element.extractRenderState(graphics);
         }
     }
 
     private ChatOverHud() {}
 
-    /**
-     * Takes the chat's and the player list's places in the HUD registry. Fabric runs the function
-     * every frame, with the element as it stands then - vanilla's, or another mod's replacement.
-     */
+    /** Takes the chat's and the player list's places in the HUD registry. */
     public static void register() {
-        HudElementRegistry.replaceElement(VanillaHudElements.CHAT, previous -> {
-            chat = previous;
-            return CHAT_IN_PLACE;
-        });
-        HudElementRegistry.replaceElement(VanillaHudElements.PLAYER_LIST, previous -> {
-            playerList = previous;
-            return PLAYER_LIST_IN_PLACE;
-        });
+        HudElementRegistry.replaceElement(VanillaHudElements.CHAT, CHAT::take);
+        HudElementRegistry.replaceElement(VanillaHudElements.PLAYER_LIST, PLAYER_LIST::take);
     }
 
     public static boolean isEnabled() {
@@ -88,7 +94,7 @@ public final class ChatOverHud {
 
     /** The chat and the player list the registry handed over, for {@link Late}. */
     public static void extractElements(GuiGraphicsExtractor graphics) {
-        if (chat != null) chat.extractRenderState(graphics);
-        if (playerList != null) playerList.extractRenderState(graphics);
+        CHAT.extractLate(graphics);
+        PLAYER_LIST.extractLate(graphics);
     }
 }

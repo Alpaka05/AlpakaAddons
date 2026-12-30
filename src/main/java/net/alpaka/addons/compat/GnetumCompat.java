@@ -51,17 +51,24 @@ public final class GnetumCompat {
         keepOutOfCache(REASON);
     }
 
-    /** As {@link #keepOutOfCache()}, for any HUD element that has to be drawn in the frame's own pass. */
-    public static void keepOutOfCache(String reason) {
-        if (!resolve()) return;
+    /**
+     * As {@link #keepOutOfCache()}, for any HUD element that has to be drawn in the frame's own pass.
+     *
+     * @return false if the element stays cached, because the player forced it into the cache: the HUD
+     *         then comes past it only every few frames
+     */
+    public static boolean keepOutOfCache(String reason) {
+        if (!resolve()) return true;
         try {
-            if (!(boolean) rendering.invokeExact()) return;
-            if ((boolean) uncached.invokeExact() || (boolean) forceCached.invokeExact()) return;
+            if (!(boolean) rendering.invokeExact()) return true;
+            if ((boolean) uncached.invokeExact()) return true;
+            if ((boolean) forceCached.invokeExact()) return false;
             disable.invokeExact(reason);
         } catch (Throwable e) {
             LOGGER.warn("Could not take a HUD element out of Gnetum's HUD cache", e);
             rendering = null;
         }
+        return true;
     }
 
     /**

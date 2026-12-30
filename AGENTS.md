@@ -58,6 +58,9 @@ mind:
 - **`Mth.clamp` is `Math.clamp`**, which throws when the lower bound is above the upper one.
 - **Item tooltips** in menus are broken at 170 pixels unless told otherwise (`TooltipLinesMixin`),
   and `setTooltipForNextFrame` counts the lines before the gap: use `TitledTooltip`.
+- **HUD elements** taken from Fabric's registry (`replaceElement`) are emptied by its `update` at the
+  start of every frame and only filled where the HUD draws them. Drawn elsewhere, one is blank in the
+  frames in which Gnetum skips it; see `ChatOverHud`.
 - **Client commands** may keep Brigadier's own argument types; only server commands may not.
 
 ## Build and test

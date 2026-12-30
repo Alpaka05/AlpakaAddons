@@ -467,8 +467,6 @@ public class AlpakaConfig {
     public boolean slayerHudBearBlazeOnly = false;
     /** Says in chat when the polar bear effect ran out, or when it can't be told whether it is active. */
     public boolean slayerHudBearMessages = true;
-    /** Shows a title and plays the notification sound when the polar bear effect ran out. */
-    public boolean slayerHudBearAlert = true;
     /**
      * Milliseconds left on Smoldering Polarization (Re-heated Gummy Polar Bear), by "account/profile".
      * Kept across restarts, since the effect only runs down on SkyBlock and the tab list often does

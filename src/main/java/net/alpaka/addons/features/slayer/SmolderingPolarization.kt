@@ -2,8 +2,6 @@ package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.config.AlpakaStats
-import net.alpaka.addons.features.chat.MessageAlerts
-import net.alpaka.addons.features.sound.CustomSoundFeature
 import net.alpaka.addons.mixin.PlayerTabOverlayAccessor
 import net.alpaka.addons.utils.DungeonState
 import net.alpaka.addons.utils.SkyblockUtils
@@ -95,9 +93,8 @@ object SmolderingPolarization {
         if (elapsed in 1..LONGEST_GAP_MS) timer.advance(elapsed)
 
         val cfg = AlpakaConfig.instance
-        // Without the "Bear" line, its messages and its alert nothing needs the tab list, so it is left alone.
-        val needed = cfg.slayerHudShowBear || cfg.slayerHudBearMessages || cfg.slayerHudBearAlert
-        val lines = if (cfg.slayerHudEnabled && needed) readTabList(mc) else emptyList()
+        // Without the "Bear" line and its messages nothing needs the tab list, so it is left alone.
+        val lines = if (cfg.slayerHudEnabled && (cfg.slayerHudShowBear || cfg.slayerHudBearMessages)) readTabList(mc) else emptyList()
         val tabTime = lines.firstNotNullOfOrNull { BearTimer.tabTime(it) }
         if (tabTime != null) timer.follow(tabTime, now)
         shownTime = tabTime ?: timer.text()
@@ -106,18 +103,9 @@ object SmolderingPolarization {
         val active = timer.remainingMs > 0L
         if (active != wasActive || (active && now - lastSaveMs >= SAVE_INTERVAL_MS)) save()
 
-        if (!cfg.slayerHudEnabled) return
-        if (wasActive && !active) tellRanOut(cfg)
-        if (cfg.slayerHudBearMessages) tellIfUnclear(cfg)
-    }
-
-    /** Says that the effect is over: in chat, and with a title and a sound, as the line alone is easily missed. */
-    @JvmStatic
-    fun tellRanOut(cfg: AlpakaConfig) {
-        if (cfg.slayerHudBearMessages) SlayerDropTracker.sendModMessage("§cYour Re-heated Gummy Polar Bear ran out.")
-        if (!cfg.slayerHudBearAlert) return
-        MessageAlerts.showTitle("Polar Bear Ran Out")
-        CustomSoundFeature.playNotificationSound(cfg.notificationSoundIndex)
+        if (!cfg.slayerHudEnabled || !cfg.slayerHudBearMessages) return
+        if (wasActive && !active) SlayerDropTracker.sendModMessage("§cYour Re-heated Gummy Polar Bear ran out.")
+        tellIfUnclear(cfg)
     }
 
     /** Says once that the effect cannot be told, and only during a quest it matters for. */

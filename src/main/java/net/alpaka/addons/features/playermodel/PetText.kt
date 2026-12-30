@@ -54,10 +54,10 @@ internal object PetText {
             /** A chat line or tab row. Hypixel colors them with styles, with codes, or with both. */
             fun of(component: Component): Colored {
                 val builder = Builder()
-                component.visit({ style: Style, text: String ->
+                component.visitWithoutResult({ style: Style, text: String ->
                     // A piece without a color of its own starts over: the style before it has ended.
                     builder.append(text, style.color?.value ?: -1)
-                    Optional.empty<Unit>()
+                    Optional.empty<net.minecraft.util.Unit>()
                 }, Style.EMPTY)
                 return builder.build()
             }

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EffectsInInventoryMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void alpaka$hideEffects(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void alpaka$hideEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (AlpakaConfig.instance.hideInventoryEffects) {
             ci.cancel();
         }

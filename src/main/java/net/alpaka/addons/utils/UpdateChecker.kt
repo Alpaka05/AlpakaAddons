@@ -221,16 +221,19 @@ object UpdateChecker {
 
     /**
      * The endings a release jar for this game can have, the best match first: the exact Minecraft
-     * version, then its major.minor.
+     * version, then the hotfixes before it, down to the major.minor.
      *
-     * Release jars are named after the major.minor they were built against (`-mc26.2.jar`, see
-     * archiveVersion in build.gradle), while fabric.mod.json accepts every 26.2.x. Looking for the
-     * exact version only, a game on a hotfix such as 26.2.1 found no jar in any release and never
-     * heard of an update again.
+     * Release jars are named after the version they were built against (`-mc26.2.jar` or
+     * `-mc26.4.1.jar`, see archiveVersion in build.gradle), while fabric.mod.json accepts every
+     * later hotfix of it. Looking for the exact version only, a game on a hotfix such as 26.2.1
+     * found no jar in any release and never heard of an update again.
      */
     internal fun jarSuffixes(minecraft: String): List<String> {
-        val majorMinor = minecraft.substringBefore('-').split('.').take(2).joinToString(".")
-        return listOf("-mc$minecraft.jar", "-mc$majorMinor.jar").distinct()
+        val parts = minecraft.substringBefore('-').split('.')
+        val majorMinor = parts.take(2).joinToString(".")
+        val hotfix = (parts.getOrNull(2)?.toIntOrNull() ?: 0).coerceIn(0, 99)
+        val earlier = (hotfix downTo 1).map { "-mc$majorMinor.$it.jar" }
+        return (listOf("-mc$minecraft.jar") + earlier + "-mc$majorMinor.jar").distinct()
     }
 
     /**

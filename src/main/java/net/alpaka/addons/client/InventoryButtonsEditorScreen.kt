@@ -1,5 +1,6 @@
 package net.alpaka.addons.client
 
+import net.alpaka.addons.client.gui.TitledTooltip
 import net.alpaka.addons.utils.MouseButtons
 import com.mojang.blaze3d.platform.InputConstants
 import net.alpaka.addons.client.InventoryButtonsSkin as Skin
@@ -19,7 +20,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 
 /**
@@ -215,7 +216,9 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
 
     // -------------------------------------------------------------- rendering
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         Skin.backdrop(graphics, width, height)
         val box = box()
         drawContainer(graphics, box)
@@ -245,7 +248,7 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
             val lines = ArrayList<net.minecraft.network.chat.Component>()
             if (!hovered.label.isNullOrBlank()) lines.add(GuiFont.text(hovered.label))
             lines.add(GuiFont.text(InventoryButtonsFeature.displayCommand(hovered.command)))
-            graphics.setTooltipForNextFrame(font, lines, java.util.Optional.empty(), mouseX, mouseY, null, true)
+            TitledTooltip.show(graphics, font, lines, mouseX, mouseY)
         }
     }
 
@@ -271,12 +274,12 @@ class InventoryButtonsEditorScreen @JvmOverloads constructor(
     /** The container as the game draws it, so the buttons can be placed against the real thing. */
     private fun drawContainer(graphics: GuiGraphicsExtractor, box: Box) {
         if (preview == Preview.INVENTORY) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION, box.left, box.top, 0f, 0f, IMAGE_W, box.height, 256, 256)
+            graphics.blit(GuiPipeline.TEXTURED, AbstractContainerScreen.INVENTORY_LOCATION, box.left, box.top, 0f, 0f, IMAGE_W, box.height, 256, 256)
             graphics.text(font, GuiFont.text("Crafting"), box.left + 97, box.top + 8, 0xFF404040.toInt(), false)
         } else {
             val top = preview.rows * 18 + 17
-            graphics.blit(RenderPipelines.GUI_TEXTURED, CHEST_LOCATION, box.left, box.top, 0f, 0f, IMAGE_W, top, 256, 256)
-            graphics.blit(RenderPipelines.GUI_TEXTURED, CHEST_LOCATION, box.left, box.top + top, 0f, 126f, IMAGE_W, 96, 256, 256)
+            graphics.blit(GuiPipeline.TEXTURED, CHEST_LOCATION, box.left, box.top, 0f, 0f, IMAGE_W, top, 256, 256)
+            graphics.blit(GuiPipeline.TEXTURED, CHEST_LOCATION, box.left, box.top + top, 0f, 126f, IMAGE_W, 96, 256, 256)
             graphics.text(font, GuiFont.text(if (preview.rows == 6) "Large Chest" else "Chest"), box.left + 8, box.top + 6, 0xFF404040.toInt(), false)
             graphics.text(font, GuiFont.text("Inventory"), box.left + 8, box.top + top + 2, 0xFF404040.toInt(), false)
         }

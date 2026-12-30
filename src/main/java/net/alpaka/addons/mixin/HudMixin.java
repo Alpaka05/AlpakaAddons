@@ -43,14 +43,15 @@ public class HudMixin implements ChatOverHud.Late {
      * in it, and the notices after them.
      */
     @Override
-    public void alpaka$extractChatLate(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public void alpaka$extractChatLate(GuiGraphicsExtractor graphics) {
         if (this.isHidden || this.minecraft.gui.screen() instanceof LevelLoadingScreen) return;
-        ChatOverHud.extractElements(graphics, deltaTracker);
+        ChatOverHud.extractElements(graphics);
         AlpakaNotifications.renderAfterChat(graphics);
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void onExtractRenderState(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void onExtractRenderState(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
+        DeltaTracker deltaTracker = graphicsExtractor.deltaTracker();
         // Each timed in a finally, so a HUD that throws cannot leave the profiler a section deep.
         long t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_PLAYER_MODEL);
         try {
@@ -110,7 +111,7 @@ public class HudMixin implements ChatOverHud.Late {
      * line backgrounds.
      */
     @Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
-    private void alpaka$hideChatBehindPeekedMenu(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void alpaka$hideChatBehindPeekedMenu(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
         if (ChatPeekFeature.hidesHudChat() || net.alpaka.addons.features.chat.MenuChatFeature.isOpen()) {
             ci.cancel();
         }
@@ -118,20 +119,8 @@ public class HudMixin implements ChatOverHud.Late {
 
     /** Chat peek in the world: the tab row goes under the held-open chat, as in the chat screen. */
     @Inject(method = "extractChat", at = @At("TAIL"))
-    private void alpaka$chatTabsWhilePeeking(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void alpaka$chatTabsWhilePeeking(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
         ChatTabsFeature.renderWhilePeeking(graphicsExtractor);
         ChatTabsFeature.renderFilterChip(graphicsExtractor);
-    }
-
-    /**
-     * While Tab cycles the chat tabs, the player list it is bound to stays away - in the chat screen
-     * and while peeking - so the key does one thing there and not two.
-     */
-    @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
-    private void alpaka$noTabListWhileTabCyclesChatTabs(GuiGraphicsExtractor graphicsExtractor, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (ChatTabsFeature.suppressesTabList()) {
-            ChatTabsFeature.releasePlayerListKey();
-            ci.cancel();
-        }
     }
 }

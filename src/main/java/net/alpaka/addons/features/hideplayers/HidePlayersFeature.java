@@ -8,7 +8,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -48,12 +47,12 @@ public final class HidePlayersFeature {
 
     /** The distance slider snaps to half blocks. */
     public static float snapDistance(float value) {
-        return Mth.clamp(Math.round(value * 2.0f) / 2.0f, MIN_DISTANCE, MAX_DISTANCE);
+        return Math.clamp(Math.round(value * 2.0f) / 2.0f, MIN_DISTANCE, MAX_DISTANCE);
     }
 
     /** The opacity slider snaps to whole percent. */
     public static float snapOpacity(float percent) {
-        return Mth.clamp(Math.round(percent) / 100.0f, MIN_OPACITY, MAX_OPACITY);
+        return Math.clamp(Math.round(percent) / 100.0f, MIN_OPACITY, MAX_OPACITY);
     }
 
     /** Whether this player is near enough to be hidden or made see-through. */
@@ -89,7 +88,7 @@ public final class HidePlayersFeature {
         AlpakaConfig cfg = AlpakaConfig.instance;
         // GUI previews (the inventory's avatar, the Player Model HUD) never go see-through.
         if (cfg.hidePlayersTransparent && CustomNameTagFeature.getExtractingWorldEntity() && applies(entity)) {
-            float opacity = Mth.clamp(cfg.hidePlayersOpacity, MIN_OPACITY, MAX_OPACITY);
+            float opacity = Math.clamp(cfg.hidePlayersOpacity, MIN_OPACITY, MAX_OPACITY);
             ghost.alpaka$setGhostColor(ARGB.white(opacity));
         } else {
             ghost.alpaka$setGhostColor(0);

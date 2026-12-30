@@ -89,14 +89,14 @@ public class FirstPersonHandsAndItemsMixin {
      * hand (ordinal 2) and the off hand (ordinal 3). Ordinals 0 and 1 are the busy-hands branch,
      * which is left alone.
      */
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F", ordinal = 2))
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", ordinal = 2))
     private float alpaka$equipSpeedMain(float value, float min, float max, Operation<Float> original,
                                         @Local(argsOnly = true) LocalPlayer player) {
         float k = EquipAnimation.stepScale(InteractionHand.MAIN_HAND, this.mainHandItem != player.getMainHandItem());
         return original.call(value, min * k, max * k);
     }
 
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F", ordinal = 3))
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", ordinal = 3))
     private float alpaka$equipSpeedOff(float value, float min, float max, Operation<Float> original,
                                        @Local(argsOnly = true) LocalPlayer player) {
         float k = EquipAnimation.stepScale(InteractionHand.OFF_HAND, this.offHandItem != player.getOffhandItem());

@@ -97,7 +97,7 @@ class MessageAlertsTest {
                 .append(Component.literal("Mask ").withStyle(ChatFormatting.BLUE)).append(Component.literal(" saved you")));
         assertEquals("Your Mask saved you", tidy.getString());
         StringBuilder colors = new StringBuilder();
-        tidy.visit((style, text) -> {
+        tidy.visitWithoutResult((style, text) -> {
             colors.append(style.getColor()).append('=').append(text.trim()).append(';');
             return Optional.empty();
         }, net.minecraft.network.chat.Style.EMPTY);

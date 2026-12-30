@@ -36,6 +36,33 @@ has to be ported with these in mind:
   argument of `setTooltipForNextFrame(font, lines, image, x, y, style, true)` for a title over
   its details.
 
+## Minecraft 26.4.1: what changed without a compile error
+
+The same kind of list for 26.4.1. Code taken over from the 26.3 line has to be ported with these in
+mind:
+
+- **Slots are widgets** (`SlotWidget`, in `SlotGroup`s). They are laid out in `init`, before Fabric's
+  `AFTER_INIT`: moving a slot afterwards needs `updateScreenPositions()`. `slotClicked` takes the
+  widget and is the one place every click goes through, the keyboard's included: Enter and space
+  click the slot that has the focus, which is the one clicked last.
+- **The mouse in a menu:** drawing reads it from `GuiGraphicsExtractor.mouseX()/mouseY()`, but keys ask
+  the real mouse (`getHoveredSlot`). A window of the mod's over a menu has to hide the mouse from
+  both, see `MenuMouse`; a container screen that draws no slots implements `DrawsNoSlots`.
+  Vanilla finds no slot under the mouse, and hides the cursor, after Tab, an arrow, Enter or space.
+- **Pipelines:** vanilla's snippets are gone and its list to precompile is closed early. Build and
+  register the mod's through `AlpakaPipelines`, with the pass layout they are drawn in. GUI drawing
+  takes a `GuiPipeline`. The fullscreen vertex shader is `core/screentriangle`.
+- **Textures:** `TextureManager` only borrows what `ExternalTextureProvider` hands it. Whoever made
+  the texture closes it; see `PixelTexture` and `InventoryBackground`.
+- **First-person hands:** the bare arm and maps only swing while `currentSwing` is set, too.
+- **`Mth.clamp` is `Math.clamp`**, which throws when the lower bound is above the upper one.
+- **Item tooltips** in menus are broken at 170 pixels unless told otherwise (`TooltipLinesMixin`),
+  and `setTooltipForNextFrame` counts the lines before the gap: use `TitledTooltip`.
+- **HUD elements** taken from Fabric's registry (`replaceElement`) are emptied by its `update` at the
+  start of every frame and only filled where the HUD draws them. Drawn elsewhere, one is blank in the
+  frames in which Gnetum skips it; see `ChatOverHud`.
+- **Client commands** may keep Brigadier's own argument types; only server commands may not.
+
 ## Build and test
 
 - JDK 25: `export JAVA_HOME=$(ls -d ~/.jdks/*25* | head -1)`.
@@ -49,8 +76,8 @@ has to be ported with these in mind:
   maintainer's memory). The dev client needs `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it no
   GLX visual matches on Xvfb) and `ALSOFT_DRIVERS=null`. Show every screenshot under a new, unique
   filename.
-- Check a Minecraft or Fabric API before using it instead of guessing from memory: 26.3 is not
-  obfuscated, so `javap -cp ~/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar <class>` shows
+- Check a Minecraft or Fabric API before using it instead of guessing from memory: 26.4.1 is not
+  obfuscated, so `javap -cp ~/.gradle/caches/fabric-loom/26.4.1/minecraft-merged.jar <class>` shows
   the real signatures.
 
 ## Layout

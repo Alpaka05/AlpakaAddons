@@ -1,5 +1,8 @@
 package net.alpaka.addons.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.alpaka.addons.client.gui.MenuMouse;
 import net.alpaka.addons.features.chestvalue.ChestValuePanel;
 import net.alpaka.addons.features.itemvalue.ItemValuePopup;
 import net.alpaka.addons.features.storagepreview.StoragePreviewFreeze;
@@ -8,7 +11,6 @@ import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -22,31 +24,27 @@ public abstract class ScreenItemValueMixin {
 
     @Inject(
         method = "extractRenderStateWithTooltipAndSubtitles",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements()V")
     )
-    private void alpaka$itemValueOverMenu(GuiGraphicsExtractor graphicsExtractor, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void alpaka$itemValueOverMenu(GuiGraphicsExtractor graphicsExtractor, CallbackInfo ci) {
         ChestValuePanel.render(graphicsExtractor, (Screen) (Object) this);
         StoragePreviewFreeze.render(graphicsExtractor, (Screen) (Object) this);
         ItemValuePopup.render(graphicsExtractor);
     }
 
     /**
-     * With the mouse on the popup, the panel or a frozen Storage Preview, the menu is told the mouse is nowhere, so the slot
-     * under it neither lights up nor shows its tooltip through it.
+     * With the mouse on the popup, the panel or a frozen Storage Preview, the menu is drawn as if the mouse
+     * were nowhere, so the slot under it neither lights up nor shows its tooltip through it.
      */
-    @ModifyVariable(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private int alpaka$mouseXUnderItemValue(int mouseX) {
-        return alpaka$covered() ? -10000 : mouseX;
-    }
-
-    @ModifyVariable(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"), argsOnly = true, ordinal = 1)
-    private int alpaka$mouseYUnderItemValue(int mouseY) {
-        return alpaka$covered() ? -10000 : mouseY;
-    }
-
-    private boolean alpaka$covered() {
-        Screen self = (Screen) (Object) this;
-        return ItemValuePopup.coversMouse(self) || ChestValuePanel.coversMouse(self)
-                || StoragePreviewFreeze.coversMouse(self);
+    @WrapOperation(method = "extractRenderStateWithTooltipAndSubtitles", at = {
+            @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"),
+            @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
+    })
+    private void alpaka$noMouseUnderItemValue(Screen screen, GuiGraphicsExtractor graphics, Operation<Void> original) {
+        if (MenuMouse.covered(screen)) {
+            graphics.extractWithoutMouse(() -> original.call(screen, graphics));
+        } else {
+            original.call(screen, graphics);
+        }
     }
 }

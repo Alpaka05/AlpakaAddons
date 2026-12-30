@@ -11,20 +11,20 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.config.Chroma;
-import net.alpaka.addons.mixin.RenderPipelinesAccessor;
+import net.alpaka.addons.client.gui.AlpakaPipelines;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Projection;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -71,6 +71,7 @@ public final class HandItemGlowRenderer {
     private static final int LEVELS = 7;
     /** Half floats: the glow's faint far end would show steps in eight bits. */
     private static final GpuFormat LEVEL_FORMAT = GpuFormat.RGBA16_FLOAT;
+    private static final RenderPassLayout LEVEL_LAYOUT = RenderPassLayout.simple("Alpaka item glow", LEVEL_FORMAT);
     private static final int HANDS = 2;
     /** {@code ItemGlowConfig}: 3 vec4 of settings, then for each hand its color and 8 more for its shimmer. */
     private static final int CONFIG_SIZE = (3 + HANDS * (5 + HandItemShimmer.STARS)) * 16;
@@ -101,10 +102,9 @@ public final class HandItemGlowRenderer {
     static void init() {
         down = blur("item_glow_down", "blur_down", Optional.empty());
         up = blur("item_glow_up", "item_glow_up", Optional.of(BlendFunction.TRANSLUCENT));
-        composite = RenderPipelinesAccessor.alpaka$register(
-                RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-                        .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/item_glow"))
-                        .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+        composite = AlpakaPipelines.register(
+                AlpakaPipelines.fullscreen()
+                        .withLocation(AlpakaPipelines.id("item_glow"))
                         .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "post/item_glow"))
                         .withBindGroupLayout(BindGroupLayout.builder()
                                 .withUniform("MaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -115,22 +115,21 @@ public final class HandItemGlowRenderer {
                         // Premultiplied: the outline covers what is behind it, the glow mostly
                         // and the runes only add light. The frame's alpha is left as it is.
                         .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA),
-                                ColorTargetState.DEFAULT.format(), ColorTargetState.WRITE_COLOR))
-                        .build());
+                                ColorTargetState.WRITE_COLOR))
+                        .build(), RenderPassLayouts.COLOR_ONLY);
     }
 
     private static RenderPipeline blur(String name, String shader, Optional<BlendFunction> blend) {
-        return RenderPipelinesAccessor.alpaka$register(
-                RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-                        .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/" + name))
-                        .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+        return AlpakaPipelines.register(
+                AlpakaPipelines.fullscreen()
+                        .withLocation(AlpakaPipelines.id(name))
                         .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "post/" + shader))
                         .withBindGroupLayout(BindGroupLayout.builder()
                                 .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                                 .withUniform("BlurConfig", UniformType.UNIFORM_BUFFER)
                                 .build())
-                        .withColorTargetState(new ColorTargetState(blend, LEVEL_FORMAT, ColorTargetState.WRITE_ALL))
-                        .build());
+                        .withColorTargetState(new ColorTargetState(blend, ColorTargetState.WRITE_ALL))
+                        .build(), LEVEL_LAYOUT);
     }
 
     /**
@@ -171,14 +170,14 @@ public final class HandItemGlowRenderer {
 
         // 1. The silhouette.
         try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow mask",
-                mask.getColorTextureView(), Optional.of(new Vector4f(0.0f)))) {
+                RenderPassLayouts.COLOR_ONLY, mask.getColorTextureView(), Optional.of(new Vector4f(0.0f)))) {
             RenderSystem.bindDefaultUniforms(pass);
             frame.executeOutline(pass);
         }
 
         // 2. The bloom: down through all levels, then back up, each level laid over the next finer one.
-        int count = Mth.clamp((int) Math.round(6.0 + Math.log(scale) / Math.log(2.0)), 4, LEVELS);
-        float size = Mth.clamp(cfg.itemGlowSize, 0.0f, 64.0f);
+        int count = Math.clamp((int) Math.round(6.0 + Math.log(scale) / Math.log(2.0)), 4, LEVELS);
+        float size = Math.clamp(cfg.itemGlowSize, 0.0f, 64.0f);
         // Without a glow the runes still read it, to stay near the item.
         float spread = size <= 0.0f ? 0.85f : size / (size + 4.0f);
         GpuTextureView input = mask.getColorTextureView();
@@ -192,10 +191,10 @@ public final class HandItemGlowRenderer {
         GpuTextureView glow = levels.getFirst().getColorTextureView();
 
         // 3. Glow, outline and runes onto the frame.
-        GpuTextureView runes = Minecraft.getInstance().getTextureManager().getTexture(RUNES).getTextureView();
+        GpuTextureView runes = Minecraft.getInstance().getTextureManager().getTexture(RUNES).textureView();
         try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow",
-                main.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(composite));
+                RenderPassLayouts.COLOR_ONLY, main.getColorTextureView())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(composite, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("ItemGlowConfig", config);
             pass.setUniform("MaskSampler", mask.getColorTextureView(), nearest);
@@ -207,8 +206,8 @@ public final class HandItemGlowRenderer {
 
     private static void blurPass(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView input,
                                  TextureTarget target, GpuSampler sampler, float spread) {
-        try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow blur", target.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        try (RenderPass pass = encoder.createRenderPass(() -> "Alpaka item glow blur", LEVEL_LAYOUT, target.getColorTextureView())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("BlurConfig", blurConfig(spread));
             pass.setUniform("InSampler", input, sampler);
@@ -308,7 +307,7 @@ public final class HandItemGlowRenderer {
     private static void ensureTargets(int width, int height) {
         if (mask != null && mask.width == width && mask.height == height) return;
         release();
-        GpuFormat format = ColorTargetState.DEFAULT.format();
+        GpuFormat format = RenderPassLayouts.COLOR_ONLY.attachmentFormats().getFirst();
         mask = new TextureTarget("Alpaka item glow mask", width, height, format, null);
         for (int i = 1; i <= LEVELS; i++) {
             int w = Math.max(1, (width + (1 << i) - 1) >> i);

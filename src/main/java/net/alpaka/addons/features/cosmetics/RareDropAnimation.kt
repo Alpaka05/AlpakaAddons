@@ -24,6 +24,7 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.item.ItemStackRenderState
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.Holder
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
@@ -182,7 +183,7 @@ object RareDropAnimation {
         // Lines another mod's chat filter hides still count: they only never reach the chat.
         ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay -> if (!overlay) onChat(message) }
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
-            ScreenEvents.afterExtract(screen).register { _, graphics, _, _, _ -> renderOverScreen(graphics) }
+            ScreenEvents.afterExtract(screen).register { _, graphics -> renderOverScreen(graphics) }
         }
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             val level = client.level
@@ -326,7 +327,7 @@ object RareDropAnimation {
                 i++
             }
             Optional.empty()
-        }, Style.EMPTY)
+        }, -1, Style.EMPTY)
         return found.orElse(-1).takeIf { it >= 0 }
     }
 
@@ -452,9 +453,9 @@ object RareDropAnimation {
             val index = drop.notesPlayed++
             if (!cfg.rareDropAnimationSound) continue
             val pitch = NOTES[index * 2 + 1]
-            sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), pitch, 0.7f))
-            if (index == 0) sounds.play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f))
-            if (index * 2 + 2 == NOTES.size) sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch, 0.6f))
+            sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, pitch, 0.7f))
+            if (index == 0) sounds.play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.AMETHYST_BLOCK_CHIME), 1.2f, 1.0f))
+            if (index * 2 + 2 == NOTES.size) sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, pitch, 0.6f))
         }
     }
 

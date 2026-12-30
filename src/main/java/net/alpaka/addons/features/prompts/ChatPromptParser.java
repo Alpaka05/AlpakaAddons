@@ -77,10 +77,10 @@ public final class ChatPromptParser {
      */
     public static ChatPrompt parse(Component message, String npcName, String npcLine, String caller) {
         // Nearly every chat line has nothing a key could answer: found out before anything is built.
-        if (message.visit(CLICKABLE, Style.EMPTY).isEmpty()) return null;
+        if (message.visit(CLICKABLE, Boolean.TRUE, Style.EMPTY).isEmpty()) return null;
 
         List<Piece> pieces = new ArrayList<>();
-        message.visit((style, text) -> {
+        message.visitWithoutResult((style, text) -> {
             pieces.add(new Piece(strip(text), style.getClickEvent(), style.getHoverEvent()));
             return Optional.empty();
         }, Style.EMPTY);

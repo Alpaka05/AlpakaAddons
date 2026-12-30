@@ -66,7 +66,7 @@ public final class ChatCopyFeature {
     static String codedText(Component content) {
         StringBuilder out = new StringBuilder();
         Style[] previous = {Style.EMPTY};
-        CompactChatFeature.withoutCounter(content).visit((style, text) -> {
+        CompactChatFeature.withoutCounter(content).visitWithoutResult((style, text) -> {
             if (text.isEmpty()) return java.util.Optional.empty();
             if (!sameLook(style, previous[0])) {
                 out.append(codes(style));

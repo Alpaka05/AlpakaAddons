@@ -662,7 +662,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         // The first time the menu opens after an install or an update with a new onboarding, the
         // onboarding comes first; it opens this screen again when it is done. Checked here rather
         // than where the menu is opened, so every way in (command, pause menu, OneConfig) passes it.
@@ -691,7 +693,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
 
         // Outside a world, render the panorama so open/close fades never flash black.
         if (this.minecraft != null && this.minecraft.level == null) {
-            this.extractPanorama(graphics, partialTick);
+            this.extractPanorama(graphics);
         }
 
         // In setup mode the world stays undimmed: it is what is being adjusted.

@@ -178,7 +178,9 @@ public final class OnboardingScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         long now = System.currentTimeMillis();
         float dt = Math.min(0.1f, (now - lastFrameMs) / 1000.0f);
         lastFrameMs = now;
@@ -192,7 +194,7 @@ public final class OnboardingScreen extends Screen {
         int pw = panelW(), ph = panelH();
         int px = (this.width - pw) / 2, py = (this.height - ph) / 2;
 
-        if (this.minecraft != null && this.minecraft.level == null) this.extractPanorama(graphics, partialTick);
+        if (this.minecraft != null && this.minecraft.level == null) this.extractPanorama(graphics);
         float open = clamp01((now - openMs) / (float) OPEN_MS);
         AlpakaStyle.backdrop(graphics, this.width, this.height, easeOut(open));
 

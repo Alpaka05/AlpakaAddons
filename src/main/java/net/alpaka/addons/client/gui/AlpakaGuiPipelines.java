@@ -1,8 +1,9 @@
 package net.alpaka.addons.client.gui;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.alpaka.addons.mixin.RenderPipelinesAccessor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -18,19 +19,19 @@ import net.minecraft.resources.Identifier;
  * spare attributes: UV0 holds the fragment's position relative to the centre, UV1 the size and
  * UV2 the radius and border thickness - see {@link RoundedRectRenderState}.
  *
- * Registered through vanilla's own registry at client start, before the shader manager compiles,
- * so the shaders are built alongside vanilla's rather than on first use.
+ * Registered at client start, before the shader manager compiles, so the shaders are built
+ * alongside vanilla's rather than on first use ({@link AlpakaPipelines}).
  */
 public final class AlpakaGuiPipelines {
-    private static RenderPipeline roundedRect;
-    private static RenderPipeline blurRect;
-    private static RenderPipeline roundedImage;
-    private static RenderPipeline chatBubble;
-    private static RenderPipeline chatBubbleGlass;
+    private static GuiPipeline roundedRect;
+    private static GuiPipeline blurRect;
+    private static GuiPipeline roundedImage;
+    private static GuiPipeline chatBubble;
+    private static GuiPipeline chatBubbleGlass;
 
     private AlpakaGuiPipelines() {}
 
-    private static RenderPipeline glow;
+    private static GuiPipeline glow;
 
     public static void init() {
         roundedRect();
@@ -45,10 +46,10 @@ public final class AlpakaGuiPipelines {
      * A chat bubble: the rounded rectangle with one sharp bottom corner carrying a tail, from the
      * same vertices as {@link #roundedRect()}. See {@link ChatBubbleRenderState}.
      */
-    public static RenderPipeline chatBubble() {
+    public static GuiPipeline chatBubble() {
         if (chatBubble == null) {
-            chatBubble = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiSnippet())
+            chatBubble = register(
+                    AlpakaPipelines.gui()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_chat_bubble"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/chat_bubble"))
@@ -59,10 +60,10 @@ public final class AlpakaGuiPipelines {
     }
 
     /** The chat bubble filled with the blurred frame behind it, as {@link #blurRect()} is. */
-    public static RenderPipeline chatBubbleGlass() {
+    public static GuiPipeline chatBubbleGlass() {
         if (chatBubbleGlass == null) {
-            chatBubbleGlass = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiTexturedSnippet())
+            chatBubbleGlass = register(
+                    AlpakaPipelines.guiTextured()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_chat_bubble_glass"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/chat_bubble_glass"))
@@ -76,10 +77,10 @@ public final class AlpakaGuiPipelines {
      * Soft shapes of light - glows, rings, rays, sparkles - for the rare drop animation, each from
      * one quad with its shape worked out in the fragment shader. See {@link GlowRenderState}.
      */
-    public static RenderPipeline glow() {
+    public static GuiPipeline glow() {
         if (glow == null) {
-            glow = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiSnippet())
+            glow = register(
+                    AlpakaPipelines.gui()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_glow"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/gui_glow"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/gui_glow"))
@@ -96,10 +97,10 @@ public final class AlpakaGuiPipelines {
      * {@link #roundedRect()}: the fragment shader samples the texture across the rectangle and
      * cuts it to the rounded shape. See {@link RoundedImageRenderState}.
      */
-    public static RenderPipeline roundedImage() {
+    public static GuiPipeline roundedImage() {
         if (roundedImage == null) {
-            roundedImage = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiTexturedSnippet())
+            roundedImage = register(
+                    AlpakaPipelines.guiTextured()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_rounded_image"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_image"))
@@ -114,10 +115,10 @@ public final class AlpakaGuiPipelines {
      * vertex shader as {@link #roundedRect()}, on top of vanilla's textured GUI snippet so the
      * fragment shader gets a sampler for the blurred copy. See {@link BlurRectRenderState}.
      */
-    public static RenderPipeline blurRect() {
+    public static GuiPipeline blurRect() {
         if (blurRect == null) {
-            blurRect = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiTexturedSnippet())
+            blurRect = register(
+                    AlpakaPipelines.guiTextured()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_blur_rect"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/blur_rect"))
@@ -127,10 +128,10 @@ public final class AlpakaGuiPipelines {
         return blurRect;
     }
 
-    public static RenderPipeline roundedRect() {
+    public static GuiPipeline roundedRect() {
         if (roundedRect == null) {
-            roundedRect = RenderPipelinesAccessor.alpaka$register(
-                    RenderPipeline.builder(RenderPipelinesAccessor.alpaka$guiSnippet())
+            roundedRect = register(
+                    AlpakaPipelines.gui()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_rounded_rect"))
                             .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/rounded_rect"))
@@ -138,5 +139,11 @@ public final class AlpakaGuiPipelines {
                             .build());
         }
         return roundedRect;
+    }
+
+    /** The GUI is drawn in a pass with a color target alone. */
+    private static GuiPipeline register(RenderPipeline pipeline) {
+        AlpakaPipelines.register(pipeline, RenderPassLayouts.COLOR_ONLY);
+        return GuiPipeline.of(() -> pipeline);
     }
 }

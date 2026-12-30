@@ -16,7 +16,6 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -401,10 +400,10 @@ public final class EtherwarpOverlayFeature {
     public static void playWarpSound() {
         var sounds = CustomSoundFeature.ETHERWARP_SOUNDS;
         if (sounds.length == 0) return;
-        int index = Mth.clamp(AlpakaConfig.instance.etherwarpSoundIndex, 0, sounds.length - 1);
+        int index = Math.clamp(AlpakaConfig.instance.etherwarpSoundIndex, 0, sounds.length - 1);
         if (sounds[index] == null) return;
         float volume = AlpakaConfig.instance.etherwarpSoundVolume;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sounds[index], 1.0f, volume));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sounds[index]), 1.0f, volume));
     }
 
     /** Previews the selected sound, for the config slider. */

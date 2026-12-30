@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Hud.class)
 public abstract class WideHealthBarMixin {
-    @Shadow @Final private RandomSource random;
+    @Shadow @Final private RandomSource healthExtractionRandom;
     @Shadow private int displayHealth;
     @Shadow protected abstract LivingEntity getPlayerVehicleWithHealth();
     @Shadow protected abstract int getVehicleMaxHearts(LivingEntity vehicle);
@@ -49,7 +49,7 @@ public abstract class WideHealthBarMixin {
             // The hunger bar's right edge, as vanilla computes it for the bars on the right.
             int xRight = graphics.guiWidth() / 2 + 91;
             WideHealthBarFeature.renderHearts(graphics, player, xLeft, xRight, yLineBase, heartOffsetIndex, maxHealth,
-                    currentHealth, oldHealth, absorption, blink, this.random);
+                    currentHealth, oldHealth, absorption, blink, this.healthExtractionRandom);
             ci.cancel();
         }
     }

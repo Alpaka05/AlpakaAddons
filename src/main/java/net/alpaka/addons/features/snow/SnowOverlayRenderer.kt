@@ -1,6 +1,5 @@
 package net.alpaka.addons.features.snow
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -9,7 +8,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
 import net.minecraft.resources.Identifier
 import org.joml.Matrix3x2f
@@ -920,10 +919,10 @@ object SnowOverlayRenderer {
                     TextureSetup.noTexture()
                 } else {
                     val loaded = Minecraft.getInstance().textureManager.getTexture(texture)
-                    TextureSetup.singleTexture(loaded.textureView,
-                        if (bucket.smooth) RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR) else loaded.sampler)
+                    TextureSetup.singleTexture(loaded.textureView(),
+                        if (bucket.smooth) RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR) else loaded.sampler())
                 }
-                val pipeline = if (texture == null) RenderPipelines.GUI else RenderPipelines.GUI_TEXTURED
+                val pipeline = if (texture == null) GuiPipeline.DEFAULT else GuiPipeline.TEXTURED
                 graphics.guiRenderState.addGuiElement(
                     QuadsElement(pose, pipeline, setup, ownXy, ownUv, ownColors, scissor, bounds))
             }
@@ -962,7 +961,7 @@ object SnowOverlayRenderer {
     /** A batch of quads in one pose, with one pipeline and texture; UVs only for the textured kind. */
     private class QuadsElement(
         private val pose: Matrix3x2f,
-        private val pipeline: RenderPipeline,
+        private val pipeline: GuiPipeline,
         private val textures: TextureSetup,
         private val xy: FloatArray,
         private val uv: FloatArray?,
@@ -981,7 +980,7 @@ object SnowOverlayRenderer {
             }
         }
 
-        override fun pipeline(): RenderPipeline = pipeline
+        override fun pipeline(): GuiPipeline = pipeline
         override fun textureSetup(): TextureSetup = textures
         override fun scissorArea(): ScreenRectangle? = scissor
         override fun bounds(): ScreenRectangle = bounds

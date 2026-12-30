@@ -3,7 +3,7 @@ package net.alpaka.addons.utils
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.features.slayer.BossHighlightRenderState
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.rendertype.RenderTypes
@@ -67,7 +67,7 @@ object EntityHighlight {
 
     /** Draws a box around the hitbox of each entity in [targets] (entity id to ARGB color). */
     @JvmStatic
-    fun submitHitboxes(context: LevelRenderContext, targets: EntityColors) {
+    fun submitHitboxes(context: LevelSubmitContext, targets: EntityColors) {
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return
         val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false)

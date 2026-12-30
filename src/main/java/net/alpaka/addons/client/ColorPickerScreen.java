@@ -23,7 +23,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.alpaka.addons.utils.PixelTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 
@@ -472,7 +472,7 @@ public class ColorPickerScreen extends Screen implements net.alpaka.addons.clien
 
     private static final int WHEEL_TEXTURE_SIZE = 512;
     private static final Identifier WHEEL_TEXTURE = Identifier.fromNamespaceAndPath("alpaka", "color_wheel");
-    private static DynamicTexture wheelTexture;
+    private static PixelTexture wheelTexture;
 
     /**
      * The wheel at full brightness, made once and kept: 1 MB is not worth making again for every
@@ -480,7 +480,7 @@ public class ColorPickerScreen extends Screen implements net.alpaka.addons.clien
      * carry the color of its rim, so the anti-aliased edge the rounded-image shader cuts stays that
      * color instead of fading through black; their alpha is 0 for the plain blit fallback.
      */
-    private static DynamicTexture wheelTexture() {
+    private static PixelTexture wheelTexture() {
         if (wheelTexture == null) {
             int n = WHEEL_TEXTURE_SIZE;
             NativeImage image = new NativeImage(n, n, false);
@@ -497,23 +497,22 @@ public class ColorPickerScreen extends Screen implements net.alpaka.addons.clien
                     image.setPixel(px, py, (alpha << 24) | (color & 0x00FFFFFF));
                 }
             }
-            wheelTexture = new DynamicTexture(() -> "Alpaka color wheel", image);
-            Minecraft.getInstance().getTextureManager().register(WHEEL_TEXTURE, wheelTexture);
+            wheelTexture = new PixelTexture(WHEEL_TEXTURE, image, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         }
         return wheelTexture;
     }
 
     /** The wheel's picture as a circle, its edge anti-aliased by the mod's rounded-image shader. */
     private static void drawWheel(GuiGraphicsExtractor graphics, int x, int y, int size) {
-        DynamicTexture texture = wheelTexture();
+        PixelTexture texture = wheelTexture();
         if (graphics instanceof AlpakaGuiElementSink sink) {
             int scale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
-            TextureSetup textures = TextureSetup.singleTexture(texture.getTextureView(),
+            TextureSetup textures = TextureSetup.singleTexture(texture.view(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             sink.alpaka$submitElement(new RoundedImageRenderState(new Matrix3x2f(graphics.pose()),
                     x, y, x + size, y + size, size * scale / 2, scale, 0, textures, sink.alpaka$currentScissor()));
         } else {
-            graphics.blit(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
+            graphics.blit(texture.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
                     x, y, x + size, y + size, 0.0f, 1.0f, 0.0f, 1.0f);
         }
     }
@@ -597,7 +596,9 @@ public class ColorPickerScreen extends Screen implements net.alpaka.addons.clien
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         AlpakaStyle.backdrop(graphics, this.width, this.height);
         boolean pushed = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height);
         Layout l = layout();

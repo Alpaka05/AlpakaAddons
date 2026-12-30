@@ -1,6 +1,6 @@
 package net.alpaka.addons.client.gui;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.alpaka.addons.features.chat.ChatBlurFeature;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -128,7 +128,7 @@ public record BlurRectRenderState(
     }
 
     @Override
-    public RenderPipeline pipeline() {
+    public GuiPipeline pipeline() {
         return ChatBlurFeature.samples(bounds) ? AlpakaGuiPipelines.blurRect() : AlpakaGuiPipelines.roundedRect();
     }
 

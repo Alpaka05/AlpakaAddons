@@ -15,6 +15,7 @@ import net.alpaka.addons.utils.DungeonState;
 import net.alpaka.addons.utils.SkyblockUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -84,7 +85,7 @@ import java.util.List;
  * click goes to the practice instead of the server, closing does not close any container on the
  * server, and the header shows the time instead of Classic.
  */
-public class TerminalScreen extends ContainerScreen {
+public class TerminalScreen extends ContainerScreen implements net.alpaka.addons.client.gui.DrawsNoSlots {
 
     /** Terminals the player switched to the vanilla chest, for the rest of the session. */
     private static final EnumSet<TerminalKind> CLASSIC = EnumSet.noneOf(TerminalKind.class);
@@ -322,13 +323,15 @@ public class TerminalScreen extends ContainerScreen {
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // Glass lets more of the world through, which is what its panel shows blurred.
         AlpakaStyle.backdrop(graphics, this.width, this.height, TerminalGuiStyle.current() == TerminalGuiStyle.GLASS ? 0.5f : 1.0f);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         long now = Util.getMillis();
         // One refresh of the session for the whole frame instead of one per slot read.
         TerminalSession held = session;
@@ -935,7 +938,7 @@ public class TerminalScreen extends ContainerScreen {
         refusedVerdict = verdict;
         if (now - lastSoundMs >= SOUND_GAP_MS && this.minecraft != null) {
             lastSoundMs = now;
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f, 0.3f));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.7f, 0.3f));
         }
     }
 
@@ -966,13 +969,24 @@ public class TerminalScreen extends ContainerScreen {
         super.onClose();
     }
 
+    /** The menu's own slots are not shown here, so none is under the mouse or has the keyboard's focus. */
+    @Override
+    protected SlotWidget getHoveredSlot() {
+        return null;
+    }
+
+    @Override
+    protected SlotWidget getFocusedSlotWidget() {
+        return null;
+    }
+
     /**
      * Never a vanilla slot click: every click this window sends goes through {@link #send}. Nothing
      * here calls vanilla's mouse handling, so this only matters should something still reach it -
      * in practice it would otherwise click the player's own inventory on the server.
      */
     @Override
-    protected void slotClicked(Slot slot, int slotId, int button, ContainerInput input) {
+    protected void slotClicked(SlotWidget slot, int slotId, int button, ContainerInput input) {
     }
 
     @Override

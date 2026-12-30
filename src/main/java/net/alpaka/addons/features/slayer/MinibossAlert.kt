@@ -194,7 +194,7 @@ object MinibossAlert {
     private fun colorOf(text: Component, name: String): Int {
         val plain = StringBuilder()
         val colors = ArrayList<Int>()
-        text.visit({ style: Style, piece: String ->
+        text.visitWithoutResult({ style: Style, piece: String ->
             var color = style.color?.value
             var i = 0
             while (i < piece.length) {
@@ -210,7 +210,7 @@ object MinibossAlert {
                 colors.add(color ?: -1)
                 i++
             }
-            Optional.empty<Unit>()
+            Optional.empty<net.minecraft.util.Unit>()
         }, Style.EMPTY)
         val at = plain.indexOf(name)
         val color = if (at >= 0) colors[at] else -1

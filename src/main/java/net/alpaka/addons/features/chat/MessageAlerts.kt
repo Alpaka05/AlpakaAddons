@@ -125,7 +125,7 @@ object MessageAlerts {
         val out = Component.empty()
         var started = false
         var blank = false
-        message.visit({ style: Style, piece: String ->
+        message.visitWithoutResult({ style: Style, piece: String ->
             val kept = StringBuilder()
             var i = 0
             while (i < piece.length) {
@@ -146,7 +146,7 @@ object MessageAlerts {
                 i++
             }
             if (kept.isNotEmpty()) out.append(Component.literal(kept.toString()).withStyle(style))
-            Optional.empty<Unit>()
+            Optional.empty<net.minecraft.util.Unit>()
         }, Style.EMPTY)
         return out
     }

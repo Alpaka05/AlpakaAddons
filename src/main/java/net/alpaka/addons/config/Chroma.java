@@ -54,9 +54,9 @@ public final class Chroma {
     }
 
     // Clamped where read, so a hand-edited config cannot push them out of the sliders' range.
-    public float speed() { return Mth.clamp(speed, MIN_SPEED, MAX_SPEED); }
-    public float size() { return Mth.clamp(size, MIN_SIZE, MAX_SIZE); }
-    public float saturation01() { return Mth.clamp(saturation, 0.0f, 100.0f) / 100.0f; }
+    public float speed() { return Math.clamp(speed, MIN_SPEED, MAX_SPEED); }
+    public float size() { return Math.clamp(size, MIN_SIZE, MAX_SIZE); }
+    public float saturation01() { return Math.clamp(saturation, 0.0f, 100.0f) / 100.0f; }
 
     /** How far the rainbow has moved at {@code timeMs}, in rainbows. */
     public double shift(long timeMs) {

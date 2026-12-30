@@ -86,7 +86,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
         return !(AlpakaConfig.instance.itemSizeFeatureEnabled && AlpakaConfig.instance.itemSwayDisabled);
     }
 
-    @Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "swingArmWithItem", at = @At("HEAD"), cancellable = true)
     private void overrideSwingDrift(float attackProgress, PoseStack poseStack, int handSide, HumanoidArm arm, CallbackInfo ci) {
         if (!AlpakaConfig.instance.itemSizeFeatureEnabled) return;
         
@@ -296,12 +296,12 @@ public class FirstPersonHandsAndItemsRendererMixin {
     }
 
     @Inject(
-            method = "renderPlayerArm",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V")
+            method = "submitPlayerArm",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitPlayerHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V")
     )
     private void onRenderHand(
             PoseStack matrices, SubmitNodeCollector queue, int light, float equipProgress,
-            float swingProgress, HumanoidArm arm, PlayerRenderState player, CallbackInfo ci) {
+            float swingProgress, InteractionHand hand, HumanoidArm arm, PlayerRenderState player, CallbackInfo ci) {
         if (AlpakaConfig.instance.itemSizeFeatureEnabled) {
             if (AlpakaConfig.instance.itemIgnoreEmptyHandEnabled) {
                 return;
@@ -338,9 +338,8 @@ public class FirstPersonHandsAndItemsRendererMixin {
      * Since 26.3 vanilla only animates a hand while the player's own swing is running, and stops the
      * moment it ends. A slower swing speed, or "Always Finish Swing", plays on past that point, so
      * without this the item snapped back to rest mid-swing. While the custom swing is playing on
-     * this hand, the renderer sees the swing it belongs to. The bare arm needs nothing: vanilla
-     * draws its swing from the progress alone. The swing progress here is the one adjusted above,
-     * since the argument is read after the ModifyVariable at HEAD has run.
+     * this hand, the renderer sees the swing it belongs to. The swing progress here is the one
+     * adjusted above, since the argument is read after the ModifyVariable at HEAD has run.
      */
     @ModifyExpressionValue(
             method = "submitArmWithItem",
@@ -350,6 +349,35 @@ public class FirstPersonHandsAndItemsRendererMixin {
             LivingEntity.SwingDescription original,
             @Local(argsOnly = true) InteractionHand hand,
             @Local(argsOnly = true, ordinal = 2) float swingProgress) {
+        return alpaka$swingShown(original, hand, swingProgress);
+    }
+
+    /** The same for the bare arm and a map held in one hand, which since 26.4 swing only with the player's swing, too. */
+    @ModifyExpressionValue(
+            method = {"submitPlayerArm", "submitOneHandedMap"},
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;currentSwing:Lnet/minecraft/world/entity/LivingEntity$SwingDescription;", opcode = Opcodes.GETFIELD)
+    )
+    private LivingEntity.SwingDescription alpaka$keepCustomArmSwing(
+            LivingEntity.SwingDescription original,
+            @Local(argsOnly = true) InteractionHand hand,
+            @Local(argsOnly = true, ordinal = 1) float swingProgress) {
+        return alpaka$swingShown(original, hand, swingProgress);
+    }
+
+    /** And for a map held in both hands, which swings with the main one. */
+    @ModifyExpressionValue(
+            method = "submitTwoHandedMap",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;currentSwing:Lnet/minecraft/world/entity/LivingEntity$SwingDescription;", opcode = Opcodes.GETFIELD)
+    )
+    private LivingEntity.SwingDescription alpaka$keepCustomMapSwing(
+            LivingEntity.SwingDescription original,
+            @Local(argsOnly = true, ordinal = 2) float swingProgress) {
+        return alpaka$swingShown(original, InteractionHand.MAIN_HAND, swingProgress);
+    }
+
+    @Unique
+    private static LivingEntity.SwingDescription alpaka$swingShown(LivingEntity.SwingDescription original, InteractionHand hand,
+                                                                   float swingProgress) {
         if (!AlpakaConfig.instance.itemSizeFeatureEnabled) return original;
         LivingEntity.SwingDescription active = activeSwing;
         if (active == null || active.hand() != hand || swingProgress <= 0.0f) return original;

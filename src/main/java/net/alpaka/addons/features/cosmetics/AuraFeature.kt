@@ -4,17 +4,16 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.pipeline.BlendFunction
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.DepthStencilState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.pipeline.CompareOp
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import net.alpaka.addons.client.gui.AlpakaPipelines
 import net.alpaka.addons.config.AlpakaConfig
-import net.alpaka.addons.mixin.RenderPipelinesAccessor
 import net.alpaka.addons.mixin.RenderTypeInvoker
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.BindGroupLayouts
-import net.minecraft.client.renderer.oit.OitPipelineSet
 import net.minecraft.client.renderer.rendertype.RenderSetup
 import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.resources.Identifier
@@ -110,20 +109,18 @@ object AuraFeature {
 
     /**
      * The aura's render type. Builds and registers its pipelines on the first call: the normal one
-     * and the three "Improved Transparency" draws it with (see [oitPipelines]).
+     * and the three "Improved Transparency" draws it with. Those are the aura's shader with vanilla's
+     * stages on top; `aura.fsh` answers each stage's define the way vanilla's shaders do.
      */
     internal fun renderType(): RenderType {
         renderType?.let { return it }
-        val pipeline = RenderPipelinesAccessor.`alpaka$register`(
-            auraPipeline()
-                .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/aura"))
-                .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+        val pipelines = AlpakaPipelines.blended("aura", ::auraPipeline, {
+            it.withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
                 .withDepthStencilState(DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                .build()
-        )
+        }, true)
         val type = RenderTypeInvoker.`alpaka$create`(
             "alpaka_aura",
-            RenderSetup.builder(pipeline).setOitPipelines(oitPipelines()).sortOnUpload().createRenderSetup()
+            RenderSetup.builder(pipelines).sortOnUpload().createRenderSetup()
         )
         renderType = type
         return type
@@ -140,21 +137,7 @@ object AuraFeature {
         .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
         .withPrimitiveTopology(PrimitiveTopology.QUADS)
 
-    /**
-     * The pipelines the aura is drawn with while "Improved Transparency" is on. 26.3 then draws
-     * everything that blends through three pipelines of its own and refuses a render type without
-     * them. They are the aura's shader with vanilla's OIT stages on top, which bring their own
-     * blending and depth test; `aura.fsh` answers each stage's define the way vanilla's shaders do.
-     */
-    private fun oitPipelines(): OitPipelineSet {
-        val set = OitPipelineSet.builder("alpaka_aura", auraPipeline()).build()
-        RenderPipelinesAccessor.`alpaka$register`(set.depthBoundsPipeline())
-        RenderPipelinesAccessor.`alpaka$register`(set.transmittancePipeline())
-        RenderPipelinesAccessor.`alpaka$register`(set.accumulatePipeline())
-        return set
-    }
-
-    private fun submit(context: LevelRenderContext) {
+    private fun submit(context: LevelSubmitContext) {
         val cfg = AlpakaConfig.instance
         val now = System.nanoTime()
         val dt = if (lastFrameNanos == 0L) 0.0 else ((now - lastFrameNanos) / 1e9).coerceIn(0.0, 0.1)

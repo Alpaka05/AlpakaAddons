@@ -73,13 +73,13 @@ public final class OldMasterStarsFeature {
 
     static Component convert(Component name) {
         // Asked every frame for the held item's name: look for the number without building a string.
-        if (name.visit(HAS_MASTER_NUMBER).isEmpty()) return name;
+        if (name.visit(HAS_MASTER_NUMBER, Boolean.TRUE).isEmpty()) return name;
 
         // Flatten into one style per character, resolving any legacy § codes inside the text so the
         // stars can be recoloured one by one however Hypixel happened to split the name.
         StringBuilder text = new StringBuilder();
         List<Style> styles = new ArrayList<>();
-        name.visit((style, part) -> {
+        name.visitWithoutResult((style, part) -> {
             Style current = style;
             for (int i = 0; i < part.length(); ) {
                 int cp = part.codePointAt(i);

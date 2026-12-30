@@ -251,7 +251,7 @@ object BurningVengeanceLog {
     /** The text with its colors written back as § codes, so the log shows what the player saw. */
     private fun legacy(component: Component): String {
         val out = StringBuilder()
-        component.visit(FormattedText.StyledContentConsumer<Unit> { style, text ->
+        component.visitWithoutResult(FormattedText.StyledContentConsumer<net.minecraft.util.Unit> { style, text ->
             if (text.isNotEmpty()) {
                 style.color?.let { out.append(colorCode(it.value)) }
                 if (style.isBold) out.append("§l")

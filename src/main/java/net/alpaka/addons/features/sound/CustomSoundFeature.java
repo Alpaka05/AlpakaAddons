@@ -2,6 +2,7 @@ package net.alpaka.addons.features.sound;
 
 import net.alpaka.addons.config.AlpakaConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -188,7 +189,7 @@ public class CustomSoundFeature {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null && HOTBAR_EQUIP_SOUND != null) {
             float vol = AlpakaConfig.instance.customSoundsVolume * AlpakaConfig.instance.customSoundHotbarScrollVolume;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(HOTBAR_EQUIP_SOUND, 1.0f, vol));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(HOTBAR_EQUIP_SOUND), 1.0f, vol));
         }
     }
 
@@ -235,7 +236,7 @@ public class CustomSoundFeature {
         // Notices may be queued off the game thread; the sound manager is only used on it.
         mc.execute(() -> {
             if (mc.getSoundManager() != null) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0f, vol));
             }
         });
     }
@@ -258,7 +259,7 @@ public class CustomSoundFeature {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null && sound != null) {
             float vol = AlpakaConfig.instance.customSoundsVolume * volume;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0f, vol));
         }
     }
 
@@ -268,7 +269,7 @@ public class CustomSoundFeature {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null && sound != null) {
             float vol = AlpakaConfig.instance.customSoundsVolume * volume;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, vol));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0f, vol));
         }
     }
 }

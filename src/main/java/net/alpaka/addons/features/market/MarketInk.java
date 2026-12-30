@@ -50,7 +50,7 @@ public final class MarketInk {
             }
             if (style.getColor() != null) found[0] = style.getColor().getValue();
             return Optional.of(Boolean.TRUE);
-        }, Style.EMPTY);
+        }, Boolean.TRUE, Style.EMPTY);
         return found[0];
     }
 

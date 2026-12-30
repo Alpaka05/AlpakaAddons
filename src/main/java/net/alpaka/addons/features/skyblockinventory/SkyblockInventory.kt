@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.skyblockinventory
 
+import net.alpaka.addons.client.gui.MenuMouse
+import net.alpaka.addons.client.gui.TitledTooltip
 import net.alpaka.addons.compliance.Outbound
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.playermodel.CurrentEquipment
@@ -17,7 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.data.AtlasIds
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
@@ -25,7 +27,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
-import java.util.Optional
 
 /**
  * SkyBlock Inventory: the player's own inventory (E) made for SkyBlock.
@@ -94,8 +95,8 @@ object SkyblockInventory {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen !is InventoryScreen) return@register
             placeOffhand(screen)
-            ScreenEvents.afterBackground(screen).register { s, graphics, mouseX, mouseY, _ ->
-                extract(s as InventoryScreen, graphics, mouseX, mouseY)
+            ScreenEvents.afterBackground(screen).register { s, graphics ->
+                extract(s as InventoryScreen, graphics, MenuMouse.x(s, graphics), MenuMouse.y(s, graphics))
             }
             ScreenMouseEvents.allowMouseClick(screen).register { s, event ->
                 val slot = slotAt(s as InventoryScreen, event.x(), event.y())
@@ -183,6 +184,8 @@ object SkyblockInventory {
         if (want && slot.x == OFFHAND_X) (slot as SlotAccessor).`alpaka$setX`(OFFHAND_MOVED_X)
         if (!want && slot.x == OFFHAND_MOVED_X && equipmentScreen != null) (slot as SlotAccessor).`alpaka$setX`(OFFHAND_X)
         equipmentScreen = if (want && slot.x == OFFHAND_MOVED_X) screen else null
+        // The screen has laid out a widget for the slot already, where it was before.
+        screen.updateScreenPositions()
     }
 
     private fun restoreOffhand(screen: InventoryScreen) {
@@ -232,11 +235,11 @@ object SkyblockInventory {
         val atlas = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.GUI)
         val packFrame = atlas.getSprite(PACK_OFFHAND_FRAME)
         if (packFrame === atlas.missingSprite()) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x, y, 18, 18)
+            graphics.blitSprite(GuiPipeline.TEXTURED, SLOT_SPRITE, x, y, 18, 18)
             return
         }
         val size = 18 + 2 * PACK_FRAME_MARGIN
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, packFrame, x - PACK_FRAME_MARGIN, y - PACK_FRAME_MARGIN, size, size)
+        graphics.blitSprite(GuiPipeline.TEXTURED, packFrame, x - PACK_FRAME_MARGIN, y - PACK_FRAME_MARGIN, size, size)
     }
 
     private fun extract(screen: InventoryScreen, graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
@@ -245,7 +248,7 @@ object SkyblockInventory {
             // The column's last slot is vanilla's offhand frame; the offhand (or the pet) gets a
             // frame where it went.
             for (i in 0 until 3) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, left + EQUIP_X - 1, top + EQUIP_Y - 1 + i * 18, 18, 18)
+                graphics.blitSprite(GuiPipeline.TEXTURED, SLOT_SPRITE, left + EQUIP_X - 1, top + EQUIP_Y - 1 + i * 18, 18, 18)
             }
             extractOffhandFrame(graphics, left + OFFHAND_MOVED_X - 1, top + EQUIP_Y - 1 + 3 * 18)
         }
@@ -259,7 +262,7 @@ object SkyblockInventory {
             val pos = slotPos(screen, i) ?: continue
             val x = left + pos[0]
             val y = top + pos[1]
-            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
+            if (i == hovered) graphics.blitSprite(GuiPipeline.TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
             val known: Boolean
             val stack: ItemStack?
             if (i == PET) {
@@ -273,25 +276,25 @@ object SkyblockInventory {
             when {
                 !known -> graphics.centeredText(font, "?", x + 8, y + 4, UNKNOWN_COLOR)
                 stack == null || stack.isEmpty ->
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY_ICONS[i], x, y, 16, 16)
+                    graphics.blitSprite(GuiPipeline.TEXTURED, EMPTY_ICONS[i], x, y, 16, 16)
                 else -> {
                     graphics.item(stack, x, y)
                     graphics.itemDecorations(font, stack, x, y)
                 }
             }
-            if (i == hovered) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
+            if (i == hovered) graphics.blitSprite(GuiPipeline.TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
         }
 
         if (hovered < 0 || !screen.menu.carried.isEmpty) return
         if (hovered == PET) {
-            graphics.setTooltipForNextFrame(font, petTooltip(pet!!, petSeen), Optional.empty(), mouseX, mouseY, null, true)
+            TitledTooltip.show(graphics, font, petTooltip(pet!!, petSeen), mouseX, mouseY)
             return
         }
         val stack = equipment?.getOrNull(hovered)
         if (stack != null && !stack.isEmpty) {
             graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)
         } else {
-            graphics.setTooltipForNextFrame(font, equipmentTooltip(hovered, stack), Optional.empty(), mouseX, mouseY, null, true)
+            TitledTooltip.show(graphics, font, equipmentTooltip(hovered, stack), mouseX, mouseY)
         }
     }
 

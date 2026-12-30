@@ -229,7 +229,7 @@ public final class ChatBlurFeature {
         float height = Math.min(panelHeight, panelMaxLines * (float) panelLineHeight);
         int y0 = Math.round(panelBottom - height) - PADDING;
         int y1 = panelBottom + PADDING;
-        int alpha = Math.round(Mth.clamp(panelAlpha * panelOpacity, 0.0f, 1.0f) * 255.0f);
+        int alpha = Math.round(Math.clamp(panelAlpha * panelOpacity, 0.0f, 1.0f) * 255.0f);
         if (alpha <= 0) return;
 
         // Submitted before the lines are shifted by the scroll, so the current pose is the box's.
@@ -293,7 +293,7 @@ public final class ChatBlurFeature {
      */
     static float glassTint(float tint, float veil) {
         if (veil >= 1.0f) return 0.0f;
-        return Mth.clamp(1.0f - (1.0f - tint) / (1.0f - veil), 0.0f, 1.0f);
+        return Math.clamp(1.0f - (1.0f - tint) / (1.0f - veil), 0.0f, 1.0f);
     }
 
     /**
@@ -524,7 +524,7 @@ public final class ChatBlurFeature {
      */
     static int blurRadius(int guiScale, float strengthPercent) {
         int scale = Math.max(1, Math.min(4, guiScale));
-        float strength = Mth.clamp(strengthPercent / 100.0f, 0.0f, 1.0f);
+        float strength = Math.clamp(strengthPercent / 100.0f, 0.0f, 1.0f);
         return Math.min(MAX_BLUR_RADIUS, Math.round(RADIUS_PER_SCALE * scale * strength));
     }
 

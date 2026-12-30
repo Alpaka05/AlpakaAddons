@@ -126,7 +126,7 @@ public final class PartyInviteFeature {
                 if (matcher.matches()) return java.util.Optional.of(matcher.group("player"));
             }
             return java.util.Optional.<String>empty();
-        }, net.minecraft.network.chat.Style.EMPTY).orElse(null);
+        }, "", net.minecraft.network.chat.Style.EMPTY).filter(name -> !name.isEmpty()).orElse(null);
     }
 
     private static void show(String name) {

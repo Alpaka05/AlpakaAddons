@@ -1,5 +1,7 @@
 package net.alpaka.addons.features.inventorybuttons
 
+import net.alpaka.addons.client.gui.MenuMouse
+import net.alpaka.addons.client.gui.TitledTooltip
 import net.alpaka.addons.utils.MouseButtons
 import net.alpaka.addons.client.gui.ModernGuiUtils
 import net.alpaka.addons.compliance.Outbound
@@ -22,7 +24,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.ChatFormatting
@@ -58,8 +60,8 @@ object InventoryButtonsFeature {
         ClientTickEvents.END_CLIENT_TICK.register { client -> MenuIconScan.tick(client) }
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen !is AbstractContainerScreen<*>) return@register
-            ScreenEvents.afterBackground(screen).register { s, graphics, mouseX, mouseY, _ ->
-                extract(s as AbstractContainerScreen<*>, graphics, mouseX, mouseY)
+            ScreenEvents.afterBackground(screen).register { s, graphics ->
+                extract(s as AbstractContainerScreen<*>, graphics, MenuMouse.x(s, graphics), MenuMouse.y(s, graphics))
             }
             ScreenMouseEvents.allowMouseClick(screen).register { s, event ->
                 if (event.button() != MouseButtons.LEFT) return@register true
@@ -133,7 +135,7 @@ object InventoryButtonsFeature {
             val p = InventoryButtonLayout.place(button, box, screen.width, screen.height)
             drawButton(graphics, button, p[0], p[1], button === hovered)
         }
-        if (hovered != null) graphics.setTooltipForNextFrame(Minecraft.getInstance().font, tooltip(hovered), java.util.Optional.empty(), mouseX, mouseY, null, true)
+        if (hovered != null) TitledTooltip.show(graphics, Minecraft.getInstance().font, tooltip(hovered), mouseX, mouseY)
     }
 
     /**
@@ -202,10 +204,10 @@ object InventoryButtonsFeature {
     private fun drawVanilla(graphics: GuiGraphicsExtractor, x: Int, y: Int, hovered: Boolean, dark: Boolean) {
         val s = InventoryButtonLayout.SIZE
         if (!dark) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, if (hovered) BUTTON_HIGHLIGHTED else BUTTON, x, y, s, s)
+            graphics.blitSprite(GuiPipeline.TEXTURED, if (hovered) BUTTON_HIGHLIGHTED else BUTTON, x, y, s, s)
             return
         }
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUTTON, x, y, s, s, DARK_TINT)
+        graphics.blitSprite(GuiPipeline.TEXTURED, BUTTON, x, y, s, s, DARK_TINT)
         if (hovered) {
             val white = 0xFFFFFFFF.toInt()
             graphics.fill(x, y, x + s, y + 1, white)

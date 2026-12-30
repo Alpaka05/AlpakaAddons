@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.network.chat.Component
@@ -201,7 +201,7 @@ object WaypointRenderer {
 
     // ------------------------------------------------------------------------------------ drawing
 
-    fun submit(context: LevelRenderContext) {
+    fun submit(context: LevelSubmitContext) {
         val shown = marks
         if (shown.isEmpty()) return
         val cfg = AlpakaConfig.instance

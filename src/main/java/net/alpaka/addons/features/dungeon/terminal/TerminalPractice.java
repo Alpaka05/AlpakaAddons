@@ -204,7 +204,7 @@ public final class TerminalPractice {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc != null) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), newBest ? 2.0f : 1.5f, 0.6f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, newBest ? 2.0f : 1.5f, 0.6f));
         }
     }
 

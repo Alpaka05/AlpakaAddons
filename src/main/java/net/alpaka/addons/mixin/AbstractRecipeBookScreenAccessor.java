@@ -10,7 +10,4 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface AbstractRecipeBookScreenAccessor {
     @Accessor("recipeBookComponent")
     RecipeBookComponent<?> alpaka$recipeBook();
-
-    @Accessor("widthTooNarrow")
-    boolean alpaka$widthTooNarrow();
 }

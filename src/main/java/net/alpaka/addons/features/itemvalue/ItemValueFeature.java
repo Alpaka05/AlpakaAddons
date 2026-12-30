@@ -3,7 +3,6 @@ package net.alpaka.addons.features.itemvalue;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.client.AlpakaKeyCategory;
 import net.alpaka.addons.config.AlpakaConfig;
-import net.alpaka.addons.mixin.AbstractContainerScreenAccessor;
 import net.alpaka.addons.client.AlpakaKeyBinds;
 import net.alpaka.addons.utils.TextInputFocus;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -101,7 +100,7 @@ public final class ItemValueFeature {
      */
     static ItemStack hovered(Screen screen) {
         if (screen instanceof AbstractContainerScreen<?> container) {
-            Slot slot = ((AbstractContainerScreenAccessor) container).alpaka$hoveredSlot();
+            Slot slot = net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(container);
             if (slot != null && slot.hasItem()) return slot.getItem();
         }
         return ItemStack.EMPTY;

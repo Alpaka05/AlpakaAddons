@@ -6,7 +6,6 @@ import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
 
 import net.minecraft.client.multiplayer.chat.GuiMessage;
@@ -263,7 +262,7 @@ public final class ChatBubbles {
                               boolean hovered) {
         GuiGraphicsExtractor graphics = ChatBlurFeature.graphics();
         if (!(graphics instanceof AlpakaGuiElementSink sink)) return;
-        int alpha = Math.round(Mth.clamp(strength, 0.0f, 1.0f) * 255.0f);
+        int alpha = Math.round(Math.clamp(strength, 0.0f, 1.0f) * 255.0f);
         if (alpha <= 0 && !hovered) return;
         float toScreen = (float) Minecraft.getInstance().getWindow().getGuiScale() * chatScale;
         int radius = Math.round(RADIUS * toScreen);

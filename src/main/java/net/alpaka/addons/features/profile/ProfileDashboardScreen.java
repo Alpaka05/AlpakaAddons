@@ -1,5 +1,6 @@
 package net.alpaka.addons.features.profile;
 
+import net.alpaka.addons.client.gui.TitledTooltip;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.alpaka.addons.utils.MouseButtons;
 import com.google.gson.JsonElement;
@@ -378,12 +379,14 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
     // ---- Drawing --------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         AlpakaStyle.backdrop(graphics, this.width, this.height);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         hits.clear();
         overlays.clear();
         pinTop = pinBottom = Integer.MIN_VALUE;
@@ -482,10 +485,10 @@ public class ProfileDashboardScreen extends Screen implements net.alpaka.addons.
             AlpakaStyle.tooltip(graphics, this.font, this.width, this.height, mouseX, mouseY, hoveredTip);
         }
         if (hoveredItem != null) {
-            graphics.setTooltipForNextFrame(this.font, InventoryItems.tooltip(hoveredItem), java.util.Optional.empty(), mouseX, mouseY, null, true);
+            TitledTooltip.show(graphics, this.font, InventoryItems.tooltip(hoveredItem), mouseX, mouseY);
             hoveredItem = null;
         } else if (hoveredLines != null) {
-            graphics.setTooltipForNextFrame(this.font, hoveredLines, java.util.Optional.empty(), mouseX, mouseY, null, true);
+            TitledTooltip.show(graphics, this.font, hoveredLines, mouseX, mouseY);
         }
         hoveredLines = null;
         AlpakaStyle.endOpen(graphics, pushed);

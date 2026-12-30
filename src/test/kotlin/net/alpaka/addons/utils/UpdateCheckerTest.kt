@@ -36,6 +36,16 @@ class UpdateCheckerTest {
         assertEquals("2.0.1", newest("2.0.0", "26.2.1", next))
     }
 
+    /** 26.4.1 is built for by its full name, and the mod accepts the hotfixes after it, not the 26.4 before. */
+    @Test
+    fun aLaterHotfixFindsTheJarOfAnEarlierOne() {
+        val next = release("2.0.1", "alpaka-2.0.1-mc26.4.1.jar")
+        assertEquals("2.0.1", newest("2.0.0", "26.4.1", next))
+        assertEquals("2.0.1", newest("2.0.0", "26.4.3", next))
+        assertNull(newest("2.0.0", "26.4", next))
+        assertNull(newest("2.0.0", "26.3", next))
+    }
+
     @Test
     fun theInstallerGetsTheGameJarNotTheSources() {
         val next = release("2.0.1", "alpaka-2.0.1-mc26.2-sources.jar", "alpaka-2.0.1-mc26.2.jar")

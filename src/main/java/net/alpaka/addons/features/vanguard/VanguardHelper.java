@@ -192,7 +192,7 @@ public final class VanguardHelper {
         if (!missingKey(mc)) return;
         warningUntil = Util.getMillis() + WARNING_MS;
         if (AlpakaConfig.instance.vanguardWarningSound) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f, 0.7f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.8f, 0.7f));
         }
     }
 

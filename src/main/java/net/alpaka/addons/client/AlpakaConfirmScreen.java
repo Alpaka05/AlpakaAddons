@@ -114,13 +114,17 @@ public class AlpakaConfirmScreen extends Screen implements net.alpaka.addons.cli
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         // The window behind, as it was, without the mouse on it; then the dialog over it.
         if (parent != null && parent.width == this.width && parent.height == this.height) {
             net.alpaka.addons.features.notification.AlpakaNotifications.suppressOverScreen(true);
             try {
-                parent.extractBackground(graphics, -1, -1, partialTick);
-                parent.extractRenderState(graphics, -1, -1, partialTick);
+                graphics.extractWithoutMouse(() -> {
+                    parent.extractBackground(graphics);
+                    parent.extractRenderState(graphics);
+                });
             } finally {
                 net.alpaka.addons.features.notification.AlpakaNotifications.suppressOverScreen(false);
             }

@@ -49,12 +49,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   pass ({@code CompareOp.ALWAYS_PASS}, {@code NOT_EQUAL}), the mod's own
  *   {@code BlockOverlayRenderTypes.noDepthQuads}, {@code submitNameTag} (it can add a see-through
  *   copy), and the glow outline ({@code setGlowingTag}, {@code RenderTypes.outline},
- *   {@code RenderPipelines.OUTLINE_NO_CULL}, {@code shouldShowEntityOutlines}, an entity's
+ *   {@code RenderPipelines.OUTLINE_NO_CULL} and its siblings, {@code shouldShowEntityOutlines}, an entity's
  *   {@code outlineColor} and {@code EntityHighlight.outline}), which is drawn over everything. Only
  *   the methods in {@link #OUTLINE_ALLOWED} may set that color, each for an entity the player
  *   sees anyway. A pipeline of its own could set any depth test, so the package may not build one
  *   either: no {@code DepthStencilState}, no {@code RenderPipeline.Builder}, and not the mod's
- *   accessors that register pipelines and render types. Vanilla's depth-tested types are all it needs;
+ *   helpers that build and register pipelines and render types. Vanilla's depth-tested types are all
+ *   it needs;
  * - acting in the world or sending: anything of {@code MultiPlayerGameMode} and {@code Connection},
  *   {@code ClientPacketListener.send}, and Fabric's interaction callbacks, which can cancel a click
  *   or make Fabric send one.
@@ -77,7 +78,7 @@ class NoSeeThroughRenderingTest {
             "com/mojang/renderpearl/api/pipeline/CompareOp", Set.of("ALWAYS_PASS", "NOT_EQUAL"),
             "net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", Set.of("noDepthQuads"),
             "net/minecraft/client/renderer/rendertype/RenderTypes", Set.of("outline"),
-            "net/minecraft/client/renderer/RenderPipelines", Set.of("OUTLINE_NO_CULL"));
+            "net/minecraft/client/renderer/pipeline/RenderPipelines", Set.of("OUTLINE_NO_CULL", "OUTLINE_CULL", "OUTLINE_SNIPPET"));
 
     /**
      * The glowing outline of an entity, which is drawn through walls: setting its color on a render
@@ -97,7 +98,9 @@ class NoSeeThroughRenderingTest {
             "only recolors an outline Hypixel already gave a teammate; never adds one");
 
     /** Names that are forbidden on any owner: a subclass or another collector has them too. */
-    private static final Set<String> FORBIDDEN_NAMES = Set.of("setGlowingTag", "submitNameTag", "shouldShowEntityOutlines");
+    private static final Set<String> FORBIDDEN_NAMES = Set.of("setGlowingTag", "submitNameTag", "shouldShowEntityOutlines",
+            // Since 26.4 a pipeline can be put together from ready parts alone, with no depth test among them.
+            "fromSnippets");
 
     /** Types the package may not mention at all. */
     private static final Set<String> FORBIDDEN_TYPES = Set.of(
@@ -106,8 +109,8 @@ class NoSeeThroughRenderingTest {
             "net/fabricmc/fabric/api/event/client/player/ClientPreAttackCallback",
             // A depth test of its own choosing: only through a pipeline built here.
             "com/mojang/renderpearl/api/pipeline/DepthStencilState",
-            "com/mojang/renderpearl/api/pipeline/RenderPipeline$Builder",
-            "net/alpaka/addons/mixin/RenderPipelinesAccessor",
+            "com/mojang/blaze3d/pipeline/RenderPipeline$Builder",
+            "net/alpaka/addons/client/gui/AlpakaPipelines",
             "net/alpaka/addons/mixin/RenderTypeInvoker");
 
     /** Every Fabric player interaction event: use and attack on blocks, entities and items. */
@@ -155,7 +158,7 @@ class NoSeeThroughRenderingTest {
         assertNotNull(check(call(renderTypes, "textSeeThrough", "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;")));
         assertNotNull(check(call(renderTypes, "textBackgroundSeeThrough", renderType)));
         assertNotNull(check(call(renderTypes, "outline", "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;")));
-        assertNotNull(check(field("net/minecraft/client/renderer/RenderPipelines", "TEXT_SEE_THROUGH", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")));
+        assertNotNull(check(field("net/minecraft/client/renderer/pipeline/RenderPipelines", "TEXT_SEE_THROUGH", "Lcom/mojang/blaze3d/pipeline/RenderPipeline;")));
         assertNull(check(call(renderTypes, "lines", renderType)));
         assertNull(check(call(renderTypes, "linesTranslucent", renderType)));
         // Tests depth like the others; it only leaves the depth buffer alone.
@@ -167,16 +170,25 @@ class NoSeeThroughRenderingTest {
         assertNull(check(field(compareOp, "GREATER_THAN_OR_EQUAL", "L" + compareOp + ";")));
 
         assertNotNull(check(call("net/alpaka/addons/features/blockoverlay/BlockOverlayRenderTypes", "noDepthQuads", renderType)));
-        assertNotNull(check(field("net/minecraft/client/renderer/RenderPipelines", "OUTLINE_NO_CULL", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")));
-        assertNull(check(field("net/minecraft/client/renderer/RenderPipelines", "LINES", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")));
+        assertNotNull(check(field("net/minecraft/client/renderer/pipeline/RenderPipelines", "OUTLINE_NO_CULL", "Lcom/mojang/blaze3d/pipeline/RenderPipeline;")));
+        assertNotNull(check(field("net/minecraft/client/renderer/pipeline/RenderPipelines", "OUTLINE_CULL", "Lcom/mojang/blaze3d/pipeline/RenderPipeline;")));
+        assertNull(check(call("net/minecraft/client/renderer/pipeline/RenderPipelines", "lines",
+                "(Lnet/minecraft/client/renderer/pipeline/RenderPipelines$LinesParameters;)Lcom/mojang/blaze3d/pipeline/RenderPipeline;")));
+        // Vanilla's kinds of world text since 26.4, by name.
+        String textVariant = "net/minecraft/client/renderer/pipeline/variant/TextRenderPipelineVariant";
+        assertNotNull(check(field(textVariant, "WORLD_SEE_THROUGH", "L" + textVariant + ";")));
+        assertNotNull(check(field(textVariant, "WORLD_GRAYSCALE_SEE_THROUGH", "L" + textVariant + ";")));
+        assertNull(check(field(textVariant, "WORLD", "L" + textVariant + ";")));
+        assertNotNull(check(call("com/mojang/blaze3d/pipeline/RenderPipeline", "fromSnippets",
+                "(Lnet/minecraft/resources/Identifier;[Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)Lcom/mojang/blaze3d/pipeline/RenderPipeline;")));
         assertNotNull(check(new FieldInsnNode(Opcodes.PUTFIELD, "net/minecraft/client/renderer/state/level/LevelRenderState",
                 "shouldShowEntityOutlines", "Z")));
         // A pipeline of its own, with whatever depth test it likes.
         assertNotNull(check(new TypeInsnNode(Opcodes.NEW, "com/mojang/renderpearl/api/pipeline/DepthStencilState")));
-        assertNotNull(check(call("com/mojang/renderpearl/api/pipeline/RenderPipeline$Builder", "withDepthStencilState",
-                "(Lcom/mojang/renderpearl/api/pipeline/DepthStencilState;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;")));
-        assertNotNull(check(call("com/mojang/renderpearl/api/pipeline/RenderPipeline", "builder",
-                "([Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Snippet;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;")));
+        assertNotNull(check(call("com/mojang/blaze3d/pipeline/RenderPipeline$Builder", "withDepthStencilState",
+                "(Lcom/mojang/renderpearl/api/pipeline/DepthStencilState;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;")));
+        assertNotNull(check(call("com/mojang/blaze3d/pipeline/RenderPipeline", "builder",
+                "([Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;")));
         assertNotNull(check(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/alpaka/addons/mixin/RenderTypeInvoker", "alpaka$create",
                 "()Lnet/minecraft/client/renderer/rendertype/RenderType;")));
         assertNotNull(check(call("net/minecraft/world/entity/Entity", "setGlowingTag", "(Z)V")));
@@ -192,7 +204,7 @@ class NoSeeThroughRenderingTest {
                 "(L" + OUTLINE_STATE + ";I)V")));
         assertTrue(!isOutline(new FieldInsnNode(Opcodes.GETFIELD, OUTLINE_STATE, "outlineColor", "I")));
         assertTrue(!isOutline(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, OUTLINE_HELPER, "submitHitboxes",
-                "(Lnet/fabricmc/fabric/api/client/rendering/v1/level/LevelRenderContext;Lnet/alpaka/addons/utils/EntityColors;)V")));
+                "(Lnet/fabricmc/fabric/api/client/rendering/v1/level/LevelSubmitContext;Lnet/alpaka/addons/utils/EntityColors;)V")));
 
         // Acting: any use of the game mode, the connection, sending, Fabric's interaction events.
         assertNotNull(check(field("net/minecraft/client/Minecraft", "gameMode", "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;")));

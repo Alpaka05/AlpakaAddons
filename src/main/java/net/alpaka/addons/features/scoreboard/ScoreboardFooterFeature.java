@@ -24,7 +24,7 @@ public final class ScoreboardFooterFeature {
         if (!AlpakaConfig.instance.scoreboardAlpakaFooter) return line;
         // The line is a new component every frame, so nothing can be kept; a line with no dot in
         // it is not the address, and finding that out needs no string built.
-        if (line.visit(HAS_DOT).isEmpty()) return line;
+        if (line.visit(HAS_DOT, Boolean.TRUE).isEmpty()) return line;
         return isHypixelFooter(line.getString()) ? FOOTER : line;
     }
 

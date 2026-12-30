@@ -135,6 +135,7 @@ class OutboundBytecodeScanTest {
     private static final Set<String> SCREEN_CLICK_ACTIONS = Set.of(
             "clickCommandAction", "defaultHandleGameClickEvent", "defaultHandleClickEvent", "handleComponentClicked");
 
+    private static final String SLOT_WIDGET = "net/minecraft/client/gui/components/inventory/SlotWidget";
     private static final String KEY_MAPPING = "net/minecraft/client/KeyMapping";
     private static final String INVENTORY = "net/minecraft/world/entity/player/Inventory";
 
@@ -204,6 +205,11 @@ class OutboundBytecodeScanTest {
         assertTrue(mod.isSend(call(GAME_MODE, "handleContainerInput", "(IIILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V")));
         assertTrue(mod.isSend(call("net/minecraft/client/player/LocalPlayer", "swing", "(Lnet/minecraft/world/InteractionHand;)V")));
         assertTrue(mod.isSend(call("net/minecraft/client/player/LocalPlayer", "sendChanges", "()V")));
+        assertTrue(mod.isSend(call("net/minecraft/client/player/LocalPlayer", "cancelUsingItem", "()V")));
+        assertTrue(mod.isSend(call(SLOT_WIDGET, "clickSlot", "(Lnet/minecraft/world/inventory/ContainerInput;)V")));
+        assertFalse(mod.isSend(call(SLOT_WIDGET, "slot", "()Lnet/minecraft/world/inventory/Slot;")));
+        assertTrue(mod.isSend(call(SCREENS + "recipebook/RecipeBookComponent", "repeatLastRecipe", "(Z)Z")));
+        assertFalse(mod.isSend(call(SCREENS + "recipebook/RecipeBookComponent", "isVisible", "()Z")));
         assertTrue(mod.isSend(call(GAME_MODE, "dropItem", "(Lnet/minecraft/client/player/LocalPlayer;Z)V")));
         assertTrue(mod.isSend(new TypeInsnNode(Opcodes.NEW, "net/minecraft/network/protocol/game/ServerboundSwingPacket")));
         // Fabric's own networking.
@@ -259,7 +265,7 @@ class OutboundBytecodeScanTest {
         screen.superName = MENU_SCREENS + "AbstractContainerScreen";
         mod.add(screen);
         assertTrue(mod.isSend(call(screen.name, "slotClicked",
-                "(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V")));
+                "(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V")));
         assertTrue(mod.isSend(call(screen.name, "onClose", "()V")));
 
         ClassNode invoker = new ClassNode();
@@ -421,7 +427,9 @@ class OutboundBytecodeScanTest {
                 // movement. sendSystemMessage only shows a line in the player's own chat.
                 return (name.equals("swing") && desc.equals("(Lnet/minecraft/world/InteractionHand;)V"))
                         || name.equals("drop") || name.equals("closeContainer")
-                        || name.equals("sendChanges") || name.equals("sendOpenInventory");
+                        || name.equals("sendChanges") || name.equals("sendOpenInventory")
+                        // Since 26.4 this tells the server that the player let go of the item.
+                        || name.equals("cancelUsingItem");
             }
             if (owner.equals("net/minecraft/client/Minecraft")) {
                 return name.equals("startAttack") || name.equals("continueAttack") || name.equals("startUseItem")
@@ -433,6 +441,14 @@ class OutboundBytecodeScanTest {
                 // removed, which closing it by any way leads to.
                 if (name.equals("slotClicked") || name.equals("onClose")) return true;
                 if (name.equals("removed") && owner.contains("Sign")) return true;
+            }
+            // A slot is a widget since 26.4: its click, its wheel and the mouse leaving it pick an item in a bundle.
+            if (owner.equals(SLOT_WIDGET)) {
+                return name.equals("clickSlot") || name.equals("mouseScrolled") || name.equals("onStopHovering");
+            }
+            // The recipe book tells the server when it opens or closes, and lays out a recipe again.
+            if (owner.equals(SCREENS + "recipebook/RecipeBookComponent")) {
+                return name.equals("setVisible") || name.equals("toggleVisibility") || name.equals("repeatLastRecipe");
             }
             if (owner.startsWith("net/minecraft/client/") && owner.endsWith("KeyMapping")) {
                 if (name.equals("click") || name.equals("set")) return true;

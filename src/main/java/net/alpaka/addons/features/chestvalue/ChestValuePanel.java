@@ -578,7 +578,7 @@ public final class ChestValuePanel {
         int right = left + a.alpaka$imageWidth();
         // The recipe book opens to the left of the inventory and pushes it right.
         if (c instanceof AbstractRecipeBookScreen<?> && c instanceof AbstractRecipeBookScreenAccessor book
-                && book.alpaka$recipeBook().isVisible() && !book.alpaka$widthTooNarrow()) {
+                && book.alpaka$recipeBook().isVisible() && !book.alpaka$recipeBook().isWidthTooNarrow()) {
             left = Math.min(left, (screenW - RecipeBookComponent.IMAGE_WIDTH) / 2 - RECIPE_BOOK_OFFSET);
         }
         leftSide = AlpakaConfig.instance.chestValueSide == 0;
@@ -897,7 +897,7 @@ public final class ChestValuePanel {
                                    Map<Entry, Integer> colors, int x, int y, int w, int h, int mx, int my, boolean narrow) {
         int offset = (int) Math.round(scroll);
         boolean overList = AlpakaStyle.inside(mx, my, x, y, w, h);
-        Slot slotUnderMouse = ((AbstractContainerScreenAccessor) c).alpaka$hoveredSlot();
+        Slot slotUnderMouse = net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(c);
         int linkedSlot = slotUnderMouse == null ? -1 : c.getMenu().slots.indexOf(slotUnderMouse);
         String tip = null;
         graphics.enableScissor(x, y, x + w, y + h);
@@ -1000,7 +1000,7 @@ public final class ChestValuePanel {
             if (color != null) return color.getValue();
         }
         int[] found = {MarketInk.nameColor(name)};
-        name.visit((style, text) -> {
+        name.visitWithoutResult((style, text) -> {
             if (!text.isBlank() && style.getColor() != null) found[0] = style.getColor().getValue();
             return Optional.empty();
         }, Style.EMPTY);

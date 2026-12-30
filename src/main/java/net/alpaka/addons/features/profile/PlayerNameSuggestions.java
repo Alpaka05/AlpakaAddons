@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
@@ -93,7 +93,7 @@ public final class PlayerNameSuggestions {
 
     /** For the command's argument: the names starting with what was typed so far. */
     public static CompletableFuture<Suggestions> suggest(CommandContext<?> context, SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggest(names(), builder);
+        return SuggestionContext.suggest(names(), builder);
     }
 
     private static List<String> names() {

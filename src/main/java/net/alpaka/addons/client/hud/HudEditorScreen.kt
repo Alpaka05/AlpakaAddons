@@ -93,18 +93,20 @@ class HudEditorScreen(private val parent: Screen?) : Screen(GuiFont.text("HUD Ed
 
     private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int) = AlpakaStyle.inside(mx, my, x, y, w, h)
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         // The config menu's backdrop instead of the standard game background.
         AlpakaStyle.backdrop(graphics, this.width, this.height)
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         // The backdrop is deliberately NOT drawn here. Vanilla already calls extractBackground for
         // us, and drawing it here as well both doubled its opacity and - because GUI animation mods
         // such as SmoothGui wrap extractRenderState in their open transform while explicitly
         // exempting extractBackground - let the full-screen darkening slide with the animation
         // instead of sitting still behind it.
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick)
+        super.extractRenderState(graphics)
 
         // Only the element actually being dragged should count as hovered, so the highlight does
         // not jump to a HUD that happens to slide under the cursor mid-drag.

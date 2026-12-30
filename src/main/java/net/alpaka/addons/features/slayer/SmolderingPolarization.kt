@@ -31,6 +31,9 @@ object SmolderingPolarization {
     /** How often the tab list is read and the timer moved on. */
     private const val READ_INTERVAL_TICKS = 20
 
+    /** The same in the last seconds: reading once a second would now and then skip one of them. */
+    private const val ENDING_INTERVAL_TICKS = 4
+
     /** A gap longer than this between two reads was not played, e.g. a computer that slept. */
     private const val LONGEST_GAP_MS = 60_000L
 
@@ -75,7 +78,7 @@ object SmolderingPolarization {
     }
 
     private fun tick(mc: Minecraft) {
-        if (++ticks % READ_INTERVAL_TICKS != 0) return
+        if (++ticks % (if (timer.ending) ENDING_INTERVAL_TICKS else READ_INTERVAL_TICKS) != 0) return
         if (mc.player == null || !SkyblockUtils.isOnSkyblock()) {
             lastReadMs = 0L
             shownTime = null

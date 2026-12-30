@@ -124,6 +124,15 @@ class BearTimerTest {
                 "60 Your Polar Bear runs out in 5 minutes.",
                 "300 Your Polar Bear runs out in 1 minute.",
                 "350 Your Polar Bear runs out in 10 seconds.",
+                "351 Your Polar Bear runs out in 9 seconds.",
+                "352 Your Polar Bear runs out in 8 seconds.",
+                "353 Your Polar Bear runs out in 7 seconds.",
+                "354 Your Polar Bear runs out in 6 seconds.",
+                "355 Your Polar Bear runs out in 5 seconds.",
+                "356 Your Polar Bear runs out in 4 seconds.",
+                "357 Your Polar Bear runs out in 3 seconds.",
+                "358 Your Polar Bear runs out in 2 seconds.",
+                "359 Your Polar Bear runs out in 1 second.",
                 "360 Your Polar Bear ran out!",
                 "420 Your Polar Bear is inactive.",
                 "480 Your Polar Bear is inactive.",
@@ -135,8 +144,8 @@ class BearTimerTest {
 
     @Test
     fun remindsOnlyDuringAQuestAndUntilTheNextBear() {
-        val timer = BearTimer(5 * second)
-        assertEquals(listOf("1 Your Polar Bear runs out in 4 seconds.", "5 Your Polar Bear ran out!"), timer.run(600, remind = false))
+        val timer = BearTimer(2 * second)
+        assertEquals(listOf("1 Your Polar Bear runs out in 1 second.", "2 Your Polar Bear ran out!"), timer.run(600, remind = false))
         assertEquals("§cYour Polar Bear is inactive.", timer.notice(now + 601 * second, remind = true))
         timer.ate(now + 602 * second)
         assertNull(timer.notice(now + 700 * second, remind = true))
@@ -165,5 +174,26 @@ class BearTimerTest {
         timer.notice(now, true)
         timer.clear()
         assertEquals(emptyList<String>(), timer.run(300))
+    }
+
+    @Test
+    fun countsEveryLastSecondThoughTheTabListIsBehind() {
+        val timer = BearTimer(12 * second)
+        val said = ArrayList<String>()
+        // Read about every fifth of a second, never evenly; the tab list refreshes every three seconds.
+        var tab = "12s"
+        var left = 12 * second
+        var at = now
+        while (left > -5 * second) {
+            left -= 213
+            at += 213
+            timer.advance(213)
+            if ((at - now) / 213 % 14 == 0L && left > 0) tab = "${left / second}s"
+            timer.follow(tab, at)
+            timer.notice(at, remind = false)?.let { said.add(it.drop(2)) }
+        }
+        // The first line is the one a login shortly before the end gets.
+        val counted = listOf(12, 10, 9, 8, 7, 6, 5, 4, 3, 2).map { "Your Polar Bear runs out in $it seconds." }
+        assertEquals(counted + "Your Polar Bear runs out in 1 second." + "Your Polar Bear ran out!", said)
     }
 }

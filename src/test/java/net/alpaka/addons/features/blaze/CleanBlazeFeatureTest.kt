@@ -11,9 +11,10 @@ import org.junit.jupiter.api.Test
 class CleanBlazeFeatureTest {
 
     @Test
-    fun `a Wisp pool is its clouds, its drops and their splashes`() {
+    fun `a Wisp pool is its clouds, its drops, their splashes and the trail to it`() {
         for (type in listOf(
             ParticleTypes.CLOUD, ParticleTypes.DRIPPING_WATER, ParticleTypes.FALLING_WATER, ParticleTypes.SPLASH,
+            ParticleTypes.FISHING,
         )) assertTrue(CleanBlazeFeature.isWispPoolParticle(type), type.toString())
     }
 

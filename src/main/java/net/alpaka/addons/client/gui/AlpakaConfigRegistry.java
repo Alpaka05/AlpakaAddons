@@ -2953,11 +2953,11 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Rare Drop Animation", ConfigCategory.COSMETICS));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation", "Rare Drop Animation",
-                "A rare drop flies onto your screen, tumbling into place and spinning in a golden glow. Only you can see it.",
+                "Shows a rare drop big on your screen, with a white outline, its name and its price. Only you can see it.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationEnabled,
                 v -> { AlpakaConfig.instance.rareDropAnimationEnabled = v; AlpakaConfig.save(); },
-                "rare drop animation rng slayer dye dungeon chest pet archfiend dice warden heart judgement core necron handle gold glow spin pop price value cosmetic"));
+                "rare drop animation rng slayer dye dungeon chest pet archfiend dice warden heart judgement core necron handle white outline name pop price value cosmetic"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_test", "Test Animation",
                 "Plays the animation with a sample drop: a slayer drop, a dye, a dungeon reward and a pet in turn. Nothing is sent to the server.",
@@ -3002,8 +3002,22 @@ public class AlpakaConfigRegistry {
                 0.5f, 100.0f, val -> String.format(Locale.ROOT, "%.1fM", val),
                 "rare drop animation minimum value price worth coins threshold"));
 
+        OPTIONS.add(new ConfigOption("rare_drop_animation_name", "Show Name",
+                "Shows the item's name above it, in the color of its rarity.",
+                ConfigCategory.COSMETICS,
+                () -> AlpakaConfig.instance.rareDropAnimationName,
+                v -> { AlpakaConfig.instance.rareDropAnimationName = v; AlpakaConfig.save(); },
+                "rare drop animation name title text rarity color"));
+
+        OPTIONS.add(new ConfigOption("rare_drop_animation_price", "Show Price",
+                "Counts up below the item to what it sells for on the Bazaar or as the lowest BIN. Needs Network Features for prices.",
+                ConfigCategory.COSMETICS,
+                () -> AlpakaConfig.instance.rareDropAnimationPrice,
+                v -> { AlpakaConfig.instance.rareDropAnimationPrice = v; AlpakaConfig.save(); },
+                "rare drop animation price value worth coins bazaar lowest bin text"));
+
         OPTIONS.add(new ConfigOption("rare_drop_animation_size", "Size",
-                "How big the item and its glow are.",
+                "How big the item and its texts are.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationSize,
                 v -> { AlpakaConfig.instance.rareDropAnimationSize = v; AlpakaConfig.save(); },
@@ -3011,7 +3025,7 @@ public class AlpakaConfigRegistry {
                 "rare drop animation size scale big small"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_duration", "Duration",
-                "How long the item stays before it fades away.",
+                "How long the drop stays before it fades away.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationDuration,
                 v -> { AlpakaConfig.instance.rareDropAnimationDuration = v; AlpakaConfig.save(); },
@@ -3019,18 +3033,18 @@ public class AlpakaConfigRegistry {
                 "rare drop animation duration time long short seconds"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_sound", "Sound",
-                "Plays a rising chime as the item lands. Only you hear it.",
+                "Plays a rising chime as the item appears. Only you hear it.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationSound,
                 v -> { AlpakaConfig.instance.rareDropAnimationSound = v; AlpakaConfig.save(); },
                 "rare drop animation sound chime bell ding audio"));
 
-        OPTIONS.add(new ConfigOption("rare_drop_animation_effects", "Special Effects",
-                "The light around the item: glow, rays, sparkles and a flash when it lands. Each kind of drop has its own: gold in the slayer's color for slayer drops, a rainbow for dyes, a beam of light for dungeon rewards, a soft glow for pets and a starburst for other drops. Off shows only the item.",
+        OPTIONS.add(new ConfigOption("rare_drop_animation_effects", "Sparks",
+                "Small pixel sparks fly off the item as it appears.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationEffects,
                 v -> { AlpakaConfig.instance.rareDropAnimationEffects = v; AlpakaConfig.save(); },
-                "rare drop animation special effects glow rays sparkles light rainbow beam slayer colors off"));
+                "rare drop animation sparks sparkles particles special effects"));
 
         OPTIONS.add(new ConfigOption("Damage Tags", ConfigCategory.COSMETICS));
 

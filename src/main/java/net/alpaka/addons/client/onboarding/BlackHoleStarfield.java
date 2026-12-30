@@ -2,7 +2,6 @@ package net.alpaka.addons.client.onboarding;
 
 import net.alpaka.addons.client.gui.AlpakaGuiElementSink;
 import net.alpaka.addons.client.gui.GlowBatchRenderState;
-import net.alpaka.addons.client.gui.GlowRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Random;
@@ -16,7 +15,7 @@ import java.util.Random;
  * little round the hole. A star does not jump there but follows on a soft spring of its own, near
  * stars faster than far ones, so the field flows round the moving cursor.
  *
- * Every star is one soft quad of the GUI glow pipeline (as {@link GlowRenderState} draws it) at float
+ * Every star is one soft quad of the GUI glow pipeline (as {@link GlowBatchRenderState} draws it) at float
  * coordinates, so stars glide between pixels instead of stepping, and all of them batch into a
  * single draw. Sizes are in screen pixels, turned into GUI units with the GUI scale, so a star
  * looks the same at every scale.

@@ -505,55 +505,74 @@ public final class DevScreenshotTour {
             new Stop(null, DevScreenshotTour::enterWorld,
                     () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
             minibossAlert(2), minibossAlert(3), minibossAlert(4)
-    ) : "rare-drop-effects".equals(System.getenv(ENV)) ? List.of(
-            // Dedicated tour showing every rare drop special effect by day, by night, and over a menu.
+    ) : "rare-drop-animation".equals(System.getenv(ENV)) ? List.of(
+            // The rare drop animation alone: one drop from its first moment to its end, then each
+            // sample drop at rest, by night too, over a menu, and without its texts.
             new Stop(null, DevScreenshotTour::enterWorld,
-                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 60),
+            screen("rare-drop-animation-settings", () -> AlpakaConfigScreen.openOnOption(null, "rare_drop_animation")),
+            // With the network for the samples' real looks and prices, and time for them to come.
             new Stop(null, () -> {
+                Minecraft.getInstance().gui.setScreen(null);
                 Minecraft.getInstance().player.setXRot(-8.0f);
                 tourTime("noon");
-                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman (Judgement Core)
-            }, () -> true, 1),
-            new Stop("rare-drop-effects-day-slayer-enderman", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
-            new Stop("rare-drop-effects-day-dye", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
-            new Stop("rare-drop-effects-day-dungeon", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
-            new Stop("rare-drop-effects-day-pet", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
-            new Stop("rare-drop-effects-day-valuable", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 5: Slayer Blaze
-            new Stop("rare-drop-effects-day-slayer-blaze", () -> {}, () -> true, 42),
-            // Nighttime pass to verify contrast and glow against dark skies.
+                AlpakaConfig.instance.allowApiCalls = true;
+                net.alpaka.addons.features.itemvalue.ItemPrices.refresh();
+                net.alpaka.addons.features.market.ItemNames.refresh();
+                net.alpaka.addons.features.market.ItemIcons.ready();
+            }, () -> true, 200),
+            new Stop(null, () -> {
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // Judgement Core
+            }, () -> true, 2),
+            new Stop("rare-drop-animation-in", () -> {}, () -> true, 2),
+            new Stop("rare-drop-animation-sparks", () -> {}, () -> true, 3),
+            new Stop("rare-drop-animation-name", () -> {}, () -> true, 5),
+            new Stop("rare-drop-animation-count", () -> {}, () -> true, 11),
+            new Stop("rare-drop-animation-slayer", () -> {}, () -> true, 40),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-dye", () -> {}, () -> true, 56),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-dungeon", () -> {}, () -> true, 56),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-pet", () -> {}, () -> true, 56),
             new Stop(null, () -> {
                 tourTime("midnight");
-                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 0: Slayer Enderman
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // Smoldering VI
             }, () -> true, 1),
-            new Stop("rare-drop-effects-night-slayer-enderman", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 1: Dye
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 2: Dungeon
-            new Stop("rare-drop-effects-night-dungeon", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 3: Pet
-            new Stop("rare-drop-effects-night-pet", () -> {}, () -> true, 42),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1), // 4: Valuable
-            new Stop("rare-drop-effects-night-valuable", () -> {}, () -> true, 42),
+            new Stop("rare-drop-animation-night-book", () -> {}, () -> true, 56),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-night-dice", () -> {}, () -> true, 56),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-night-wolf", () -> {}, () -> true, 56),
             new Stop(null, () -> {
                 Minecraft mc = Minecraft.getInstance();
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                net.alpaka.addons.features.cosmetics.RareDropAnimation.test(); // 5: Slayer Blaze over menu
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 1),
-            new Stop("rare-drop-effects-menu-slayer-blaze", () -> {}, () -> true, 42),
+            new Stop("rare-drop-animation-menu", () -> {}, () -> true, 56),
             new Stop(null, () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.gui.setScreen(new AlpakaConfigScreen(null));
-                // Advance from Slayer Blaze (5) -> 0,1,2,3 -> 4 (Valuable: Smoldering VI book)
-                for (int i = 0; i < 5; i++) {
-                    net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
-                }
+                Minecraft.getInstance().gui.setScreen(null);
+                AlpakaConfig.instance.rareDropAnimationName = false;
+                AlpakaConfig.instance.rareDropAnimationPrice = false;
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 1),
-            new Stop("rare-drop-effects-menu-valuable", () -> {}, () -> true, 42),
-            new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
+            new Stop("rare-drop-animation-item-only", () -> {}, () -> true, 56),
+            // In the middle of the screen at any GUI scale and size.
+            new Stop(null, () -> {
+                AlpakaConfig.instance.rareDropAnimationName = true;
+                AlpakaConfig.instance.rareDropAnimationPrice = true;
+                Minecraft.getInstance().options.guiScale().set(2);
+                Minecraft.getInstance().resizeGui();
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+            }, () -> true, 1),
+            new Stop("rare-drop-animation-gui-scale-2", () -> {}, () -> true, 56),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.rareDropAnimationSize = 2.0f;
+                Minecraft.getInstance().options.guiScale().set(4);
+                Minecraft.getInstance().resizeGui();
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+            }, () -> true, 1),
+            new Stop("rare-drop-animation-size-2", () -> {}, () -> true, 56)
     ) : List.of(
             screen("config", () -> new AlpakaConfigScreen(null, "")),
             screen("config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),
@@ -1603,39 +1622,15 @@ public final class DevScreenshotTour {
                 AlpakaConfig.instance.auraColorMode = 0;
                 Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
             }, () -> true, 1),
-            // The rare drop animation on the screen, still at night, from the flight up to the slow
-            // turn and the end; then by day, then each sample drop in turn, and once over an open menu.
+            // The rare drop animation, still at night: coming in, with its sparks and at rest. All
+            // of it is in the tour of its own, "rare-drop-animation".
             new Stop(null, () -> {
                 Minecraft.getInstance().player.setXRot(-8.0f);
                 net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 2),
-            new Stop("rare-drop-fly", () -> {}, () -> true, 1),
-            new Stop("rare-drop-fly-2", () -> {}, () -> true, 2),
-            new Stop("rare-drop-land", () -> {}, () -> true, 2),
-            new Stop("rare-drop-land-2", () -> {}, () -> true, 3),
-            new Stop("rare-drop-settle", () -> {}, () -> true, 8),
-            new Stop("rare-drop-show", () -> {}, () -> true, 30),
-            new Stop("rare-drop-turn", () -> {}, () -> true, 30),
-            new Stop("rare-drop-end", () -> {}, () -> true, 30),
-            new Stop("rare-drop-end-2", () -> {}, () -> true, 6),
-            new Stop(null, () -> {
-                net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-                if (server != null) server.execute(() -> server.getCommands().performPrefixedCommand(
-                        server.createCommandSourceStack(), "time set noon"));
-                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
-            }, () -> true, 12),
-            new Stop("rare-drop-dye-sweep", () -> {}, () -> true, 1),
-            new Stop("rare-drop-day", () -> {}, () -> true, 30),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
-            new Stop("rare-drop-item-3", () -> {}, () -> true, 40),
-            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
-            new Stop("rare-drop-item-4", () -> {}, () -> true, 40),
-            new Stop(null, () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
-            }, () -> true, 1),
-            new Stop("rare-drop-over-menu", () -> {}, () -> true, 40),
+            new Stop("rare-drop-in", () -> {}, () -> true, 1),
+            new Stop("rare-drop-sparks", () -> {}, () -> true, 3),
+            new Stop("rare-drop-rest", () -> {}, () -> true, 52),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 5)
     );
 

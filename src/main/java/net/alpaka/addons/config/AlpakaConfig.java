@@ -465,7 +465,10 @@ public class AlpakaConfig {
     public boolean slayerHudShowBear = true;
     /** Keeps the "Bear" line to the Blaze HUD, where the effect matters most. */
     public boolean slayerHudBearBlazeOnly = false;
-    /** Says in chat when the polar bear effect ran out, or when it can't be told whether it is active. */
+    /**
+     * Counts the end of the polar bear effect down in chat, reminds of it after, and says when it
+     * can't be told whether the effect is active.
+     */
     public boolean slayerHudBearMessages = true;
     /**
      * Milliseconds left on Smoldering Polarization (Re-heated Gummy Polar Bear), by "account/profile".

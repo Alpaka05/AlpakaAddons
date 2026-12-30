@@ -95,6 +95,7 @@ class DisableAllFeaturesTest {
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
             "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
+            "cleanBlazeWispPools",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",

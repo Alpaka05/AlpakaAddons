@@ -256,6 +256,8 @@ public class AlpakaConfig {
     public boolean cleanBlazeEffectParticles = true;
     /** The dust in the Hellion Shield attunement's colour around the boss and its demons. */
     public boolean cleanBlazeAttunementDust = true;
+    /** The pools of a Wisp pet's Extinguish and the trail leading to them. Off by default: standing in one heals. */
+    public boolean cleanBlazeWispPools = false;
     public boolean cleanBlazeFire = true;
     public boolean cleanBlazeFireballs = true;
     public boolean cleanBlazeLightning = true;

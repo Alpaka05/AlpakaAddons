@@ -518,6 +518,8 @@ public final class DevScreenshotTour {
             // one they aim at and the one beside it and says so in chat. Three times makes a 6x combo
             // with SPREAD x3; the block the other end of the wall loses is somebody else's.
             new Stop(null, DevScreenshotTour::fontInChatAndScoreboard, net.alpaka.addons.utils.SkyblockUtils::isOnSkyblock, 60),
+            // Before the attack key goes down, or a last creative click breaks a block of its own.
+            new Stop(null, () -> setGameMode(GameType.ADVENTURE), () -> true, 10),
             new Stop(null, DevScreenshotTour::mineGemstones, () -> true, 14),
             new Stop(null, () -> breakGemstone(16), () -> true, 4),
             new Stop(null, DevScreenshotTour::placeGemstones, () -> true, 14),
@@ -2606,14 +2608,10 @@ public final class DevScreenshotTour {
         mc.player.setXRot(20.0f);
     }
 
-    /** Holds the attack key on the wall in a mode that cannot break it. */
+    /** Holds the attack key on the wall. */
     private static void mineGemstones() {
         Minecraft mc = Minecraft.getInstance();
         AlpakaConfig.instance.dopamineMiningEnabled = true;
-        mc.getSingleplayerServer().execute(() -> {
-            net.minecraft.server.level.ServerPlayer player = mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.ADVENTURE);
-        });
         mc.options.keyAttack.setDown(true);
     }
 

@@ -1695,15 +1695,28 @@ public class AlpakaConfig {
     /**
      * Every setting back to its default, after the player confirmed it in the config.
      *
-     * What is not a setting stays: slayer kills and drops, the saved viewmodel presets, where the
-     * stats record is synced to (a fact about this machine - losing it would look like losing the
-     * stats), and the bookkeeping of which version last ran and which one-off migrations are done.
+     * What is not a setting stays: slayer kills and drops, the best terminal times, how long the
+     * Polar Bear effect still runs, what the player made or typed in themselves and could not get
+     * back (viewmodel presets, saved colors, chat filters, aliases, key shortcuts, the SkyKings
+     * key), where the stats record is synced to (a fact about this machine - losing it would look
+     * like losing the stats), and the bookkeeping of which version last ran and which one-off
+     * migrations are done. Command Wheel commands and Inventory Buttons have defaults to go back
+     * to, so they are reset; the dialog says so.
      */
     public static void resetToDefaults() {
         AlpakaConfig old = instance;
         AlpakaConfig fresh = new AlpakaConfig();
         fresh.slayerBossMap = old.slayerBossMap;
         fresh.itemPresets = old.itemPresets;
+        fresh.terminalPracticeBestMs = old.terminalPracticeBestMs;
+        fresh.smolderingPolarizationMs = old.smolderingPolarizationMs;
+        fresh.customColorPresets = old.customColorPresets;
+        fresh.customGradientPresets = old.customGradientPresets;
+        fresh.customChromaPresets = old.customChromaPresets;
+        fresh.messageFilterCustom = old.messageFilterCustom;
+        fresh.commandAliases = old.commandAliases;
+        fresh.commandKeyShortcuts = old.commandKeyShortcuts;
+        fresh.skykingsApiKey = old.skykingsApiKey;
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;

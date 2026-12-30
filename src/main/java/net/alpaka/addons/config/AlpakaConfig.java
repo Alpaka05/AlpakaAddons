@@ -431,6 +431,17 @@ public class AlpakaConfig {
     public boolean slayerHudShowBear = true;
     /** Keeps the "Bear" line to the Blaze HUD, where the effect matters most. */
     public boolean slayerHudBearBlazeOnly = false;
+    /**
+     * Counts the end of the polar bear effect down in chat, reminds of it after, and says when it
+     * can't be told whether the effect is active.
+     */
+    public boolean slayerHudBearMessages = true;
+    /**
+     * Milliseconds left on Smoldering Polarization (Re-heated Gummy Polar Bear), by "account/profile".
+     * Kept across restarts, since the effect only runs down on SkyBlock and the tab list often does
+     * not name it. 0 once it is over, no entry while nothing is known. See SmolderingPolarization.
+     */
+    public Map<String, Long> smolderingPolarizationMs = new HashMap<>();
     /** The "Radio" line on the Blaze HUD: players on the Blazetekk Ham Radio's channel. */
     public boolean slayerHudShowRadio = true;
     /** Seconds of standing still before the session clock stops. */

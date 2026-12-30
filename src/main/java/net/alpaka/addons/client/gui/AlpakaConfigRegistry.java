@@ -2,6 +2,7 @@ package net.alpaka.addons.client.gui;
 
 import java.util.Locale;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
+import net.alpaka.addons.utils.ModVersion;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.inventorybackground.InventoryBackground;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
@@ -34,8 +35,38 @@ public class AlpakaConfigRegistry {
     private static final String[] PLAYER_ICONS = {"Heads", "Upright Heads", "Arrows"};
     private static final String[] MAP_COLORS = {"Alpaka", "Hypixel"};
 
+    /** The version of the build the options were registered by; see {@link #refreshAfterUpdate()}. */
+    private static String registeredBy;
+
     static {
         registerAllOptions();
+        registeredBy = ModVersion.mod();
+    }
+
+    /**
+     * Registers the options anew if another build is running than the one that registered them, which
+     * happens when Hotwire swaps a new jar into the running game. Returns whether it did. Should the
+     * new list not come together - it may need something only a start sets up - the old one stays.
+     */
+    static boolean refreshAfterUpdate() {
+        String running = ModVersion.reread();
+        if (running.equals(registeredBy)) return false;
+        // Noted first, so a build whose list fails is tried once and not on every opening.
+        registeredBy = running;
+        List<ConfigOption> before = List.copyOf(OPTIONS);
+        try {
+            registerAllOptions();
+        } catch (RuntimeException | LinkageError e) {
+            net.alpaka.addons.AlpakaAddons.LOGGER.error("Could not rebuild the settings list for {}; it stays as it was until a restart", running, e);
+            OPTIONS.clear();
+            OPTIONS.addAll(before);
+            buildCategoryCache();
+            return false;
+        } finally {
+            SEARCH_CACHE.clear();
+            searchCacheQuery = null;
+        }
+        return true;
     }
 
     /** The Compact Chat Window value: "Back-to-Back Only", "45 s", "1 min", "2 min 30 s". */
@@ -2168,6 +2199,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudBearBlazeOnly = v; AlpakaConfig.save(); },
                 "slayer hud bear polar gummy smoldering polarization blaze only inferno"));
 
+        OPTIONS.add(new ConfigOption("slayer_hud_bear_messages", "Bear Chat Messages",
+                "Warns in chat before the polar bear effect runs out, reminds you once it has, and says when it can't be told whether it is active.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.slayerHudBearMessages,
+                v -> { AlpakaConfig.instance.slayerHudBearMessages = v; AlpakaConfig.save(); },
+                "slayer hud bear polar gummy smoldering polarization chat message countdown warning reminder ran out expired inactive unclear unknown effect"));
+
 
         OPTIONS.add(new ConfigOption("slayer_hud_only_in_areas", "Only in Slayer Areas",
                 "Shows the HUD only where that slayer is run, like SkyHanni's profit tracker.",
@@ -3785,7 +3823,7 @@ public class AlpakaConfigRegistry {
 
     /**
      * Each HUD's own Blur and Smooth Font switches. Registered last and placed in the
-     * HUD's feature by ConfigTree's PARENTS, so they come after its other settings. Chat and the
+     * HUD's feature by ConfigTree's parents(), so they come after its other settings. Chat and the
      * scoreboard have no feature of their own to go into, so they get one each.
      */
     private static void registerHudStyleToggles() {

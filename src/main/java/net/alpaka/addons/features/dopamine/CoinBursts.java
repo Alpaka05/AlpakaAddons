@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.alpaka.addons.client.gui.HudPanel;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.utils.AlpakaPerf;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -227,7 +227,7 @@ final class CoinBursts {
 
     // ------------------------------------------------------------------ per frame
 
-    private static void submit(LevelRenderContext context) {
+    private static void submit(LevelSubmitContext context) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
@@ -318,7 +318,7 @@ final class CoinBursts {
 
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 
-    private static void text(LevelRenderContext context, org.joml.Quaternionf orientation, Vec3 cam, Burst burst, long now) {
+    private static void text(LevelSubmitContext context, org.joml.Quaternionf orientation, Vec3 cam, Burst burst, long now) {
         if (burst.value == null || now >= burst.textUntil) return;
         double age = (now - burst.bornAt) / 1000.0;
         double fade = Math.clamp((burst.life - age) / 0.4, 0, 1);
@@ -354,7 +354,7 @@ final class CoinBursts {
 
     private static final float SHADOW_BEHIND = 1.08f;
 
-    private static void line(LevelRenderContext context, Font font, FormattedCharSequence text, float y, int color, int alpha, boolean shadow) {
+    private static void line(LevelSubmitContext context, Font font, FormattedCharSequence text, float y, int color, int alpha, boolean shadow) {
         float offset = shadow ? 1f : 0f;
         context.submitNodeCollector().order(1).submitText(context.poseStack(), -font.width(text) / 2f + offset, y + offset, text,
                 false, Font.DisplayMode.SEE_THROUGH, FULL_BRIGHT,

@@ -78,7 +78,7 @@ final class MiningSounds {
                 if (note.tick > tick) continue;
                 it.remove();
                 if (master > 0.0f) {
-                    mc.getSoundManager().play(SimpleSoundInstance.forUI(note.sound, note.pitch, note.volume * master));
+                    mc.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(note.sound), note.pitch, note.volume * master));
                 }
             }
         }

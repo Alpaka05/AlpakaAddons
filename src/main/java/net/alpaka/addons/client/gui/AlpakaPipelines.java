@@ -74,16 +74,26 @@ public final class AlpakaPipelines {
 
     /** What vanilla builds its GUI fills from, without the shaders and the vertex layout. */
     static RenderPipeline.Builder gui() {
+        return gui(BlendFunction.TRANSLUCENT);
+    }
+
+    /** With a blending of its own: the first color target a builder is given wins, so it can't be changed after. */
+    private static RenderPipeline.Builder gui(BlendFunction blending) {
         return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withColorTargetState(new ColorTargetState(blending))
                 .withPrimitiveTopology(PrimitiveTopology.QUADS);
     }
 
     /** {@link #gui()} with the sampler of vanilla's textured blits, Sampler0. */
     static RenderPipeline.Builder guiTextured() {
-        return gui().withBindGroupLayout(BindGroupLayouts.SAMPLER0);
+        return guiTextured(BlendFunction.TRANSLUCENT);
+    }
+
+    /** {@link #guiTextured()} with a blending of its own. */
+    static RenderPipeline.Builder guiTextured(BlendFunction blending) {
+        return gui(blending).withBindGroupLayout(BindGroupLayouts.SAMPLER0);
     }
 
     /** A pass over a whole target: one triangle, its corners made by the vertex shader. */

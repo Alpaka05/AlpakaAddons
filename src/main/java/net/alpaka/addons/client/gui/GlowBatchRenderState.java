@@ -11,8 +11,8 @@ import org.joml.Matrix3x2fc;
 import java.util.Arrays;
 
 /**
- * Many round glows of {@link GlowRenderState#GLOW} as one GUI element: the same quads, the same
- * pipeline, but one entry in the GUI's layer list instead of one per glow.
+ * Many round glows as one GUI element: soft discs of light, each from a quad of its own, but one
+ * entry in the GUI's layer list instead of one per glow.
  *
  * Vanilla files every element into a layer by testing its bounds against the elements already in
  * the layer, so a few thousand small elements cost millions of rectangle tests a frame. A field of
@@ -59,7 +59,7 @@ public final class GlowBatchRenderState implements GuiElementRenderState {
             float cx = glows[i], cy = glows[i + 1], r = glows[i + 2];
             int color = colors[g];
             float l = cx - r, rt = cx + r, t = cy - r, b = cy + r;
-            // The corners and UVs of GlowRenderState.disc, in the same order.
+            // The shader reads where a corner lies in the glow, -1 to 1, off the UVs.
             vertex(consumer, l, t, -1, -1, color);
             vertex(consumer, l, b, -1, 1, color);
             vertex(consumer, rt, b, 1, 1, color);
@@ -70,10 +70,7 @@ public final class GlowBatchRenderState implements GuiElementRenderState {
     private void vertex(VertexConsumer consumer, float x, float y, float u, float v, int color) {
         consumer.addVertexWith2DPose(pose, x, y)
                 .setColor(color)
-                .setUv(u, v)
-                .setUv1(0, 0)
-                .setUv2(GlowRenderState.GLOW, 0)
-                .setNormal(1.0f, 1.0f, 1.0f);
+                .setUv(u, v);
     }
 
     @Override

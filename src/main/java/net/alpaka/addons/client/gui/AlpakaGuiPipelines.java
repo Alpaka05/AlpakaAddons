@@ -1,6 +1,7 @@
 package net.alpaka.addons.client.gui;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.RenderPassLayouts;
@@ -32,12 +33,14 @@ public final class AlpakaGuiPipelines {
     private AlpakaGuiPipelines() {}
 
     private static GuiPipeline glow;
+    private static GuiPipeline itemOutline;
 
     public static void init() {
         roundedRect();
         blurRect();
         roundedImage();
         glow();
+        itemOutline();
         chatBubble();
         chatBubbleGlass();
     }
@@ -73,23 +76,36 @@ public final class AlpakaGuiPipelines {
         return chatBubbleGlass;
     }
 
-    /**
-     * Soft shapes of light - glows, rings, rays, sparkles - for the rare drop animation, each from
-     * one quad with its shape worked out in the fragment shader. See {@link GlowRenderState}.
-     */
+    /** Soft round glows, each from one quad: the onboarding's stars. See {@link GlowBatchRenderState}. */
     public static GuiPipeline glow() {
         if (glow == null) {
             glow = register(
                     AlpakaPipelines.gui()
                             .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_glow"))
-                            .withVertexShader(Identifier.fromNamespaceAndPath("alpaka", "core/gui_glow"))
+                            .withVertexShader(Identifier.withDefaultNamespace("core/position_tex_color"))
                             .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/gui_glow"))
-                            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                            // A ray's corners turn either way round, depending on where it points.
-                            .withCull(false)
+                            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                             .build());
         }
         return glow;
+    }
+
+    /**
+     * The rare drop animation's item with a white outline and a soft shadow, both worked out from
+     * the item's picture; vanilla's own drawing of such a picture otherwise. See
+     * {@code RareDropItemRenderer}.
+     */
+    public static GuiPipeline itemOutline() {
+        if (itemOutline == null) {
+            itemOutline = register(
+                    AlpakaPipelines.guiTextured(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+                            .withLocation(Identifier.fromNamespaceAndPath("alpaka", "pipeline/gui_item_outline"))
+                            .withVertexShader(Identifier.withDefaultNamespace("core/position_tex_color"))
+                            .withFragmentShader(Identifier.fromNamespaceAndPath("alpaka", "core/item_outline"))
+                            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                            .build());
+        }
+        return itemOutline;
     }
 
     /**

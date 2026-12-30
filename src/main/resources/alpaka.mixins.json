@@ -42,6 +42,7 @@
     "CommandSuggestionsAccessor",
     "SuggestionsListAccessor",
     "LivingEntityRendererAccessor",
+    "PictureInPictureRendererAccessor",
     "RenderTypeInvoker",
     "AvatarRenderStateMixin",
     "AbstractSoundInstanceAccessor",

@@ -99,6 +99,7 @@ class DisableAllFeaturesTest {
             "cleanBlazeMuteAttacks", "cleanBlazeMutePlayersHurt", "cleanBlazeMuteOtherSounds",
             "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
+            "cleanBlazeWispPools",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",

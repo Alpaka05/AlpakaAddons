@@ -183,6 +183,15 @@ public final class DevScreenshotTour {
             new Stop(null, () -> {}, () -> true, 110),
             new Stop("message-filter-c-world-own-title", () -> serverSays("§aYour §dPhoenix Pet §asaved you from certain death!",
                     "§eA §5Wither Key §ewas picked up!"), () -> true, 25)
+    ) : "bear-alert".equals(System.getenv(ENV)) ? List.of(
+            // The polar bear effect ran out: its settings, then the title over the world with the chat line.
+            screen("bear-alert-0-config", () -> AlpakaConfigScreen.openOnOption(null, "slayer_hud_bear_alert")),
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 100),
+            new Stop("bear-alert-1-world", () -> {
+                Minecraft.getInstance().gui.hud.getChat().clearMessages(false);
+                net.alpaka.addons.features.slayer.SmolderingPolarization.tellRanOut(AlpakaConfig.instance);
+            }, () -> true, 25)
     ) : "chat-heads".equals(System.getenv(ENV)) ? List.of(
             // Chat Heads: the dev player is the one player in the lobby, so its lines get its head
             // in every channel; a stranger, an NPC and Hypixel's notices get none.

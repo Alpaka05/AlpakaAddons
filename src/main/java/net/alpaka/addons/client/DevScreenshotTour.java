@@ -542,6 +542,8 @@ public final class DevScreenshotTour {
             new Stop("rare-drop-animation-night-book", () -> {}, () -> true, 56),
             new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
             new Stop("rare-drop-animation-night-dice", () -> {}, () -> true, 56),
+            new Stop(null, net.alpaka.addons.features.cosmetics.RareDropAnimation::test, () -> true, 1),
+            new Stop("rare-drop-animation-night-wolf", () -> {}, () -> true, 56),
             new Stop(null, () -> {
                 Minecraft mc = Minecraft.getInstance();
                 mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));

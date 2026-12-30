@@ -72,8 +72,7 @@ public final class EquipAnimation {
     private static boolean slotSwitch;
 
     public static boolean active() {
-        AlpakaConfig c = AlpakaConfig.instance;
-        return c.itemSizeFeatureEnabled && c.itemEquipAnimationEnabled;
+        return AlpakaConfig.instance.itemEquipAnimationEnabled;
     }
 
     /** At 0% intensity there is nothing to animate, so the item is swapped at once, as without any re-equip. */

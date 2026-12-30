@@ -1,6 +1,7 @@
 package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.features.blaze.FirePitFeature;
+import net.alpaka.addons.features.dopamine.DopamineMining;
 import net.alpaka.addons.features.dungeon.DungeonSolvers;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Block changes the server sends, single and per section alike, as they arrive and before they are
  * applied, so the block they replace can still be read. Only observed; nothing is altered. The
- * fire pits and the dungeon solvers read them.
+ * fire pits, the dungeon solvers and Dopamine Mining read them.
  */
 @Mixin(ClientLevel.class)
 public class ClientLevelMixin {
@@ -22,5 +23,6 @@ public class ClientLevelMixin {
     private void alpaka$observeServerBlockChange(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
         FirePitFeature.onServerBlockChange((ClientLevel) (Object) this, pos, state);
         DungeonSolvers.onServerBlockChange((ClientLevel) (Object) this, pos, state);
+        DopamineMining.onServerBlockChange((ClientLevel) (Object) this, pos, state);
     }
 }

@@ -72,6 +72,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.reset();
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.reset();
+        net.alpaka.addons.features.dopamine.DopamineMining.reset();
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.worldage.WorldClockTracker.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
@@ -90,6 +91,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.reset();
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.reset();
+        net.alpaka.addons.features.dopamine.DopamineMining.onLevelChange();
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
     }

@@ -2631,6 +2631,121 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.pickaxeCooldownNotify = v; AlpakaConfig.save(); },
                 "pickaxe cooldown notification notify ready available alert"));
 
+        OPTIONS.add(new ConfigOption("dopamine_mining", "Dopamine Mining",
+                "Makes mining feel good: coins burst out of the block on every Pristine proc, and a combo with a rank counts the blocks you break in a row.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineMiningEnabled,
+                v -> { AlpakaConfig.instance.dopamineMiningEnabled = v; AlpakaConfig.save(); },
+                "dopamine mining pristine proc coins gemstone combo streak rank style fun effect glacite crystal hollows dwarven mines juice"));
+
+        OPTIONS.add(new ConfigOption("dopamine_test", "Test Effects",
+                "Closes the menu and plays a few seconds of made-up mining, from a normal proc to one worth five.",
+                ConfigCategory.SKYBLOCK,
+                "Test Effects",
+                parent -> {
+                    net.alpaka.addons.features.dopamine.DopaminePreview.start();
+                    // On the title screen there is nothing behind the menu to see.
+                    if (Minecraft.getInstance().level != null) parent.onClose();
+                },
+                "dopamine mining test preview try demo sample"));
+
+        OPTIONS.add(new ConfigOption("dopamine_coins", "Pristine Coins",
+                "Throws coins out of the block on a Pristine proc. Two or more blocks at once throw more, and gemstones with them.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineCoins,
+                v -> { AlpakaConfig.instance.dopamineCoins = v; AlpakaConfig.save(); },
+                "dopamine mining pristine coins burst explosion particles gemstones proc"));
+
+        OPTIONS.add(new ConfigOption("dopamine_coin_text", "Coin Value",
+                "Shows over the coins what the proc is worth, at the price an NPC pays.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineCoinText,
+                v -> { AlpakaConfig.instance.dopamineCoinText = v; AlpakaConfig.save(); },
+                "dopamine mining pristine coins value worth price npc text number"));
+
+        OPTIONS.add(new ConfigOption("dopamine_coin_amount", "Coin Amount",
+                "How many coins fly.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineCoinAmount,
+                v -> { AlpakaConfig.instance.dopamineCoinAmount = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
+                0.25f, 2.0f, val -> Math.round(val * 100) + "%",
+                "dopamine mining coins amount count density more less particles"));
+
+        OPTIONS.add(new ConfigOption("dopamine_combo_hud", "Mining Combo",
+                "Counts the blocks you break in a row on the HUD, those Mining Spread takes with them included.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineComboHud,
+                v -> { AlpakaConfig.instance.dopamineComboHud = v; AlpakaConfig.save(); },
+                "dopamine mining combo hud streak counter blocks row spread"));
+
+        OPTIONS.add(new ConfigOption("dopamine_combo_parts", "Shown on the HUD",
+                "The rank goes from D to SSS with quick, clean breaks. Efficiency compares the last minute with your own "
+                        + "fastest breaks and switches. The feed lists what just happened.",
+                ConfigCategory.SKYBLOCK,
+                java.util.List.of(
+                        toggle("Rank", c -> c.dopamineShowRank, (c, v) -> c.dopamineShowRank = v),
+                        toggle("Efficiency", c -> c.dopamineShowEfficiency, (c, v) -> c.dopamineShowEfficiency = v),
+                        toggle("Feed", c -> c.dopamineShowFeed, (c, v) -> c.dopamineShowFeed = v),
+                        toggle("Best Combo", c -> c.dopamineShowBest, (c, v) -> c.dopamineShowBest = v)
+                ),
+                "dopamine mining combo hud rank style grade efficiency percent feed list best record pick show"));
+
+        OPTIONS.add(new ConfigOption("dopamine_combo_position", "Edit Combo Position",
+                "Move the combo, and scroll over it to resize it.", ConfigCategory.SKYBLOCK,
+                "Open HUD Editor", parent -> Minecraft.getInstance().gui.setScreen(
+                        new net.alpaka.addons.client.hud.HudEditorScreen(parent)),
+                "dopamine mining combo hud editor move position size scale"));
+
+        OPTIONS.add(new ConfigOption("dopamine_combo_blocks", "Counted Blocks",
+                "Pick which blocks count for the combo.",
+                ConfigCategory.SKYBLOCK,
+                java.util.List.of(
+                        toggle("Gemstones", c -> c.dopamineGemstones, (c, v) -> c.dopamineGemstones = v),
+                        toggle("Mithril and Titanium", c -> c.dopamineMithril, (c, v) -> c.dopamineMithril = v),
+                        toggle("Glacite, Umber and Tungsten", c -> c.dopamineGlacite, (c, v) -> c.dopamineGlacite = v),
+                        toggle("Ores", c -> c.dopamineOres, (c, v) -> c.dopamineOres = v),
+                        toggle("Hard Stone", c -> c.dopamineHardStone, (c, v) -> c.dopamineHardStone = v)
+                ),
+                "dopamine mining combo blocks gemstones mithril titanium glacite umber tungsten ores hard stone pick"));
+
+        OPTIONS.add(new ConfigOption("dopamine_combo_time", "Combo Time",
+                "How long you can go without breaking a block before the combo ends.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineComboSeconds,
+                v -> { AlpakaConfig.instance.dopamineComboSeconds = Math.round(v); AlpakaConfig.save(); },
+                3.0f, 20.0f, val -> Math.round(val) + " s",
+                "dopamine mining combo time timeout seconds duration length"));
+
+        OPTIONS.add(new ConfigOption("dopamine_milestones", "Milestones",
+                "Confetti and a chime for every 50 blocks of a combo.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineMilestones,
+                v -> { AlpakaConfig.instance.dopamineMilestones = v; AlpakaConfig.save(); },
+                "dopamine mining combo milestone confetti celebration 50 100"));
+
+        OPTIONS.add(new ConfigOption("dopamine_sounds", "Sounds",
+                "Chimes for procs, ranks and a new best combo. Procs close together climb the scale.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineSounds,
+                v -> { AlpakaConfig.instance.dopamineSounds = v; AlpakaConfig.save(); },
+                "dopamine mining sounds chime bell pitch scale audio"));
+
+        OPTIONS.add(new ConfigOption("dopamine_sound_volume", "Sound Volume",
+                "How loud these sounds are.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.dopamineSoundVolume,
+                v -> { AlpakaConfig.instance.dopamineSoundVolume = v; AlpakaConfig.save(); },
+                0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
+                "dopamine mining sound volume loudness quiet loud"));
+
+        OPTIONS.add(new ConfigOption("dopamine_reset_best", "Reset Best Combo",
+                "Forgets your longest combo, so the next one counts as the best again.",
+                ConfigCategory.SKYBLOCK,
+                "Reset",
+                parent -> { AlpakaConfig.instance.dopamineBestCombo = 0; AlpakaConfig.save(); },
+                "dopamine mining combo best record reset clear")
+                .confirm("Reset Best Combo", "Forget your longest mining combo?", "Reset", true));
+
         OPTIONS.add(new ConfigOption("Damage Display", ConfigCategory.SKYBLOCK));
 
         OPTIONS.add(new ConfigOption("only_crit_damage", "Only Show Crit Damage",
@@ -3811,6 +3926,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.notificationBlur, v -> AlpakaConfig.instance.notificationBlur = v);
         styleToggle("notification_smooth_font", "Smooth Font", ConfigCategory.GENERAL, false,
                 () -> AlpakaConfig.instance.notificationSmoothFont, v -> AlpakaConfig.instance.notificationSmoothFont = v);
+        styleToggle("mining_combo_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.dopamineBlur, v -> AlpakaConfig.instance.dopamineBlur = v);
+        styleToggle("mining_combo_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.dopamineSmoothFont, v -> AlpakaConfig.instance.dopamineSmoothFont = v);
         styleToggle("dungeon_map_blur", "Blur", ConfigCategory.DUNGEON, true,
                 () -> AlpakaConfig.instance.dungeonMapBlur, v -> AlpakaConfig.instance.dungeonMapBlur = v);
         styleToggle("dungeon_map_smooth_font", "Smooth Font", ConfigCategory.DUNGEON, false,

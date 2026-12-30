@@ -74,6 +74,15 @@ public final class HudDefaults {
     public static final int INVENTORY_X = 10;
     public static final int INVENTORY_Y = 10;
 
+    /**
+     * Left of the crosshair, {@link #MINING_COMBO_GAP} from the middle of the screen whatever its
+     * width: close enough to feel a combo without looking for it, and clear of the block being mined,
+     * over which the coins and their value come up.
+     */
+    public static final int MINING_COMBO_X = CENTERED_X;
+    public static final int MINING_COMBO_GAP = 48;
+    public static final int MINING_COMBO_Y = 60;
+
     /** Below the performance line; the map is only shown in Catacombs runs. */
     public static final int DUNGEON_MAP_X = 10;
     public static final int DUNGEON_MAP_Y = 48;

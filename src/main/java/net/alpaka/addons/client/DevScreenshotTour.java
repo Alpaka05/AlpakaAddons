@@ -499,6 +499,37 @@ public final class DevScreenshotTour {
             new Stop("vanguard-own-offer", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreviewHost(false), () -> true, 16),
             new Stop("vanguard-own-reply", () -> net.alpaka.addons.features.vanguard.VanguardHelper.devPreviewHost(true), () -> true, 24),
             screen("vanguard-settings", () -> AlpakaConfigScreen.openOnOption(null, "vanguard_helper"))
+    ) : "dopamine-mining".equals(System.getenv(ENV)) ? List.of(
+            // The made-up mining the settings' Test Effects button plays, seen as it goes, then the
+            // HUD in the editor and the settings.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            // In front of gemstones: they are stained glass, which must not show through the coins.
+            new Stop(null, DevScreenshotTour::placeGemstones, () -> true, 20),
+            new Stop("dopamine-mining-1-start", net.alpaka.addons.features.dopamine.DopaminePreview::start, () -> true, 14),
+            new Stop("dopamine-mining-2-double", () -> {}, () -> true, 36),
+            new Stop("dopamine-mining-3-triple", () -> {}, () -> true, 36),
+            new Stop("dopamine-mining-4-quadruple", () -> {}, () -> true, 36),
+            new Stop("dopamine-mining-5-biggest", () -> {}, () -> true, 34),
+            new Stop("dopamine-mining-6-milestone", () -> {}, () -> true, 24),
+            new Stop("dopamine-mining-7-late", () -> {}, () -> true, 14),
+            new Stop("dopamine-mining-8-over", () -> {}, () -> true, 70),
+            // The real thing, as Hypixel does it: the player cannot break blocks, the server takes the
+            // one they aim at and the one beside it and says so in chat. Three times makes a 6x combo
+            // with SPREAD x3; the block the other end of the wall loses is somebody else's.
+            new Stop(null, DevScreenshotTour::fontInChatAndScoreboard, net.alpaka.addons.utils.SkyblockUtils::isOnSkyblock, 60),
+            new Stop(null, DevScreenshotTour::mineGemstones, () -> true, 14),
+            new Stop(null, () -> breakGemstone(16), () -> true, 4),
+            new Stop(null, DevScreenshotTour::placeGemstones, () -> true, 14),
+            new Stop(null, () -> breakGemstone(17), () -> true, 4),
+            new Stop(null, DevScreenshotTour::placeGemstones, () -> true, 14),
+            new Stop("dopamine-mining-9-mined", () -> breakGemstone(33), () -> true, 8),
+            new Stop(null, () -> Minecraft.getInstance().options.keyAttack.setDown(false), () -> true, 4),
+            screen("dopamine-mining-editor", () -> {
+                AlpakaConfig.instance.dopamineMiningEnabled = true;
+                return new HudEditorScreen(null);
+            }),
+            screen("dopamine-mining-settings", () -> AlpakaConfigScreen.openOnOption(null, "dopamine_mining"))
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.
@@ -2573,6 +2604,49 @@ public final class DevScreenshotTour {
         AlpakaConfig.instance.inventoryHudEnabled = false;
         mc.gui.hud.getChat().clearMessages(false);
         mc.player.setXRot(20.0f);
+    }
+
+    /** Holds the attack key on the wall in a mode that cannot break it. */
+    private static void mineGemstones() {
+        Minecraft mc = Minecraft.getInstance();
+        AlpakaConfig.instance.dopamineMiningEnabled = true;
+        mc.getSingleplayerServer().execute(() -> {
+            net.minecraft.server.level.ServerPlayer player = mc.getSingleplayerServer().getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.ADVENTURE);
+        });
+        mc.options.keyAttack.setDown(true);
+    }
+
+    private static void breakGemstone(int amount) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) return;
+        net.minecraft.core.Direction side = mc.player.getDirection().getClockWise();
+        net.minecraft.core.BlockPos aimed = hit.getBlockPos();
+        mc.getSingleplayerServer().execute(() -> {
+            net.minecraft.server.level.ServerLevel level = mc.getSingleplayerServer().overworld();
+            for (net.minecraft.core.BlockPos pos : List.of(aimed.relative(side), aimed, aimed.relative(side, -4))) {
+                level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            level.players().getFirst().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "\u00a7d\u00a7lPRISTINE! \u00a7fYou found \u00a7a\u2618 Flawed Jade Gemstone \u00a78x" + amount + "\u00a7f!"));
+        });
+    }
+
+    /** A wall of Jade behind where the coins of the Dopamine Mining tour come up. */
+    private static void placeGemstones() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        net.minecraft.core.Direction ahead = mc.player.getDirection();
+        net.minecraft.core.BlockPos middle = mc.player.blockPosition().relative(ahead, 4);
+        server.execute(() -> {
+            for (int across = -4; across <= 4; across++) {
+                for (int up = 0; up < 5; up++) {
+                    server.overworld().setBlockAndUpdate(middle.relative(ahead.getClockWise(), across).above(up),
+                            net.minecraft.world.level.block.Blocks.STAINED_GLASS.lime().defaultBlockState());
+                }
+            }
+        });
     }
 
     /**

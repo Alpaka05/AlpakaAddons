@@ -53,7 +53,7 @@ class DisableAllFeaturesTest {
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
             "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled", "vanguardHelperEnabled",
-            "cacheResourcePackEnabled", "priceGuardEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled",
+            "cacheResourcePackEnabled", "priceGuardEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled", "dopamineMiningEnabled",
             "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
@@ -98,6 +98,10 @@ class DisableAllFeaturesTest {
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",
+            // Dopamine Mining
+            "dopamineCoins", "dopamineCoinText", "dopamineComboHud", "dopamineShowRank", "dopamineShowEfficiency",
+            "dopamineShowFeed", "dopamineShowBest", "dopamineGemstones", "dopamineMithril", "dopamineGlacite",
+            "dopamineOres", "dopamineHardStone", "dopamineMilestones", "dopamineSounds", "dopamineBlur", "dopamineSmoothFont",
             // Ragnarock
             "ragnarockStrengthMessage",
             // Wide Health Bar, Always Sprint, Price History

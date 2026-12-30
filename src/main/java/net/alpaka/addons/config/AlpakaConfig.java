@@ -519,6 +519,37 @@ public class AlpakaConfig {
     /** A notice the moment the ability is ready again. */
     public boolean pickaxeCooldownNotify = false;
 
+    /** Coins out of the block on a Pristine proc and a combo with a rank while mining; see DopamineMining. */
+    public boolean dopamineMiningEnabled = false;
+    public boolean dopamineCoins = true;
+    /** What the proc is worth, floating over the coins. */
+    public boolean dopamineCoinText = true;
+    /** How many coins fly, 1 being the normal amount. */
+    public float dopamineCoinAmount = 1.0f;
+    public boolean dopamineComboHud = true;
+    public boolean dopamineShowRank = true;
+    public boolean dopamineShowEfficiency = true;
+    public boolean dopamineShowFeed = true;
+    public boolean dopamineShowBest = true;
+    /** The blocks that count for the combo. */
+    public boolean dopamineGemstones = true;
+    public boolean dopamineMithril = true;
+    public boolean dopamineGlacite = true;
+    public boolean dopamineOres = true;
+    public boolean dopamineHardStone = false;
+    /** How long a combo lasts without a block, in seconds. */
+    public float dopamineComboSeconds = 8.0f;
+    public boolean dopamineMilestones = true;
+    public boolean dopamineSounds = true;
+    public float dopamineSoundVolume = 0.7f;
+    /** The longest combo so far. */
+    public int dopamineBestCombo = 0;
+    public int dopamineHudX = net.alpaka.addons.client.hud.HudDefaults.MINING_COMBO_X;
+    public int dopamineHudY = net.alpaka.addons.client.hud.HudDefaults.MINING_COMBO_Y;
+    public float dopamineHudScale = 1.0f;
+    public boolean dopamineBlur = true;
+    public boolean dopamineSmoothFont = true;
+
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
@@ -2118,6 +2149,7 @@ public class AlpakaConfig {
         this.ragnarockEnabled = false;
         this.priceGuardEnabled = false;
         this.pickaxeCooldownEnabled = false;
+        this.dopamineMiningEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;

@@ -78,6 +78,12 @@ public class HudMixin implements ChatOverHud.Late {
         }
         RagnarockFeature.render(graphicsExtractor);
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.render(graphicsExtractor);
+        t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_MINING_COMBO);
+        try {
+            net.alpaka.addons.features.dopamine.MiningComboHud.render(graphicsExtractor);
+        } finally {
+            AlpakaPerf.end(AlpakaPerf.Section.HUD_MINING_COMBO, t);
+        }
         net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);
         net.alpaka.addons.features.vanguard.VanguardHelper.render(graphicsExtractor);
         net.alpaka.addons.features.chat.MessageAlerts.render(graphicsExtractor, this.titleTime > 0);

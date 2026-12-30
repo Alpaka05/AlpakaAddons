@@ -18,6 +18,12 @@ internal class BearTimer(savedMs: Long? = null) {
     /** Until when the tab list may still show the time from before the last bear. */
     private var tabBehindUntilMs = 0L
 
+    /** What the tab list said last, to tell a new time from one it has not refreshed yet. */
+    private var lastTabTime: String? = null
+
+    /** Whether the last seconds are running, which chat counts down one by one. */
+    val ending: Boolean get() = remainingMs in 1..LAST_SECONDS_MS
+
     /** The last of [WARN_AT_MS] chat was told about, so that a corrected time does not warn twice. */
     private var warnedAtMs = Long.MAX_VALUE
 
@@ -47,7 +53,7 @@ internal class BearTimer(savedMs: Long? = null) {
 
     /**
      * What chat has to say now, or null. A single line is easily missed between the slayer messages,
-     * so the end is counted down with some time in between, and [remind]ed of a few times after.
+     * so the end is counted down, the last seconds one by one, and [remind]ed of a few times after.
      */
     fun notice(nowMs: Long, remind: Boolean): String? {
         if (remainingMs > 0L) {
@@ -91,8 +97,13 @@ internal class BearTimer(savedMs: Long? = null) {
         val least = units.sumOf { (it.groupValues[1].toLongOrNull() ?: return) * unitMs(it.groupValues[2]) }
         val most = least + unitMs(units.last().groupValues[2])
         known = true
+        // Hypixel refreshes the list every few seconds. Until then a time in seconds is an old one, and
+        // going back to it would hold the countdown up, as would a small correction at the very end.
+        val old = tabTime == lastTabTime && units.last().groupValues[2] == "s"
+        lastTabTime = tabTime
         if (remainingMs < least) {
-            remainingMs = least
+            val slight = remainingMs <= LAST_SECONDS_MS && least - remainingMs <= TAB_BEHIND_MS
+            if (!old && !slight) remainingMs = least
         } else if (remainingMs > most && nowMs >= tabBehindUntilMs) {
             remainingMs = most
         }
@@ -121,8 +132,13 @@ internal class BearTimer(savedMs: Long? = null) {
         private const val MINUTE_MS = 60_000L
         const val BEAR_MS = 60 * MINUTE_MS
 
+        private const val LAST_SECONDS_MS = 10_000L
+
+        /** How far the tab list may be behind in the last seconds without moving the timer back. */
+        private const val TAB_BEHIND_MS = 2_000L
+
         /** How long before the end chat says so, longest first. */
-        private val WARN_AT_MS = listOf(5 * MINUTE_MS, MINUTE_MS, 10_000L)
+        private val WARN_AT_MS = listOf(5 * MINUTE_MS, MINUTE_MS) + (LAST_SECONDS_MS downTo 1_000L step 1_000L)
 
         /** How often chat says once more, a minute apart, that the effect is over. */
         private const val REMINDERS = 3

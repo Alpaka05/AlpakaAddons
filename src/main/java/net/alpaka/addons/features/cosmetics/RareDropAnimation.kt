@@ -84,16 +84,6 @@ object RareDropAnimation {
     /** How long all of it takes to fade away at the end, in seconds. */
     private const val FADE_SECONDS = 0.45f
 
-    /**
-     * Where SkyHanni's titles stand by default, in GUI pixels from the top: the big line at three
-     * times the text size from 160 down, its subtitle under it, with a few pixels to spare.
-     */
-    private const val TITLE_TOP = 154f
-    private const val TITLE_BOTTOM = 214f
-
-    /** How much of the screen's bottom the hotbar, hearts and armor take, in GUI pixels. */
-    private const val HOTBAR_PX = 52f
-
     /** How big the item is at Size 1, in GUI pixels. */
     private const val ITEM_PX = 60f
 
@@ -103,6 +93,16 @@ object RareDropAnimation {
 
     /** The gap between the item and its texts, for an item 1 across. */
     private const val TEXT_GAP = 0.13f
+
+    /** How far a head or a block reaches up and down from its middle, for one 1 across. */
+    private const val SOLID_HALF = 0.78f
+
+    /** How high the font's capitals and digits are, in its own pixels. */
+    private const val CAPS_PX = 7f
+
+    /** How far it all reaches from the middle at Size 1, down to the price, and the room kept to the screen's edge. */
+    private const val REACH_PX = (SOLID_HALF + TEXT_GAP) * ITEM_PX + CAPS_PX * PRICE_SCALE
+    private const val EDGE_PX = 8f
 
     /** Drops that come while one plays wait their turn; more than this many are let go. */
     private const val QUEUE_MAX = 3
@@ -478,7 +478,8 @@ object RareDropAnimation {
 
         findPrice(drop, now)
 
-        val size = cfg.rareDropAnimationSize.coerceIn(0.5f, 2.5f)
+        // As big as set, but never so big that the texts would run off a low screen.
+        val size = minOf(cfg.rareDropAnimationSize.coerceIn(0.5f, 2.5f), (graphics.guiHeight() / 2f - EDGE_PX) / REACH_PX)
         val r = ITEM_PX * size
         val fadeIn = smooth((t / 0.2f).coerceIn(0f, 1f))
         // How far the end has got: 0 until the last FADE_SECONDS, then up to 1.
@@ -489,19 +490,18 @@ object RareDropAnimation {
         // A head or a block shows three of its sides, standing on a corner; a flat item its front.
         val solid = drop.itemState.usesBlockLight()
 
-        // The name over the item and the price under it, close to it, and the whole of it in place.
+        // The name over the item and the price under it, close to it.
         val scale = mc.window.guiScale
         val room = graphics.guiWidth() - 16f
         val price = drop.price
         val nameScale = if (cfg.rareDropAnimationName) textScale(mc, drop.title, NAME_SCALE * size, room, scale) else 0f
         val fullPrice = if (cfg.rareDropAnimationPrice && price != null) coins(price) else null
         val priceScale = if (fullPrice != null) textScale(mc, fullPrice, PRICE_SCALE * size, room, scale) else 0f
-        val half = (if (solid) 0.78f else 0.7f) * r
+        val half = (if (solid) SOLID_HALF else 0.7f) * r
         val gap = TEXT_GAP * r
-        val above = half + if (nameScale > 0f) gap + CAPS_PX * nameScale else 0f
-        val below = half + if (cfg.rareDropAnimationPrice) gap + CAPS_PX * PRICE_SCALE * size else 0f
+        // The item in the very middle of the screen at any size, with or without its texts.
         val cx = graphics.guiWidth() / 2f
-        val cy = restY(graphics.guiHeight().toFloat(), above, below) + 0.08f * r * end
+        val cy = graphics.guiHeight() / 2f + 0.08f * r * end
 
         if (cfg.rareDropAnimationEffects) drawSparks(graphics, drop, cx, cy, r, t, alpha)
 
@@ -537,9 +537,6 @@ object RareDropAnimation {
                 priceScale, scale, GOLD, shown * alpha)
         }
     }
-
-    /** How high the font's capitals and digits are, in its own pixels. */
-    private const val CAPS_PX = 7f
 
     /** How a head or a block stands: turned a little to the side and tipped forward, its top in view. */
     private const val SOLID_SPIN = 0.6f
@@ -609,18 +606,6 @@ object RareDropAnimation {
             graphics.fill(-1, -1, 1, 1, color)
             pose.popMatrix()
         }
-    }
-
-    /**
-     * How far down the item rests, in GUI pixels, on a screen [height] high, when it and its texts
-     * reach [above] and [below] that: clear of the title SkyHanni shows for a rare drop, which
-     * stands at a fixed height from the top. Under it where there is room above the hotbar, else
-     * over it.
-     */
-    private fun restY(height: Float, above: Float, below: Float): Float {
-        val under = TITLE_BOTTOM + above
-        if (under <= height - HOTBAR_PX - below) return under
-        return minOf(TITLE_TOP - below, height * 0.36f).coerceAtLeast(above + 6f)
     }
 
     private fun argb(rgb: Int, alpha: Float): Int = ARGB.color((alpha * 255f).toInt().coerceIn(0, 255), rgb)

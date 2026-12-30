@@ -593,7 +593,7 @@ public final class DevScreenshotTour {
                 net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 1),
             new Stop("rare-drop-animation-item-only", () -> {}, () -> true, 56),
-            // At a small GUI scale there is room for it under SkyHanni's title.
+            // In the middle of the screen at any GUI scale and size.
             new Stop(null, () -> {
                 AlpakaConfig.instance.rareDropAnimationName = true;
                 AlpakaConfig.instance.rareDropAnimationPrice = true;
@@ -601,7 +601,14 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().resizeGui();
                 net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
             }, () -> true, 1),
-            new Stop("rare-drop-animation-gui-scale-2", () -> {}, () -> true, 56)
+            new Stop("rare-drop-animation-gui-scale-2", () -> {}, () -> true, 56),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.rareDropAnimationSize = 2.0f;
+                Minecraft.getInstance().options.guiScale().set(4);
+                Minecraft.getInstance().resizeGui();
+                net.alpaka.addons.features.cosmetics.RareDropAnimation.test();
+            }, () -> true, 1),
+            new Stop("rare-drop-animation-size-2", () -> {}, () -> true, 56)
     ) : List.of(
             screen("config", () -> new AlpakaConfigScreen(null, "")),
             screen("config-chat", () -> AlpakaConfigScreen.openOn("Chat", "Chat Tabs")),

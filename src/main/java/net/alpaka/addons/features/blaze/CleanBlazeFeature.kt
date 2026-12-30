@@ -103,14 +103,16 @@ object CleanBlazeFeature {
 
     /**
      * The pool a Wisp pet's Extinguish puts on the ground every eight seconds of a fight: a ring of
-     * clouds with water dripping inside it, and the splashes the drops make when they land. There is
-     * no water in the Blaze zones, so nothing else there should look like this. Death smoke has the
-     * same texture as the clouds but is POOF, which belongs to Hide Death Smoke.
+     * clouds with water dripping inside it, and the splashes the drops make when they land. Before
+     * it appears, a trail of fishing wake particles runs from the mob that set it off to its spot.
+     * There is no water in the Blaze zones, so nothing else there should look like this. Death smoke
+     * has the same texture as the clouds but is POOF, which belongs to Hide Death Smoke.
      */
     @JvmStatic
     fun isWispPoolParticle(type: ParticleType<*>): Boolean =
         type === ParticleTypes.CLOUD || type === ParticleTypes.DRIPPING_WATER ||
-            type === ParticleTypes.FALLING_WATER || type === ParticleTypes.SPLASH
+            type === ParticleTypes.FALLING_WATER || type === ParticleTypes.SPLASH ||
+            type === ParticleTypes.FISHING
 
     /**
      * Only the slayer's mobs lose their fire - blazes, minibosses and demons. The player's own

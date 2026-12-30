@@ -5,6 +5,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +63,22 @@ class HideVisualClutterFeatureTest {
         AlpakaConfig.instance.clutterExplosions = false;
         HideVisualClutterFeature.beginExplodePacket();
         assertFalse(HideVisualClutterFeature.takeExplodeFlash());
+    }
+
+    @Test
+    void fallingBlocksAndExperienceOrbsEachFollowTheirOwnSwitch() {
+        assertTrue(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.FALLING_BLOCK));
+        assertTrue(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.EXPERIENCE_ORB));
+        assertFalse(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.ITEM), "dropped items always show");
+        assertFalse(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.EXPERIENCE_BOTTLE), "only the orbs, not the thrown bottle");
+
+        AlpakaConfig.instance.clutterExperienceOrbs = false;
+        assertFalse(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.EXPERIENCE_ORB));
+        assertTrue(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.FALLING_BLOCK));
+
+        AlpakaConfig.instance.clutterExperienceOrbs = true;
+        AlpakaConfig.instance.hideVisualClutter = false;
+        assertFalse(HideVisualClutterFeature.shouldSkipEntity(EntityTypes.EXPERIENCE_ORB), "the master switch is off");
     }
 
     @Test

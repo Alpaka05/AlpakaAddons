@@ -177,6 +177,7 @@ class AlpakaConfigLoadTest {
         assertFalse(had.clutterFallingBlocks, "nothing hides that was not hidden before");
         assertFalse(had.clutterHitParticles);
         assertFalse(had.clutterFireworks);
+        assertFalse(had.clutterExperienceOrbs);
         assertFalse(had.clutterDragonDeath);
         assertFalse(had.clutterAttachedArrows);
         assertFalse(had.clutterLightning);

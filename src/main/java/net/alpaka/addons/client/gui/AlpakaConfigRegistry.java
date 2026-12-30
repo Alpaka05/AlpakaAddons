@@ -355,11 +355,11 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: explosions, falling blocks, hit sparks, fireworks, dying dragons, stuck arrows, lightning and the flames on burning mobs.",
+                "Hides effects that only cost frames: explosions, falling blocks, hit sparks, fireworks, experience orbs, dying dragons, stuck arrows, lightning and the flames on burning mobs.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects explosions falling blocks fireworks dragon arrows lightning fire burning"));
+                "hide visual clutter performance fps lag particles effects explosions falling blocks fireworks experience orbs xp dragon arrows lightning fire burning"));
         OPTIONS.add(new ConfigOption("hide_clutter_burning_entities", "Burning Entities",
                 "The flames on burning mobs and players, and on yourself in third person.",
                 ConfigCategory.VISUALS,
@@ -396,6 +396,12 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterFireworks,
                 v -> { AlpakaConfig.instance.clutterFireworks = v; AlpakaConfig.save(); },
                 "hide fireworks firework rocket burst explosion stars sparkle"));
+        OPTIONS.add(new ConfigOption("hide_clutter_experience_orbs", "Experience Orbs",
+                "Experience orbs on the ground, like the ones from Experience Bottles, and their pickup sound. The experience still counts.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterExperienceOrbs,
+                v -> { AlpakaConfig.instance.clutterExperienceOrbs = v; AlpakaConfig.save(); },
+                "hide experience orbs xp exp bottle orb green ground"));
         OPTIONS.add(new ConfigOption("hide_clutter_dragon_death", "Dragon Death",
                 "A dying Ender Dragon with its light rays and explosions, in the End and in Master Mode 7.",
                 ConfigCategory.VISUALS,

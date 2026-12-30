@@ -53,6 +53,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.utils.UpdateChecker.register();
         net.alpaka.addons.features.slayer.SmolderingPolarization.register();
         net.alpaka.addons.features.slayer.HamRadio.register();
+        net.alpaka.addons.features.slayer.BurningVengeanceTimer.register();
         net.alpaka.addons.features.slayer.MinibossAlert.register();
         net.alpaka.addons.features.slayer.BurningVengeanceLog.register();
         DevScreenshotTour.register();

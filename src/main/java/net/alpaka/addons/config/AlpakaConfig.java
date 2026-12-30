@@ -433,6 +433,8 @@ public class AlpakaConfig {
     public boolean slayerHudBearBlazeOnly = false;
     /** The "Radio" line on the Blaze HUD: players on the Blazetekk Ham Radio's channel. */
     public boolean slayerHudShowRadio = true;
+    /** The "Vengeance" line on the Blaze HUD: time until the daggers' Burning Vengeance goes off. */
+    public boolean slayerHudShowVengeance = true;
     /** Seconds of standing still before the session clock stops. */
     public float slayerHudAfkPauseSeconds = 60.0f;
     /** Stop the clock the moment the sidebar says the player is no longer in the slayer's zone. */

@@ -16,15 +16,16 @@ layout as most players see it.
 | `config.png` | `config-slayer` |
 | `hud-editor.jpg` | `hud-editor-world` |
 | `command-wheel.jpg` | `command-wheel-long` |
-| `rare-drop.jpg` | `rare-drop-show` |
+| `rare-drop.jpg` | `rare-drop-animation-slayer` (tour mode `rare-drop-animation`) |
 | `dungeon-map.png` | `dungeon-map-room-labels` (tour mode `dungeon-map`) |
 
 Several picture names can be given at once, separated by commas:
 
 ```bash
-ALPAKA_SCREENSHOT_TOUR=config-slayer,hud-editor-world,command-wheel-long,rare-drop-show \
+ALPAKA_SCREENSHOT_TOUR=config-slayer,hud-editor-world,command-wheel-long \
   ./gradlew runClient -Pdeploy_target=none -PwindowSize=1920x1080
 ALPAKA_SCREENSHOT_TOUR=dungeon-map ./gradlew runClient -Pdeploy_target=none -PwindowSize=1920x1080
+ALPAKA_SCREENSHOT_TOUR=rare-drop-animation ./gradlew runClient -Pdeploy_target=none -PwindowSize=1920x1080
 ```
 
 The pictures land in `run/screenshots/`. Commit everything first: the config shows the version,

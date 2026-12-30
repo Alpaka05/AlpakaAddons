@@ -51,7 +51,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 <td><img src="docs/readme/command-wheel.jpg" alt="The command wheel"><br><b>Command Wheel:</b> your favorite commands on one key, sorted into pages.</td>
 </tr>
 <tr>
-<td><img src="docs/readme/rare-drop.jpg" alt="A rare drop flying onto the screen"><br><b>Rare Drop Animation:</b> a rare drop flies onto your screen in a golden glow. Only you see it.</td>
+<td><img src="docs/readme/rare-drop.jpg" alt="A rare drop with its name and price in the middle of the screen"><br><b>Rare Drop Animation:</b> shows a rare drop big on your screen, with its name and price. Only you see it.</td>
 <td></td>
 </tr>
 </table>
@@ -142,7 +142,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Custom Name Tag** in third person with rainbow, gradient and wave effects.
 - **Aura:** an animated aura of light around you in third person.
-- **Rare Drop Animation:** a rare drop flies onto your screen in a golden glow.
+- **Rare Drop Animation:** shows a rare drop big on your screen, with a white outline, its name and its price.
 - **Custom Damage Tags**, the **Sensei Hat** and **Player Scale**.
 
 </details>

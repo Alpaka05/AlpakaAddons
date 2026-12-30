@@ -517,6 +517,9 @@ public final class DevScreenshotTour {
                 Minecraft.getInstance().player.setXRot(-8.0f);
                 tourTime("noon");
                 AlpakaConfig.instance.allowApiCalls = true;
+                // The HUDs would lie under the price.
+                AlpakaConfig.instance.inventoryHudEnabled = false;
+                AlpakaConfig.instance.performanceHudEnabled = false;
                 net.alpaka.addons.features.itemvalue.ItemPrices.refresh();
                 net.alpaka.addons.features.market.ItemNames.refresh();
                 net.alpaka.addons.features.market.ItemIcons.ready();

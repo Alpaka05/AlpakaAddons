@@ -21,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.LevelLoadingScreen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.item.ItemStackRenderState
+import net.minecraft.client.renderer.item.MissingItemModel
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.Holder
@@ -28,6 +29,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
+import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.util.ARGB
 import net.minecraft.world.item.ItemDisplayContext
@@ -269,6 +271,7 @@ object RareDropAnimation {
         Sample(Kind.PET, "Ender Dragon", 0xFFAA00, 550_000_000.0),
         Sample(Kind.DROP, "Smoldering VI", 0x5555FF, 24_000_000.0),
         Sample(Kind.DROP, "High Class Archfiend Dice", 0xFFAA00, 60_000_000.0),
+        Sample(Kind.DROP, "Soul of the Omega", 0xFFAA00, 70_000_000.0),
     )
 
     /**
@@ -379,18 +382,27 @@ object RareDropAnimation {
 
     /**
      * A slayer's headline drop from the mod's own files, so it needs no network: the heads wear their
-     * SkyBlock skins, copied from the NotEnoughUpdates repository into `textures/rare_drop/`, and the
-     * Overflux Capacitor is an enchanted quartz as on SkyBlock. Null for any other item.
+     * SkyBlock skins, copied from the NotEnoughUpdates repository into `textures/rare_drop/`. The
+     * Soul of the Omega's look is in Hypixel's resource pack alone; without the pack a glowing Heart
+     * of the Sea stands in, since the item under it is plain paper. Null for any other item.
      */
     private fun bundled(name: String): ItemStack? {
         val id = name.lowercase(Locale.ROOT).replace(' ', '_')
-        if (id != "overflux_capacitor" && id !in HEAD_SKINS) return null
-        return stacks.getOrPut(id) {
-            if (id == "overflux_capacitor") ItemStack(Items.QUARTZ).also {
-                it.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
-            } else head(id) ?: ItemStack(Items.NETHER_STAR)
+        if (id == "soul_of_the_omega") {
+            // Asked each time: the pack comes and goes with the server.
+            val pack = Minecraft.getInstance().modelManager.getItemModel(OMEGA_MODEL) !is MissingItemModel
+            return if (pack) stacks.getOrPut("$id/pack") {
+                ItemStack(Items.PAPER).also { it.set(DataComponents.ITEM_MODEL, OMEGA_MODEL) }
+            } else stacks.getOrPut(id) {
+                ItemStack(Items.HEART_OF_THE_SEA).also { it.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true) }
+            }
         }
+        if (id !in HEAD_SKINS) return null
+        return stacks.getOrPut(id) { head(id) ?: ItemStack(Items.NETHER_STAR) }
     }
+
+    /** The Soul of the Omega in Hypixel's resource pack. */
+    private val OMEGA_MODEL = Identifier.fromNamespaceAndPath("hypixel_skyblock", "item/slayer/wolf/spirit_of_the_omega")
 
     /** The headline drops that are player heads, by their skin's file name. */
     private val HEAD_SKINS = setOf(

@@ -2168,6 +2168,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudBearBlazeOnly = v; AlpakaConfig.save(); },
                 "slayer hud bear polar gummy smoldering polarization blaze only inferno"));
 
+        OPTIONS.add(new ConfigOption("slayer_hud_bear_messages", "Bear Chat Messages",
+                "Warns in chat before the polar bear effect runs out, reminds you once it has, and says when it can't be told whether it is active.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.slayerHudBearMessages,
+                v -> { AlpakaConfig.instance.slayerHudBearMessages = v; AlpakaConfig.save(); },
+                "slayer hud bear polar gummy smoldering polarization chat message countdown warning reminder ran out expired inactive unclear unknown effect"));
+
 
         OPTIONS.add(new ConfigOption("slayer_hud_only_in_areas", "Only in Slayer Areas",
                 "Shows the HUD only where that slayer is run, like SkyHanni's profit tracker.",

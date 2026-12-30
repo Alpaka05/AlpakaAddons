@@ -304,7 +304,13 @@ object SlayerHudRenderer {
         // slayers profit too through Habanero Tactics, so it shows on every slayer unless asked not to.
         if (cfg.slayerHudShowBear && (!cfg.slayerHudBearBlazeOnly || shown == SlayerType.BLAZE)) {
             val time = if (preview) "1h 12m" else SmolderingPolarization.shownTime
-            rows.add(if (time != null) Line("Bear", time, COLOR_GOOD) else Line("Bear", "Inactive", COLOR_PAUSED))
+            rows.add(
+                when {
+                    time != null -> Line("Bear", time, COLOR_GOOD)
+                    SmolderingPolarization.unclear -> Line("Bear", "?", COLOR_VALUE)
+                    else -> Line("Bear", "Inactive", COLOR_PAUSED)
+                }
+            )
         }
 
         // Blazetekk Ham Radio: only a Blaze item, and only shown while one is in the inventory.

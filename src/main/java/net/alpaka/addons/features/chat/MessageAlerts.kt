@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  *
  * The title is drawn here rather than handed to vanilla, which has only one: ours would wipe a title
  * of Hypixel's, and change how long its next ones stay. Drawn here it can also wrap or shrink a long
- * chat line until it fits the screen.
+ * chat line until it fits the screen. Other features show their own titles through [showTitle].
  */
 object MessageAlerts {
 
@@ -104,15 +104,20 @@ object MessageAlerts {
         val heading = headingOf(filter)
         val line = if (filter.showMessage) tidy(message) else null
         when (filter.alert()) {
-            CustomMessageFilter.Alert.TITLE -> shown = Shown(
-                heading?.let { Component.literal(it).withStyle(ChatFormatting.RED, ChatFormatting.BOLD) },
-                line, System.currentTimeMillis())
+            CustomMessageFilter.Alert.TITLE -> showTitle(heading, line)
             // Silent itself: which sound plays, or none, is the filter's choice.
             CustomMessageFilter.Alert.NOTIFICATION ->
                 AlpakaNotifications.sendLines(heading ?: DEFAULT_HEADING, listOfNotNull(line), sound = false)
             CustomMessageFilter.Alert.OFF -> return
         }
         if (filter.sound >= 0) CustomSoundFeature.playNotificationSound(filter.sound)
+    }
+
+    /** Puts up a title, with a line below it or without, in place of the one shown before. */
+    @JvmStatic
+    fun showTitle(title: String?, line: Component? = null) {
+        val heading = title?.let { Component.literal(it).withStyle(ChatFormatting.RED, ChatFormatting.BOLD) }
+        shown = Shown(heading, line, System.currentTimeMillis())
     }
 
     /**

@@ -2175,6 +2175,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudBearMessages = v; AlpakaConfig.save(); },
                 "slayer hud bear polar gummy smoldering polarization chat message ran out expired unclear unknown effect"));
 
+        OPTIONS.add(new ConfigOption("slayer_hud_bear_alert", "Bear Title and Sound",
+                "Shows a title and plays your notification sound when the polar bear effect ran out.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.slayerHudBearAlert,
+                v -> { AlpakaConfig.instance.slayerHudBearAlert = v; AlpakaConfig.save(); },
+                "slayer hud bear polar gummy smoldering polarization title sound alert warning ran out expired effect"));
+
 
         OPTIONS.add(new ConfigOption("slayer_hud_only_in_areas", "Only in Slayer Areas",
                 "Shows the HUD only where that slayer is run, like SkyHanni's profit tracker.",

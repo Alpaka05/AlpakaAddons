@@ -158,6 +158,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Vanguard Helper:** when someone calls out a Vanguard mineshaft in guild or party chat, press Y to answer `inv`. Find one yourself and it offers to call it out, then to invite whoever answers.
 - **Item Protection:** protect an item so it can't be dropped, sold, traded, auctioned or salvaged by accident.
 - **Pickaxe Cooldown:** your pickaxe ability's cooldown as a ring or bar at the crosshair.
+- **Dopamine Mining:** coins burst out of the block on every Pristine proc, with what it is worth, and a combo with a rank from D to SSS counts the blocks you break in a row.
 - **Ragnarock:** the cast countdown under your crosshair instead of in the action bar, and the Strength it gave you in chat.
 - **Quick Join**, **Cache Resource Pack**, **Ignore Filler Panes**, **Keep Cursor Position** and **Always Sprint**.
 - **Custom Sounds** for menus, the hotbar, hits, slayer drops, boss spawns, a low-HP heartbeat and Etherwarp.

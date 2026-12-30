@@ -49,6 +49,7 @@ public final class AlpakaPerf {
         HUD_SLAYER_TIMER("alpaka:hud_slayer_timer"),
         HUD_DUNGEON_MAP("alpaka:hud_dungeon_map"),
         HUD_INVENTORY("alpaka:hud_inventory"),
+        HUD_MINING_COMBO("alpaka:hud_mining_combo"),
         HUD_NOTIFICATIONS("alpaka:hud_notifications"),
         HUD_SCOREBOARD("alpaka:hud_scoreboard"),
         BLUR_CAPTURE("alpaka:blur_capture"),
@@ -63,7 +64,7 @@ public final class AlpakaPerf {
         CHROMA_HAT("alpaka:chroma_hat"),
         /** The first-person hands with everything the viewmodel features add to them. */
         HAND_ITEMS("alpaka:hand_items"),
-        /** Block Overlay, the Etherwarp target and the fire pits. */
+        /** Block Overlay, the Etherwarp target, the fire pits and the mining coins. */
         LEVEL_OVERLAYS("alpaka:level_overlays"),
         DAMAGE_TAGS("alpaka:damage_tags"),
         DAMAGE_TAGS_TICK("alpaka:damage_tags_tick"),

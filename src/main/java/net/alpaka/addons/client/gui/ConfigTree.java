@@ -13,9 +13,9 @@ import java.util.Locale;
  *
  * The registry stays one flat list with headers between the sections. What it cannot say is which
  * options belong together - that "Chat Peek In Menus" is part of Chat Peek - and that is what this
- * adds. {@link #MASTERS} names the options that stand as features of their own; every other option
+ * adds. {@link #masters()} names the options that stand as features of their own; every other option
  * is a setting of the feature registered right before it in the same section, unless
- * {@link #PARENTS} says otherwise. A section that opens with a setting rather than a feature - a
+ * {@link #parents()} says otherwise. A section that opens with a setting rather than a feature - a
  * page of sliders, say - becomes one feature named after the section.
  */
 public final class ConfigTree {
@@ -103,8 +103,12 @@ public final class ConfigTree {
         }
     }
 
+    // The lists below are methods rather than constants so that refresh() reads what the running
+    // build has: a swapped-in class keeps the constants of the build it was first loaded from.
+
     /** The options that are features of their own. Everything else is a setting of the one before. */
-    private static final Set<String> MASTERS = Set.of(
+    private static Set<String> masters() {
+        return Set.of(
             // General
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
             // Markets, kept apart the same way
@@ -146,10 +150,12 @@ public final class ConfigTree {
             "custom_sound_inventory_click", "custom_sound_rare_drop", "custom_sound_notification",
             "custom_sound_player_hurt", "custom_sound_blaze_death", "custom_sound_zombie_remedy",
             "custom_sound_successful_hit", "custom_sound_low_hp_heartbeat", "etherwarp_sound"
-    );
+        );
+    }
 
     /** Settings registered away from their feature. */
-    private static final Map<String, String> PARENTS = Map.ofEntries(
+    private static Map<String, String> parents() {
+        return Map.ofEntries(
             // The chat's background and font are parts of Better Chat.
             Map.entry("chat_blur", "better_chat"),
             Map.entry("chat_smooth_font", "better_chat"),
@@ -165,13 +171,15 @@ public final class ConfigTree {
             Map.entry("dungeon_map_smooth_font", "dungeon_map_enabled"),
             Map.entry("notification_blur", "#Notification Customization"),
             Map.entry("notification_smooth_font", "#Notification Customization")
-    );
+        );
+    }
 
     /**
      * Registry headers whose settings are a feature of their own rather than more settings of the
      * feature before them, with the name that feature goes by.
      */
-    private static final Map<String, String> HEADER_FEATURES = Map.of(
+    private static Map<String, String> headerFeatures() {
+        return Map.of(
             "Swing Customizations", "Swing",
             "Container Background", "Container Background",
             "Viewmodel Presets", "Presets",
@@ -179,10 +187,12 @@ public final class ConfigTree {
             "Notification Customization", "Notifications",
             "Scoreboard", "Scoreboard Style",
             "Setup & Reset", "Setup & Reset"
-    );
+        );
+    }
 
     /** What a feature built from a header is about; it has no master option to take it from. */
-    private static final Map<String, String> HEADER_DESCRIPTIONS = Map.of(
+    private static Map<String, String> headerDescriptions() {
+        return Map.of(
             "Swing Customizations", "How the held item moves when you swing: speed, drift, arc and whether the swing always plays out.",
             "Viewmodel Presets", "Save your viewmodel and swing settings to a preset and load them back later.",
             "HUD Style", "Main switches for the blurred panels and the smooth font of every HUD, and how strongly the world is blurred.",
@@ -190,14 +200,16 @@ public final class ConfigTree {
             "Container Background", "What is behind your inventory and every other container: how dark it is, how it fades in, or a picture of your choice.",
             "Notification Customization", "How long notifications stay, where they appear and how they look. Send a test to see the result.",
             "Setup & Reset", "Show the onboarding again, put every setting back to its default, or switch every feature off."
-    );
+        );
+    }
 
     /**
      * The sidebar: groups, their sections, and which features each section lists, in order. A
      * feature is named by its master option's id, or by "#" and the header it was built from.
      * Anything left out ends up under "Other", so a newly registered option is never lost.
      */
-    private static final String[][][] LAYOUT = {
+    private static String[][][] layout() {
+        return new String[][][] {
             {{"General"},
                     {"Main", "allow_api_calls", "update_notifications", "#Notification Customization",
                             "always_sprint", "keep_cursor_position", "hide_inventory_effects", "quick_join", "#Setup & Reset"},
@@ -228,7 +240,8 @@ public final class ConfigTree {
                     {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
-    };
+        };
+    }
 
     /** "Enable Inventory HUD" reads as "Inventory HUD" in a list of features that each switch on. */
     private static String featureTitle(String title) {
@@ -237,35 +250,50 @@ public final class ConfigTree {
 
     private static List<Group> cached = null;
 
-    /** The whole tree, built once from the registry. */
+    /**
+     * Builds the options and the tree again if another build of the mod is running than the one they
+     * came from. Hotwire can swap a new jar into the running game, and what a class set up when it
+     * was loaded stays as it was then. The menu asks once each time it opens, before it reads the
+     * tree; without a swap that is one look at the mod's version.
+     */
+    public static void refresh() {
+        if (AlpakaConfigRegistry.refreshAfterUpdate()) cached = null;
+    }
+
+    /** The whole tree, built once from the registry; see {@link #refresh()} for when it is built again. */
     public static List<Group> groups() {
         if (cached == null) cached = Collections.unmodifiableList(build());
         return cached;
     }
 
     private static List<Group> build() {
+        Set<String> masters = masters();
+        Map<String, String> parents = parents();
+        Map<String, String> headerFeatures = headerFeatures();
+        Map<String, String> headerDescriptions = headerDescriptions();
+
         // Features first, in registry order: a master opens one, every other option joins the one
-        // before it, and a header in HEADER_FEATURES opens one of its own.
+        // before it, and a header in headerFeatures() opens one of its own.
         Map<String, Feature> byKey = new java.util.LinkedHashMap<>();
         for (ConfigCategory category : ConfigCategory.values()) {
             Feature feature = null;
             String pendingHeader = null;
             for (ConfigOption option : AlpakaConfigRegistry.getOptions(category, "")) {
                 if (option.getType() == ConfigOption.Type.HEADER) {
-                    pendingHeader = HEADER_FEATURES.containsKey(option.getTitle()) ? option.getTitle() : null;
+                    pendingHeader = headerFeatures.containsKey(option.getTitle()) ? option.getTitle() : null;
                     continue;
                 }
-                String parentId = PARENTS.get(option.getId());
+                String parentId = parents.get(option.getId());
                 if (parentId != null && byKey.containsKey(parentId)) {
                     byKey.get(parentId).settings.add(option);
-                } else if (MASTERS.contains(option.getId())) {
+                } else if (masters.contains(option.getId())) {
                     feature = new Feature(featureTitle(option.getTitle()), option.getDescription(), option);
                     byKey.put(option.getId(), feature);
                 } else {
                     if (pendingHeader != null || feature == null) {
                         String header = pendingHeader != null ? pendingHeader : category.getDisplayName();
-                        feature = new Feature(HEADER_FEATURES.getOrDefault(header, header),
-                                HEADER_DESCRIPTIONS.getOrDefault(header, ""), null);
+                        feature = new Feature(headerFeatures.getOrDefault(header, header),
+                                headerDescriptions.getOrDefault(header, ""), null);
                         byKey.put("#" + header, feature);
                     }
                     feature.settings.add(option);
@@ -284,10 +312,10 @@ public final class ConfigTree {
                             || !option.getTitle().equals("Key")));
         }
 
-        // Then the sidebar, as LAYOUT has it.
+        // Then the sidebar, as layout() has it.
         List<Group> groups = new ArrayList<>();
         Set<String> placed = new java.util.HashSet<>();
-        for (String[][] groupSpec : LAYOUT) {
+        for (String[][] groupSpec : layout()) {
             Group group = new Group(groupSpec[0][0]);
             for (int i = 1; i < groupSpec.length; i++) {
                 Section section = new Section(groupSpec[i][0]);

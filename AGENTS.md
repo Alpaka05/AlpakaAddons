@@ -160,9 +160,9 @@ new feature, or grow an existing one into new ground, check that SkyHanni has no
 (`AlpakaConfigRegistry`), so registration order and a few lists decide where an option shows up:
 
 - An option is a feature of its own (its own row in the middle column) only if its id is in
-  `ConfigTree.MASTERS`; otherwise it silently becomes a setting of whatever feature was registered
-  just before it. Each feature then has to be listed on its sidebar page in `ConfigTree.LAYOUT`, or
-  it ends up under "Other". Settings registered away from their feature go into `PARENTS`.
+  `ConfigTree.masters()`; otherwise it silently becomes a setting of whatever feature was registered
+  just before it. Each feature then has to be listed on its sidebar page in `ConfigTree.layout()`, or
+  it ends up under "Other". Settings registered away from their feature go into `parents()`.
 - **Blur and Smooth Font come last.** In every feature that has them, the Blur and Smooth Font
   switches are the last settings; nothing goes below them. A new setting for such a feature is
   registered before them (the per-HUD ones are registered at the end in `registerHudStyleToggles`

@@ -88,7 +88,7 @@ class DisableAllFeaturesTest {
             "smoothChatEnabled", "chatOpenAnimationEnabled", "chatSmoothScrollEnabled", "chatBlurEnabled",
             "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
-            "hideHypixelDropMessage", "bossCocoonAlertEnabled",
+            "originalTextures", "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
             "slayerHudPauseOutsideArea", "minibossAlertOthers",
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale

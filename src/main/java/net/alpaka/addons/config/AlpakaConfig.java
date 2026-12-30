@@ -1111,6 +1111,8 @@ public class AlpakaConfig {
 
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
+    /** Vanilla's or the player's own textures instead of the pack's; see OriginalTextures. */
+    public boolean originalTextures = false;
 
     /** Holds back a typed price that is far off the market until it is confirmed again; see PriceGuard. */
     public boolean priceGuardEnabled = false;

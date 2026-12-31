@@ -355,7 +355,7 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: explosions, falling blocks, hit sparks, fireworks, experience orbs, dying dragons, stuck arrows, lightning and the flames on burning mobs.",
+                "Hides effects that clutter the screen and cost frames. Each one has its own switch.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },

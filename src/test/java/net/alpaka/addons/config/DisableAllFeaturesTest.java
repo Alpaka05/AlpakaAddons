@@ -53,10 +53,10 @@ class DisableAllFeaturesTest {
             "etherwarpOverlayEnabled", "etherwarpSoundEnabled",
             // SkyBlock
             "slayerDropTrackerEnabled", "slayerRngDropGuildChatEnabled",
-            "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled", "svenAlphaChiefSolver",
+            "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
             "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled", "vanguardHelperEnabled",
             "cacheResourcePackEnabled", "priceGuardEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled", "dopamineMiningEnabled",
-            "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
+            "onlyCritDamageEnabled", "svenAlphaChiefSolver", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "dpsMeterEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",

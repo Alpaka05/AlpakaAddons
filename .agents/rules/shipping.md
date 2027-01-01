@@ -10,6 +10,23 @@ Every change goes against `main` (Minecraft 26.3), as one PR. There are no twin 
 merged into main on 2026-12-07 and is frozen, like `design-rework` (merged 2026-10-29). `mc-26.2`
 (the old 26.2 main) and `mc-26.1.2` are only touched when the maintainer asks.
 
+The one exception is a feature the maintainer wants for themselves and not in a release. It goes into
+the branch `private` and nowhere else:
+
+```bash
+git worktree add --detach <path> origin/private   # a worktree of its own
+# change, build and test, commit
+git push origin HEAD:private                      # never with force
+alpaka-private-build                              # or wait: the timer runs every 5 minutes
+```
+
+`alpaka-private-build` merges main into `private`, runs the tests, pushes and deploys to the OneClient
+cluster "26.4.1 skyblock". If the merge or a test fails, `private` and the Mac stay as they are;
+`alpaka-private-build --status` says why. Its worktree (`~/.cache/alpaka-test/private`) is reset on
+every run, so never work there. Builds of this branch end in `.private` and are offered no updates.
+Ask when it is not clear whether a feature is private. To release a private feature later, give it a
+branch off `origin/main` and a PR like any other.
+
 ## 2. Branch, change, verify
 
 ```bash

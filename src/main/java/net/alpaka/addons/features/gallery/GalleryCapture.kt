@@ -199,7 +199,9 @@ object GalleryCapture {
         }
         inFlight.incrementAndGet()
         try {
-            device.createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, {
+            device.createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, 0)
+            // Once the GPU is done with the copy, a frame or so later.
+            RenderSystem.queueFencedTask {
                 var raw: NativeImage? = null
                 try {
                     buffer.map(true, false).use { view ->
@@ -220,7 +222,7 @@ object GalleryCapture {
                 } else {
                     Util.ioPool().execute { save(picture, moment, value, itemId, hud) }
                 }
-            }, 0)
+            }
         } catch (e: RuntimeException) {
             AlpakaAddons.LOGGER.warn("Drop Gallery: could not take the picture", e)
             buffer.close()

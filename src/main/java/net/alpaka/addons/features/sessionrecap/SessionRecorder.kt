@@ -7,7 +7,6 @@ import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.cosmetics.RareDropAnimation
 import net.alpaka.addons.features.cosmetics.RareDrops
 import net.alpaka.addons.features.itemvalue.ItemPrices
-import net.alpaka.addons.features.mainmenu.CustomMainMenuScreen
 import net.alpaka.addons.features.market.ItemIcons
 import net.alpaka.addons.features.market.ItemNames
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
@@ -439,7 +438,7 @@ object SessionRecorder {
     }
 
     /**
-     * Opens an ended session's recap in the first menu after it: the title screen, the main menu, or
+     * Opens an ended session's recap in the first menu after it: the title screen, or
      * the server list unless a disconnect screen came first (after a kick the player wants back in,
      * and the session goes on if they are quick). At the start of the game, the one a last game left
      * unseen, unless Quick Join is about to connect.
@@ -448,7 +447,7 @@ object SessionRecorder {
         val cfg = AlpakaConfig.instance
         if (mc.gui.overlay() != null) return
         val screen = mc.gui.screen() ?: return
-        val menu = screen is TitleScreen || screen is CustomMainMenuScreen
+        val menu = screen is TitleScreen
         if (!launchChecked && menu) {
             launchChecked = true
             if (pending == null && !(cfg.quickJoinEnabled && cfg.quickJoinOnLaunch)) {

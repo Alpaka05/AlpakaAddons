@@ -235,13 +235,13 @@ object InventoryHudFeature {
     }
 
     /**
-     * Up for good: always visible, and not flipped away with the key. The RPG HUD builds the
+     * Up for good: always visible. The RPG HUD builds the
      * inventory into its block then, where one that comes and goes would move the bars above it.
      */
     @JvmStatic
     fun standing(): Boolean {
         val cfg = AlpakaConfig.instance
-        return cfg.inventoryHudEnabled && cfg.inventoryHudVisibility == InventoryHudVisibility.ALWAYS && !inverted
+        return cfg.inventoryHudEnabled && cfg.inventoryHudVisibility == InventoryHudVisibility.ALWAYS
     }
 
     /** Ends the fade where it is heading: for a panel that has just changed its place. */

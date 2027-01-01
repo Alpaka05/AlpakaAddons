@@ -6,7 +6,7 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.data.AtlasIds
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
@@ -170,7 +170,7 @@ object MapSheet {
 
     private fun piece(g: GuiGraphicsExtractor, l: Layout, x: Int, y: Int, u: Int, v: Int, w: Int, h: Int, uw: Int, vh: Int) {
         if (w <= 0 || h <= 0) return
-        g.blit(RenderPipelines.GUI_TEXTURED, PAPER_PICTURE, l.left + x * PIXEL, l.top + y * PIXEL, u.toFloat(), v.toFloat(),
+        g.blit(GuiPipeline.TEXTURED, PAPER_PICTURE, l.left + x * PIXEL, l.top + y * PIXEL, u.toFloat(), v.toFloat(),
             w * PIXEL, h * PIXEL, uw, vh, PAPER, PAPER)
     }
 
@@ -208,12 +208,12 @@ object MapSheet {
     }
 
     private fun picture(g: GuiGraphicsExtractor, mark: Mark, x: Int, y: Int, size: Int, color: Int = WHITE) =
-        g.blit(RenderPipelines.GUI_TEXTURED, mark.picture, x, y, 0f, 0f, size, size, 8, 8, 8, 8, color)
+        g.blit(GuiPipeline.TEXTURED, mark.picture, x, y, 0f, 0f, size, size, 8, 8, 8, 8, color)
 
     /** The compass, its needle to the north of a map turned by [yaw]. */
     fun compass(g: GuiGraphicsExtractor, l: Layout, yaw: Float) {
         val sprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.ITEMS).getSprite(COMPASSES[needle(yaw)])
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, l.compassX, l.compassY, COMPASS, COMPASS)
+        g.blitSprite(GuiPipeline.TEXTURED, sprite, l.compassX, l.compassY, COMPASS, COMPASS)
     }
 
     /** Which of the compass's pictures points north on a map turned by [yaw]: the first points down, the others go on clockwise. */
@@ -223,7 +223,7 @@ object MapSheet {
 
     /** A button: an item lying on the paper. [on] ones have a check mark, those switched [off] are faint with a red X. */
     fun button(g: GuiGraphicsExtractor, font: Font, x: Int, y: Int, icon: Icon, hovered: Boolean, on: Boolean, off: Boolean) {
-        if (hovered) g.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
+        if (hovered) g.blitSprite(GuiPipeline.TEXTURED, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24)
         val color = if (off) 0x70FFFFFF else WHITE
         when (icon) {
             Icon.MODEL -> g.fakeItem(ItemStack(Items.GRASS_BLOCK), x, y)
@@ -236,15 +236,15 @@ object MapSheet {
                 g.itemDecorations(font, spyglass, x, y, if (icon == Icon.ZOOM_IN) "+" else "-")
             }
             Icon.NPCS -> {
-                g.blit(RenderPipelines.GUI_TEXTURED, VILLAGER, x, y, 8f, 10f, 16, 16, 8, 8, 64, 64, color)
-                g.blit(RenderPipelines.GUI_TEXTURED, VILLAGER, x + 6, y + 10, 26f, 2f, 4, 6, 2, 3, 64, 64, color)
+                g.blit(GuiPipeline.TEXTURED, VILLAGER, x, y, 8f, 10f, 16, 16, 8, 8, 64, 64, color)
+                g.blit(GuiPipeline.TEXTURED, VILLAGER, x + 6, y + 10, 26f, 2f, 4, 6, 2, 3, 64, 64, color)
             }
             Icon.WAYPOINTS -> picture(g, Mark.RED_BANNER, x, y, 16, color)
             Icon.CLOSE -> picture(g, Mark.RED_X, x, y, 16)
         }
-        if (on) g.blitSprite(RenderPipelines.GUI_TEXTURED, CHECKMARK, x + 9, y + 9, 9, 8)
+        if (on) g.blitSprite(GuiPipeline.TEXTURED, CHECKMARK, x + 9, y + 9, 9, 8)
         if (off) picture(g, Mark.RED_X, x + 9, y + 9, 8)
-        if (hovered) g.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
+        if (hovered) g.blitSprite(GuiPipeline.TEXTURED, HIGHLIGHT_FRONT, x - 4, y - 4, 24, 24)
     }
 
     // ----------------------------------------------------------------------------------- labels
@@ -282,14 +282,14 @@ object MapSheet {
 
     /** The field to write a name in, with its spyglass. */
     fun field(g: GuiGraphicsExtractor, l: Layout, active: Boolean) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, if (active) TEXT_FIELD_ACTIVE else TEXT_FIELD, l.fieldX, l.fieldY, FIELD_W, FIELD_H)
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, SEARCH, l.fieldX + 2, l.fieldY + 1, 12, 12)
+        g.blitSprite(GuiPipeline.TEXTURED, if (active) TEXT_FIELD_ACTIVE else TEXT_FIELD, l.fieldX, l.fieldY, FIELD_W, FIELD_H)
+        g.blitSprite(GuiPipeline.TEXTURED, SEARCH, l.fieldX + 2, l.fieldY + 1, 12, 12)
     }
 
     /** The box around a tooltip, around a list of that size. */
     fun box(g: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int) = TooltipRenderUtil.extractTooltipBackground(g, x, y, w, h, null)
 
-    fun scroller(g: GuiGraphicsExtractor, x: Int, y: Int, h: Int) = g.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER, x, y, 3, h)
+    fun scroller(g: GuiGraphicsExtractor, x: Int, y: Int, h: Int) = g.blitSprite(GuiPipeline.TEXTURED, SCROLLER, x, y, 3, h)
 
     /** [text], cut short with an ellipsis where it is wider than [most]. */
     fun fit(font: Font, text: String, most: Int): String {

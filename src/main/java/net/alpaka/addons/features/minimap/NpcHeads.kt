@@ -1,7 +1,7 @@
 package net.alpaka.addons.features.minimap
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 
 /**
@@ -44,7 +44,7 @@ object NpcHeads {
         g.pose().pushMatrix()
         g.pose().scale(1f / toScreen, 1f / toScreen)
         g.fill(left - edge, top - edge, left + side + edge, top + side + edge, rim)
-        g.blit(RenderPipelines.GUI_TEXTURED, PICTURE, left, top, (head % COLUMNS * FACE).toFloat(), (head / COLUMNS * FACE).toFloat(),
+        g.blit(GuiPipeline.TEXTURED, PICTURE, left, top, (head % COLUMNS * FACE).toFloat(), (head / COLUMNS * FACE).toFloat(),
             side, side, FACE, FACE, WIDTH, HEIGHT)
         g.pose().popMatrix()
     }

@@ -6,7 +6,7 @@ import net.alpaka.addons.features.dungeon.render.SolverColors
 import net.alpaka.addons.features.dungeon.render.SolverDraw
 import net.alpaka.addons.features.dungeon.room.RoomFrame
 import net.alpaka.addons.features.waypoints.WaypointRenderer
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.minecraft.client.gui.Font
 import net.minecraft.util.Mth
 import net.minecraft.world.level.block.Rotation
@@ -43,7 +43,7 @@ object SecretRenderer {
 
     private val draw = SolverDraw()
 
-    fun submit(context: LevelRenderContext, run: RoomRun, frame: RoomFrame, bounds: AABB?, complete: Boolean, used: Set<SecretPoint>) {
+    fun submit(context: LevelSubmitContext, run: RoomRun, frame: RoomFrame, bounds: AABB?, complete: Boolean, used: Set<SecretPoint>) {
         val camera = context.levelState().cameraRenderState.pos
         val cfg = AlpakaConfig.instance
         draw.clear()

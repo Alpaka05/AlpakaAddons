@@ -184,7 +184,9 @@ class IslandSoundtrackScreen(private val parent: Screen?) :
 
     // -------------------------------------------------------------- rendering
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         val now = System.currentTimeMillis()
         val deltaSec = min(0.1f, (now - lastFrameMs) / 1000f)
         lastFrameMs = now

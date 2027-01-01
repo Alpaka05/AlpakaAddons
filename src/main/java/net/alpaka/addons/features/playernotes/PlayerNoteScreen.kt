@@ -201,7 +201,9 @@ class PlayerNoteScreen(private val parent: Screen?, private val targets: List<Pl
         }
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         lastFrameMs = System.currentTimeMillis()
         AlpakaStyle.backdrop(graphics, this.width, this.height)
         val pushed = AlpakaStyle.beginOpen(graphics, openTimeMs, this.width, this.height)

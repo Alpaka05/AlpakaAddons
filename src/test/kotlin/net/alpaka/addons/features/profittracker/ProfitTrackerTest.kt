@@ -1,6 +1,5 @@
 package net.alpaka.addons.features.profittracker
 
-import net.alpaka.addons.features.itemsearch.ItemSearchMenus
 import net.alpaka.addons.features.slayer.SlayerType
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
@@ -45,9 +44,9 @@ class ProfitTrackerTest {
 
     @Test
     fun readsSackLines() {
-        val change = ItemSearchMenus.parseSackChange("  +12 Revenant Flesh (Combat Sack)")!!
-        assertEquals(12L, change.delta())
-        assertEquals("Revenant Flesh", change.item())
+        val change = SackChange.parse("  +12 Revenant Flesh (Combat Sack)")!!
+        assertEquals(12L, change.delta)
+        assertEquals("Revenant Flesh", change.item)
     }
 
     @Test

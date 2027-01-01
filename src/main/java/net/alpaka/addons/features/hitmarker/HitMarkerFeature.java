@@ -19,7 +19,6 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -556,7 +555,7 @@ public final class HitMarkerFeature {
 
     // ---- Drawing ----
 
-    private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    private static void extract(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         long now = Util.getMillis();
         resolve(mc, now);

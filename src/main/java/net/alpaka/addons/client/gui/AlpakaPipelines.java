@@ -87,7 +87,7 @@ public final class AlpakaPipelines {
     }
 
     /** {@link #gui()} with the sampler of vanilla's textured blits, Sampler0. */
-    static RenderPipeline.Builder guiTextured() {
+    public static RenderPipeline.Builder guiTextured() {
         return guiTextured(BlendFunction.TRANSLUCENT);
     }
 

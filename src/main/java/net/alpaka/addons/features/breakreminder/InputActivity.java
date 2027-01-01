@@ -67,8 +67,8 @@ final class InputActivity {
         // middle; only movement within one menu, or within the view, is the player's.
         Screen open = mc.gui.screen();
         boolean nowGrabbed = mc.mouseHandler.isMouseGrabbed();
-        double x = mc.mouseHandler.xpos();
-        double y = mc.mouseHandler.ypos();
+        double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
+        double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
         if (open == screen && nowGrabbed == grabbed && open != null && (x != cursorX || y != cursorY)) input = true;
         screen = open;
         grabbed = nowGrabbed;

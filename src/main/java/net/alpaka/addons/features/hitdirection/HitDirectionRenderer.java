@@ -2,7 +2,6 @@ package net.alpaka.addons.features.hitdirection;
 
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.wheel.WheelMesh;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -47,7 +46,7 @@ final class HitDirectionRenderer {
     private HitDirectionRenderer() {
     }
 
-    static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    static void extract(GuiGraphicsExtractor graphics) {
         List<HitIndicator> indicators = HitDirectionFeature.indicators();
         if (indicators.isEmpty() || !AlpakaConfig.instance.hitDirectionEnabled) return;
         Minecraft mc = Minecraft.getInstance();
@@ -55,7 +54,7 @@ final class HitDirectionRenderer {
         if (player == null || mc.gui.hud.isHidden()) return;
 
         long now = Util.getMillis();
-        float frameMs = Mth.clamp(now - lastFrameMs, 0L, 100L);
+        float frameMs = Math.clamp(now - lastFrameMs, 0L, 100L);
         lastFrameMs = now;
 
         int scale = (int) Math.max(1, mc.getWindow().getGuiScale());
@@ -65,7 +64,7 @@ final class HitDirectionRenderer {
         }
         mesh.reset();
 
-        float partial = deltaTracker.getGameTimeDeltaPartialTick(true);
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         double px = Mth.lerp(partial, player.xo, player.getX());
         double pz = Mth.lerp(partial, player.zo, player.getZ());
         float yaw = mc.gameRenderer.mainCamera().yRot();
@@ -73,9 +72,9 @@ final class HitDirectionRenderer {
         AlpakaConfig cfg = AlpakaConfig.instance;
         int color = cfg.hitDirectionColor;
         float colorAlpha = (color >>> 24) / 255.0f;
-        float radius = Mth.clamp(cfg.hitDirectionRadius, 16.0f, 120.0f);
+        float radius = Math.clamp(cfg.hitDirectionRadius, 16.0f, 120.0f);
         // Bigger rings get somewhat bolder arcs, so they keep their weight without turning heavy.
-        float size = (float) Math.sqrt(Mth.clamp(radius / BASE_RADIUS, 0.6f, 2.0f));
+        float size = (float) Math.sqrt(Math.clamp(radius / BASE_RADIUS, 0.6f, 2.0f));
         long duration = HitDirectionFeature.durationMs();
         // The middle of vanilla's crosshair, which sits on whole pixels: half a pixel off the
         // screen's middle on an even width.
@@ -143,7 +142,7 @@ final class HitDirectionRenderer {
                                  float tip, int rgb, float alpha, float soft, boolean halo, int scale) {
         if (alpha <= 0.0f || halfSpan <= 0.0f) return;
         // A column about every two screen pixels along the outer edge.
-        int steps = Mth.clamp((int) Math.ceil((radius + thickness) * 2.0f * halfSpan * scale / 2.0f), 12, 96);
+        int steps = Math.clamp((int) Math.ceil((radius + thickness) * 2.0f * halfSpan * scale / 2.0f), 12, 96);
         int clear = withAlpha(rgb, 0.0f);
         float[] previous = COLUMN_A;
         float[] current = COLUMN_B;
@@ -208,7 +207,7 @@ final class HitDirectionRenderer {
     private static final float[] COLUMN_B = new float[8];
 
     private static int withAlpha(int rgb, float alpha) {
-        int a = Math.round(Mth.clamp(alpha, 0.0f, 1.0f) * 255.0f);
+        int a = Math.round(Math.clamp(alpha, 0.0f, 1.0f) * 255.0f);
         return (a << 24) | (rgb & 0xFFFFFF);
     }
 

@@ -46,7 +46,7 @@ final class SoundtrackSoundInstance extends AbstractSoundInstance {
                 false,
                 16
         );
-        this.syntheticEvents = new WeighedSoundEvents(localSoundLocation, null);
+        this.syntheticEvents = new WeighedSoundEvents(null);
         this.syntheticEvents.addSound(this.syntheticSound);
         this.sound = this.syntheticSound;
         this.soundEvent = this.syntheticEvents;
@@ -75,13 +75,13 @@ final class SoundtrackSoundInstance extends AbstractSoundInstance {
     }
 
     @Override
-    public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
+    public boolean resolveAndSelectSound(SoundManager soundManager) {
         if (syntheticEvents != null) {
             this.sound = syntheticSound;
             this.soundEvent = syntheticEvents;
-            return syntheticEvents;
+            return true;
         }
-        return super.getOrResolve(soundManager);
+        return super.resolveAndSelectSound(soundManager);
     }
 
     @Override

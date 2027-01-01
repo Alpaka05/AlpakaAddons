@@ -157,7 +157,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
     override fun init() {
         if (openTimeMs == 0L) {
             openTimeMs = System.currentTimeMillis()
-            this.minecraft?.soundManager?.play(SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1f, 0.7f))
+            this.minecraft?.soundManager?.play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT), 1f, 0.7f))
             follow()
             val high = if (IslandMinimap.view() == Column.SURFACE) BLOCKS_HIGH else BLOCKS_HIGH_UNDERGROUND
             camera.pitch = START_PITCH
@@ -278,7 +278,9 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
 
     // ------------------------------------------------------------------------------- drawing
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         val now = System.currentTimeMillis()
         val deltaSec = min(0.1f, (now - lastFrameMs) / 1000f)
         lastFrameMs = now
@@ -372,7 +374,7 @@ class IslandMapScreen(private val parent: Screen?) : Screen(GuiFont.text("Island
 
     /** The game's own tooltip at the mouse: a name, and lines about it. */
     private fun tooltip(graphics: GuiGraphicsExtractor, mx: Double, my: Double, name: String, vararg lines: Component) =
-        graphics.setTooltipForNextFrame(this.font, listOf(Component.literal(name)) + lines, Optional.empty(), mx.toInt(), my.toInt(), null, true)
+        net.alpaka.addons.client.gui.TitledTooltip.show(graphics, this.font, listOf<Component>(Component.literal(name)) + lines, mx.toInt(), my.toInt())
 
     private enum class Way { NONE, SHOW, END }
 

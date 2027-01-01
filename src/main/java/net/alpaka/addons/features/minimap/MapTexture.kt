@@ -51,7 +51,7 @@ object MapTexture {
             for (i in 0 until 256) image.setPixel(i and 15, i shr 4, pixels[i])
             val x = (tile.chunkX and (TileRing.CHUNKS - 1)) * 16
             val y = (tile.chunkZ and (TileRing.CHUNKS - 1)) * 16
-            encoder.writeToTexture(target, image, 0, 0, x, y)
+            image.writeToGpuTexture(encoder, target, 0, 0, x, y)
         }
         batch.clear()
     }
@@ -101,7 +101,7 @@ object MapTexture {
         val band = 64
         NativeImage(TileRing.TEXELS, band, true).use { zeros ->
             val encoder = RenderSystem.getDevice().createCommandEncoder()
-            for (y in 0 until TileRing.TEXELS step band) encoder.writeToTexture(target, zeros, 0, 0, 0, y)
+            for (y in 0 until TileRing.TEXELS step band) zeros.writeToGpuTexture(encoder, target, 0, 0, 0, y)
         }
     }
 }

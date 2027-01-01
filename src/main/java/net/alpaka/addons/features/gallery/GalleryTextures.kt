@@ -128,7 +128,7 @@ object GalleryTextures {
             image.width, image.height, 1, 1)
         try {
             val view = device.createTextureView(texture)
-            device.createCommandEncoder().writeToTexture(texture, image)
+            image.writeToGpuTexture(device.createCommandEncoder(), texture)
             return Picture(texture, view, image.width, image.height)
         } catch (e: RuntimeException) {
             texture.close()

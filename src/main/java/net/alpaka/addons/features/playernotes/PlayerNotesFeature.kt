@@ -22,7 +22,7 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
@@ -128,7 +128,7 @@ object PlayerNotesFeature {
      * Name's profile" over it: an account for a name, read where it already is.
      */
     private fun learnAccounts(message: Component) {
-        message.visit({ style: Style, _: String ->
+        message.visitWithoutResult({ style: Style, _: String ->
             val click = style.clickEvent as? ClickEvent.RunCommand
             val id = click?.let { PlayerNames.viewProfileId(it.command()) }
             val hover = style.hoverEvent as? HoverEvent.ShowText
@@ -139,7 +139,7 @@ object PlayerNotesFeature {
                     }
                 }
             }
-            Optional.empty<Unit>()
+            Optional.empty()
         }, Style.EMPTY)
     }
 
@@ -207,7 +207,7 @@ object PlayerNotesFeature {
         ClientCommands.literal(alias)
             .executes { later { openList(null, "") } }
             .then(ClientCommands.argument("player", StringArgumentType.word())
-                .suggests { _, builder -> SharedSuggestionProvider.suggest(suggestions(), builder) }
+                .suggests { _, builder -> SuggestionContext.suggest(suggestions(), builder) }
                 .executes { context ->
                     val name = StringArgumentType.getString(context, "player")
                     later {

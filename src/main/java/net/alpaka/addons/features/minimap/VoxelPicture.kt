@@ -2,13 +2,12 @@ package net.alpaka.addons.features.minimap
 
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.IndexType
 import com.mojang.renderpearl.api.textures.FilterMode
 import net.alpaka.addons.AlpakaAddons
 import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.RenderPassLayouts
 import net.minecraft.world.level.material.MapColor
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
@@ -96,7 +95,7 @@ object VoxelPicture {
         val old = target
         if (old != null && old.width == width && old.height == height) return false
         old?.destroyBuffers()
-        val made = TextureTarget("Alpaka island voxels", width, height, ColorTargetState.DEFAULT.format(), GpuFormat.D32_FLOAT)
+        val made = TextureTarget("Alpaka island voxels", width, height, RenderPassLayouts.COLOR_DEPTH.attachmentFormats()[0], RenderPassLayouts.COLOR_DEPTH.attachmentFormats()[1])
         target = made
         setup = TextureSetup.singleTexture(made.colorTextureView!!,
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
@@ -171,9 +170,9 @@ object VoxelPicture {
         }
         val index = indices ?: indexBuffer().also { indices = it }
         frustum.set(matrix, false)
-        encoder.createRenderPass({ "Alpaka island voxels" }, into.colorTextureView!!, Optional.of(NOTHING),
+        encoder.createRenderPass({ "Alpaka island voxels" }, RenderPassLayouts.COLOR_DEPTH, into.colorTextureView!!, Optional.of(NOTHING),
             into.depthTextureView!!, OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE)).use { pass ->
-            pass.setPipeline(RenderSystem.getCompiledPipeline(IslandMapPipelines.voxels()))
+            pass.setPipeline(RenderSystem.getCompiledPipeline(IslandMapPipelines.voxels(), pass.activeSubpass()))
             pass.setUniform("IslandCamera", uniform)
             pass.setIndexBuffer(index, IndexType.INT)
             for (entry in uploaded.values) {

@@ -20,7 +20,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -93,7 +93,7 @@ public final class DungeonRunTimeline {
                             return 1;
                         })
                         .then(ClientCommands.argument("floor", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(RunStore.floors(), builder))
+                                .suggests((context, builder) -> SuggestionContext.suggest(RunStore.floors(), builder))
                                 .executes(context -> {
                                     requestOpen(floorArgument(StringArgumentType.getString(context, "floor")));
                                     return 1;

@@ -87,6 +87,6 @@ object ProfitCommands {
         ProfitStore.saveNow()
         val dir = ProfitStore.dir
         dir.mkdirs()
-        Util.getPlatform().openFile(dir)
+        com.mojang.blaze3d.Blaze3D.openPath(dir.toPath())
     }
 }

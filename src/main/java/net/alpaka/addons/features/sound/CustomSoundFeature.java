@@ -264,7 +264,7 @@ public class CustomSoundFeature {
         SoundEvent sound = kill ? HIT_MARKER_KILL_SOUND : HIT_MARKER_SOUND;
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null && sound != null && volume > 0.0f) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), pitch, volume));
         }
     }
 

@@ -887,13 +887,13 @@ public final class DevScreenshotTour {
             new Stop("island-map-look-12-elsewhere", () -> {
                 click(islandMapScreen().devSearchPoint(-1));
                 for (char c : "fetch".toCharArray()) screen().charTyped(new net.minecraft.client.input.CharacterEvent(c));
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0, false));
                 islandMapLed("Enter on another island's");
             }, () -> true, 20),
             // Escape leaves the search, not the map; the cross ends the way.
             new Stop("island-map-look-12b-ended", () -> {
                 click(islandMapScreen().devSearchPoint(-1));
-                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
+                screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0, false));
                 click(islandMapScreen().devWayEnd());
                 islandMapLed("Escape in the search, then the cross");
             }, () -> true, 10),

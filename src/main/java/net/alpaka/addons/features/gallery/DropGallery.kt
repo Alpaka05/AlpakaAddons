@@ -352,7 +352,7 @@ object DropGallery {
                 i++
             }
             Optional.empty()
-        }, Style.EMPTY)
+        }, -1, Style.EMPTY)
         return found.orElse(-1).takeIf { it >= 0 }
     }
 }

@@ -654,7 +654,7 @@ object AlpakaNotifications {
     @JvmStatic
     fun register() {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
-            ScreenEvents.afterExtract(screen).register { s, graphics, _, _, _ -> renderActionsOverScreen(s, graphics) }
+            ScreenEvents.afterExtract(screen).register { s, graphics -> renderActionsOverScreen(s, graphics) }
             ScreenMouseEvents.allowMouseClick(screen).register { _, event ->
                 if (!clickAt(event.x(), event.y(), event.button())) return@register true
                 pressTaken = true

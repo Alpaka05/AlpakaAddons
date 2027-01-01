@@ -1,6 +1,5 @@
 package net.alpaka.addons.features.playernotes
 
-import net.alpaka.addons.mixin.AbstractContainerScreenAccessor
 import net.alpaka.addons.utils.TextInputFocus
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
@@ -147,7 +146,7 @@ object PartyFinderNotes {
     fun keyPressed(screen: Screen): Boolean {
         if (!PlayerNotesFeature.enabled() || TextInputFocus.isTyping(screen)) return false
         val container = screen as? AbstractContainerScreen<*> ?: return false
-        val slot = (container as AbstractContainerScreenAccessor).`alpaka$hoveredSlot`() ?: return false
+        val slot = net.alpaka.addons.client.gui.MenuMouse.hoveredSlot(container) ?: return false
         if (!slot.hasItem()) return false
         val group = group(slot.item) ?: return false
         PlayerNotesFeature.openEditor(screen, group.members)

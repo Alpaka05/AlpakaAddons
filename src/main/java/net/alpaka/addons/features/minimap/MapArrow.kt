@@ -3,10 +3,9 @@ package net.alpaka.addons.features.minimap
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
-import net.minecraft.client.Minecraft
+import net.alpaka.addons.utils.PixelTexture
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.renderer.RenderPipelines
-import net.minecraft.client.renderer.texture.DynamicTexture
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 import kotlin.math.hypot
 
@@ -25,9 +24,9 @@ object MapArrow {
 
     /** The edge, then the arrow. */
     private val ids: Pair<Identifier, Identifier> by lazy {
-        val manager = Minecraft.getInstance().textureManager
-        manager.register(EDGE, SmoothTexture("Alpaka island map arrow edge", image(2.5f)))
-        manager.register(FILL, SmoothTexture("Alpaka island map arrow", image(0f)))
+        val smooth = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+        PixelTexture(EDGE, image(2.5f), smooth)
+        PixelTexture(FILL, image(0f), smooth)
         EDGE to FILL
     }
 
@@ -40,8 +39,8 @@ object MapArrow {
         g.pose().rotate(Math.toRadians(degrees.toDouble()).toFloat())
         g.pose().translate(-size / 2f, -size / 2f)
         g.pose().scale(size / SIZE, size / SIZE)
-        g.blit(RenderPipelines.GUI_TEXTURED, edge, 0, 0, 0f, 0f, SIZE, SIZE, SIZE, SIZE, 0xC0000000.toInt())
-        g.blit(RenderPipelines.GUI_TEXTURED, fill, 0, 0, 0f, 0f, SIZE, SIZE, SIZE, SIZE, color)
+        g.blit(GuiPipeline.TEXTURED, edge, 0, 0, 0f, 0f, SIZE, SIZE, SIZE, SIZE, 0xC0000000.toInt())
+        g.blit(GuiPipeline.TEXTURED, fill, 0, 0, 0f, 0f, SIZE, SIZE, SIZE, SIZE, color)
         g.pose().popMatrix()
     }
 
@@ -81,11 +80,5 @@ object MapArrow {
             j = i
         }
         return best
-    }
-
-    private class SmoothTexture(label: String, image: NativeImage) : DynamicTexture({ label }, image) {
-        init {
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-        }
     }
 }

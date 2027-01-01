@@ -38,7 +38,7 @@ class ActionBarText private constructor(val plain: String, private val runs: Lis
             val runs = ArrayList<Run>()
             var runStart = 0
             var runStyle: Style? = null
-            message.visit({ style, text ->
+            message.visitWithoutResult({ style, text ->
                 StringDecomposer.iterateFormatted(text, style) { _, charStyle, codePoint ->
                     if (charStyle != runStyle) {
                         runStyle?.let { if (plain.length > runStart) runs += Run(runStart, plain.length, it) }
@@ -48,7 +48,7 @@ class ActionBarText private constructor(val plain: String, private val runs: Lis
                     plain.appendCodePoint(codePoint)
                     true
                 }
-                Optional.empty<Unit>()
+                Optional.empty()
             }, Style.EMPTY)
             runStyle?.let { if (plain.length > runStart) runs += Run(runStart, plain.length, it) }
             return ActionBarText(plain.toString(), runs)

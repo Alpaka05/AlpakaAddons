@@ -3,7 +3,7 @@ package net.alpaka.addons.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.alpaka.addons.features.rpghud.RpgCluster;
 import net.alpaka.addons.features.rpghud.RpgHud;
 import net.minecraft.client.DeltaTracker;
@@ -99,7 +99,7 @@ public abstract class RpgHudMixin {
     /** The hotbar's texture and its selection frame, which the panel and its mark replace. */
     @WrapOperation(
             method = "extractItemHotbar",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V")
     )
     private void alpaka$rpgHudOwnHotbar(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite,
                                         int x, int y, int width, int height, Operation<Void> original) {

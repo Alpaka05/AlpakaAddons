@@ -177,7 +177,7 @@ public final class SolverDraw {
     }
 
     /** Hands this frame's primitives to the renderer, drawn with {@code layers}. */
-    public void submit(LevelRenderContext context, Layers layers) {
+    public void submit(LevelSubmitContext context, Layers layers) {
         if (isEmpty()) return;
         CameraRenderState camera = context.levelState().cameraRenderState;
         Vec3 cam = camera.pos;

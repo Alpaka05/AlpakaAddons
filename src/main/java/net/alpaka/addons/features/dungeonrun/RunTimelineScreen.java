@@ -295,7 +295,9 @@ public final class RunTimelineScreen extends Screen implements NoticeHost {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         long now = System.currentTimeMillis();
         float deltaSec = Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;

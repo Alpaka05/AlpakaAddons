@@ -19,7 +19,7 @@ import net.minecraft.client.AttackIndicatorStatus
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.core.component.DataComponents
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
@@ -226,7 +226,7 @@ object RpgCluster {
                     val y = place.armorY[i]
                     val stack = player.getItemBySlot(ARMOR[i])
                     if (stack.isEmpty) {
-                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY_ARMOR[i], x, y, 16, 16, EMPTY_TINT)
+                        graphics.blitSprite(GuiPipeline.TEXTURED, EMPTY_ARMOR[i], x, y, 16, 16, EMPTY_TINT)
                     } else {
                         graphics.item(stack, x, y)
                         graphics.itemDecorations(font, stack, x, y)
@@ -441,9 +441,9 @@ object RpgCluster {
     /** The style of [text]'s last piece that is not empty. */
     private fun lastStyle(text: FormattedText): Style {
         var last = Style.EMPTY
-        text.visit({ style, piece ->
+        text.visitWithoutResult({ style, piece ->
             if (piece.isNotEmpty()) last = style
-            Optional.empty<Unit>()
+            Optional.empty()
         }, Style.EMPTY)
         return last
     }

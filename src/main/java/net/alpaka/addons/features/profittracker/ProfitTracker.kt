@@ -5,7 +5,6 @@ import net.alpaka.addons.client.AlpakaKeyBinds
 import net.alpaka.addons.client.AlpakaKeyCategory
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.config.AlpakaStats
-import net.alpaka.addons.features.itemsearch.ItemSearchMenus
 import net.alpaka.addons.features.itemvalue.ItemPrices
 import net.alpaka.addons.features.market.ItemIcons
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
@@ -28,7 +27,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
 import net.minecraft.world.entity.player.Player
-import org.lwjgl.glfw.GLFW
 import java.util.Locale
 import java.util.Optional
 
@@ -139,7 +137,7 @@ object ProfitTracker {
 
     fun register() {
         TOGGLE_KEY = AlpakaKeyBinds.register(
-            KeyMapping("key.alpaka.profit_tracker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, AlpakaKeyCategory.CATEGORY)
+            KeyMapping("key.alpaka.profit_tracker", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.value, AlpakaKeyCategory.CATEGORY)
         )
         ClientTickEvents.END_CLIENT_TICK.register { tick(it) }
         // Lines another mod's chat filter hides still count; they just never reach the chat.
@@ -538,9 +536,9 @@ object ProfitTracker {
      */
     internal fun sackHovers(message: Component): Set<String> {
         val hovers = LinkedHashSet<String>()
-        message.visit({ style, _ ->
+        message.visitWithoutResult({ style, _ ->
             (style.hoverEvent as? HoverEvent.ShowText)?.let { hovers += SkyblockUtils.cleanColor(it.value().string) }
-            Optional.empty<Unit>()
+            Optional.empty()
         }, Style.EMPTY)
         return hovers
     }
@@ -549,15 +547,15 @@ object ProfitTracker {
         if (sackMenuOpen || now - sackMenuClosedAt < SACK_MENU_GRACE_MS) return
         for (hover in sackHovers(message)) {
             for (line in hover.split("\n")) {
-                val change = ItemSearchMenus.parseSackChange(line) ?: continue
-                if (change.delta() <= 0) continue
-                val name = change.item()
+                val change = SackChange.parse(line) ?: continue
+                if (change.delta <= 0) continue
+                val name = change.item
                 if (ignored("sack:" + name.lowercase(Locale.ROOT), name, now)) continue
                 val key = ItemIcons.idForName(name) ?: name.uppercase(Locale.ROOT).replace(' ', '_')
                 if (ignored(key, name, now)) continue
                 val target = itemTarget(key)
-                record(target) { bucket, n -> bucket.addItem(key, name, change.delta(), n) }
-                log(target, key, name, change.delta(), now)
+                record(target) { bucket, n -> bucket.addItem(key, name, change.delta, n) }
+                log(target, key, name, change.delta, now)
             }
         }
     }

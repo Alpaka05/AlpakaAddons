@@ -236,7 +236,9 @@ class GalleryScreen(private val parent: Screen?) : Screen(GuiFont.text("Drop Gal
         }
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         val now = System.currentTimeMillis()
         val deltaSec = min(0.1f, (now - lastFrameMs) / 1000f)
         lastFrameMs = now
@@ -531,7 +533,7 @@ class GalleryScreen(private val parent: Screen?) : Screen(GuiFont.text("Drop Gal
 
     /** [text] wrapped to [width], at most [maxLines] lines, the last cut with an ellipsis if more would follow. */
     private fun wrapped(text: String, width: Int, maxLines: Int): List<String> {
-        val lines = GuiFont.splitLines(this.font, text, width).map { it.string }
+        val lines = GuiFont.splitLines(this.font, text, width).map { it.getString(Int.MAX_VALUE) }
         if (lines.size <= maxLines) return lines
         val kept = lines.take(maxLines).toMutableList()
         kept[maxLines - 1] = AlpakaStyle.ellipsize(this.font, kept[maxLines - 1] + " " + lines[maxLines], width)

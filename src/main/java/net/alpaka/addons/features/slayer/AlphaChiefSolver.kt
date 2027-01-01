@@ -7,6 +7,7 @@ import net.alpaka.addons.utils.EntityHighlight
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.entity.state.EntityRenderState
@@ -235,7 +236,7 @@ object AlphaChiefSolver {
             .minByOrNull { it.distanceToSqr(stand) }
     }
 
-    private fun submitLine(context: net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext) {
+    private fun submitLine(context: LevelSubmitContext) {
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return
         val target = level.getEntity(targetId) ?: return

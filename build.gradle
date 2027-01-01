@@ -236,7 +236,10 @@ def runModrinthCleanup(String profileName) {
  * duplicate mod id.
  */
 def deployToModrinth(File jarFile, String versionStr) {
+    // "{mc}" stands for the Minecraft version, so one setting fits every branch and a jar never lands in
+    // a profile of another version.
     def profileName = (project.findProperty("modrinth_profile") ?: "").toString()
+            .replace("{mc}", project.property("minecraft_version").toString())
     if (profileName.isEmpty()) {
         println "No modrinth_profile set in ~/.gradle/gradle.properties - skipping Modrinth deployment."
         return

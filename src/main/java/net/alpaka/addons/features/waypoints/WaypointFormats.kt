@@ -152,8 +152,10 @@ object WaypointFormats {
 
     /** A name as it can be shown and typed: no formatting codes, no line breaks, not endless. */
     @JvmStatic
-    fun clean(name: String): String =
-        name.replace(Regex("§."), "").filter { it.code >= 32 && it.code != 127 }.trim().take(MAX_NAME)
+    fun clean(name: String): String = clean(name, MAX_NAME)
+
+    fun clean(text: String, max: Int): String =
+        text.replace(Regex("§."), "").filter { it.code >= 32 && it.code != 127 }.trim().take(max)
 
     const val MAX_NAME = 48
 

@@ -781,8 +781,9 @@ public final class AlpakaStyle {
     }
 
     /**
-     * A reset button: a circular arrow turning back, gray until hovered, then in the accent on a soft
-     * square. Drawn as a mesh rather than a glyph, since the menu fonts have no such arrow.
+     * A reset button: the usual undo arrow, pointing left with its line curling back underneath, gray
+     * until hovered, then in the accent on a soft square. Drawn as a mesh rather than a glyph, since
+     * the menu fonts have no such arrow.
      */
     public static void resetButton(GuiGraphicsExtractor graphics, int x, int y, int size, boolean hover) {
         resetButton(graphics, x, y, size, hover ? 1.0f : 0.0f, 1.0f);
@@ -795,18 +796,38 @@ public final class AlpakaStyle {
         int color = fade(ModernGuiUtils.lerpColor(TEXT_MUTED, ModernGuiUtils.getAccentColor(), hp), alpha);
         int scale = guiScale();
         net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(scale);
-        float cx = x + size / 2.0f;
-        float cy = y + size / 2.0f + 0.5f;
-        float radius = size * 0.3f;
         float line = Math.max(1.0f, meshLine(scale));
-        // The ring runs clockwise from the top round to the upper left; the gap between is where the
-        // arrowhead at the top points into, back the other way.
-        float start = (float) (-Math.PI / 2);
-        float end = start + (float) (2 * Math.PI) - 1.1f;
-        mesh.ringSector(cx, cy, radius - line / 2, radius + line / 2, start, end, start, end, color, color, false);
-        float head = line * 1.8f;
-        float tipY = cy - radius;
-        mesh.convexPolygon(new float[] {cx - head * 1.1f, tipY, cx + head * 0.4f, tipY - head, cx + head * 0.4f, tipY + head}, color);
+        // The two level lines lie on whole GUI pixels, so they come out crisp; the rest follows from
+        // the height between them, in elevenths.
+        int drop = Math.round(size * 0.42f);
+        float u = drop / 11.0f;
+        float left = x + size / 2.0f - 8 * u;
+        float top = y + Math.round(size / 2.0f - 3 * u);
+        float bottom = top + drop;
+        float bendX = left + 16 * u - drop / 2.0f;
+        float head = 5 * u;
+        smoothStroke(mesh, left, top, bendX, top, line, color);
+        mesh.ringSector(bendX, top + drop / 2.0f, (drop - line) / 2, (drop + line) / 2, (float) (-Math.PI / 2),
+                (float) (Math.PI / 2), (float) (-Math.PI / 2), (float) (Math.PI / 2), color, color, false);
+        smoothStroke(mesh, bendX, bottom, left + 7 * u, bottom, line, color);
+        smoothStroke(mesh, left, top, left + head, top - head, line, color);
+        smoothStroke(mesh, left, top, left + head, top + head, line, color);
+        mesh.submit(graphics);
+    }
+
+    /** A cross that closes the window: gray until hovered, then in the accent on a soft square. */
+    public static void closeButton(GuiGraphicsExtractor graphics, int x, int y, int size, float hoverProgress, float alpha) {
+        if (alpha < MIN_ALPHA) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, fade(ROW_SELECTED, hp * alpha));
+        int color = fade(ModernGuiUtils.lerpColor(TEXT_SOFT, ModernGuiUtils.getAccentColor(), hp), alpha);
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
+        float cx = x + size / 2.0f;
+        float cy = y + size / 2.0f;
+        float half = 3.0f;
+        float t = 1.2f;
+        stroke(mesh, cx - half, cy - half, cx + half, cy + half, t, color);
+        stroke(mesh, cx - half, cy + half, cx + half, cy - half, t, color);
         mesh.submit(graphics);
     }
 
@@ -876,6 +897,22 @@ public final class AlpakaStyle {
         float ny = ux;
         mesh.quad(x0 - ux + nx, y0 - uy + ny, color, x1 + ux + nx, y1 + uy + ny, color,
                 x1 + ux - nx, y1 + uy - ny, color, x0 - ux - nx, y0 - uy - ny, color);
+    }
+
+    /** A line with round ends and feathered edges, as wide as a ring of the same thickness. */
+    private static void smoothStroke(net.alpaka.addons.features.wheel.WheelMesh mesh, float x0, float y0, float x1, float y1,
+                                     float thickness, int color) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len == 0) return;
+        // convexQuad puts its feather outside the shape, a ring half of it inside.
+        float half = Math.max(0.05f, (thickness - 1.0f / guiScale()) / 2);
+        float nx = -dy / len * half;
+        float ny = dx / len * half;
+        mesh.convexQuad(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+        mesh.disc(x0, y0, thickness / 2, color);
+        mesh.disc(x1, y1, thickness / 2, color);
     }
 
     /**

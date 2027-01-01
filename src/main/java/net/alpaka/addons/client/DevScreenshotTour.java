@@ -703,6 +703,27 @@ public final class DevScreenshotTour {
             new Stop(null, () -> scroll(0.97, 0.5, -10), () -> true, 10),
             new Stop(null, () -> scroll(0.97, 0.5, -10), () -> true, 10),
             new Stop("config-viewmodel-scrolled-end", () -> scroll(0.97, 0.5, -10), () -> true, 30),
+            // Turned on right at the end: the same picture, as nothing may give way.
+            new Stop("config-viewmodel-scrolled-past", () -> scroll(0.97, 0.5, -10), () -> true, 1),
+            // A changed slider: its reset arrow shows with the mouse on the row, and a click on it
+            // puts the slider back.
+            new Stop(null, () -> {
+                AlpakaConfig.instance.itemScale = 1.8f;
+                Minecraft.getInstance().gui.setScreen(AlpakaConfigScreen.openOn("Viewmodel", "Viewmodel Modifiers"));
+            }, () -> true, 30),
+            new Stop("config-slider-reset-row", () -> {
+                int[] arrow = ((AlpakaConfigScreen) screen()).devTextFieldPoint("item_scale#reset", 0.5);
+                placeMouseAt(new int[] {arrow[0] - 30, arrow[1]});
+            }, () -> true, 12),
+            new Stop("config-slider-reset-hover", () -> placeMouseAt(
+                    ((AlpakaConfigScreen) screen()).devTextFieldPoint("item_scale#reset", 0.5)), () -> true, 30),
+            new Stop("config-slider-reset-clicked", () -> click(
+                    ((AlpakaConfigScreen) screen()).devTextFieldPoint("item_scale#reset", 0.5)), () -> true, 30),
+            // The cross in the header, and the menu gone after a click on it.
+            new Stop("config-close-hover", () -> placeMouseAt(
+                    ((AlpakaConfigScreen) screen()).devTextFieldPoint("close", 0.5)), () -> true, 20),
+            new Stop("config-close-clicked", () -> click(
+                    ((AlpakaConfigScreen) screen()).devTextFieldPoint("close", 0.5)), () -> true, 20),
             screen("color-picker", () -> new ColorPickerScreen(null, "Accent Color", 0xFF29B6B2, 0xFF00E5FF, color -> {})),
             // A picker whose option offers a rainbow, once with Chroma off and once with it on.
             screen("color-picker-chroma-off", () -> chromaPicker(false)),

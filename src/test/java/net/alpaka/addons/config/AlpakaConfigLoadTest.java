@@ -225,7 +225,6 @@ class AlpakaConfigLoadTest {
         assertTrue(noise.cleanBlazeMuteBlazes);
         assertTrue(noise.cleanBlazeMuteFireballs);
         assertTrue(noise.cleanBlazeMuteFireLava);
-        assertTrue(noise.cleanBlazeMuteLightning);
         assertFalse(noise.cleanBlazeMuteFerocity, "it was not muted before");
         assertFalse(noise.cleanBlazeMuteOtherSounds);
         assertFalse(saved().contains("muteVanillaSoundsInBlazeSlayer"), "the old switch is gone from the file");

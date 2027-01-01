@@ -468,8 +468,6 @@ public class AlpakaConfig {
     public Map<String, Long> smolderingPolarizationMs = new HashMap<>();
     /** The "Radio" line on the Blaze HUD: players on the Blazetekk Ham Radio's channel. */
     public boolean slayerHudShowRadio = true;
-    /** The "Vengeance" line on the Blaze HUD: time until the daggers' Burning Vengeance goes off. */
-    public boolean slayerHudShowVengeance = true;
     /** Seconds of standing still before the session clock stops. */
     public float slayerHudAfkPauseSeconds = 60.0f;
     /** Stop the clock the moment the sidebar says the player is no longer in the slayer's zone. */
@@ -559,6 +557,13 @@ public class AlpakaConfig {
     public int slayerTimerHudX = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_X;
     public int slayerTimerHudY = net.alpaka.addons.client.hud.HudDefaults.SLAYER_TIMER_Y;
     public float slayerTimerHudScale = 1.0f;
+    /** The Burning Vengeance countdown of the Blaze daggers, on a HUD of its own; see BurningVengeanceTimer. */
+    public boolean burningVengeanceEnabled = true;
+    public int burningVengeanceHudX = net.alpaka.addons.client.hud.HudDefaults.BURNING_VENGEANCE_X;
+    public int burningVengeanceHudY = net.alpaka.addons.client.hud.HudDefaults.BURNING_VENGEANCE_Y;
+    public float burningVengeanceHudScale = 1.0f;
+    public boolean burningVengeanceHudBlur = true;
+    public boolean burningVengeanceHudSmoothFont = true;
     public boolean onlyCritDamageEnabled = false;
     /** Clicks on the nameless glass panes that fill SkyBlock menus are ignored; see FillerPaneClicks. */
     public boolean ignoreFillerPanesEnabled = true;
@@ -2270,6 +2275,7 @@ public class AlpakaConfig {
         this.slayerHudEnabled = false;
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
+        this.burningVengeanceEnabled = false;
         this.ragnarockEnabled = false;
         this.priceGuardEnabled = false;
         this.pickaxeCooldownEnabled = false;

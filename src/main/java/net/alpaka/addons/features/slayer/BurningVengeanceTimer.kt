@@ -11,14 +11,14 @@ import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Inventory
 
 /**
- * When the Blaze daggers' Burning Vengeance goes off next, for the Blaze slayer HUD's "Vengeance" line.
+ * When the Blaze daggers' Burning Vengeance goes off next, for its own HUD ([BurningVengeanceHudRenderer]).
  *
  * Measured on Hypixel with a fight log: a hit with a Firedust, Kindlebane or Pyrochaos Dagger starts
  * a six second clock, and hits during it do not restart it. When it runs out, the damage repeats
  * (Hypixel shows it as a damage number ending in ﬗ) if the boss's Hellion Shield switched attunement
  * in the meantime, and nothing happens if it did not. The next hit after that starts a new clock.
  * In three fights where the player stopped hitting right at the switch, the number came 6.05 to 6.25 s
- * after the first hit; the extra 0.1 s in [DURATION_MS] is that delay, so the line reaches zero as the
+ * after the first hit; the extra 0.1 s in [DURATION_MS] is that delay, so the countdown reaches zero as the
  * number appears.
  *
  * Only what the server already shows is read: our own attacks, the shield's name tag over our boss and
@@ -93,7 +93,7 @@ object BurningVengeanceTimer {
 
     private val clock = Clock()
 
-    /** Whether a dagger with Burning Vengeance is in the hotbar; the line only shows then. */
+    /** Whether a dagger with Burning Vengeance is in the hotbar; the HUD only shows then. */
     @JvmStatic
     var daggerInHotbar = false
         private set
@@ -120,12 +120,10 @@ object BurningVengeanceTimer {
         }
     }
 
-    /** Only while the line can show: the Blaze slayer on the HUD, with the line switched on. */
-    private fun active(): Boolean {
-        val cfg = AlpakaConfig.instance
-        return cfg.slayerHudEnabled && cfg.slayerHudShowVengeance
+    /** Only while the HUD can show: switched on, with a Blaze slayer quest going. */
+    private fun active(): Boolean =
+        AlpakaConfig.instance.burningVengeanceEnabled
             && SlayerQuestDetector.currentOrRecent() == SlayerType.BLAZE && SkyblockUtils.isOnSkyblock()
-    }
 
     private fun tick(mc: Minecraft) {
         val player = mc.player

@@ -110,8 +110,6 @@ object SlayerHudRenderer {
     private var cachedPauseReason: SlayerSessionTracker.PauseReason? = null
     /** The font the cached rows were measured in; a different one means every width is off. */
     private var cachedFont: Style? = null
-    /** The Vengeance countdown as last laid out, in tenths of a second; it moves faster than the cache. */
-    private var cachedVengeance = Long.MIN_VALUE
 
     /**
      * Which lines are switched on, as a bitmask.
@@ -134,7 +132,6 @@ object SlayerHudRenderer {
         if (cfg.slayerHudShowBear) mask = mask or (1 shl 9)
         if (cfg.slayerHudBearBlazeOnly) mask = mask or (1 shl 10)
         if (cfg.slayerHudShowRadio) mask = mask or (1 shl 11)
-        if (cfg.slayerHudShowVengeance) mask = mask or (1 shl 12)
         return mask
     }
 
@@ -150,9 +147,6 @@ object SlayerHudRenderer {
         // Pause state is part of the key rather than left to the timer, so clicking the HUD to hold
         // the clock reads back immediately instead of up to a quarter second later.
         val pauseReason = if (preview) null else SlayerSessionTracker.pauseReason()
-        // The Vengeance line counts down in tenths, faster than REBUILD_INTERVAL_MS, so its own value is
-        // part of the key: the layout is redone only when that tenth (or its colour) changes.
-        val vengeance = vengeanceKey(type, preview)
 
         val existing = cached
         if (existing != null &&
@@ -161,7 +155,6 @@ object SlayerHudRenderer {
             cachedToggles == toggles &&
             cachedPauseReason == pauseReason &&
             cachedFont == fontStyle &&
-            cachedVengeance == vengeance &&
             now - cachedAtMs < REBUILD_INTERVAL_MS
         ) {
             return existing
@@ -227,7 +220,6 @@ object SlayerHudRenderer {
         cachedToggles = toggles
         cachedPauseReason = pauseReason
         cachedFont = fontStyle
-        cachedVengeance = vengeance
         return built
     }
 
@@ -335,33 +327,8 @@ object SlayerHudRenderer {
             )
         }
 
-        // Burning Vengeance: green while the shield has switched since the clock started, so the damage
-        // will repeat; "Ready" while no clock runs and the next dagger hit starts one.
-        if (cfg.slayerHudShowVengeance && shown == SlayerType.BLAZE && (preview || BurningVengeanceTimer.daggerInHotbar)) {
-            val left = if (preview) 3_400L else BurningVengeanceTimer.remainingMs()
-            rows.add(
-                when {
-                    left == null -> Line("Vengeance", "Ready", COLOR_VALUE)
-                    preview || BurningVengeanceTimer.willRepeat() -> Line("Vengeance", formatTenths(left), COLOR_GOOD)
-                    else -> Line("Vengeance", formatTenths(left), COLOR_VALUE)
-                }
-            )
-        }
-
         return rows
     }
-
-    /** What the Vengeance line shows, as a number: -1 while it is hidden or idle. */
-    private fun vengeanceKey(type: SlayerType?, preview: Boolean): Long {
-        if (preview || !AlpakaConfig.instance.slayerHudShowVengeance || (type ?: SlayerType.BLAZE) != SlayerType.BLAZE) return -1L
-        if (!BurningVengeanceTimer.daggerInHotbar) return -2L
-        val left = BurningVengeanceTimer.remainingMs() ?: return -3L
-        return (left.coerceAtLeast(0L) / 100L) * 2L + if (BurningVengeanceTimer.willRepeat()) 1L else 0L
-    }
-
-    /** A countdown in seconds with one decimal, e.g. "3.4s". */
-    private fun formatTenths(ms: Long): String =
-        String.format(Locale.ROOT, "%.1fs", ms.coerceAtLeast(0L) / 1000.0)
 
     /**
      * The box the HUD was actually drawn in this frame, or null when it was not drawn. The chat's

@@ -76,6 +76,7 @@ public class HudMixin implements ChatOverHud.Late {
         } finally {
             AlpakaPerf.end(AlpakaPerf.Section.HUD_SLAYER_TIMER, t);
         }
+        net.alpaka.addons.features.slayer.BurningVengeanceHudRenderer.render(graphicsExtractor);
         RagnarockFeature.render(graphicsExtractor);
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.render(graphicsExtractor);
         net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);

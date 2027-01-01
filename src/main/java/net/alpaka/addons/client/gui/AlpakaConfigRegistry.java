@@ -2407,6 +2407,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
                 "miniboss mini boss alert other others players nearby someone else spawn"));
 
+        OPTIONS.add(new ConfigOption("burning_vengeance", "Burning Vengeance Timer",
+                "Counts down to your Blaze dagger's Burning Vengeance and turns green once the shield has switched, so the damage repeats.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.burningVengeanceEnabled,
+                v -> { AlpakaConfig.instance.burningVengeanceEnabled = v; AlpakaConfig.save(); },
+                "burning vengeance timer countdown blaze slayer dagger firedust kindlebane pyrochaos hellion shield attunement inferno demonlord hud"));
+
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
                 ConfigCategory.SKYBLOCK,
@@ -2477,12 +2484,9 @@ public class AlpakaConfigRegistry {
                                 v -> { AlpakaConfig.instance.slayerHudShowBear = v; AlpakaConfig.save(); }),
                         new ConfigOption.ToggleEntry("Ham Radio (Blaze)",
                                 () -> AlpakaConfig.instance.slayerHudShowRadio,
-                                v -> { AlpakaConfig.instance.slayerHudShowRadio = v; AlpakaConfig.save(); }),
-                        new ConfigOption.ToggleEntry("Burning Vengeance (Blaze)",
-                                () -> AlpakaConfig.instance.slayerHudShowVengeance,
-                                v -> { AlpakaConfig.instance.slayerHudShowVengeance = v; AlpakaConfig.save(); })
+                                v -> { AlpakaConfig.instance.slayerHudShowRadio = v; AlpakaConfig.save(); })
                 ),
-                "slayer hud lines toggle show hide xp bosses per hour session time rng dry streak average bear gummy polar smoldering polarization effect slayer hud lines name total count session time ham radio blazetekk channel enjoyers burning vengeance dagger firedust kindlebane pyrochaos hellion shield attunement timer"));
+                "slayer hud lines toggle show hide xp bosses per hour session time rng dry streak average bear gummy polar smoldering polarization effect slayer hud lines name total count session time ham radio blazetekk channel enjoyers"));
 
         OPTIONS.add(new ConfigOption("slayer_hud_bear_blaze_only", "Bear Line Only on Blaze",
                 "Shows the polar bear effect only on the Blaze HUD instead of on every slayer.",
@@ -4148,6 +4152,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudBlur, v -> AlpakaConfig.instance.slayerTimerHudBlur = v);
         styleToggle("slayer_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
                 () -> AlpakaConfig.instance.slayerTimerHudSmoothFont, v -> AlpakaConfig.instance.slayerTimerHudSmoothFont = v);
+        styleToggle("burning_vengeance_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.burningVengeanceHudBlur, v -> AlpakaConfig.instance.burningVengeanceHudBlur = v);
+        styleToggle("burning_vengeance_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.burningVengeanceHudSmoothFont, v -> AlpakaConfig.instance.burningVengeanceHudSmoothFont = v);
         styleToggle("performance_hud_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.performanceHudBlur, v -> AlpakaConfig.instance.performanceHudBlur = v);
         styleToggle("performance_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,

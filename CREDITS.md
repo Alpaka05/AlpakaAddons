@@ -48,6 +48,20 @@ the MIT License. The licence text ships inside the mod in
 | --- | --- | --- | --- |
 | `src/main/resources/assets/alpaka/original_looks.tsv` (built by `tools/BuildOriginalLooks.py`) | Item type and head texture of about 970 items | The history of the repository's `items/` | MIT |
 
+## Island Minimap data
+
+All paths are under `src/main/resources/assets/alpaka/minimap/`; both licence texts of the NPC data ship in
+`npcs-license.txt` there.
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `npcs.json` | Where SkyBlock's NPCs stand | [SkyHanni-REPO](https://github.com/hannibal002/SkyHanni-REPO), island graphs | MIT |
+| `npc-heads.png` | The NPCs' heads | Which skin: [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO); the skins: Minecraft's texture server and the game's mob textures | MIT for the list, none recorded for the skins |
+| `islands/*.map` | Ready-made maps of ten islands | World files of [HypixelRecreation](https://github.com/Swofty-Developments/HypixelRecreation); the builds are Hypixel's | None stated, to decide before a release |
+
+The full map's paper, marks, compass and buttons are Minecraft's own pictures, taken from the player's game (and its
+resource packs) while it runs; none of them ship with the mod.
+
 ## Sounds
 
 **To fill in.** No source or licence has been recorded for any of these yet. For each file, note

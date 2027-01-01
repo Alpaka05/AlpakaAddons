@@ -42,6 +42,7 @@ public class AlpakaClient implements ClientModInitializer {
         // precompiles vanilla's; see BlockOverlayRenderTypes.
         net.alpaka.addons.features.blockoverlay.BlockOverlayRenderTypes.init();
         net.alpaka.addons.client.gui.AlpakaGuiPipelines.init();
+        net.alpaka.addons.features.minimap.IslandMapPipelines.init();
         net.alpaka.addons.features.chat.ChatBlurFeature.init();
         net.alpaka.addons.features.viewmodel.HandItemGlowFeature.init();
         net.alpaka.addons.features.cosmetics.AuraFeature.init();
@@ -99,6 +100,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.inventorybuttons.InventoryButtonsFeature.register();
         net.alpaka.addons.features.waypoints.WaypointsFeature.register();
         net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.registerKeys();
+        net.alpaka.addons.features.minimap.IslandMinimap.register();
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();

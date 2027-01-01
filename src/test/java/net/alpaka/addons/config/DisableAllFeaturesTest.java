@@ -58,7 +58,7 @@ class DisableAllFeaturesTest {
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
-            "dungeonDoorHighlight", "dungeonSecretsEnabled",
+            "dungeonDoorHighlight", "islandMinimapEnabled", "dungeonSecretsEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",

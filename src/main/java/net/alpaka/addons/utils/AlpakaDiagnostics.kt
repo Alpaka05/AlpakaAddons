@@ -30,7 +30,8 @@ object AlpakaDiagnostics {
 
         val server = mc.currentServer?.ip ?: "singleplayer / none"
         line("§7Server: §f$server")
-        line("§7Detected as SkyBlock: ${yesNo(SkyblockUtils.isOnSkyblock())}")
+        line("§7Detected as SkyBlock: ${yesNo(SkyblockUtils.detectsSkyblock())}" +
+            if (cfg.alwaysSkyblockEnabled) " §e(Always SkyBlock is on)" else "")
 
         val lines = SkyblockUtils.getSidebarLines()
         val area = lines.firstOrNull { it.contains("⏣") } ?: "(none found)"

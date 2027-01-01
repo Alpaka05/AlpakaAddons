@@ -4259,6 +4259,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.quickJoinOnLaunch = v; AlpakaConfig.save(); },
                 "quick join launch startup start auto connect hypixel server main menu skip"));
 
+        OPTIONS.add(new ConfigOption("always_skyblock", "Always SkyBlock",
+                "Treats every server and world as SkyBlock, so its features also run on a test server. Leave it off for normal play.",
+                ConfigCategory.SOUND_MISC,
+                () -> AlpakaConfig.instance.alwaysSkyblockEnabled,
+                v -> { AlpakaConfig.instance.alwaysSkyblockEnabled = v; AlpakaConfig.save(); },
+                "always skyblock dev developer debug detection bypass force override test server singleplayer localhost"));
+
         // Break Reminder, as one block so it collides with nothing around it; ConfigTree lists it
         // on the Main page. The intervals are minutes of play, and the leftmost step of Break
         // Every and Drink Every is Off.

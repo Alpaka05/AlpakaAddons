@@ -12,7 +12,7 @@
 ![Fabric](https://img.shields.io/badge/loader-Fabric-DBB47E)
 ![Client-side](https://img.shields.io/badge/client--side-only-4C9A2A)
 
-<img src="docs/readme/demo.gif" alt="Opening the config with /aa, browsing its pages, switching a feature on and searching" width="100%">
+<img src="docs/readme/demo.gif" alt="In the SkyBlock hub: opening the config with /aa, browsing its pages, switching the Dungeon Map on, searching, and moving the map in the HUD editor" width="100%">
 
 **[Download](https://github.com/Alpaka05/AlpakaAddons/releases)** · [Screenshots](#screenshots) · [Features](#features) · [Fair Play](#fair-play)
 
@@ -25,16 +25,17 @@ Alpaka Addons adds quality-of-life features, HUDs and visual tweaks for Hypixel 
 - **Slayer Tracking:** boss timers, drops and XP for every slayer, with a live session HUD.
 - **Dungeons:** a dungeon map, a leap menu, puzzle and terminal solvers, and door and mob highlights.
 - **Prices:** what an item or a whole chest is worth, with price history, and a Profile Dashboard for any player.
-- **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, smooth scrolling and a peek key.
+- **A Better Chat:** tabs for Party, Guild and PMs, search, compact repeats, a filter for Hypixel's spam, smooth scrolling and a peek key.
 - **Useful HUDs:** your inventory, a small player model, a performance line with the server's day, and a wide health bar, all movable.
-- **A Fresh Config:** every setting in one menu, with four themes.
+- **Waypoints:** your own waypoints and routes on any island.
+- **A Fresh Config:** every setting in one menu with search and four themes, and in OneConfig's own menu as well.
 
 Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it helps anywhere in SkyBlock, and some of it everywhere in Minecraft.
 
 ## Getting Started
 
 1. **Install:** you need [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api), [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) and Java 25. Download the newest `alpaka-<version>-mc26.4.1.jar` from [Releases](https://github.com/Alpaka05/AlpakaAddons/releases) and put it in your `mods` folder. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
-2. **Set up:** type `/aa` in-game to open the config. Every feature has its own switch and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in. Prices, the Profile Dashboard and the update check need **Network Features**, which is off until you switch it on under General.
+2. **Set up:** type `/aa` in-game to open the config. The first time, a short welcome lets you pick the menu's look and start with the recommended features or with everything off. Every feature has its own switch and is easy to find with the search bar, and `/aa <term>` opens the config with that search already filled in. Prices, the Profile Dashboard and the update check need **Network Features**, which is off until you switch it on under General.
 3. **Arrange your HUD:** `/alpakahud` opens the HUD editor, where you can move and resize every overlay.
 
 ## Screenshots
@@ -43,16 +44,16 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 <table>
 <tr>
-<td width="50%"><img src="docs/readme/config.png" alt="The config menu"><br><b>Config:</b> every feature sorted into pages, with a description and its settings next to it.</td>
-<td width="50%"><img src="docs/readme/dungeon-map.png" alt="The dungeon map and the slayer HUD in the HUD editor"><br><b>Dungeon Map:</b> rooms, puzzles and your teammates during the clear, next to the Slayer Session HUD.</td>
+<td width="50%"><img src="docs/readme/config.png" alt="The config menu on its Slayer page"><br><b>Config:</b> every feature sorted into pages, with a description and its settings next to it.</td>
+<td width="50%"><img src="docs/readme/hud-editor.jpg" alt="The HUD editor with the Dungeon Map, the Slayer Session HUD and more"><br><b>HUD Editor:</b> drag and resize every overlay, from the Dungeon Map and the Slayer Session HUD to your inventory.</td>
 </tr>
 <tr>
-<td><img src="docs/readme/hud-editor.jpg" alt="The HUD editor"><br><b>HUD Editor:</b> drag and resize every overlay, right in the world.</td>
 <td><img src="docs/readme/command-wheel.jpg" alt="The command wheel"><br><b>Command Wheel:</b> your favorite commands on one key, sorted into pages.</td>
+<td><img src="docs/readme/terminal.jpg" alt="The Click in Order terminal in the Custom Terminal GUI"><br><b>Custom Terminal GUI:</b> F7 terminals in a compact window with the solution drawn in. Practice them anywhere with <code>/alpakaterminal</code>.</td>
 </tr>
 <tr>
-<td><img src="docs/readme/rare-drop.jpg" alt="A rare drop flying onto the screen"><br><b>Rare Drop Animation:</b> a rare drop flies onto your screen in a golden glow. Only you see it.</td>
-<td></td>
+<td><img src="docs/readme/rare-drop.jpg" alt="A Judgement Core shown big on the screen with its name and price"><br><b>Rare Drop Animation:</b> a rare drop shows big on your screen, with its name and price. Only you see it.</td>
+<td><img src="docs/readme/aura.jpg" alt="A player in the hub with the Arcane Sigil aura"><br><b>Aura:</b> an animated aura of light around you in third person. Only you see it.</td>
 </tr>
 </table>
 
@@ -65,7 +66,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
 - **Boss Spawn Alert** and **Miniboss Alert**, and the **Sven Alpha Chief Solver**, which marks the wolf to hit on Sven Packmaster V.
-- **Clean Blaze** and **Fire Pit Highlight** for the Blaze slayer.
+- **Clean Blaze** hides the particles, fire, attunement dust and Wisp pet pools of the Blaze slayer, and **Fire Pit Highlight** marks the pits on the floor.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
 
 </details>
@@ -76,7 +77,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Dungeon Map:** the map during the clear and a map of the boss arena, with room names, puzzles and your teammates.
 - **Leap Menu:** the Spirit Leap menu as one big button per teammate, with head, name and class.
 - **Solvers:** the solution of every Catacombs puzzle drawn in the room, plus **Terminal Solvers**, a **Custom Terminal GUI** in three styles and **Device Solvers** for F7 and M7. They never click for you. By default the Terminal Solvers ignore clicks made right after a terminal opens or within 50 ms of the last one. `/alpakaterminal` lets you practice terminals anywhere.
-- **Dungeon Secrets:** marks a room's chests, items, bats and essences by kind, or leads you along a route from secret to secret. The marks of your room show through walls, and the route can wait until the room is cleared. Download the FlameOfWar or 3ppopka routes from the Secret Packs menu, and the list of all secrets for what a route leaves out, or import a file from Secret Routes Mod, Dungeon Rooms Mod, Skyblocker or Odin.
+- **Dungeon Secrets** (not in 2.0.0 yet, comes with the next release)**:** marks a room's chests, items, bats and essences by kind, or leads you along a route from secret to secret. The marks of your room show through walls, and the route can wait until the room is cleared. Download the FlameOfWar or 3ppopka routes from the Secret Packs menu, and the list of all secrets for what a route leaves out, or import a file from Secret Routes Mod, Dungeon Rooms Mod, Skyblocker or Odin.
 - **Door Highlight**, **Starred Mobs Highlight** and **Teammate Class Glow**.
 
 </details>
@@ -102,7 +103,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Chat Peek:** hold a key to read and scroll the full chat while playing, even with a menu open.
 - **Chat in Menus:** open the chat and type while an inventory or menu stays open.
 - **Compact Chat:** repeated messages stack into one line with (x2), (x3)…
-- **Message Filter:** hides the Hypixel spam you pick, and whatever your own filters match.
+- **Message Filter:** hides the Hypixel spam you pick. Your own filters can hide a message too, or show a title or a notification with a sound when it arrives.
 - **Expand Chat History:** keeps 1000 messages (up to 5000), even after leaving a server.
 - **Smooth Chat:** messages slide in, scrolling glides, and an optional blurred, rounded background.
 - **Chat Bubbles:** every message in a bubble of its own, colored by its channel.
@@ -124,17 +125,21 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **NPC Prompts:** answer NPC dialogs and Abiphone calls with a key instead of clicking the chat line.
 - **Storage Preview:** hover a backpack or Ender Chest page in the Storage menu to see what is inside.
 - **Scrollable Tooltips**, **Keep Item Name Visible**, **Old Master Stars** and **Container Background**, which can show your own picture behind menus.
-- Four menu themes for the config and its windows.
+- **Inventory Particles** drift over your inventory and chests.
+- Four menu themes for the config and its windows: Dark, Light, OLED and Alpaka.
 
 </details>
 
 <details>
 <summary><b>Visuals</b></summary>
 
-- **Viewmodel:** position, size, rotation and swing of the held item, with presets, an inspect animation, 1.8 sword blocking and a swing trail.
+- **Viewmodel:** position, size, rotation and swing of the held item, set with sliders or the mouse, with presets.
+- **Enchant Glow:** an outline around the held item in the color of its rarity, in place of the enchantment glint.
+- **Swing Trail**, **Equip Animation**, **Inspect Animation** and 1.8 **Sword Blocking** with 1.7 block-hitting.
 - **Block Overlay:** custom outline and fill for the targeted block, with chroma and fade-in.
 - **Etherwarp Overlay:** shows where you will land, with an optional line to the target.
-- **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players** and **Only Show Crit Damage**.
+- **Original Textures:** items, tooltips and text colors look like vanilla or your own resource pack instead of Hypixel's.
+- **Hide Visual Clutter**, **Hide Mob Deaths**, **Hide Damage Flash**, **Hide Players**, **Hide Effects** and **Only Show Crit Damage**.
 - **Fullbright**, **Zoom** and an option to skip the front view.
 
 </details>
@@ -144,7 +149,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 
 - **Custom Name Tag** in third person with rainbow, gradient and wave effects.
 - **Aura:** an animated aura of light around you in third person.
-- **Rare Drop Animation:** a rare drop flies onto your screen in a golden glow.
+- **Rare Drop Animation:** a rare drop shows big on your screen, with a white outline, its name and its price.
 - **Custom Damage Tags**, the **Sensei Hat** and **Player Scale**.
 
 </details>
@@ -245,4 +250,4 @@ git tag 1.4.0 && git push origin 1.4.0
 
 Raise the middle number for a release with new features (1.3.0 → 1.4.0), the last one for a release that only fixes bugs (1.3.0 → 1.3.1).
 
-A branch working towards the next major version sets `version_line` in `gradle.properties` (`version_line=2.0.0` for the 2.0 line). Its builds are then named for that version, `2.0.0-alpha+134.0de331d`, until a tag of it exists. Test builds handed out before the release are tagged as betas on that branch, `2.0.0-beta.1`, and published as GitHub pre-releases; only players already on a pre-release, or with Update Stream set to Pre-Releases, are told about them. `2.0.0` itself is tagged on `main` once it is ready, and `version_line` can then be removed.
+A branch working towards the next major version sets `version_line` in `gradle.properties`, such as `version_line=3.0.0`. Its builds are then named for that version, `3.0.0-alpha+134.0de331d`, until a tag of it exists. Test builds handed out before the release are tagged as betas, `3.0.0-beta.1`, and published as GitHub pre-releases; only players already on a pre-release, or with Update Stream set to Pre-Releases, are told about them.

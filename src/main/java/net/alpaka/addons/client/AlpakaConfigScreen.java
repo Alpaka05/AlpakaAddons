@@ -1944,7 +1944,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 int fieldX = right - fieldW;
                 int fieldY = rowY + 2;
                 int fieldH = rowH - 4;
-                // Reset, a circular arrow left of the field, only while the key is not its default.
+                // Reset, an undo arrow left of the field, only while the key is not its default.
                 int resetW = fieldH;
                 int resetX = fieldX - 3 - resetW;
                 boolean showReset = !mapping.isDefault() && !listening;

@@ -1150,6 +1150,37 @@ public final class DevScreenshotTour {
             new Stop("drop-gallery-10-gui-scale-2", () -> galleryAtScale(2, -1), () -> true, 40),
             new Stop("drop-gallery-11-gui-scale-2-large", () -> galleryAtScale(2, 3), () -> true, 40),
             new Stop(null, () -> Minecraft.getInstance().gui.setScreen(null), () -> true, 2)
+    ) : "private-extras".equals(System.getenv(ENV)) ? List.of(
+            // The private features without a tour of their own: everything on in a world that passes for
+            // SkyBlock, so they run, a few hits for the DPS Meter, and the soundtrack playing a preview.
+            new Stop(null, DevScreenshotTour::enterWorld,
+                    () -> Minecraft.getInstance().player != null && Minecraft.getInstance().gui.screen() == null, 80),
+            new Stop(null, () -> {
+                AlpakaConfig.instance.islandSoundtrackEnabled = true;
+                AlpakaConfig.instance.profitTrackerEnabled = true;
+                AlpakaConfig.instance.dpsMeterEnabled = true;
+                AlpakaConfig.instance.breakReminderEnabled = true;
+                net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.onConfigChanged();
+                fontInChatAndScoreboard();
+            }, net.alpaka.addons.utils.SkyblockUtils::isOnSkyblock, 40),
+            new Stop(null, () -> {
+                for (int i = 0; i < 12; i++) {
+                    net.alpaka.addons.features.dps.DpsMeter.INSTANCE.devFeed(System.currentTimeMillis() - 1_200 + i * 100, 48_920L * (i + 1), i % 2 == 0);
+                }
+            }, () -> true, 4),
+            new Stop("private-extras-1-playing", () -> {}, () -> true, 10),
+            screen("private-extras-2-soundtrack", () -> new IslandSoundtrackScreen(null)),
+            new Stop("private-extras-3-preview", () -> net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.startPreview("hub", true), () -> true, 60),
+            new Stop(null, () -> {
+                for (String line : net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.statusLines()) {
+                    AlpakaAddons.LOGGER.info("Screenshot tour: soundtrack: {}", line);
+                }
+                net.alpaka.addons.features.soundtrack.IslandSoundtrackFeature.stopPreview();
+            }, () -> true, 20),
+            screen("private-extras-4-soundtrack-settings", () -> AlpakaConfigScreen.openOnOption(null, "island_soundtrack")),
+            screen("private-extras-5-profit-settings", () -> AlpakaConfigScreen.openOnOption(null, "profit_tracker")),
+            screen("private-extras-6-dps-settings", () -> AlpakaConfigScreen.openOnOption(null, "dps_meter")),
+            screen("private-extras-7-break-settings", () -> AlpakaConfigScreen.openOnOption(null, "break_reminder"))
     ) : "miniboss-alert".equals(System.getenv(ENV)) ? List.of(
             // The miniboss name under the crosshair at GUI scales 2 to 4: Minecraft's pixel font
             // only stays even when each of its pixels covers a whole number of screen pixels.

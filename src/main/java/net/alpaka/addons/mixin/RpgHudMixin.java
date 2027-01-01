@@ -3,11 +3,10 @@ package net.alpaka.addons.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.alpaka.addons.features.rpghud.RpgCluster;
 import net.alpaka.addons.features.rpghud.RpgHud;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -47,16 +46,16 @@ public abstract class RpgHudMixin {
      * lifted above the block that stands where vanilla writes it.
      */
     @WrapMethod(method = "extractOverlayMessage")
-    private void alpaka$rpgHudNoActionBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+    private void alpaka$rpgHudNoActionBar(GuiGraphicsExtractor graphics, Operation<Void> original) {
         if (RpgHud.hidesActionBar()) return;
         int lift = RpgHud.actionBarLift();
         if (lift == 0) {
-            original.call(graphics, deltaTracker);
+            original.call(graphics);
             return;
         }
         graphics.pose().pushMatrix();
         graphics.pose().translate(0.0f, -lift);
-        original.call(graphics, deltaTracker);
+        original.call(graphics);
         graphics.pose().popMatrix();
     }
 
@@ -92,16 +91,16 @@ public abstract class RpgHudMixin {
 
     /** Whether the hotbar is drawn in its own place: only then does the block's panel take it in. */
     @Inject(method = "extractItemHotbar", at = @At("HEAD"))
-    private void alpaka$rpgHudAtHotbar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void alpaka$rpgHudAtHotbar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         RpgCluster.atHotbar(graphics);
     }
 
     /** The hotbar's texture and its selection frame, which the panel and its mark replace. */
     @WrapOperation(
             method = "extractItemHotbar",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V")
     )
-    private void alpaka$rpgHudOwnHotbar(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite,
+    private void alpaka$rpgHudOwnHotbar(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite,
                                         int x, int y, int width, int height, Operation<Void> original) {
         if (RpgCluster.replaces(sprite)) return;
         original.call(graphics, pipeline, sprite, x, y, width, height);

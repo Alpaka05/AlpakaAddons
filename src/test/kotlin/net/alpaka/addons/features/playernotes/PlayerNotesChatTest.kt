@@ -33,7 +33,7 @@ class PlayerNotesChatTest {
     /** Every piece of the line with the style it ends up with. */
     private fun pieces(line: Component): List<Pair<String, Style>> {
         val out = ArrayList<Pair<String, Style>>()
-        line.visit({ style, text -> out.add(text to style); Optional.empty<Unit>() }, Style.EMPTY)
+        line.visitWithoutResult({ style, text -> out.add(text to style); Optional.empty() }, Style.EMPTY)
         return out
     }
 

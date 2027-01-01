@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(PlayerTabOverlay.class)
 public abstract class PlayerTabOverlayPlayerNotesMixin {
 
-    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+    @WrapOperation(method = "extractContents", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;"))
     private Component alpaka$noteSymbol(PlayerTabOverlay overlay, PlayerInfo info, Operation<Component> original) {
         return PlayerNotesTab.decorate(info, original.call(overlay, info));

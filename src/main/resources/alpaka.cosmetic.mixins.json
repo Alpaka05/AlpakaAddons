@@ -14,7 +14,7 @@
     "TooltipLinesMixin",
     "KeyboardHandlerCursorMixin",
     "SlotWidgetProtectedLockMixin",
-    "AbstractContainerScreenPlayerNotesMixin",
+    "SlotWidgetPlayerNotesMixin",
     "PlayerTabOverlayPlayerNotesMixin",
     "AvatarRendererMixin",
     "BlazeModelMixin",

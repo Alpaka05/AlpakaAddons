@@ -1,7 +1,6 @@
 package net.alpaka.addons.mixin;
 
 import net.alpaka.addons.features.minimap.MinimapRenderer;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HudMinimapMixin {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void alpaka$drawMinimap(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void alpaka$drawMinimap(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         MinimapRenderer.render(graphics);
     }
 }

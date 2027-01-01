@@ -2527,6 +2527,7 @@ public class AlpakaConfig {
         this.priceGuardEnabled = false;
         this.pickaxeCooldownEnabled = false;
         this.dopamineMiningEnabled = false;
+        this.breakReminderEnabled = false;
         this.customSignInputEnabled = false;
         this.marketPriceHistoryEnabled = false;
         this.itemValueEnabled = false;
@@ -2654,7 +2655,6 @@ public class AlpakaConfig {
         this.leapMenuEnabled = true;
         this.dungeonSolversEnabled = true;
         this.terminalSolversEnabled = true;
-        this.breakReminderEnabled = false;
         save();
     }
 

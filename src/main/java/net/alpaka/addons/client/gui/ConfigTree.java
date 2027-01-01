@@ -155,7 +155,7 @@ public final class ConfigTree {
             "player_requests", "npc_prompts", "party_commands", "vanguard_helper",
             "guild_prefix", "bridge_bot_formatter", "only_crit_damage", "ragnarock", "pickaxe_cooldown", "dopamine_mining", "cache_resource_pack",
             "ignore_filler_panes", "item_protection",
-            "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip",
+            "market_price_history", "custom_sign_input", "item_value", "chest_value", "price_tooltip", "profit_tracker",
             "profile_dashboard",
             // SkyBlock: dungeon
             "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers",
@@ -179,6 +179,8 @@ public final class ConfigTree {
             // Each HUD's own style switches, registered at the end and placed in its feature.
             Map.entry("slayer_hud_blur", "slayer_hud_enabled"),
             Map.entry("slayer_hud_smooth_font", "slayer_hud_enabled"),
+            Map.entry("profit_tracker_blur", "profit_tracker"),
+            Map.entry("profit_tracker_smooth_font", "profit_tracker"),
             Map.entry("slayer_timer_blur", "slayer_timer"),
             Map.entry("slayer_timer_smooth_font", "slayer_timer"),
             Map.entry("performance_hud_blur", "performance_hud_enabled"),
@@ -262,7 +264,7 @@ public final class ConfigTree {
                     {"Tools", "etherwarp_overlay", "waypoints", "island_minimap", "only_crit_damage", "dps_meter",
                             "ragnarock", "pickaxe_cooldown", "dopamine_mining", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard", "session_recap", "drop_gallery"},
-                    {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
+                    {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip", "profit_tracker"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter", "player_notes",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
         };

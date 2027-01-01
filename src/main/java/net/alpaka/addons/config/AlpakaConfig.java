@@ -503,6 +503,24 @@ public class AlpakaConfig {
      */
     public boolean slayerHudOnlyInSlayerAreas = true;
 
+
+    // Profit Tracker
+    public boolean profitTrackerEnabled = false;
+    /** Flipped by the Profit Tracker key: whether the HUD is on screen. */
+    public boolean profitTrackerHudShown = true;
+    public int profitTrackerX = net.alpaka.addons.client.hud.HudDefaults.PROFIT_TRACKER_X;
+    public int profitTrackerY = net.alpaka.addons.client.hud.HudDefaults.PROFIT_TRACKER_Y;
+    public float profitTrackerScale = 1.0f;
+    /** Whether the HUD shows this game's figures (true) or all-time ones. */
+    public boolean profitTrackerSessionOnly = true;
+    /** The Bazaar side items are priced at: 0 Instant Sell, 1 Sell Offer. */
+    public int profitTrackerPriceSide = 0;
+    public boolean profitTrackerPreferNpc = false;
+    public int profitTrackerMaxLines = 8;
+    /** Shows the tracker only over an open inventory or menu, not while playing. */
+    public boolean profitTrackerOnlyInInventory = false;
+    public boolean profitTrackerBlur = true;
+    public boolean profitTrackerSmoothFont = true;
     // Slayer boss timer. Times a single boss fight over the boss entity's own lifetime - the way
     // SkyHanni does - and remembers the fastest ever per slayer. The sidebar is only the fallback
     // for a fight where the boss entity could not be watched, so there is no setting for it.
@@ -2502,6 +2520,7 @@ public class AlpakaConfig {
         this.playerModelEnabled = false;
         this.performanceHudEnabled = false;
         this.slayerHudEnabled = false;
+        this.profitTrackerEnabled = false;
         this.allowApiCalls = false;
         this.slayerTimerEnabled = false;
         this.ragnarockEnabled = false;

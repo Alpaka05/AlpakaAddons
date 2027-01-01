@@ -103,6 +103,7 @@ public class ChatScreenMixin {
         if ((!overMenu && SlayerHudElement.INSTANCE.handleChatClick(event.x(), event.y(), event.button()))
                 // A right-click on a player's name opens their note, before Copy Chat takes it.
                 || (!overMenu && net.alpaka.addons.features.playernotes.PlayerNotesChat.handleClick(event.button(), event.x(), event.y()))
+                || net.alpaka.addons.features.profittracker.ProfitTrackerHudElement.handleChatClick(event.x(), event.y(), event.button())
                 || ChatCopyFeature.handleClick(event.button(), event.hasShiftDown())) {
             cir.setReturnValue(true);
         }

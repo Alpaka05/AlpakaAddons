@@ -21,6 +21,7 @@ object HudRegistry {
         ChatHudElement,
         PerformanceHudElement,
         SlayerHudElement,
+        net.alpaka.addons.features.profittracker.ProfitTrackerHudElement,
         SlayerTimerHudElement,
         net.alpaka.addons.features.dps.DpsHudElement,
         PlayerModelHudElement,

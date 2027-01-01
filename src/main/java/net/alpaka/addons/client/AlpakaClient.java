@@ -96,6 +96,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.itemprotection.ItemProtectionFeature.register();
         net.alpaka.addons.features.itemvalue.PriceTooltipFeature.register();
         net.alpaka.addons.features.chestvalue.ChestValueFeature.register();
+        net.alpaka.addons.features.profittracker.ProfitTracker.INSTANCE.register();
         CommandWheelFeature.register();
         net.alpaka.addons.features.shortcuts.CommandShortcuts.register();
         net.alpaka.addons.features.inventorybuttons.InventoryButtonsFeature.register();
@@ -308,6 +309,8 @@ public class AlpakaClient implements ClientModInitializer {
                     })
                 )
             );
+
+            net.alpaka.addons.features.profittracker.ProfitCommands.register(dispatcher);
 
             dispatcher.register(ClientCommands.literal("alpakaslayer")
                 .executes(context -> {

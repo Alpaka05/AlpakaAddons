@@ -46,6 +46,7 @@ public final class AlpakaPerf {
         HUD_PLAYER_MODEL("alpaka:hud_player_model"),
         HUD_PERFORMANCE("alpaka:hud_performance"),
         HUD_SLAYER("alpaka:hud_slayer"),
+        HUD_PROFIT_TRACKER("alpaka:hud_profit_tracker"),
         HUD_SLAYER_TIMER("alpaka:hud_slayer_timer"),
         HUD_DUNGEON_MAP("alpaka:hud_dungeon_map"),
         HUD_INVENTORY("alpaka:hud_inventory"),

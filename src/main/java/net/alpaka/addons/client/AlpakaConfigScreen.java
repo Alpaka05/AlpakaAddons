@@ -121,8 +121,8 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
     /** The text setting that was being edited when the current click came in, and whether Shift was held. */
     private ConfigOption textBeforeClick = null;
     private boolean clickShift = false;
-    /** Where each text setting's field was drawn last frame, for the screenshot tour. */
-    private final java.util.Map<String, int[]> devTextFields = new java.util.HashMap<>();
+    /** Where each text setting's field, each slider's reset arrow and the close button were drawn last frame, for the screenshot tour. */
+    private final java.util.Map<String, int[]> devFields = new java.util.HashMap<>();
     /**
      * The name fields of the preset cards, one per preset by position, so typing into one goes
      * through the same path as every other text setting. Grown as presets are added.
@@ -249,42 +249,33 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
     }
 
-    /** A column's scroll position, eased smoothly toward its target with subtle rubber-band overscroll. */
+    /** A column's scroll position, eased smoothly toward its target and stopping dead at both ends. */
     private static final class Scroll {
         double current;
         double target;
         double max;
-        double overscroll;
         float topFade;
         float bottomFade;
 
         void update(float deltaSec) {
             target = Math.max(0, Math.min(max, target));
             current = MenuAnimations.damp(current, target, deltaSec, 7.2, 0.05);
-            overscroll = MenuAnimations.current() == MenuAnimations.Mode.SMOOTH
-                    ? MenuAnimations.damp(overscroll, 0.0, deltaSec, 9.0, 0.05) : 0.0;
             topFade = MenuAnimations.damp(topFade, current > 0.5 ? 1.0f : 0.0f, deltaSec, 9.0f);
             bottomFade = MenuAnimations.damp(bottomFade, current + 1.0 < max ? 1.0f : 0.0f, deltaSec, 9.0f);
         }
 
         void by(double amount) {
-            double unclamped = target + amount;
-            if (max > 0 && MenuAnimations.current() == MenuAnimations.Mode.SMOOTH) {
-                if (unclamped < 0) overscroll = Math.max(-12.0, overscroll + amount * 0.25);
-                else if (unclamped > max) overscroll = Math.min(12.0, overscroll + amount * 0.25);
-            }
-            target = Math.max(0, Math.min(max, unclamped));
+            target = Math.max(0, Math.min(max, target + amount));
         }
 
         void reset() {
             current = 0;
             target = 0;
-            overscroll = 0;
             topFade = 0;
         }
 
         int offset() {
-            return (int) Math.round(current + overscroll);
+            return (int) Math.round(current);
         }
     }
 
@@ -648,8 +639,14 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         return selectedSection != null && "Viewmodel".equals(selectedSection.title) && !searching();
     }
 
-    /** The Setup button, at the right end of the header. */
+    /** The Setup button, in the header left of the close button. */
     private static final int SETUP_BTN_W = 44;
+    /** The cross at the right end of the header, and the gap left of it. */
+    private static final int CLOSE_BTN = 14;
+    private static final int CLOSE_GAP = 4;
+    /** The reset arrow beside a changed slider's title, and the gap between them. */
+    private static final int SLIDER_RESET = 12;
+    private static final int SLIDER_RESET_GAP = 2;
 
     private int panelY() {
         return (this.height - panelH()) / 2;
@@ -786,9 +783,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         }
         if (hoveredTipThisFrame != hoveredTip) {
             hoveredTip = hoveredTipThisFrame;
-            hoveredTipText = hoveredTipTextThisFrame;
             hoveredSince = now;
         }
+        // The text may change within a row, on its reset arrow for one.
+        hoveredTipText = hoveredTipTextThisFrame;
         if (hoveredTip != null && now - hoveredSince >= TOOLTIP_DELAY_MS && draggedSlider == null && !closing) {
             float tipAlpha = MenuAnimations.tooltipAlpha(hoveredSince + TOOLTIP_DELAY_MS, now) * windowAlpha;
             AlpakaStyle.tooltip(graphics, this.font, this.width, this.height, mouseX, mouseY, hoveredTipText, tipAlpha);
@@ -841,6 +839,15 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             graphics.disableScissor();
         }
 
+        // Closes the menu as Escape does, animation and all.
+        int closeX = detailX + detailW - PAD - CLOSE_BTN;
+        int closeY = y + (HEADER_H - CLOSE_BTN) / 2;
+        boolean closeHover = inside(mouseX, mouseY, closeX, closeY, CLOSE_BTN, CLOSE_BTN);
+        AlpakaStyle.closeButton(graphics, closeX, closeY, CLOSE_BTN, dampHover("close_btn", closeHover, deltaSec), windowAlpha);
+        hits.add(new Hit(closeX, closeY, CLOSE_BTN, CLOSE_BTN, (mx, my) -> onClose()));
+        devFields.put("close", new int[] {closeX, closeY, CLOSE_BTN, CLOSE_BTN});
+        int setupX = closeX - CLOSE_GAP - SETUP_BTN_W;
+
         // The chosen feature's name, over its settings; the Setup button beside it on Viewmodel.
         boolean setupButton = isViewmodelSection();
         boolean stepper = setupButton && setupMode && setupProgress > 0.5f && selectedSection.features.size() > 1;
@@ -850,7 +857,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             int arrow = 14;
             int ay = y + (HEADER_H - arrow) / 2;
             int leftX = detailX + PAD - 2;
-            int rightX = detailX + detailW - PAD - SETUP_BTN_W - 4 - arrow;
+            int rightX = setupX - 4 - arrow;
             boolean hoverLeft = inside(mouseX, mouseY, leftX, ay, arrow, arrow);
             boolean hoverRight = inside(mouseX, mouseY, rightX, ay, arrow, arrow);
             AlpakaStyle.chevronButton(graphics, leftX, ay, arrow, true, dampHover("step_left", hoverLeft, deltaSec), true);
@@ -870,7 +877,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 graphics.disableScissor();
             }
         } else if (selectedFeature != null) {
-            int room = detailW - PAD * 2 - 4 - (setupButton ? SETUP_BTN_W + 6 : 0);
+            int room = (setupButton ? setupX - 6 : closeX - CLOSE_GAP) - (detailX + PAD + 2);
             String name = ellipsize(selectedFeature.title, room);
             graphics.enableScissor(detailX, y, detailX + detailW, y + HEADER_H);
             graphics.pose().pushMatrix();
@@ -880,7 +887,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
             graphics.disableScissor();
         }
         if (setupButton) {
-            int bx = detailX + detailW - PAD - SETUP_BTN_W;
+            int bx = setupX;
             int by = AlpakaStyle.headerButtonY(y);
             boolean hover = inside(mouseX, mouseY, bx, by, SETUP_BTN_W, AlpakaStyle.BUTTON_H);
             float scale = pressScale("setup_btn", now);
@@ -1702,7 +1709,20 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 }
                 String value = option.getFormattedValue();
                 int valueW = GuiFont.width(this.font, value);
-                drawLabel(graphics, option.getTitle(), rowX + 4, labelY, right - valueW - 8 - (rowX + 4), alpha);
+                // The way back to the default, right of the title: only on a changed slider, and only
+                // while the mouse is on it, so the list stays calm.
+                boolean showReset = hover && (draggedSlider == null || draggedSlider == option) && option.isSliderChanged();
+                float resetP = dampHover(option.getId() + "#reset_shown", showReset, deltaSec);
+                int labelRoom = right - valueW - 8 - (rowX + 4);
+                if (resetP > 0.01f) labelRoom -= SLIDER_RESET_GAP + SLIDER_RESET;
+                drawLabel(graphics, option.getTitle(), rowX + 4, labelY, labelRoom, alpha);
+                int resetX = rowX + 4 + GuiFont.width(this.font, ellipsize(option.getTitle(), labelRoom)) + SLIDER_RESET_GAP;
+                int resetY = labelY + 4 - SLIDER_RESET / 2;
+                boolean resetHover = showReset && inside(mouseX, mouseY, resetX, resetY, SLIDER_RESET, SLIDER_RESET);
+                float resetHoverP = dampHover(option.getId() + "#reset", resetHover, deltaSec);
+                if (resetP > 0.01f) AlpakaStyle.resetButton(graphics, resetX, resetY, SLIDER_RESET, resetHoverP, resetP * alpha);
+                if (resetHover) hoveredTipTextThisFrame = "Back to the default: " + option.format(option.getDefaultFloat()) + ".";
+                devFields.put(option.getId() + "#reset", new int[] {resetX, resetY, SLIDER_RESET, SLIDER_RESET});
                 drawText(graphics, GuiFont.text(value), right - valueW, labelY, AlpakaStyle.TEXT, alpha);
                 int trackX = rowX + 4;
                 int trackW = rowW - 8;
@@ -1725,6 +1745,10 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                         AlpakaConfig.beginDeferredSaves();
                         option.setSliderNormalizedValue(Math.max(0.0, Math.min(1.0, (mx - trackX) / (double) trackW)));
                     }));
+                    if (showReset) {
+                        hits.add(new Hit(resetX, Math.max(resetY, clipY), SLIDER_RESET, SLIDER_RESET,
+                                (mx, my) -> option.resetSlider()));
+                    }
                 }
             }
             case ACTION -> {
@@ -1895,7 +1919,7 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
                 float focusP = dampOption(fieldFocusAnim, option, focused, deltaSec, 9.0f, 0.0f);
                 float fieldHoverP = dampHover(option.getId() + "#field", fieldHover, deltaSec);
                 drawTextOption(graphics, option, fieldX, rowY + 2, fieldW, rowH - 4, focused, focusP, fieldHoverP, alpha);
-                devTextFields.put(option.getId(), new int[] {fieldX, rowY + 2, fieldW, rowH - 4});
+                devFields.put(option.getId(), new int[] {fieldX, rowY + 2, fieldW, rowH - 4});
                 if (Math.abs(slideY) > 0.05f) graphics.pose().popMatrix();
                 if (shown) {
                     hits.add(Hit.quiet(rowX, hitY, rowW, rowH, (mx, my) -> focusText(option, fieldX, fieldW, mx)));
@@ -2432,9 +2456,9 @@ public class AlpakaConfigScreen extends Screen implements net.alpaka.addons.clie
         return true;
     }
 
-    /** For the screenshot tour: a point this far across the field of the text setting with this id. */
+    /** For the screenshot tour: a point this far across one of {@link #devFields}. */
     public int[] devTextFieldPoint(String optionId, double fraction) {
-        int[] r = devTextFields.get(optionId);
+        int[] r = devFields.get(optionId);
         if (r == null) return new int[] {0, 0};
         return new int[] {r[0] + (int) (r[2] * fraction), r[1] + r[3] / 2};
     }

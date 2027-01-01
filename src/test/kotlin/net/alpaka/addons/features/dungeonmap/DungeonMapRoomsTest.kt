@@ -24,6 +24,15 @@ class DungeonMapRoomsTest {
     }
 
     @Test
+    fun `a roof above the part that is hashed is found`() {
+        val column = mapOf(152 to "minecraft:gold_block", 150 to "minecraft:stone", 101 to "minecraft:stone")
+        val block = { y: Int -> column[y] ?: "minecraft:air" }
+        assertEquals(150, DungeonRooms.highRoof(block))
+        assertEquals(101, DungeonRooms.core(block).second)
+        assertNull(DungeonRooms.highRoof { y -> if (y == 140) "minecraft:stone" else "minecraft:air" })
+    }
+
+    @Test
     fun `the room table knows every core`() {
         val table = DungeonRooms.loadTable()
         assertEquals(272, table.size)
@@ -52,6 +61,17 @@ class DungeonMapRoomsTest {
         assertNull(DungeonRooms.found(beams))
         DungeonRooms.onActionBar("1/2 Secrets")
         assertEquals(1, DungeonRooms.found(beams))
+        assertTrue(DungeonRooms.isFresh(beams))
+        assertEquals(beams, DungeonRooms.roomAt(-153, -185))
+        assertNull(DungeonRooms.roomAt(-300, -185))
+        // Back in Atlas its count is an old one until the bar shows it, even if it is still the same.
+        DungeonRooms.track(-185, 69, -185)
+        assertEquals(3, DungeonRooms.found(atlas))
+        assertFalse(DungeonRooms.isFresh(atlas))
+        DungeonRooms.onActionBar("3/6 Secrets")
+        assertTrue(DungeonRooms.isFresh(atlas))
+        DungeonRooms.track(-153, 69, -185)
+        assertFalse(DungeonRooms.isFresh(beams))
         // Standing on Atlas' roof is not being in Atlas.
         DungeonRooms.track(-185, 75, -185)
         DungeonRooms.onActionBar("2/2 Secrets")
@@ -61,6 +81,35 @@ class DungeonMapRoomsTest {
         assertEquals(6, DungeonRooms.found(atlas))
         DungeonRooms.reset()
         assertNull(DungeonRooms.found(atlas))
+    }
+
+    @Test
+    fun `the last room's count is not taken along into one with as many secrets`() {
+        DungeonRooms.reset()
+        val beams = RoomInfo("Beams", "NORMAL", 3)
+        val cell = RoomInfo("Cell", "NORMAL", 3)
+        DungeonRooms.recognize(0, beams, 80)
+        DungeonRooms.recognize(1, cell, 80)
+        DungeonRooms.track(-185, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        // Nobody's while the player is in a cell that has not been recognized.
+        DungeonRooms.track(-121, 69, -185)
+        DungeonRooms.onActionBar("2/3 Secrets")
+        DungeonRooms.onActionBar("3/3 Secrets")
+        DungeonRooms.track(-153, 69, -185)
+        repeat(3) { DungeonRooms.onActionBar("3/3 Secrets") }
+        assertNull(DungeonRooms.found(cell))
+        DungeonRooms.onActionBar("0/3 Secrets")
+        assertEquals(0, DungeonRooms.found(cell))
+        // Teammates may have found them all, though: then it goes on saying so.
+        DungeonRooms.track(-185, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        DungeonRooms.track(-153, 69, -185)
+        DungeonRooms.onActionBar("3/3 Secrets")
+        repeat(40) { DungeonRooms.track(-153, 69, -185) }
+        DungeonRooms.onActionBar("3/3 Secrets")
+        assertEquals(3, DungeonRooms.found(cell))
+        DungeonRooms.reset()
     }
 
     @Test
@@ -150,6 +199,19 @@ class DungeonMapRoomsTest {
         assertTrue(nothing.labels.isEmpty())
         // Without a label the checkmark stays.
         assertNull(nothing.cover)
+    }
+
+    @Test
+    fun `a room's state is read whether or not it has a label`() {
+        val map = sample().apply { fill(12 + 20 * 4, 12, 14 + 20 * 4, 14, DungeonMapInk.FAILED) }
+        fun state(vararg cells: Int) = RoomLabels.state(map.inks, cells.toList(), { 13f + 20 * it }, { 13f + 20 * it }, 16)
+        // The checkmark of two cells lies between them.
+        assertEquals(RoomState.CLEARED, state(0, 1))
+        assertEquals(RoomState.COMPLETE, state(6, 12, 13))
+        assertEquals(RoomState.FAILED, state(4))
+        assertEquals(RoomState.NONE, state(3))
+        // Still grey: nobody has been there.
+        assertNull(state(2))
     }
 
     @Test

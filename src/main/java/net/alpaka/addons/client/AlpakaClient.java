@@ -102,6 +102,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.registerKeys();
         net.alpaka.addons.features.minimap.IslandMinimap.register();
         net.alpaka.addons.features.gallery.DropGallery.register();
+        net.alpaka.addons.features.sessionrecap.SessionRecorder.register();
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();

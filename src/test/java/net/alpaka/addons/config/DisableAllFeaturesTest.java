@@ -59,7 +59,7 @@ class DisableAllFeaturesTest {
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dropGalleryEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
-            "dungeonDoorHighlight", "dungeonRunTimelineEnabled", "islandMinimapEnabled", "dungeonSecretsEnabled",
+            "dungeonDoorHighlight", "sessionRecapEnabled", "dungeonRunTimelineEnabled", "islandMinimapEnabled", "dungeonSecretsEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",

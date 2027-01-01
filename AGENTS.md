@@ -125,10 +125,10 @@ skill). In short:
    `origin/main`, Conventional Commit messages (`fix(block-overlay): ...`), pushed, and one PR
    against main. The maintainer merges PRs, agents don't, unless told to.
 2. **Every change is deployed to the maintainer's Mac on its own, without asking, into OneClient**
-   (26.3 cluster "uwu").
+   (26.3 cluster "testclient"; its folder is still called `uwu`).
 
    `alpaka-test-build main` (on the server) builds main plus every open PR against it and deploys
-   the result to "uwu", so the maintainer always tests the whole pending state, not just the
+   the result to "testclient", so the maintainer always tests the whole pending state, not just the
    latest PR. Merged main alone goes to the cluster "Peak" by itself (`alpaka-main-build`). Never
    put a 26.3 jar into a 26.2 cluster or the other way round; the deploy script refuses it.
 3. Report in German, short: what changed, PR links, what was deployed where.

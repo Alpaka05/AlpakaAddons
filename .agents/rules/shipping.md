@@ -54,7 +54,7 @@ export JAVA_HOME=$(ls -d ~/.jdks/*25* | head -1)
 Run on the server:
 
 ```bash
-alpaka-test-build main   # -> OneClient, cluster "uwu" (26.3)
+alpaka-test-build main   # -> OneClient, cluster "testclient" (26.3, folder "uwu")
 ```
 
 Merged main alone (no open PRs) goes to the cluster "Peak" by itself: a timer runs
@@ -71,7 +71,7 @@ catches up.
 - Only one build at a time.
 - If the Mac isn't reachable (lid closed, Remote Login off), say so instead of retrying in a loop.
 - `alpaka-deploy-mac <repo>` deploys one checkout as it is; give the cluster's folder with
-  `ALPAKA_TARGET=oneclient ALPAKA_PROFILE=uwu`. Don't deploy a single feature branch into "uwu"
+  `ALPAKA_TARGET=oneclient ALPAKA_PROFILE=uwu`. Don't deploy a single feature branch into "testclient"
   this way: that drops the other open PRs from the cluster.
 - Changes that only touch docs or agent files (nothing in the jar) need no deploy.
 

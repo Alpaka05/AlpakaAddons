@@ -268,13 +268,7 @@ public class AlpakaConfig {
     public boolean cleanBlazeMuteVanquishers = false;
     public boolean cleanBlazeMuteExplosions = false;
     public boolean cleanBlazeMuteFerocity = false;
-    public boolean cleanBlazeMuteDemons = false;
-    public boolean cleanBlazeMuteFirePillar = false;
     public boolean cleanBlazeMuteFireLava = false;
-    public boolean cleanBlazeMuteLightning = false;
-    public boolean cleanBlazeMuteFlares = false;
-    public boolean cleanBlazeMuteAttacks = false;
-    public boolean cleanBlazeMutePlayersHurt = false;
     /** Every world sound without a switch above. The UI, master, voice and music channels never are. */
     public boolean cleanBlazeMuteOtherSounds = false;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
@@ -2372,16 +2366,10 @@ public class AlpakaConfig {
             cleanBlazeMuteBlazes = true;
             cleanBlazeMuteFireballs = true;
             cleanBlazeMuteFireLava = true;
-            cleanBlazeMuteLightning = true;
             if (Boolean.TRUE.equals(blazeMuteAllWorldAudio)) {
                 cleanBlazeMuteVanquishers = true;
                 cleanBlazeMuteExplosions = true;
                 cleanBlazeMuteFerocity = true;
-                cleanBlazeMuteDemons = true;
-                cleanBlazeMuteFirePillar = true;
-                cleanBlazeMuteFlares = true;
-                cleanBlazeMuteAttacks = true;
-                cleanBlazeMutePlayersHurt = true;
                 cleanBlazeMuteOtherSounds = true;
             }
         }

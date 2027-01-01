@@ -28,6 +28,17 @@ and uses its room table, under the BSD 3-Clause License. The licence text ships 
 | `src/main/resources/assets/alpaka/dungeonmap/rooms.json` (read by `features/dungeonmap/DungeonRooms.kt`) | Room names, types, secret counts and center-column cores of all 140 rooms | Odin, `src/main/resources/assets/odin/rooms.json` (commit b412ad1c) | BSD-3-Clause |
 | `src/main/java/net/alpaka/addons/features/dungeonmap/DungeonRooms.kt` | The center-column hash a room is recognized by, and how action bar secret counts are assigned to rooms | Odin, `features/impl/dungeon/map/WorldScan.kt` and `utils/skyblock/ActionBarListener.kt` | BSD-3-Clause |
 
+## Original item looks
+
+What SkyBlock items looked like before Hypixel's resource pack, for Original Textures, comes from the
+[NotEnoughUpdates item repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) under
+the MIT License. The licence text ships inside the mod in
+`src/main/resources/assets/alpaka/licenses/neu-repo-mit.txt`.
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `src/main/resources/assets/alpaka/original_looks.tsv` (built by `tools/BuildOriginalLooks.py`) | Item type and head texture of about 970 items | The history of the repository's `items/` | MIT |
+
 ## Sounds
 
 **To fill in.** No source or licence has been recorded for any of these yet. For each file, note

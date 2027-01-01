@@ -71,7 +71,8 @@ class DisableAllFeaturesTest {
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",
-            "customSoundSuccessfulHit", "customSoundLowHpHeartbeat"
+            "customSoundSuccessfulHit", "customSoundLowHpHeartbeat",
+            "islandSoundtrackEnabled"
     );
 
     /**
@@ -146,6 +147,9 @@ class DisableAllFeaturesTest {
             "notificationSound", "notificationSoundIndex", "notificationSoundVolume",
             // Break Reminder: which reminders come, and when
             "breakReminderEyes", "breakReminderEveryMinutes", "breakReminderDrinkMinutes",
+            // Island Soundtrack settings (kept when Disable All flips the master switch off)
+            "islandSoundtrackVolume", "islandSoundtrackCrossfadeSeconds", "islandSoundtrackUseBuiltin",
+            "islandSoundtrackBossMusic", "islandSoundtrackNowPlaying",
             // Values
             "menuFont", "menuAnimations", "menuAccentColor", "containerBgOpacity"
     );

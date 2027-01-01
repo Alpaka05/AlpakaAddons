@@ -175,15 +175,16 @@ java {
 }
 
 /**
- * Copies the finished jar into whichever launcher is currently being played on.
+ * Copies the finished jar into whichever launcher is currently being played on, for someone who
+ * asked for it: the repo's own `deploy_target` is "none", so a build touches no launcher.
  *
- * The target is `deploy_target` in gradle.properties - "modrinth", "oneclient", "both" or "none" -
- * and a one-off run can override it without editing anything:
+ * "modrinth", "oneclient" or "both" go into your own ~/.gradle/gradle.properties, and a one-off run
+ * can set it as well:
  *
  *     ./gradlew build -Pdeploy_target=oneclient
  */
 def deployToLauncher(File jarFile, String versionStr) {
-    def target = (project.findProperty("deploy_target") ?: "modrinth").toString().toLowerCase()
+    def target = (project.findProperty("deploy_target") ?: "none").toString().toLowerCase()
 
     if (target == "none") {
         println "deploy_target=none - jar left in build/libs only."
@@ -237,7 +238,7 @@ def runModrinthCleanup(String profileName) {
 def deployToModrinth(File jarFile, String versionStr) {
     def profileName = (project.findProperty("modrinth_profile") ?: "").toString()
     if (profileName.isEmpty()) {
-        println "No modrinth_profile set in gradle.properties - skipping Modrinth deployment."
+        println "No modrinth_profile set in ~/.gradle/gradle.properties - skipping Modrinth deployment."
         return
     }
 

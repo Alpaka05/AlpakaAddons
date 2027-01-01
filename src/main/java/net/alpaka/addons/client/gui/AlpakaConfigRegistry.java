@@ -340,19 +340,33 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.stopBlazeSpinning = v; AlpakaConfig.save(); },
                 "blaze rods spin spinning rotation animation stop mob"));
 
-        OPTIONS.add(new ConfigOption("mute_vanilla_sounds_blaze_slayer", "Mute Blaze Noise",
-                "Mutes blazes, fire, lava and ghasts during a Blaze quest. Menu and mod sounds still play.",
+        OPTIONS.add(new ConfigOption("clean_blaze_sounds", "Muted Sounds",
+                "Pick what Clean Blaze mutes during a Blaze quest. Menu and mod sounds still play.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.muteVanillaSoundsInBlazeSlayer,
-                v -> { AlpakaConfig.instance.muteVanillaSoundsInBlazeSlayer = v; AlpakaConfig.save(); },
-                "mute silence vanilla game audio blaze slayer quiet boss spawn hear silence blaze slayer noise"));
-
-        OPTIONS.add(new ConfigOption("blaze_mute_all_world_audio", "Mute All World Sounds",
-                "Mutes every world sound during a Blaze quest, not just the fight's noise.",
-                ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.blazeMuteAllWorldAudio,
-                v -> { AlpakaConfig.instance.blazeMuteAllWorldAudio = v; AlpakaConfig.save(); },
-                "mute silence all world audio blaze slayer quiet silence: all world audio sounds"));
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("Blazes & Demons",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteBlazes,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteBlazes = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Fireballs & Ghasts",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteFireballs,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteFireballs = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Vanquishers",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteVanquishers,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteVanquishers = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Explosions & Flares",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteExplosions,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteExplosions = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Ferocity & Hits",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteFerocity,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteFerocity = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Fire, Lava & Lightning",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteFireLava,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteFireLava = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("All Other World Sounds",
+                                () -> AlpakaConfig.instance.cleanBlazeMuteOtherSounds,
+                                v -> { AlpakaConfig.instance.cleanBlazeMuteOtherSounds = v; AlpakaConfig.save(); })
+                ),
+                "mute silence quiet blaze slayer noise audio sound ghast fireball vanquisher wither skull shoot explosion explode pillar ferocity demon quazii typhoeus wither skeleton pigman piglin fire lava lightning thunder flare firework hit crit sweep damage hurt immolate world"));
 
         OPTIONS.add(new ConfigOption("blaze_fire_pits", "Fire Pit Highlight",
                 "Marks the fire pits on the floor with a glowing column during your Blaze slayer boss.",

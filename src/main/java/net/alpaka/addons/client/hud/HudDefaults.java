@@ -56,6 +56,10 @@ public final class HudDefaults {
     public static final int SLAYER_TIMER_X = CENTERED_X;
     public static final int SLAYER_TIMER_Y = 60 + HudPanel.PAD_Y;
 
+    /** Centered right under the boss timer, so the two fight clocks sit together. */
+    public static final int BURNING_VENGEANCE_X = CENTERED_X;
+    public static final int BURNING_VENGEANCE_Y = SLAYER_TIMER_Y + LINE + HudPanel.PAD_Y + PANEL_GAP + HudPanel.PAD_Y;
+
     public static final int SLAYER_SESSION_X = 10;
     /** Under the top row: that row's panel bottom, the gap, then this panel's top padding. */
     public static final int SLAYER_SESSION_Y = TOP_ROW_Y + LINE + HudPanel.PAD_Y + PANEL_GAP + HudPanel.PAD_Y;

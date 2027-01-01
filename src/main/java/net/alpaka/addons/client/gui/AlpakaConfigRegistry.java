@@ -2407,6 +2407,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.minibossAlertOthers = v; AlpakaConfig.save(); },
                 "miniboss mini boss alert other others players nearby someone else spawn"));
 
+        OPTIONS.add(new ConfigOption("burning_vengeance", "Burning Vengeance Timer",
+                "Counts down to your Blaze dagger's Burning Vengeance and turns green once the shield has switched, so the damage repeats.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.burningVengeanceEnabled,
+                v -> { AlpakaConfig.instance.burningVengeanceEnabled = v; AlpakaConfig.save(); },
+                "burning vengeance timer countdown blaze slayer dagger firedust kindlebane pyrochaos hellion shield attunement inferno demonlord hud"));
+
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
                 ConfigCategory.SKYBLOCK,
@@ -4145,6 +4152,10 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.slayerTimerHudBlur, v -> AlpakaConfig.instance.slayerTimerHudBlur = v);
         styleToggle("slayer_timer_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
                 () -> AlpakaConfig.instance.slayerTimerHudSmoothFont, v -> AlpakaConfig.instance.slayerTimerHudSmoothFont = v);
+        styleToggle("burning_vengeance_blur", "Blur", ConfigCategory.SKYBLOCK, true,
+                () -> AlpakaConfig.instance.burningVengeanceHudBlur, v -> AlpakaConfig.instance.burningVengeanceHudBlur = v);
+        styleToggle("burning_vengeance_smooth_font", "Smooth Font", ConfigCategory.SKYBLOCK, false,
+                () -> AlpakaConfig.instance.burningVengeanceHudSmoothFont, v -> AlpakaConfig.instance.burningVengeanceHudSmoothFont = v);
         styleToggle("performance_hud_blur", "Blur", ConfigCategory.VISUALS, true,
                 () -> AlpakaConfig.instance.performanceHudBlur, v -> AlpakaConfig.instance.performanceHudBlur = v);
         styleToggle("performance_hud_smooth_font", "Smooth Font", ConfigCategory.VISUALS, false,

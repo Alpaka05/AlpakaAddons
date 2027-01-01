@@ -22,6 +22,7 @@ object HudRegistry {
         PerformanceHudElement,
         SlayerHudElement,
         SlayerTimerHudElement,
+        net.alpaka.addons.features.slayer.BurningVengeanceHudElement,
         PlayerModelHudElement,
         InventoryHudElement,
         net.alpaka.addons.features.dungeonmap.DungeonMapHudElement

@@ -838,7 +838,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_marker_size", "Size",
                 "How big the X is. Crits and kills are a pixel bigger.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.hitMarkerSize,
+                config -> (float) config.hitMarkerSize,
                 v -> { AlpakaConfig.instance.hitMarkerSize = Math.round(v); AlpakaConfig.save(); },
                 0.0f, (float) (net.alpaka.addons.features.hitmarker.HitMarkerFeature.SIZE_NAMES.length - 1),
                 val -> net.alpaka.addons.features.hitmarker.HitMarkerFeature.SIZE_NAMES[Math.round(val)],
@@ -848,7 +848,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_marker_duration", "Duration",
                 "How long the marker stays after a hit. A kill stays half as long again.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.hitMarkerDurationMs,
+                config -> (float) config.hitMarkerDurationMs,
                 v -> { AlpakaConfig.instance.hitMarkerDurationMs = Math.round(v / 10.0f) * 10; AlpakaConfig.save(); },
                 (float) net.alpaka.addons.features.hitmarker.HitMarkerFeature.MIN_DURATION_MS,
                 (float) net.alpaka.addons.features.hitmarker.HitMarkerFeature.MAX_DURATION_MS,
@@ -900,7 +900,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_marker_hit_volume", "Hit Volume",
                 "How loud the tick on a hit plays.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hitMarkerHitVolume,
+                config -> config.hitMarkerHitVolume,
                 v -> { AlpakaConfig.instance.hitMarkerHitVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "hit marker hit sound volume loudness quiet loud percent"));
@@ -908,7 +908,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_marker_kill_volume", "Kill Volume",
                 "How loud the ding on a kill plays.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hitMarkerKillVolume,
+                config -> config.hitMarkerKillVolume,
                 v -> { AlpakaConfig.instance.hitMarkerKillVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "hit marker kill sound volume loudness quiet loud percent"));
@@ -937,7 +937,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_direction_radius", "Radius",
                 "How far from the crosshair the arcs sit.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hitDirectionRadius,
+                config -> config.hitDirectionRadius,
                 v -> { AlpakaConfig.instance.hitDirectionRadius = Math.round(v); AlpakaConfig.save(); },
                 24.0f, 96.0f, val -> Math.round(val) + " px",
                 "hit direction radius size distance ring crosshair big small"));
@@ -945,7 +945,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_direction_duration", "Duration",
                 "How long an arc stays until it has faded out.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hitDirectionDuration,
+                config -> config.hitDirectionDuration,
                 v -> { AlpakaConfig.instance.hitDirectionDuration = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
                 0.4f, 3.0f, val -> String.format(Locale.ROOT, "%.1f s", Math.round(val * 10.0f) / 10.0f),
                 "hit direction duration time fade seconds long short stay"));
@@ -953,7 +953,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hit_direction_min_damage", "Minimum Damage",
                 "Only hits that take at least this share of your maximum health show an arc.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hitDirectionMinDamage,
+                config -> config.hitDirectionMinDamage,
                 v -> { AlpakaConfig.instance.hitDirectionMinDamage = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 50.0f, val -> Math.round(val) == 0 ? "Every Hit" : Math.round(val) + "% of Health",
                 "hit direction minimum damage threshold health percent small hits filter"));
@@ -1813,7 +1813,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dungeon_run_timeline_keep", "Runs Kept per Floor",
                 "How many of the latest runs each floor keeps. Your best run on a floor is always kept.",
                 ConfigCategory.DUNGEON,
-                () -> (float) AlpakaConfig.instance.dungeonRunTimelineKeep,
+                config -> (float) config.dungeonRunTimelineKeep,
                 v -> { AlpakaConfig.instance.dungeonRunTimelineKeep = Math.round(v); AlpakaConfig.save(); },
                 5.0f, 50.0f, val -> String.valueOf(Math.round(val)),
                 "dungeon run timeline keep history limit count number"));
@@ -2693,7 +2693,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("profit_tracker_max_lines", "Item Lines",
                 "How many items are listed; the rest are summed up in one line.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.profitTrackerMaxLines,
+                config -> (float) config.profitTrackerMaxLines,
                 v -> { AlpakaConfig.instance.profitTrackerMaxLines = Math.round(v); AlpakaConfig.save(); },
                 3.0f, 20.0f,
                 val -> Integer.toString(Math.round(val)),
@@ -3344,7 +3344,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("drop_gallery_lowest_drop", "Lowest Drop",
                 "The least rare drop that gets a picture, by Hypixel's heading: \"RARE DROP!\" and up, or only the rarer ones.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dropGalleryLowestDrop,
+                config -> (float) config.dropGalleryLowestDrop,
                 v -> { AlpakaConfig.instance.dropGalleryLowestDrop = Math.round(v); AlpakaConfig.save(); },
                 0.0f, (float) (net.alpaka.addons.features.gallery.DropGallery.LOWEST_DROP_NAMES.length - 1),
                 val -> net.alpaka.addons.features.gallery.DropGallery.LOWEST_DROP_NAMES[Math.round(val)],
@@ -3353,7 +3353,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("drop_gallery_min_value", "Minimum Value",
                 "What a drop has to be worth for a picture, in coins. A drop without a known price still gets one. Needs Network Features for prices.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.dropGalleryMinValue,
+                config -> config.dropGalleryMinValue,
                 v -> { AlpakaConfig.instance.dropGalleryMinValue = Math.round(v * 2f) / 2f; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val < 0.25f ? "Off" : String.format(Locale.ROOT, "%.1fM", Math.round(val * 2f) / 2f),
                 "drop gallery minimum value price worth coins threshold"));
@@ -3557,7 +3557,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dopamine_coin_amount", "Coin Amount",
                 "How many coins fly.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.dopamineCoinAmount,
+                config -> config.dopamineCoinAmount,
                 v -> { AlpakaConfig.instance.dopamineCoinAmount = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 0.25f, 2.0f, val -> Math.round(val * 100) + "%",
                 "dopamine mining coins amount count density more less particles"));
@@ -3602,7 +3602,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dopamine_combo_time", "Combo Time",
                 "How long you can go without breaking a block before the combo ends.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.dopamineComboSeconds,
+                config -> config.dopamineComboSeconds,
                 v -> { AlpakaConfig.instance.dopamineComboSeconds = Math.round(v); AlpakaConfig.save(); },
                 3.0f, 20.0f, val -> Math.round(val) + " s",
                 "dopamine mining combo time timeout seconds duration length"));
@@ -3624,7 +3624,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dopamine_sound_volume", "Sound Volume",
                 "How loud these sounds are.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.dopamineSoundVolume,
+                config -> config.dopamineSoundVolume,
                 v -> { AlpakaConfig.instance.dopamineSoundVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "dopamine mining sound volume loudness quiet loud"));
@@ -4282,7 +4282,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("break_reminder_every", "Break Every",
                 "How long you play before a break reminder. Off leaves only the eye and drink reminders.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) offOr(AlpakaConfig.instance.breakReminderEveryMinutes, 15),
+                config -> (float) offOr(config.breakReminderEveryMinutes, 15),
                 v -> { AlpakaConfig.instance.breakReminderEveryMinutes = stepOrOff(v, 15); AlpakaConfig.save(); },
                 15.0f, 180.0f, val -> minutesOrOff(val, 15),
                 "break reminder interval every minutes hours play time how often long"));
@@ -4290,7 +4290,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("break_reminder_snooze", "Snooze Length",
                 "How much longer you play before a snoozed reminder comes back. A reminder left unanswered counts as snoozed.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) AlpakaConfig.instance.breakReminderSnoozeMinutes,
+                config -> (float) config.breakReminderSnoozeMinutes,
                 v -> { AlpakaConfig.instance.breakReminderSnoozeMinutes = Math.round(v); AlpakaConfig.save(); },
                 5.0f, 30.0f, val -> Math.round(val) + " min",
                 "break reminder snooze later postpone delay minutes"));
@@ -4305,7 +4305,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("break_reminder_drink", "Drink Every",
                 "How often a reminder to drink some water comes, in minutes of play.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) offOr(AlpakaConfig.instance.breakReminderDrinkMinutes, 10),
+                config -> (float) offOr(config.breakReminderDrinkMinutes, 10),
                 v -> { AlpakaConfig.instance.breakReminderDrinkMinutes = stepOrOff(v, 10); AlpakaConfig.save(); },
                 10.0f, 120.0f, val -> minutesOrOff(val, 10),
                 "break reminder drink water hydrate hydration thirst"));
@@ -4313,7 +4313,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("break_reminder_idle", "Idle After",
                 "With no key, mouse movement or click for this long, the time stops counting as play, all of it.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) AlpakaConfig.instance.breakReminderIdleMinutes,
+                config -> (float) config.breakReminderIdleMinutes,
                 v -> { AlpakaConfig.instance.breakReminderIdleMinutes = Math.round(v); AlpakaConfig.save(); },
                 1.0f, 10.0f, val -> Math.round(val) + " min",
                 "break reminder idle afk away inactive input minutes count"));
@@ -4321,7 +4321,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("break_reminder_shortest_break", "Shortest Break",
                 "Idle or in another window for this long counts as a break, and the count starts over.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) AlpakaConfig.instance.breakReminderShortestBreakMinutes,
+                config -> (float) config.breakReminderShortestBreakMinutes,
                 v -> { AlpakaConfig.instance.breakReminderShortestBreakMinutes = Math.round(v); AlpakaConfig.save(); },
                 2.0f, 30.0f, val -> Math.round(val) + " min",
                 "break reminder shortest break pause away reset minutes window unfocused"));
@@ -4342,7 +4342,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("island_soundtrack_volume", "Volume",
                 "How loud the Island Soundtrack plays (scaled by Minecraft's Master and Music sliders).",
                 ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.islandSoundtrackVolume,
+                config -> config.islandSoundtrackVolume,
                 v -> { AlpakaConfig.instance.islandSoundtrackVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "island soundtrack music volume loudness gain percent"));
@@ -4350,7 +4350,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("island_soundtrack_crossfade", "Crossfade",
                 "How long it takes to blend between tracks when changing islands, zones, or entering a boss fight.",
                 ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.islandSoundtrackCrossfadeSeconds,
+                config -> config.islandSoundtrackCrossfadeSeconds,
                 v -> { AlpakaConfig.instance.islandSoundtrackCrossfadeSeconds = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
                 0.5f, 8.0f, val -> String.format(Locale.ROOT, "%.1fs", Math.round(val * 2.0f) / 2.0f),
                 "island soundtrack crossfade fade blend transition seconds"));
@@ -4648,7 +4648,7 @@ public class AlpakaConfigRegistry {
                         + "on mobs you hit or aimed at, anyone's hits on them included. Around You counts every number near you, "
                         + "for abilities and bows when you fight alone.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dpsMeterCount,
+                config -> (float) config.dpsMeterCount,
                 v -> { AlpakaConfig.instance.dpsMeterCount = Math.round(v); AlpakaConfig.save(); },
                 0.0f, (float) (net.alpaka.addons.features.dps.DpsAttribution.COUNT_NAMES.length - 1),
                 val -> net.alpaka.addons.features.dps.DpsAttribution.COUNT_NAMES[Math.round(val)],
@@ -4658,7 +4658,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dps_meter_range", "Around You Range",
                 "How far from you a damage number counts with Around You.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dpsMeterRange,
+                config -> (float) config.dpsMeterRange,
                 v -> { AlpakaConfig.instance.dpsMeterRange = Math.round(v); AlpakaConfig.save(); },
                 4.0f, 32.0f, val -> Math.round(val) + " blocks",
                 "dps meter around you range distance radius blocks"));
@@ -4686,7 +4686,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dps_meter_window", "Window",
                 "The current DPS is the damage of this many seconds back. Peak is the fight's best stretch of this length.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dpsMeterWindowSec,
+                config -> (float) config.dpsMeterWindowSec,
                 v -> { AlpakaConfig.instance.dpsMeterWindowSec = Math.round(v); AlpakaConfig.save(); },
                 1.0f, 10.0f, val -> Math.round(val) + "s",
                 "dps meter window seconds current peak sliding rolling smoothing"));
@@ -4694,7 +4694,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dps_meter_fight_end", "Fight Ends After",
                 "A fight ends when no damage has counted for this long.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dpsMeterFightEndSec,
+                config -> (float) config.dpsMeterFightEndSec,
                 v -> { AlpakaConfig.instance.dpsMeterFightEndSec = Math.round(v); AlpakaConfig.save(); },
                 2.0f, 20.0f, val -> Math.round(val) + "s",
                 "dps meter fight end timeout idle seconds combat over"));
@@ -4702,7 +4702,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dps_meter_summary", "Summary Time",
                 "How long the meter shows a finished fight's summary.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.dpsMeterSummarySec,
+                config -> (float) config.dpsMeterSummarySec,
                 v -> { AlpakaConfig.instance.dpsMeterSummarySec = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 30.0f, val -> Math.round(val) == 0 ? "Off" : Math.round(val) + "s",
                 "dps meter summary last fight result seconds show after"));
@@ -5158,7 +5158,7 @@ public class AlpakaConfigRegistry {
         for (int i = 0; i < ranges.length; i++) ranges[i] = net.alpaka.addons.features.minimap.MapGeometry.ZOOM_RADII[i] + " Blocks";
         OPTIONS.add(new ConfigOption("island_minimap_zoom", "Range",
                 "How far the map reaches from its middle to its edge. The Zoom Key steps through these.", ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.islandMinimapZoom,
+                config -> (float) config.islandMinimapZoom,
                 v -> { AlpakaConfig.instance.islandMinimapZoom = Math.round(v); AlpakaConfig.save(); },
                 0.0f, ranges.length - 1.0f, val -> ranges[Math.round(val)],
                 "island minimap zoom range radius distance blocks").choices(ranges));

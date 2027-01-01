@@ -1,0 +1,13 @@
+{
+    "providers": [
+        {
+            "type": "bitmap",
+            "file": "alpaka:font/player_notes.png",
+            "ascent": 7,
+            "height": 8,
+            "chars": [
+                ""
+            ]
+        }
+    ]
+}

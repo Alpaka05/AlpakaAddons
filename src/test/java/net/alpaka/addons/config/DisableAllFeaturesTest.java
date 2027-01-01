@@ -62,7 +62,7 @@ class DisableAllFeaturesTest {
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dropGalleryEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
-            "dungeonDoorHighlight", "sessionRecapEnabled", "dungeonRunTimelineEnabled", "islandMinimapEnabled", "dungeonSecretsEnabled",
+            "dungeonDoorHighlight", "playerNotesEnabled", "sessionRecapEnabled", "dungeonRunTimelineEnabled", "islandMinimapEnabled", "dungeonSecretsEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -136,6 +136,8 @@ class DisableAllFeaturesTest {
             "playerRequestsParty", "playerRequestsTrade", "playerRequestsFriend", "playerRequestsGuild",
             "playerRequestsDuel",
             "npcPromptsDialogs", "npcPromptsAbiphone", "npcPromptsRequeue", "npcPromptsGg",
+            // Player Notes: where the notes show
+            "playerNotesPartyFinder", "playerNotesTabList", "playerNotesChat", "playerNotesPartyNotice",
             // HUD style: how things look, like the fonts and colors
             "hudBlurAll", "hudSmoothFontAll", "slayerHudBlur", "slayerHudSmoothFont", "slayerTimerHudBlur",
             "slayerTimerHudSmoothFont", "performanceHudBlur", "performanceHudSmoothFont", "inventoryHudBlur",

@@ -132,6 +132,8 @@ public final class ConfigTree {
             "dps_meter",
             // Break Reminder, kept apart the same way
             "break_reminder",
+            // Player Notes, kept apart the same way
+            "player_notes",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
@@ -259,7 +261,7 @@ public final class ConfigTree {
                             "ragnarock", "pickaxe_cooldown", "dopamine_mining", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard", "session_recap", "drop_gallery"},
                     {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
-                    {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter",
+                    {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter", "player_notes",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},
         };
     }

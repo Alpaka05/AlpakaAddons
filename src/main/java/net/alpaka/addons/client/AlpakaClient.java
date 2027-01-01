@@ -135,6 +135,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();
+        net.alpaka.addons.features.hitdirection.HitDirectionFeature.register();
         net.alpaka.addons.features.hitmarker.HitMarkerFeature.register();
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.register();
         net.alpaka.addons.features.dopamine.DopamineMining.register();

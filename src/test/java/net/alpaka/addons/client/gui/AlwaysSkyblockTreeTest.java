@@ -3,24 +3,22 @@ package net.alpaka.addons.client.gui;
 import net.alpaka.addons.config.AlpakaConfig;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Always SkyBlock is the one feature on the Dev page, and off until somebody asks for it. */
+/** Always SkyBlock is a feature of its own on the Main page, and off until somebody asks for it. */
 class AlwaysSkyblockTreeTest {
 
     @Test
-    void alwaysSkyblockIsAloneUnderDevAndOffByDefault() {
+    void alwaysSkyblockIsOnTheMainPageAndOffByDefault() {
         AlpakaConfig.instance = new AlpakaConfig();
-        ConfigTree.Section dev = ConfigTree.groups().stream()
+        ConfigTree.Feature feature = ConfigTree.groups().stream()
                 .flatMap(group -> group.sections.stream())
-                .filter(section -> section.title.equals("Dev"))
+                .flatMap(section -> section.features.stream())
+                .filter(candidate -> candidate.title.equals("Always SkyBlock"))
                 .findFirst().orElseThrow();
-        assertEquals(List.of("Always SkyBlock"), dev.features.stream().map(feature -> feature.title).toList());
-        ConfigTree.Feature feature = dev.features.get(0);
+        assertEquals("Main", feature.section.title);
         assertTrue(feature.hasToggle());
         assertFalse(feature.isOn());
         assertTrue(feature.settings.isEmpty());

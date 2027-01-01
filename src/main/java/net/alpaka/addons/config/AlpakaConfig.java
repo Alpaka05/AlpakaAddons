@@ -1025,6 +1025,20 @@ public class AlpakaConfig {
     public boolean quickJoinSkyblock = true;
     /** Quick Join also connects to Hypixel as soon as the game has started. */
     public boolean quickJoinOnLaunch = false;
+    /** Break Reminder: reminds you to take a break, held back during runs, bosses and fights. */
+    public boolean breakReminderEnabled = false;
+    /** Minutes of play before a break reminder; 0 leaves only the eye and drink reminders. */
+    public int breakReminderEveryMinutes = 60;
+    /** How many minutes of play Snooze puts the break reminder off by. */
+    public int breakReminderSnoozeMinutes = 10;
+    /** The 20-20-20 eye reminder: every 20 minutes of play, look 20 feet away for 20 seconds. */
+    public boolean breakReminderEyes = false;
+    /** Minutes of play between drink reminders; 0 switches them off. */
+    public int breakReminderDrinkMinutes = 0;
+    /** Minutes without input after which time stops counting as play. */
+    public int breakReminderIdleMinutes = 3;
+    /** Minutes away (idle or in another window) that count as a break and start the count over. */
+    public int breakReminderShortestBreakMinutes = 5;
     public boolean expandChatHistory = true;
     /** How many chat lines Expand Chat History keeps; vanilla keeps 100. */
     public int chatHistoryLimit = 1000;
@@ -2573,6 +2587,7 @@ public class AlpakaConfig {
         this.leapMenuEnabled = true;
         this.dungeonSolversEnabled = true;
         this.terminalSolversEnabled = true;
+        this.breakReminderEnabled = false;
         save();
     }
 

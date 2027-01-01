@@ -810,6 +810,22 @@ public final class AlpakaStyle {
         mesh.submit(graphics);
     }
 
+    /** A cross that closes the window: gray until hovered, then in the accent on a soft square. */
+    public static void closeButton(GuiGraphicsExtractor graphics, int x, int y, int size, float hoverProgress, float alpha) {
+        if (alpha < MIN_ALPHA) return;
+        float hp = MenuAnimations.clamp01(hoverProgress);
+        if (hp > 0.01f) ModernGuiUtils.drawRoundedRect(graphics, x, y, size, size, FIELD_RADIUS, fade(ROW_SELECTED, hp * alpha));
+        int color = fade(ModernGuiUtils.lerpColor(TEXT_SOFT, ModernGuiUtils.getAccentColor(), hp), alpha);
+        net.alpaka.addons.features.wheel.WheelMesh mesh = scratchMesh(guiScale());
+        float cx = x + size / 2.0f;
+        float cy = y + size / 2.0f;
+        float half = 3.0f;
+        float t = 1.2f;
+        stroke(mesh, cx - half, cy - half, cx + half, cy + half, t, color);
+        stroke(mesh, cx - half, cy + half, cx + half, cy - half, t, color);
+        mesh.submit(graphics);
+    }
+
     /** A plus centred on the point, its arms feathered like the dashed circle. */
     public static void plus(GuiGraphicsExtractor graphics, float cx, float cy, float half, int color) {
         int scale = guiScale();

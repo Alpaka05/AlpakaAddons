@@ -24,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -147,7 +148,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("notification_hold", "Duration",
                 "How long a notification stays on screen before sliding away.",
                 ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.notificationHoldSeconds,
+                config -> config.notificationHoldSeconds,
                 v -> { AlpakaConfig.instance.notificationHoldSeconds = v; AlpakaConfig.save(); },
                 1.0f, 15.0f, val -> String.format(Locale.ROOT, "%.1f s", val),
                 "notification duration hold seconds popup toast time linger notice corner"));
@@ -188,7 +189,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("notification_sound_volume", "Sound Volume",
                 "How loud the notification chime plays.",
                 ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.notificationSoundVolume,
+                config -> config.notificationSoundVolume,
                 v -> { AlpakaConfig.instance.notificationSoundVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "notification sound chime volume loudness audio quiet loud percent"));
@@ -231,7 +232,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hud_blur_strength", "Blur Strength",
                 "How strongly the world is blurred behind every blurred panel, the command wheel's included.",
                 ConfigCategory.GENERAL,
-                () -> AlpakaConfig.instance.chatBlurStrength,
+                config -> config.chatBlurStrength,
                 v -> { AlpakaConfig.instance.chatBlurStrength = v; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val == 0.0f ? "Off (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "blur strength radius amount intensity frosted glass background lighter clearer sharp"));
@@ -496,7 +497,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hide_players_distance", "Distance",
                 "How close another player has to be to be hidden, in blocks.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hidePlayersDistance,
+                config -> config.hidePlayersDistance,
                 v -> { AlpakaConfig.instance.hidePlayersDistance = HidePlayersFeature.snapDistance(v); AlpakaConfig.save(); },
                 HidePlayersFeature.MIN_DISTANCE, HidePlayersFeature.MAX_DISTANCE,
                 val -> String.format(Locale.ROOT, "%.1f blocks", val),
@@ -510,7 +511,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("hide_players_opacity", "Opacity",
                 "How strongly a see-through player still shows.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.hidePlayersOpacity * 100.0f,
+                config -> config.hidePlayersOpacity * 100.0f,
                 v -> { AlpakaConfig.instance.hidePlayersOpacity = HidePlayersFeature.snapOpacity(v); AlpakaConfig.save(); },
                 HidePlayersFeature.MIN_OPACITY * 100.0f, HidePlayersFeature.MAX_OPACITY * 100.0f,
                 val -> String.format(Locale.ROOT, "%.0f%%", val),
@@ -555,7 +556,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("zoom_amount", "Zoom Amount",
                 "How far the zoom goes in at first.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.zoomAmount,
+                config -> config.zoomAmount,
                 v -> { AlpakaConfig.instance.zoomAmount = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
                 1.5f, 20.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
                 "zoom amount factor strength level how far magnification fov"));
@@ -580,7 +581,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("zoom_animation_duration", "Animation Duration",
                 "How long zooming in or out takes. Has no effect with the Instant animation.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.zoomAnimationMs,
+                config -> (float) config.zoomAnimationMs,
                 v -> { AlpakaConfig.instance.zoomAnimationMs = Math.round(v / 10.0f) * 10; AlpakaConfig.save(); },
                 50.0f, 1000.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "zoom animation duration speed smoothness time ms slow fast"));
@@ -607,7 +608,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("container_bg_opacity", "Darkening",
                 "How dark the background behind container menus is. Vanilla is 75%. A chosen picture takes its place.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.containerBgOpacity * 100.0f,
+                config -> config.containerBgOpacity * 100.0f,
                 v -> { AlpakaConfig.instance.containerBgOpacity = v / 100.0f; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val == 0.0f ? "Off (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "container background darkening opacity overlay tint inventory chest GUI darkening guis disabled off"));
@@ -622,7 +623,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("container_bg_fade_duration", "Fade-In Duration",
                 "How long the background takes to fade in.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.containerBgFadeInDurationMs,
+                config -> (float) config.containerBgFadeInDurationMs,
                 v -> { AlpakaConfig.instance.containerBgFadeInDurationMs = Math.round(v); AlpakaConfig.save(); },
                 50.0f, 1000.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "container background fade speed duration time ms transition container fade speed"));
@@ -672,7 +673,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("inventory_background_opacity", "Image Opacity",
                 "How visible the picture is. Lower lets the game show through.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.inventoryBackgroundOpacity * 100.0f,
+                config -> config.inventoryBackgroundOpacity * 100.0f,
                 v -> { AlpakaConfig.instance.inventoryBackgroundOpacity = v / 100.0f; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "inventory background image opacity transparency alpha see through visible"));
@@ -697,7 +698,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("inventory_snow_speed", "Particle Speed",
                 "How fast the particles move.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.inventorySnowSpeed,
+                config -> config.inventorySnowSpeed,
                 v -> { AlpakaConfig.instance.inventorySnowSpeed = v; AlpakaConfig.save(); },
                 0.1f, 5.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "snow speed animation winter velocity particles snow fall speed"));
@@ -705,7 +706,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("inventory_snow_amount", "Particle Amount",
                 "How many particles are on screen at once.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.inventorySnowAmount,
+                config -> config.inventorySnowAmount,
                 v -> { AlpakaConfig.instance.inventorySnowAmount = v; AlpakaConfig.save(); },
                 SnowOverlayRenderer.MIN_AMOUNT, SnowOverlayRenderer.MAX_AMOUNT,
                 val -> String.format(Locale.ROOT, "%.2fx", val),
@@ -728,7 +729,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("scrollable_tooltips_speed", "Scroll Speed",
                 "How far one notch of the wheel moves a tooltip.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.scrollableTooltipsSpeed,
+                config -> config.scrollableTooltipsSpeed,
                 v -> { AlpakaConfig.instance.scrollableTooltipsSpeed = (float) Math.round(v); AlpakaConfig.save(); },
                 4.0f, 40.0f, val -> Math.round(val) + " px",
                 "tooltip scroll speed step distance wheel fast slow"));
@@ -978,7 +979,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("smooth_chat_strength", "Smooth Chat Strength",
                 "How long the slide takes. Higher is slower and easier to see.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.smoothChatStrength,
+                config -> (float) config.smoothChatStrength,
                 v -> { AlpakaConfig.instance.smoothChatStrength = Math.round(v); AlpakaConfig.save(); },
                 1.0f, 10.0f, v -> Math.round(v) * 60 + " ms",
                 "smooth chat strength speed duration animation slow fast slider visible time ms"));
@@ -1056,7 +1057,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("chat_history_limit", "History Length",
                 "How many lines the chat keeps.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.chatHistoryLimit,
+                config -> (float) config.chatHistoryLimit,
                 v -> { AlpakaConfig.instance.chatHistoryLimit = Math.round(v / 500.0f) * 500; AlpakaConfig.save(); },
                 500.0f, 5000.0f, val -> String.format(Locale.ROOT, "%,d lines", Math.round(val / 500.0f) * 500),
                 "chat history length limit lines messages count slider"));
@@ -1071,7 +1072,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("compact_chat_window", "Compact Chat Window",
                 "How long ago the last identical message may be to still stack.",
                 ConfigCategory.VISUALS,
-                () -> (float) AlpakaConfig.instance.compactChatWindowSeconds,
+                config -> (float) config.compactChatWindowSeconds,
                 v -> { AlpakaConfig.instance.compactChatWindowSeconds = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 300.0f, AlpakaConfigRegistry::formatWindow,
                 "compact chat window time seconds stack repeated between other messages delay gap"));
@@ -1444,7 +1445,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("dungeon_map_boss_range", "Arena Map Range",
                 "Width of the arena map in blocks. North stays at the top.", ConfigCategory.DUNGEON,
-                () -> AlpakaConfig.instance.dungeonMapBossRange,
+                config -> config.dungeonMapBossRange,
                 v -> { AlpakaConfig.instance.dungeonMapBossRange = v; AlpakaConfig.save(); },
                 32.0f, 192.0f, val -> String.format(Locale.ROOT, "%.0f Blocks", val),
                 "dungeon map boss arena range"));
@@ -1469,7 +1470,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("dungeon_map_room_label_scale", "Room Label Size",
                 "Text size of room names and secret counts.", ConfigCategory.DUNGEON,
-                () -> AlpakaConfig.instance.dungeonMapRoomLabelScale,
+                config -> config.dungeonMapRoomLabelScale,
                 v -> { AlpakaConfig.instance.dungeonMapRoomLabelScale = v; AlpakaConfig.save(); },
                 0.3f, 1.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "dungeon map room label size scale text"));
@@ -1506,7 +1507,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("dungeon_map_marker_scale", "Player Icon Size",
                 "Size of player heads and arrows without changing the map size.", ConfigCategory.DUNGEON,
-                () -> AlpakaConfig.instance.dungeonMapMarkerScale,
+                config -> config.dungeonMapMarkerScale,
                 v -> { AlpakaConfig.instance.dungeonMapMarkerScale = v; AlpakaConfig.save(); },
                 0.5f, 2.5f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "dungeon map marker icon head arrow scale size"));
@@ -1616,7 +1617,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_steps_ahead", "Steps Ahead",
                 "How many of the next secrets a route shows besides the current one, dimmed.", ConfigCategory.DUNGEON,
-                () -> AlpakaConfig.instance.dungeonSecretsStepsAhead,
+                config -> config.dungeonSecretsStepsAhead,
                 v -> { AlpakaConfig.instance.dungeonSecretsStepsAhead = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 3.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
                 "dungeon secrets route steps ahead look ahead"));
@@ -1658,7 +1659,7 @@ public class AlpakaConfigRegistry {
 
         OPTIONS.add(new ConfigOption("dungeon_secrets_label_scale", "Label Size",
                 "How large the labels are.", ConfigCategory.DUNGEON,
-                () -> AlpakaConfig.instance.dungeonSecretsLabelScale,
+                config -> config.dungeonSecretsLabelScale,
                 v -> { AlpakaConfig.instance.dungeonSecretsLabelScale = v; AlpakaConfig.save(); },
                 0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
                 "dungeon secrets label size scale"));
@@ -1973,7 +1974,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("inventory_hud_bg_opacity", "Background Opacity",
                 "How dark the backdrop behind the slots is. 0% leaves only the frame.",
                 ConfigCategory.VISUALS,
-                () -> AlpakaConfig.instance.inventoryHudBackgroundOpacity,
+                config -> config.inventoryHudBackgroundOpacity,
                 v -> { AlpakaConfig.instance.inventoryHudBackgroundOpacity = v; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val == 0.0f ? "Off (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "inventory hud background opacity transparent blur tint backdrop strength tint off"));
@@ -1993,7 +1994,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_scale", "Item Scale",
                 "How big the held item is drawn. 1.00x is vanilla.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemScale,
+                config -> config.itemScale,
                 v -> { AlpakaConfig.instance.itemScale = v; AlpakaConfig.save(); },
                 0.2f, 2.5f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "scale size item hand viewmodel big small item scale (size) multiplier"));
@@ -2001,7 +2002,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_x_offset", "X Offset (Left/Right)",
                 "Moves the hand left or right.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemXOffset,
+                config -> config.itemXOffset,
                 v -> { AlpakaConfig.instance.itemXOffset = v; AlpakaConfig.save(); },
                 -1.5f, 1.5f, val -> String.format(Locale.ROOT, "%.2f", val),
                 "position x offset left right hand horizontal"));
@@ -2009,7 +2010,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_y_offset", "Y Offset (Up/Down)",
                 "Moves the hand up or down.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemYOffset,
+                config -> config.itemYOffset,
                 v -> { AlpakaConfig.instance.itemYOffset = v; AlpakaConfig.save(); },
                 -1.5f, 1.5f, val -> String.format(Locale.ROOT, "%.2f", val),
                 "position y offset up down height hand vertical"));
@@ -2017,7 +2018,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_z_offset", "Z Offset (Forward/Back)",
                 "Moves the hand forward or back.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemZOffset,
+                config -> config.itemZOffset,
                 v -> { AlpakaConfig.instance.itemZOffset = v; AlpakaConfig.save(); },
                 -1.5f, 1.5f, val -> String.format(Locale.ROOT, "%.2f", val),
                 "position z offset forward back depth hand backward"));
@@ -2025,7 +2026,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_rotation_x", "Rotation Pitch (X)",
                 "Tilts the hand forward or back.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemRotationX,
+                config -> config.itemRotationX,
                 v -> { AlpakaConfig.instance.itemRotationX = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "rotation pitch x angle tilt backward"));
@@ -2033,7 +2034,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_rotation_y", "Rotation Yaw (Y)",
                 "Turns the hand left or right.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemRotationY,
+                config -> config.itemRotationY,
                 v -> { AlpakaConfig.instance.itemRotationY = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "rotation yaw y angle turn side to side"));
@@ -2041,7 +2042,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_rotation_z", "Rotation Roll (Z)",
                 "Rolls the hand to either side.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemRotationZ,
+                config -> config.itemRotationZ,
                 v -> { AlpakaConfig.instance.itemRotationZ = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "rotation roll z angle side tilt side to side"));
@@ -2086,7 +2087,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_swing_speed", "Swing Speed",
                 "How fast the swing animation plays. 1.00x is vanilla.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemSwingSpeed,
+                config -> config.itemSwingSpeed,
                 v -> { AlpakaConfig.instance.itemSwingSpeed = v; AlpakaConfig.save(); },
                 0.1f, 1.5f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "swing speed attack animation fast slow multiplier"));
@@ -2094,7 +2095,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_drift_x", "Swing Drift X",
                 "How far the item drifts sideways during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingDriftX,
+                config -> config.swingDriftX,
                 v -> { AlpakaConfig.instance.swingDriftX = v; AlpakaConfig.save(); },
                 -100.0f, 100.0f, val -> String.format(Locale.ROOT, "%.1f", val),
                 "swing drift x lateral motion displacement"));
@@ -2102,7 +2103,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_drift_y", "Swing Drift Y",
                 "How far the item drifts up or down during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingDriftY,
+                config -> config.swingDriftY,
                 v -> { AlpakaConfig.instance.swingDriftY = v; AlpakaConfig.save(); },
                 -100.0f, 100.0f, val -> String.format(Locale.ROOT, "%.1f", val),
                 "swing drift y vertical motion displacement"));
@@ -2110,7 +2111,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_drift_z", "Swing Drift Z",
                 "How far the item drifts forward or back during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingDriftZ,
+                config -> config.swingDriftZ,
                 v -> { AlpakaConfig.instance.swingDriftZ = v; AlpakaConfig.save(); },
                 -100.0f, 100.0f, val -> String.format(Locale.ROOT, "%.1f", val),
                 "swing drift z depth motion displacement"));
@@ -2118,7 +2119,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_arc_x", "Swing Arc Pitch",
                 "Extra tilt forward or back during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingArcX,
+                config -> config.swingArcX,
                 v -> { AlpakaConfig.instance.swingArcX = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "swing arc pitch angle rot additional rotation axis"));
@@ -2126,7 +2127,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_arc_y", "Swing Arc Yaw",
                 "Extra turn left or right during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingArcY,
+                config -> config.swingArcY,
                 v -> { AlpakaConfig.instance.swingArcY = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "swing arc yaw angle rot additional rotation axis"));
@@ -2134,7 +2135,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("swing_arc_z", "Swing Arc Roll",
                 "Extra roll to either side during a swing.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swingArcZ,
+                config -> config.swingArcZ,
                 v -> { AlpakaConfig.instance.swingArcZ = v; AlpakaConfig.save(); },
                 -180.0f, 180.0f, val -> String.format(Locale.ROOT, "%.0f°", val),
                 "swing arc roll angle rot additional rotation axis"));
@@ -2182,7 +2183,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_equip_animation_intensity", "Intensity",
                 "How far the item moves. 0% swaps it instantly, 200% doubles the motion.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemEquipAnimationIntensity,
+                config -> config.itemEquipAnimationIntensity,
                 v -> { AlpakaConfig.instance.itemEquipAnimationIntensity = (float) Math.round(v); AlpakaConfig.save(); },
                 0.0f, 200.0f, val -> val == 0.0f ? "Instant (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "equip animation intensity strength amount percent distance instant"));
@@ -2190,7 +2191,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_equip_animation_speed", "Speed",
                 "How fast the switch plays. 100% is vanilla's pace, lower values slow it down so the motion is easier to see.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemEquipAnimationSpeed,
+                config -> config.itemEquipAnimationSpeed,
                 v -> { AlpakaConfig.instance.itemEquipAnimationSpeed = (float) Math.round(v); AlpakaConfig.save(); },
                 20.0f, 200.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "equip animation speed fast slow duration time pace percent"));
@@ -2232,7 +2233,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_enchant_glow_outline_width", "Outline Width",
                 "How thick the outline is, in the item's own pixels, so it grows with the item.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowOutlineThickness,
+                config -> config.itemGlowOutlineThickness,
                 v -> { AlpakaConfig.instance.itemGlowOutlineThickness = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 0.05f, 1.5f, val -> {
                     float w = Math.round(val * 20.0f) / 20.0f;
@@ -2244,7 +2245,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_enchant_glow_size", "Glow",
                 "How far a soft glow reaches out from the outline.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemGlowSize,
+                config -> config.itemGlowSize,
                 v -> { AlpakaConfig.instance.itemGlowSize = (float) Math.round(v); AlpakaConfig.save(); },
                 0.0f, 64.0f, val -> val == 0.0f ? "Off" : String.format(Locale.ROOT, "%.0f", val),
                 "enchant glow size radius reach spread halo bloom"));
@@ -2282,7 +2283,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_swing_trail_duration", "Trail Length",
                 "How long the sweep stays in the air. Longer also means more of the strike is drawn.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemSwingTrailDuration,
+                config -> config.itemSwingTrailDuration,
                 v -> { AlpakaConfig.instance.itemSwingTrailDuration = (float) Math.round(v / 25.0f) * 25.0f; AlpakaConfig.save(); },
                 SwingTrailFeature.MIN_LENGTH_MS, SwingTrailFeature.MAX_LENGTH_MS,
                 val -> String.format(Locale.ROOT, "%.0f ms", val),
@@ -2291,7 +2292,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_swing_trail_width", "Trail Width",
                 "How thick the sweep is.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemSwingTrailWidth,
+                config -> config.itemSwingTrailWidth,
                 v -> { AlpakaConfig.instance.itemSwingTrailWidth = Math.round(v * 20.0f) / 20.0f; AlpakaConfig.save(); },
                 SwingTrailFeature.MIN_WIDTH, SwingTrailFeature.MAX_WIDTH,
                 val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
@@ -2315,7 +2316,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_inspect_speed", "Speed",
                 "How fast the inspect plays. 1.00x is its normal pace.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.itemInspectSpeed,
+                config -> config.itemInspectSpeed,
                 v -> { AlpakaConfig.instance.itemInspectSpeed = Math.round(v * 100.0f) / 100.0f; AlpakaConfig.save(); },
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "inspect animation speed fast slow duration pace multiplier"));
@@ -2339,7 +2340,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("item_sword_block_transition", "Transition",
                 "How long the sword takes to move into and out of the blocking pose. Instant snaps there, as in 1.8.",
                 ConfigCategory.VIEWMODEL,
-                () -> AlpakaConfig.instance.swordBlockTransition,
+                config -> config.swordBlockTransition,
                 v -> { AlpakaConfig.instance.swordBlockTransition = (float) (Math.round(v / 10.0f) * 10); AlpakaConfig.save(); },
                 0.0f, 300.0f, val -> val == 0.0f ? "Instant" : String.format(Locale.ROOT, "%.0f ms", val),
                 "sword block transition smooth animation speed time duration instant snap fade ease"));
@@ -2382,7 +2383,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("block_outline_thickness", "Outline Thickness",
                 "How thick the outline is.",
                 ConfigCategory.BLOCK_OVERLAY,
-                () -> AlpakaConfig.instance.blockOutlineThickness,
+                config -> config.blockOutlineThickness,
                 v -> { AlpakaConfig.instance.blockOutlineThickness = v; AlpakaConfig.save(); },
                 0.5f, 10.0f, val -> String.format(Locale.ROOT, "%.1f px", val),
                 "outline thickness line width border size frame"));
@@ -2424,7 +2425,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("block_fade_in_duration", "Fade-In Duration",
                 "How long the overlay takes to fade in.",
                 ConfigCategory.BLOCK_OVERLAY,
-                () -> (float) AlpakaConfig.instance.blockFadeInDurationMs,
+                config -> (float) config.blockFadeInDurationMs,
                 v -> { AlpakaConfig.instance.blockFadeInDurationMs = Math.round(v); AlpakaConfig.save(); },
                 50.0f, 1000.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "block fade in duration speed time ms transition overlay fade in duration"));
@@ -2501,7 +2502,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("waypoints_label_scale", "Label Size",
                 "How large the names of waypoints are.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.waypointsLabelScale,
+                config -> config.waypointsLabelScale,
                 v -> { AlpakaConfig.instance.waypointsLabelScale = v; AlpakaConfig.save(); },
                 0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
                 "waypoints label name text size scale"));
@@ -2521,7 +2522,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("waypoints_route_range", "Route Reach",
                 "How close you have to come to a route's next stop for the route to move on.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.waypointsRouteRange,
+                config -> config.waypointsRouteRange,
                 v -> { AlpakaConfig.instance.waypointsRouteRange = Math.round(v * 2.0f) / 2.0f; AlpakaConfig.save(); },
                 1.0f, 10.0f, val -> String.format(Locale.ROOT, "%.1f blocks", val),
                 "waypoints route range reach distance radius advance next stop"));
@@ -2529,7 +2530,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("waypoints_route_next_count", "Stops Ahead",
                 "How many stops after the next one a route shows.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.waypointsRouteNextCount,
+                config -> config.waypointsRouteNextCount,
                 v -> { AlpakaConfig.instance.waypointsRouteNextCount = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 5.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
                 "waypoints route next count ahead look ahead stops shown"));
@@ -2611,7 +2612,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("etherwarp_thickness", "Outline Thickness",
                 "How thick the target box's edges are.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpOverlayThickness,
+                config -> config.etherwarpOverlayThickness,
                 v -> { AlpakaConfig.instance.etherwarpOverlayThickness = v; AlpakaConfig.save(); },
                 0.5f, 6.0f, val -> String.format(Locale.ROOT, "%.1f px", val),
                 "etherwarp outline thickness width line edge px pixels"));
@@ -2633,7 +2634,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("etherwarp_line_width", "Line Thickness",
                 "How thick the line to the target is.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.etherwarpLineWidth,
+                config -> config.etherwarpLineWidth,
                 v -> { AlpakaConfig.instance.etherwarpLineWidth = v; AlpakaConfig.save(); },
                 1.0f, 12.0f, val -> String.format(Locale.ROOT, "%.0f px", val),
                 "etherwarp line thickness width thin thick px pixels"));
@@ -2909,7 +2910,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("slayer_hud_afk_pause", "Pause After Idle",
                 "How long you can stand still before the session timer pauses.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.slayerHudAfkPauseSeconds,
+                config -> config.slayerHudAfkPauseSeconds,
                 v -> { AlpakaConfig.instance.slayerHudAfkPauseSeconds = v; AlpakaConfig.save(); },
                 5.0f, 300.0f, AlpakaConfigRegistry::formatDuration,
                 "slayer session timer pause afk idle stand still seconds duration threshold session pause after standing still idle time"));
@@ -3501,7 +3502,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("pickaxe_cooldown_thickness", "Thickness",
                 "How thick the ring or bar is.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.pickaxeCooldownThickness,
+                config -> config.pickaxeCooldownThickness,
                 v -> { AlpakaConfig.instance.pickaxeCooldownThickness = v; AlpakaConfig.save(); },
                 PickaxeCooldownFeature.MIN_THICKNESS, PickaxeCooldownFeature.MAX_THICKNESS,
                 val -> String.format(Locale.ROOT, "%.1f px", val),
@@ -3681,7 +3682,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("name_tag_speed", "Animation Speed",
                 "How fast the colors move and the letters bob.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.nameTagAnimationSpeed,
+                config -> config.nameTagAnimationSpeed,
                 v -> { AlpakaConfig.instance.nameTagAnimationSpeed = v; AlpakaConfig.save(); },
                 0.2f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "name tag animation speed fast slow"));
@@ -3689,7 +3690,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("name_tag_scale", "Name Tag Size",
                 "How big the tag is. 1.00x is vanilla.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.nameTagScale,
+                config -> config.nameTagScale,
                 v -> { AlpakaConfig.instance.nameTagScale = v; AlpakaConfig.save(); },
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "name tag size scale big small relative"));
@@ -3697,7 +3698,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("name_tag_height", "Name Tag Height",
                 "Raises or lowers the tag from where vanilla would put it.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.nameTagHeightOffset,
+                config -> config.nameTagHeightOffset,
                 v -> { AlpakaConfig.instance.nameTagHeightOffset = v; AlpakaConfig.save(); },
                 -0.5f, 0.5f, val -> String.format(Locale.ROOT, "%+.2f blocks", val),
                 "name tag height offset raise lower position up down"));
@@ -3740,7 +3741,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("name_tag_bg_opacity", "Backdrop Opacity",
                 "How dark the backdrop is. Vanilla is 25%.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.nameTagBackgroundOpacity,
+                config -> config.nameTagBackgroundOpacity,
                 v -> { AlpakaConfig.instance.nameTagBackgroundOpacity = v; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> val == 0.0f ? "Off (0%)" : String.format(Locale.ROOT, "%.0f%%", val),
                 "name tag background backdrop opacity dark box darkening letters"));
@@ -3775,7 +3776,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("chroma_hat_opacity", "Hat Opacity",
                 "How solid the hat looks.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.chromaHatOpacity,
+                config -> config.chromaHatOpacity,
                 v -> { AlpakaConfig.instance.chromaHatOpacity = v; AlpakaConfig.save(); },
                 10.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "chroma hat opacity transparent translucent alpha"));
@@ -3783,7 +3784,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("chroma_hat_size", "Hat Size",
                 "How big the hat is, brim width and height.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.chromaHatSize,
+                config -> config.chromaHatSize,
                 v -> { AlpakaConfig.instance.chromaHatSize = v; AlpakaConfig.save(); },
                 0.6f, 1.6f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "chroma hat size scale big small brim"));
@@ -3791,7 +3792,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("chroma_hat_height", "Hat Height",
                 "Raises or lowers the hat. At 0 it rests on the head without touching the skin.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.chromaHatHeightOffset,
+                config -> config.chromaHatHeightOffset,
                 v -> { AlpakaConfig.instance.chromaHatHeightOffset = v; AlpakaConfig.save(); },
                 -0.3f, 0.3f, val -> String.format(Locale.ROOT, "%+.2f blocks", val),
                 "chroma hat height offset raise lower float sit position"));
@@ -3840,7 +3841,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("aura_size", "Aura Size",
                 "How far the aura reaches out from you.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.auraSize,
+                config -> config.auraSize,
                 v -> { AlpakaConfig.instance.auraSize = v; AlpakaConfig.save(); },
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "aura size scale big small radius wide"));
@@ -3848,7 +3849,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("aura_speed", "Animation Speed",
                 "How fast the aura moves.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.auraSpeed,
+                config -> config.auraSpeed,
                 v -> { AlpakaConfig.instance.auraSpeed = v; AlpakaConfig.save(); },
                 0.2f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "aura animation speed fast slow"));
@@ -3856,7 +3857,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("aura_brightness", "Brightness",
                 "How strongly the aura glows.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.auraBrightness,
+                config -> config.auraBrightness,
                 v -> { AlpakaConfig.instance.auraBrightness = v; AlpakaConfig.save(); },
                 10.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "aura brightness glow strength intensity opacity"));
@@ -3873,7 +3874,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("player_scale_x", "Width (X)",
                 "How wide your model is, across the shoulders. 1.00x is vanilla.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.playerScaleX,
+                config -> config.playerScaleX,
                 v -> { AlpakaConfig.instance.playerScaleX = PlayerScaleFeature.snap(v); AlpakaConfig.save(); },
                 PlayerScaleFeature.MIN_SCALE, PlayerScaleFeature.MAX_SCALE, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "player scale width x axis wide thin narrow broad side to side"));
@@ -3881,7 +3882,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("player_scale_y", "Height (Y)",
                 "How tall your model is. The feet stay on the ground, so it grows upward.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.playerScaleY,
+                config -> config.playerScaleY,
                 v -> { AlpakaConfig.instance.playerScaleY = PlayerScaleFeature.snap(v); AlpakaConfig.save(); },
                 PlayerScaleFeature.MIN_SCALE, PlayerScaleFeature.MAX_SCALE, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "player scale height y axis tall short giant tiny feet to head upwards"));
@@ -3889,7 +3890,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("player_scale_z", "Depth (Z)",
                 "How deep your model is, front to back. It turns with the body, whichever way you face.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.playerScaleZ,
+                config -> config.playerScaleZ,
                 v -> { AlpakaConfig.instance.playerScaleZ = PlayerScaleFeature.snap(v); AlpakaConfig.save(); },
                 PlayerScaleFeature.MIN_SCALE, PlayerScaleFeature.MAX_SCALE, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "player scale depth z axis thick flat paper thin"));
@@ -3963,7 +3964,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("rare_drop_animation_min_value", "Minimum Value",
                 "What another drop has to be worth for the animation. Needs Network Features for prices.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.rareDropAnimationMinValue,
+                config -> config.rareDropAnimationMinValue,
                 v -> { AlpakaConfig.instance.rareDropAnimationMinValue = v; AlpakaConfig.save(); },
                 0.5f, 100.0f, val -> String.format(Locale.ROOT, "%.1fM", val),
                 "rare drop animation minimum value price worth coins threshold"));
@@ -3985,7 +3986,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("rare_drop_animation_size", "Size",
                 "How big the item and its texts are.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.rareDropAnimationSize,
+                config -> config.rareDropAnimationSize,
                 v -> { AlpakaConfig.instance.rareDropAnimationSize = v; AlpakaConfig.save(); },
                 0.5f, 2.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "rare drop animation size scale big small"));
@@ -3993,7 +3994,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("rare_drop_animation_duration", "Duration",
                 "How long the drop stays before it fades away.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.rareDropAnimationDuration,
+                config -> config.rareDropAnimationDuration,
                 v -> { AlpakaConfig.instance.rareDropAnimationDuration = v; AlpakaConfig.save(); },
                 3.0f, 12.0f, val -> String.format(Locale.ROOT, "%.1f s", val),
                 "rare drop animation duration time long short seconds"));
@@ -4024,7 +4025,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("custom_damage_tag_scale", "Damage Tag Size",
                 "How big the custom damage numbers are. Crits are drawn a quarter larger.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.customDamageTagScale,
+                config -> config.customDamageTagScale,
                 v -> { AlpakaConfig.instance.customDamageTagScale = v; AlpakaConfig.save(); },
                 0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.2fx", val),
                 "damage tag size scale big small"));
@@ -4032,7 +4033,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("custom_damage_tag_duration", "Damage Tag Duration",
                 "How long a number stays before it has faded out.",
                 ConfigCategory.COSMETICS,
-                () -> (float) AlpakaConfig.instance.customDamageTagDurationMs,
+                config -> (float) config.customDamageTagDurationMs,
                 v -> { AlpakaConfig.instance.customDamageTagDurationMs = Math.round(v / 50f) * 50; AlpakaConfig.save(); },
                 400.0f, 3000.0f, val -> String.format(Locale.ROOT, "%.2f s", Math.round(val / 50f) * 50 / 1000f),
                 "damage tag duration time lifetime fade long short"));
@@ -4040,7 +4041,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("custom_damage_tag_pop", "Pop Strength",
                 "How far a number overshoots its size when it appears. 0% just grows in.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.customDamageTagPopStrength * 100f,
+                config -> config.customDamageTagPopStrength * 100f,
                 v -> { AlpakaConfig.instance.customDamageTagPopStrength = v / 100f; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "damage tag pop bounce overshoot animation"));
@@ -4048,7 +4049,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("custom_damage_tag_rise", "Float Height",
                 "How far a number drifts upward while it fades.",
                 ConfigCategory.COSMETICS,
-                () -> AlpakaConfig.instance.customDamageTagRise,
+                config -> config.customDamageTagRise,
                 v -> { AlpakaConfig.instance.customDamageTagRise = v; AlpakaConfig.save(); },
                 0.0f, 2.0f, val -> String.format(Locale.ROOT, "%.2f blocks", val),
                 "damage tag float rise up drift height upwards"));
@@ -4203,7 +4204,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("inventory_buttons_rounding", "Corner Rounding",
                 "How round the corners of the Alpaka style's tiles are.",
                 ConfigCategory.SOUND_MISC,
-                () -> (float) AlpakaConfig.instance.inventoryButtonsRounding,
+                config -> (float) config.inventoryButtonsRounding,
                 v -> { AlpakaConfig.instance.inventoryButtonsRounding = Math.round(v); AlpakaConfig.save(); },
                 0.0f, 9.0f,
                 val -> Math.round(val) + " px",
@@ -4410,7 +4411,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("custom_sounds_volume", "Volume",
                 "How loud the custom sounds play.",
                 ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.customSoundsVolume,
+                config -> config.customSoundsVolume,
                 v -> { AlpakaConfig.instance.customSoundsVolume = v; AlpakaConfig.save(); },
                 0.0f, 1.0f, val -> String.format(Locale.ROOT, "%d%%", Math.round(val * 100)),
                 "custom sounds volume loudness audio gain percent level effects"));
@@ -4425,7 +4426,7 @@ public class AlpakaConfigRegistry {
                 "button click sound ui audio feedback chime ui button click sound"));
 
         OPTIONS.add(soundVolume("custom_sound_button_click_volume", "Volume", "button click",
-                () -> AlpakaConfig.instance.customSoundButtonClickVolume,
+                config -> config.customSoundButtonClickVolume,
                 v -> AlpakaConfig.instance.customSoundButtonClickVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_button_click_test", "button click",
@@ -4439,7 +4440,7 @@ public class AlpakaConfigRegistry {
                 "hotbar scroll slot equip switch audio sound"));
 
         OPTIONS.add(soundVolume("custom_sound_hotbar_scroll_volume", "Volume", "hotbar scroll",
-                () -> AlpakaConfig.instance.customSoundHotbarScrollVolume,
+                config -> config.customSoundHotbarScrollVolume,
                 v -> AlpakaConfig.instance.customSoundHotbarScrollVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_hotbar_scroll_test", "hotbar scroll",
@@ -4453,7 +4454,7 @@ public class AlpakaConfigRegistry {
                 "inventory open close gui container sound audio custom inventory open/close sound"));
 
         OPTIONS.add(soundVolume("custom_sound_inventory_open_close_volume", "Volume", "open/close",
-                () -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume,
+                config -> config.customSoundInventoryOpenCloseVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryOpenCloseVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_inventory_open_close_test", "open/close",
@@ -4467,7 +4468,7 @@ public class AlpakaConfigRegistry {
                 "inventory click item pickup container sound audio custom"));
 
         OPTIONS.add(soundVolume("custom_sound_inventory_click_volume", "Volume", "inventory click",
-                () -> AlpakaConfig.instance.customSoundInventoryClickVolume,
+                config -> config.customSoundInventoryClickVolume,
                 v -> AlpakaConfig.instance.customSoundInventoryClickVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_inventory_click_test", "inventory click",
@@ -4483,7 +4484,7 @@ public class AlpakaConfigRegistry {
                 "rare drop sound slayer loot celebration audio slayer rare drop sound"));
 
         OPTIONS.add(soundVolume("custom_sound_rare_drop_volume", "Volume", "rare drop",
-                () -> AlpakaConfig.instance.customSoundRareDropVolume,
+                config -> config.customSoundRareDropVolume,
                 v -> AlpakaConfig.instance.customSoundRareDropVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_rare_drop_test", "rare drop",
@@ -4497,7 +4498,7 @@ public class AlpakaConfigRegistry {
                 "boss spawn sound notification alert audio"));
 
         OPTIONS.add(soundVolume("custom_sound_notification_volume", "Volume", "boss spawn",
-                () -> AlpakaConfig.instance.customSoundNotificationVolume,
+                config -> config.customSoundNotificationVolume,
                 v -> AlpakaConfig.instance.customSoundNotificationVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_notification_test", "boss spawn",
@@ -4511,7 +4512,7 @@ public class AlpakaConfigRegistry {
                 "player hurt sound damage hit audio custom"));
 
         OPTIONS.add(soundVolume("custom_sound_player_hurt_volume", "Volume", "player hurt",
-                () -> AlpakaConfig.instance.customSoundPlayerHurtVolume,
+                config -> config.customSoundPlayerHurtVolume,
                 v -> AlpakaConfig.instance.customSoundPlayerHurtVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_player_hurt_test", "player hurt",
@@ -4525,7 +4526,7 @@ public class AlpakaConfigRegistry {
                 "blaze death sound kill slayer audio custom own kills"));
 
         OPTIONS.add(soundVolume("custom_sound_blaze_death_volume", "Volume", "blaze death",
-                () -> AlpakaConfig.instance.customSoundBlazeDeathVolume,
+                config -> config.customSoundBlazeDeathVolume,
                 v -> AlpakaConfig.instance.customSoundBlazeDeathVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_blaze_death_test", "blaze death",
@@ -4539,7 +4540,7 @@ public class AlpakaConfigRegistry {
                 "zombie remedy cure villager sound audio custom"));
 
         OPTIONS.add(soundVolume("custom_sound_zombie_remedy_volume", "Volume", "zombie remedy",
-                () -> AlpakaConfig.instance.customSoundZombieRemedyVolume,
+                config -> config.customSoundZombieRemedyVolume,
                 v -> AlpakaConfig.instance.customSoundZombieRemedyVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_zombie_remedy_test", "zombie remedy",
@@ -4553,7 +4554,7 @@ public class AlpakaConfigRegistry {
                 "successful hit crit critical attack sound audio custom"));
 
         OPTIONS.add(soundVolume("custom_sound_successful_hit_volume", "Volume", "successful hit",
-                () -> AlpakaConfig.instance.customSoundSuccessfulHitVolume,
+                config -> config.customSoundSuccessfulHitVolume,
                 v -> AlpakaConfig.instance.customSoundSuccessfulHitVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_successful_hit_test", "successful hit",
@@ -4569,7 +4570,7 @@ public class AlpakaConfigRegistry {
                 "low hp health heartbeat sound survival audio custom lowhp pulse alert low hp heartbeat sound"));
 
         OPTIONS.add(soundVolume("custom_sound_low_hp_heartbeat_volume", "Volume", "heartbeat",
-                () -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume,
+                config -> config.customSoundLowHpHeartbeatVolume,
                 v -> AlpakaConfig.instance.customSoundLowHpHeartbeatVolume = v));
 
         OPTIONS.add(soundTest("custom_sound_low_hp_heartbeat_test", "heartbeat",
@@ -4578,7 +4579,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("low_hp_heartbeat_threshold", "Heartbeat Threshold",
                 "The health percentage at which the heartbeat starts.",
                 ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.lowHpHeartbeatThreshold * 100.0f,
+                config -> config.lowHpHeartbeatThreshold * 100.0f,
                 v -> { AlpakaConfig.instance.lowHpHeartbeatThreshold = v / 100.0f; AlpakaConfig.save(); },
                 5.0f, 80.0f, val -> String.format(Locale.ROOT, "%.0f%%", val),
                 "heartbeat low hp health percentage threshold trigger sound volume heartbeat hp threshold"));
@@ -4612,7 +4613,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("etherwarp_sound_volume", "Volume",
                 "How loud the Etherwarp sound plays.",
                 ConfigCategory.SOUND_MISC,
-                () -> AlpakaConfig.instance.etherwarpSoundVolume,
+                config -> config.etherwarpSoundVolume,
                 v -> { AlpakaConfig.instance.etherwarpSoundVolume = v; AlpakaConfig.save(); },
                 0.1f, 2.0f, val -> String.format(Locale.ROOT, "%.0f%%", val * 100.0f),
                 "etherwarp sound volume loud quiet"));
@@ -4814,7 +4815,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("dungeon_solver_line_width", "Line Thickness",
                 "How thick box edges and lines are.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.dungeonSolverLineWidth,
+                config -> config.dungeonSolverLineWidth,
                 v -> { AlpakaConfig.instance.dungeonSolverLineWidth = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
                 1.0f, 6.0f, val -> String.format(Locale.ROOT, "%.1f px", val),
                 "dungeon solver line thickness width outline px pixels"));
@@ -4886,7 +4887,7 @@ public class AlpakaConfigRegistry {
                 "How long after a terminal opens clicks are ignored. The server also has to tick once per 50 ms of it, "
                         + "so a lagging server waits longer.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.terminalFirstClickMs,
+                config -> (float) config.terminalFirstClickMs,
                 v -> { AlpakaConfig.instance.terminalFirstClickMs = Math.round(v / 10.0f) * 10; AlpakaConfig.save(); },
                 350.0f, 800.0f, val -> String.format(Locale.ROOT, "%d ms", Math.round(val)),
                 "terminal first click delay ms milliseconds ticks protection"));
@@ -4972,7 +4973,7 @@ public class AlpakaConfigRegistry {
                 "How large the cells of the custom window are. It shrinks to fit the screen. "
                         + "The Minecraft style goes in whole steps (1x, 2x, 3x), so its items stay sharp.",
                 ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.terminalGuiScale,
+                config -> config.terminalGuiScale,
                 v -> { AlpakaConfig.instance.terminalGuiScale = Math.round(v * 10.0f) / 10.0f; AlpakaConfig.save(); },
                 1.0f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
                 "terminal gui size scale cells bigger larger"));
@@ -5002,7 +5003,7 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("terminal_gui_roundness", "Corner Roundness",
                 "How round the cells and the window are in Flat and Glass, from square to round cells.",
                 ConfigCategory.SKYBLOCK,
-                () -> (float) AlpakaConfig.instance.terminalGuiRoundness,
+                config -> (float) config.terminalGuiRoundness,
                 v -> { AlpakaConfig.instance.terminalGuiRoundness = Math.round(v / 5.0f) * 5; AlpakaConfig.save(); },
                 0.0f, 100.0f, val -> Math.round(val / 5.0f) * 5 + "%",
                 "terminal gui corner roundness rounded radius round square circle"));
@@ -5239,7 +5240,7 @@ public class AlpakaConfigRegistry {
 
     /** A 0-100% volume slider for one custom sound, on top of the shared custom sounds volume. */
     private static ConfigOption soundVolume(String id, String title, String sound,
-                                            Supplier<Float> getter, Consumer<Float> setter) {
+                                            Function<AlpakaConfig, Float> getter, Consumer<Float> setter) {
         return new ConfigOption(id, title,
                 "How loud this sound plays, on top of the custom sounds volume.",
                 ConfigCategory.SOUND_MISC,

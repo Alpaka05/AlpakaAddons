@@ -93,6 +93,8 @@ public class ConfigOption {
     private float minVal;
     private float maxVal;
     private Function<Float, String> formatter;
+    /** The config field a slider shows, or null for one made from a plain getter, whose default is not known. */
+    private Function<AlpakaConfig, Float> sliderField;
 
     // Action
     private Consumer<Screen> actionHandler;
@@ -158,6 +160,18 @@ public class ConfigOption {
         this.maxVal = maxVal;
         this.formatter = formatter;
         this.keywords = (title + " " + description + " " + keywords).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * A slider over a field of the config. Given the field rather than a getter, as a color option
+     * is, so its default can be read from a fresh config and the menu can offer to go back to it.
+     */
+    public ConfigOption(String id, String title, String description, ConfigCategory category,
+                        Function<AlpakaConfig, Float> field, Consumer<Float> setterFloat,
+                        float minVal, float maxVal, Function<Float, String> formatter, String keywords) {
+        this(id, title, description, category, () -> field.apply(AlpakaConfig.instance), setterFloat,
+                minVal, maxVal, formatter, keywords);
+        this.sliderField = field;
     }
 
     // Action button constructor
@@ -457,6 +471,26 @@ public class ConfigOption {
     }
     public float getMinVal() { return minVal; }
     public float getMaxVal() { return maxVal; }
+
+    /** Whether the slider's default is known, so it can be put back to it. */
+    public boolean hasSliderDefault() { return sliderField != null; }
+
+    /** The value a fresh config holds for a slider with {@link #hasSliderDefault}. */
+    public float getDefaultFloat() {
+        return Math.max(minVal, Math.min(maxVal, sliderField.apply(defaults())));
+    }
+
+    /**
+     * Whether the slider is away from its default, as the player sees it: a drag back to the same
+     * shown number counts as the default, even when the value behind it is off by a fraction.
+     */
+    public boolean isSliderChanged() {
+        return sliderField != null && !format(getDefaultFloat()).equals(getFormattedValue());
+    }
+
+    public void resetSlider() {
+        if (sliderField != null) setFloat(getDefaultFloat());
+    }
 
     public double getSliderNormalizedValue() {
         if (maxVal <= minVal) return 0.0;

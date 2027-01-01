@@ -58,7 +58,7 @@ class DisableAllFeaturesTest {
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
-            "dungeonDoorHighlight", "islandMinimapEnabled", "dungeonSecretsEnabled",
+            "dungeonDoorHighlight", "dungeonRunTimelineEnabled", "islandMinimapEnabled", "dungeonSecretsEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -85,6 +85,7 @@ class DisableAllFeaturesTest {
             "dungeonSecretsShowOthers", "dungeonSecretsShowLevers", "dungeonSecretsShowEntrances", "dungeonSecretsShowSuperbooms",
             "dungeonSecretsShowMines", "dungeonSecretsShowEtherwarps", "dungeonSecretsShowPearls", "dungeonSecretsShowFairySouls",
             "starredMobsHideNames", "starredMobsHighlightStyle",
+            "dungeonRunTimelineChatHint", "dungeonRunTimelineKeep",
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",
             "blockIgnoreDepth", "blockIgnorePlants", "blockHideOnEtherwarp",

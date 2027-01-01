@@ -54,7 +54,7 @@ class DisableAllFeaturesTest {
             "bossSpawnAlertEnabled", "minibossAlertEnabled", "slayerTimerEnabled",
             "slayerHudEnabled", "playerRequestsEnabled", "npcPromptsEnabled", "vanguardHelperEnabled",
             "cacheResourcePackEnabled", "priceGuardEnabled", "guildPrefixEnabled", "bridgeBotFormatterEnabled", "ragnarockEnabled", "pickaxeCooldownEnabled",
-            "onlyCritDamageEnabled", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
+            "onlyCritDamageEnabled", "svenAlphaChiefSolver", "ignoreFillerPanesEnabled", "dungeonMapEnabled", "leapMenuEnabled",
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
@@ -94,7 +94,7 @@ class DisableAllFeaturesTest {
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
             "originalTextures", "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
-            "slayerHudPauseOutsideArea", "minibossAlertOthers",
+            "slayerHudPauseOutsideArea", "minibossAlertOthers", "svenAlphaChiefSolverLine",
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
             "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",

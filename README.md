@@ -65,7 +65,7 @@ Alpaka Addons is most useful for **Slayers** and **Dungeons**, but a lot of it h
 - **Slayer Drop Tracker:** counts kills and rare drops per slayer, with a sound on rare drops and optional share buttons for the rarest one. `/alpakaslayer since <item>` tells you how many bosses ago a drop last came.
 - **Boss Timer:** times every fight from spawn to death, calls out personal bests per slayer tier and shows the running time on screen.
 - **Session HUD:** live stats while a quest is active, with a choice of lines. It can be limited to slayer areas and pauses when you are idle.
-- **Boss Spawn Alert** and **Miniboss Alert**.
+- **Boss Spawn Alert** and **Miniboss Alert**, and the **Sven Alpha Chief Solver**, which marks the wolf to hit on Sven Packmaster V.
 - **Clean Blaze** hides the particles, fire, attunement dust and Wisp pet pools of the Blaze slayer, and **Fire Pit Highlight** marks the pits on the floor.
 - `/alpakastats` stores your stats in a folder you choose, for example a cloud-synced one, so they follow you across PCs.
 

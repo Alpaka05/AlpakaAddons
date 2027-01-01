@@ -10,8 +10,9 @@ import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.world.phys.AABB
 
 /**
- * The three ways a mob can be highlighted, used by the dungeon Starred Mobs Highlight: a glowing
- * outline, a box around its hitbox, or a color laid over its model.
+ * The three ways a mob can be highlighted, used by the dungeon Starred Mobs Highlight (and the
+ * outline by the Sven Alpha Chief Solver): a glowing outline, a box around its hitbox, or a color
+ * laid over its model.
  */
 object EntityHighlight {
 

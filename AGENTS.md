@@ -123,6 +123,12 @@ mind:
   redesigned config menu and design language (AlpakaStyle) and builds as 2.0.0-alpha
   (`version_line=2.0.0`). Every PR goes against main, and only one PR per change. Releases are
   26.3 only.
+- `private` (since 2027-01-01): the maintainer's own version on Minecraft 26.4.1, main plus features
+  that go into no release (Dopamine Mining so far). `alpaka-private-build` (a timer on the server)
+  merges main into it by itself, runs the tests and deploys it to the OneClient cluster
+  "26.4.1 skyblock". A private feature is branched off `origin/private` and pushed there
+  (`git push origin HEAD:private`), without a PR against main. Never merge `private` into main or
+  base a PR or a release on it. How to work with it: `.agents/rules/shipping.md`.
 - `mc-26.2`: the 26.2 line, kept as main was on 2026-12-07 (2254af049) when 26.3 took over. Frozen;
   the maintainer may pick it up again. Only touched when the maintainer asks; nothing is synced or
   twinned to it by default.

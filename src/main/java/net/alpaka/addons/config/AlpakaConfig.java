@@ -1172,7 +1172,7 @@ public class AlpakaConfig {
 
     /**
      * The Skyblock profile each account last played, by account uuid. Hypixel only names the profile
-     * a moment after joining Skyblock; until then the wheel opens for this one.
+     * a moment after joining Skyblock; until then the wheel opens for this one. Main Hypixel only.
      */
     public Map<String, String> lastSkyblockProfiles = new HashMap<>();
 

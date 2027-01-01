@@ -85,6 +85,16 @@ public final class ServerPackCache {
         return server != null && server.ip != null && isHypixelHost(server.ip);
     }
 
+    /** Hypixel itself and not its alpha server, which has profiles of its own. */
+    public static boolean isMainHypixel(ServerData server) {
+        return isHypixel(server) && !isAlphaHost(server.ip);
+    }
+
+    static boolean isAlphaHost(String ip) {
+        String host = ServerAddress.parseString(ip.trim()).getHost().toLowerCase(Locale.ROOT);
+        return host.equals("alpha.hypixel.net") || host.equals("alpha.hypixel.net.");
+    }
+
     static boolean isHypixelHost(String ip) {
         String host = ServerAddress.parseString(ip.trim()).getHost().toLowerCase(Locale.ROOT);
         if (host.endsWith(".")) host = host.substring(0, host.length() - 1);

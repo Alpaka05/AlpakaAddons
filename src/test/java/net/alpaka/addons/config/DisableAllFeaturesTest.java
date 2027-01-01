@@ -36,7 +36,7 @@ class DisableAllFeaturesTest {
      */
     private static final Set<String> SWITCHES = Set.of(
             // General
-            "allowApiCalls", "updateNotificationsEnabled",
+            "allowApiCalls", "updateNotificationsEnabled", "alwaysSkyblockEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
             "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter", "hidePlayersEnabled",
@@ -63,7 +63,7 @@ class DisableAllFeaturesTest {
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
             // Utility and sounds
-            "alwaysSprintEnabled", "keepCursorPositionEnabled", "alwaysSkyblockEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
+            "alwaysSprintEnabled", "keepCursorPositionEnabled", "commandShortcutsEnabled", "inventoryButtonsEnabled", "customSoundsEnabled", "muteVanillaSoundsInBlazeSlayer",
             "customSoundButtonClick", "customSoundHotbarScroll", "customSoundInventoryOpenClose",
             "customSoundInventoryClick", "customSoundRareDrop", "customSoundNotification",
             "customSoundPlayerHurt", "customSoundBlazeDeath", "customSoundZombieRemedy",

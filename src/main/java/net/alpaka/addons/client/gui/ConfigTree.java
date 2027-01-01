@@ -111,6 +111,8 @@ public final class ConfigTree {
         return Set.of(
             // General
             "allow_api_calls", "update_notifications", "menu_font", "menu_theme", "menu_animations", "menu_accent_color",
+            // SkyBlock, kept apart from the list below so it does not collide with other changes there
+            "sven_alpha_chief_solver",
             // Markets, kept apart the same way
             "price_guard",
             // Dungeon, kept apart the same way
@@ -232,7 +234,7 @@ public final class ConfigTree {
             {{"SkyBlock"},
                     {"Dungeon", "dungeon_map_enabled", "dungeon_door_highlight", "leap_menu_enabled", "starred_mobs_highlight", "teammate_class_glow", "dungeon_solvers", "terminal_solvers", "terminal_custom_gui", "device_solvers"},
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
-                            "slayer_rng_drop_guild_chat",
+                            "slayer_rng_drop_guild_chat", "sven_alpha_chief_solver",
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "waypoints", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "ignore_filler_panes", "item_protection", "cache_resource_pack",

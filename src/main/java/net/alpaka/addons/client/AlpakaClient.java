@@ -107,6 +107,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.playernotes.PlayerNotesFeature.register();
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
+        net.alpaka.addons.features.rpghud.RpgHud.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();
         // After the last of the mod's keys above; see AlpakaKeyBinds.
         AlpakaKeyBinds.finishRegistration();

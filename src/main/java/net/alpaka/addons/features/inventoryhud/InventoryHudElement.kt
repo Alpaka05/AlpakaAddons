@@ -4,6 +4,7 @@ import java.util.Locale
 import net.alpaka.addons.client.hud.HudBounds
 import net.alpaka.addons.client.hud.HudElement
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.rpghud.RpgCluster
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 
@@ -58,7 +59,11 @@ object InventoryHudElement : HudElement {
     override fun bounds(): HudBounds =
         InventoryHudRenderer.footprint(AlpakaConfig.instance, Minecraft.getInstance())
 
+    /** In the RPG HUD's block, or above it in its look, the panel is on the hotbar's grid and has no scale. */
+    private fun inBlock(): Boolean = AlpakaConfig.instance.inventoryHudAttachToHotbar && RpgCluster.stylesInventory()
+
     override fun adjustScale(notches: Double) {
+        if (inBlock()) return
         val cfg = AlpakaConfig.instance
         val next = cfg.inventoryHudScale + (notches * SCALE_PER_NOTCH).toFloat()
         cfg.inventoryHudScale = (Math.round(next * 100.0f) / 100.0f)
@@ -79,7 +84,8 @@ object InventoryHudElement : HudElement {
         InventoryHudRenderer.drawPanel(graphics, x, y, AlpakaConfig.instance.inventoryHudScale, 1.0f)
     }
 
-    override fun scaleValue(): Float = AlpakaConfig.instance.inventoryHudScale
+    override fun scaleValue(): Float = if (inBlock()) 1.0f else AlpakaConfig.instance.inventoryHudScale
 
-    override fun scaleLabel(): String = String.format(Locale.ROOT, "%.2fx", AlpakaConfig.instance.inventoryHudScale)
+    override fun scaleLabel(): String =
+        if (inBlock()) "RPG HUD" else String.format(Locale.ROOT, "%.2fx", AlpakaConfig.instance.inventoryHudScale)
 }

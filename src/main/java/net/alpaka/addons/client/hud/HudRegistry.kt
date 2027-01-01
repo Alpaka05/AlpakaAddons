@@ -27,7 +27,8 @@ object HudRegistry {
         InventoryHudElement,
         net.alpaka.addons.features.dungeonmap.DungeonMapHudElement,
         net.alpaka.addons.features.dopamine.MiningComboHudElement,
-        net.alpaka.addons.features.minimap.MinimapHudElement
+        net.alpaka.addons.features.minimap.MinimapHudElement,
+        net.alpaka.addons.features.rpghud.RpgHudElement
     )
 
     /**

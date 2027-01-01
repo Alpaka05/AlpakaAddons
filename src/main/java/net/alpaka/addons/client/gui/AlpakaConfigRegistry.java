@@ -288,8 +288,9 @@ public class AlpakaConfigRegistry {
                 },
                 "reset all settings default defaults factory restore clear confirm prompt confirmation")
                 .confirm("Reset All Settings",
-                        "Puts every setting of Alpaka Addons back to its default, HUD positions, keys and Command Wheel commands included. "
-                                + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
+                        "Puts every setting of Alpaka Addons back to its default, HUD positions, keys, Command Wheel commands and Inventory Buttons included. "
+                                + "Slayer stats, terminal best times, viewmodel presets, saved colors, chat filters, aliases, key shortcuts "
+                                + "and your SkyKings key are kept. This cannot be undone.",
                         "Reset All", true));
 
         OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",

@@ -79,7 +79,7 @@ public final class HandItemGlowFeature {
     private static final Set<Object> HAND_SUBMITS = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public static boolean isEnabled() {
-        return AlpakaConfig.instance.itemSizeFeatureEnabled && AlpakaConfig.instance.itemGlowEnabled;
+        return AlpakaConfig.instance.itemGlowEnabled;
     }
 
     /** Builds the pipelines up front, so they are compiled with vanilla's rather than on first use. */

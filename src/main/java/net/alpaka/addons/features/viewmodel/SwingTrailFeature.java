@@ -92,7 +92,7 @@ public final class SwingTrailFeature {
     private static final Vector3f eye = new Vector3f();
 
     public static boolean isEnabled() {
-        return AlpakaConfig.instance.itemSizeFeatureEnabled && AlpakaConfig.instance.itemSwingTrailEnabled;
+        return AlpakaConfig.instance.itemSwingTrailEnabled;
     }
 
     // ---------------------------------------------------------------------------------------------

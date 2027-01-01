@@ -1,5 +1,6 @@
 package net.alpaka.addons.utils;
 
+import net.alpaka.addons.config.AlpakaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.scores.DisplaySlot;
@@ -40,7 +41,8 @@ public class SkyblockUtils {
     private static java.lang.ref.WeakReference<Object> cachedForLevel = null;
 
     /**
-     * Whether the player is on Hypixel Skyblock, cached for {@link #SKYBLOCK_CACHE_MS}.
+     * Whether the player is on Hypixel Skyblock, cached for {@link #SKYBLOCK_CACHE_MS}. Always true
+     * in a world while Always SkyBlock is on; {@link #detectsSkyblock()} leaves that switch out.
      *
      * The cache is what makes this callable from a render hook at all. Working the answer out means
      * a scoreboard lookup, a color strip and possibly a walk over every sidebar line, and
@@ -60,7 +62,9 @@ public class SkyblockUtils {
         skyblockCheckedAtMs = now;
         // A new reference only for a new level, not on every refresh.
         if (level != cachedLevel) cachedForLevel = level == null ? null : new java.lang.ref.WeakReference<>(level);
-        cachedOnSkyblock = computeOnSkyblock();
+        cachedOnSkyblock = AlpakaConfig.instance.alwaysSkyblockEnabled
+                ? level != null && mc.player != null
+                : detectsSkyblock();
         return cachedOnSkyblock;
     }
 
@@ -159,12 +163,15 @@ public class SkyblockUtils {
     }
 
     /**
+     * What the server itself says, without Always SkyBlock and not cached: for Quick Join, which
+     * has to know whether the player really is there, and for the diagnostics.
+     *
      * Detection is deliberately not based on the sidebar title alone. Hypixel renames that title
      * during events - it reads "BLAZE SIMULATOR" during one - which used to make this return false in
      * the middle of normal play and silently switch off every feature gated on it. The zone marker is
      * checked as well, which survives those renames.
      */
-    private static boolean computeOnSkyblock() {
+    public static boolean detectsSkyblock() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return false;
 

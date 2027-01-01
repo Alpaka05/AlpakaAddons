@@ -940,6 +940,8 @@ public class AlpakaConfig {
     public boolean alwaysSprintIgnoreGarden = false;
     /** The cursor stays put when Hypixel swaps one menu for the next (backpack pages and the like). */
     public boolean keepCursorPositionEnabled = true;
+    /** Every server and world counts as SkyBlock, for testing where the detection says no. */
+    public boolean alwaysSkyblockEnabled = false;
     /** Quick Join's main switch. Off for fresh installs: it sends a command nobody typed. */
     public boolean quickJoinEnabled = false;
     /** Quick Join sends /skyblock once after joining Hypixel. */
@@ -2293,6 +2295,7 @@ public class AlpakaConfig {
         this.alwaysSprintEnabled = false;
         this.keepCursorPositionEnabled = false;
         this.quickJoinEnabled = false;
+        this.alwaysSkyblockEnabled = false;
         this.expandChatHistory = false;
         this.chatPeekEnabled = false;
         this.chatInMenusEnabled = false;

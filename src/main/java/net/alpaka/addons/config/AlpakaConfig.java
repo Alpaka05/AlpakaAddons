@@ -2132,6 +2132,7 @@ public class AlpakaConfig {
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
+        this.hidePlayersEnabled = false;
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;

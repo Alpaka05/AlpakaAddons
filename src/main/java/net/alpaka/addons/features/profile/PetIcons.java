@@ -11,6 +11,8 @@ import net.minecraft.world.item.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +28,8 @@ import java.util.regex.Pattern;
  * Hypixel's API and resources don't carry the heads, so they come from the NEU item repository
  * (NotEnoughUpdates-REPO), which the profile viewer mods all draw theirs from: one small file per
  * pet and rarity, and one per skin. A head's texture never changes, so every one found is kept in
- * {@code config/alpaka-pet-heads.json} and asked for only once.
+ * {@code config/alpaka-pet-heads.json} and asked for only once. One that is not there is kept too,
+ * but only for a day: the repository gets a new pet some time after Hypixel does.
  */
 public final class PetIcons {
     private PetIcons() {}
@@ -48,6 +51,11 @@ public final class PetIcons {
     private static final AtomicBoolean SAVE_PENDING = new AtomicBoolean();
     private static final Object SAVE_LOCK = new Object();
     private static final long SAVE_DELAY_MS = 2_000L;
+    /**
+     * The file's entry for the day (since 1970) its missing heads were noted, next to the heads. No
+     * item is called that, so a version of the mod that doesn't know the entry never looks at it.
+     */
+    static final String MISSING_SINCE = "missing_since_day";
 
     /**
      * The pet's head: the skin's when it wears one, else the pet's own. Null while it is being
@@ -161,24 +169,39 @@ public final class PetIcons {
         synchronized (PetIcons.class) {
             if (textures == null) {
                 Map<String, String> fresh = new ConcurrentHashMap<>();
+                long today = LocalDate.now(ZoneOffset.UTC).toEpochDay();
                 try {
                     String json = AtomicJsonFile.read(file());
                     if (json != null) {
                         Map<String, String> fromFile = GSON.fromJson(json, new TypeToken<Map<String, String>>() {}.getType());
-                        // One by one: a hand-edited "null" would make putAll throw on the render thread.
-                        if (fromFile != null) {
-                            fromFile.forEach((id, texture) -> {
-                                if (id != null && texture != null) fresh.put(id, texture);
-                            });
-                        }
+                        if (fromFile != null) fresh.putAll(stillKnown(fromFile, today));
                     }
                 } catch (IOException | JsonParseException e) {
                     AlpakaAddons.LOGGER.warn("Couldn't read the pet heads; asking for them again", e);
                 }
+                fresh.putIfAbsent(MISSING_SINCE, Long.toString(today));
                 textures = fresh;
             }
             return textures;
         }
+    }
+
+    /**
+     * What still holds of the file: every head found, and the missing ones as long as they were
+     * noted today. Older ones are left out, so they are asked for again; they used to stay missing
+     * for good. A file from before the day was noted counts as old.
+     */
+    static Map<String, String> stillKnown(Map<String, String> fromFile, long today) {
+        String day = Long.toString(today);
+        boolean missingHolds = day.equals(fromFile.get(MISSING_SINCE));
+        Map<String, String> known = new HashMap<>();
+        fromFile.forEach((id, texture) -> {
+            // A hand-edited "null" has no place in the map this goes into.
+            if (id == null || texture == null || id.equals(MISSING_SINCE)) return;
+            if (!texture.isEmpty() || missingHolds) known.put(id, texture);
+        });
+        known.put(MISSING_SINCE, day);
+        return known;
     }
 
     /**

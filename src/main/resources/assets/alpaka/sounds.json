@@ -74,6 +74,16 @@
       "alpaka:random/successful_hit"
     ]
   },
+  "hit_marker": {
+    "sounds": [
+      "alpaka:hit_marker"
+    ]
+  },
+  "hit_marker_kill": {
+    "sounds": [
+      "alpaka:hit_marker_kill"
+    ]
+  },
   "hotbar_equip": {
     "sounds": [
       "alpaka:hotbar_equip"

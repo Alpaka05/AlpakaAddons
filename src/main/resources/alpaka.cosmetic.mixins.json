@@ -57,6 +57,7 @@
     "LightmapMixin",
     "LightningBoltMixin",
     "LivingEntityMixin",
+    "LivingEntityHitMarkerMixin",
     "LivingEntityRenderStateMixin",
     "LivingEntityRendererMixin",
     "MinecraftFrameMixin",

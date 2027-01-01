@@ -135,6 +135,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();
+        net.alpaka.addons.features.hitmarker.HitMarkerFeature.register();
         net.alpaka.addons.features.pickaxecooldown.PickaxeCooldownFeature.register();
         net.alpaka.addons.features.dopamine.DopamineMining.register();
         net.alpaka.addons.features.performance.PerformanceStats.register();
@@ -247,6 +248,14 @@ public class AlpakaClient implements ClientModInitializer {
                     .executes(context -> {
                         Minecraft.getInstance().execute(
                                 net.alpaka.addons.features.damagetags.CustomDamageTagFeature::spawnPreview);
+                        return 1;
+                    })
+                )
+                // "/alpakadebug hitmarkers": two hits, a crit and a kill at the crosshair, to see the
+                // hit markers without hitting anything.
+                .then(ClientCommands.literal("hitmarkers")
+                    .executes(context -> {
+                        Minecraft.getInstance().execute(net.alpaka.addons.features.hitmarker.HitMarkerFeature::preview);
                         return 1;
                     })
                 )

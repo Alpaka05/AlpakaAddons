@@ -403,12 +403,15 @@ object SlayerTimer {
         // in the very tick it had to watch the death happen. Every fight then reported "boss death
         // never seen" and fell back to the sidebar's kill. The recent-quest memory keeps it running
         // past the moment the sidebar goes quiet.
-        // Nothing to watch while the timer is off; the tracker is also reset on every kill.
+        // Nothing to watch while the timer is off; the tracker is also reset on every kill. The
+        // Burning Vengeance timer reads the boss's shield through the tracker too, so the tracker
+        // keeps running for it even with the boss timer off.
         val cfg = AlpakaConfig.instance
-        if (!cfg.slayerTimerEnabled) return
+        if (!cfg.slayerTimerEnabled && !cfg.burningVengeanceEnabled) return
 
         val quest = SlayerQuestDetector.currentOrRecent() ?: return
         SlayerBossEntityTracker.tick(quest, SlayerQuestDetector.inBossFight)
+        if (!cfg.slayerTimerEnabled) return
 
         if (sidebarStartMs == 0L) return
 

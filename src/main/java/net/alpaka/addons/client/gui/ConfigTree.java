@@ -128,6 +128,8 @@ public final class ConfigTree {
             "hit_markers",
             // Hit Direction, kept apart the same way
             "hit_direction",
+            // DPS Meter, kept apart the same way
+            "dps_meter",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
@@ -184,6 +186,8 @@ public final class ConfigTree {
             Map.entry("dungeon_map_smooth_font", "dungeon_map_enabled"),
             Map.entry("island_minimap_blur", "island_minimap"),
             Map.entry("island_minimap_smooth_font", "island_minimap"),
+            Map.entry("dps_meter_blur", "dps_meter"),
+            Map.entry("dps_meter_smooth_font", "dps_meter"),
             Map.entry("notification_blur", "#Notification Customization"),
             Map.entry("notification_smooth_font", "#Notification Customization")
         );
@@ -249,7 +253,7 @@ public final class ConfigTree {
                     {"Slayer", "slayer_hud_enabled", "slayer_timer", "boss_spawn_alert", "miniboss_alert", "slayer_drop_tracker",
                             "slayer_rng_drop_guild_chat",
                             "clean_blaze", "blaze_fire_pits"},
-                    {"Tools", "etherwarp_overlay", "waypoints", "island_minimap", "only_crit_damage",
+                    {"Tools", "etherwarp_overlay", "waypoints", "island_minimap", "only_crit_damage", "dps_meter",
                             "ragnarock", "pickaxe_cooldown", "dopamine_mining", "ignore_filler_panes", "item_protection", "cache_resource_pack",
                             "profile_dashboard", "session_recap", "drop_gallery"},
                     {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},

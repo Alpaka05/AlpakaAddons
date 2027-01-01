@@ -88,6 +88,7 @@ public class HudMixin implements ChatOverHud.Late {
         net.alpaka.addons.features.slayer.MinibossAlert.render(graphicsExtractor);
         net.alpaka.addons.features.vanguard.VanguardHelper.render(graphicsExtractor);
         net.alpaka.addons.features.chat.MessageAlerts.render(graphicsExtractor, this.titleTime > 0);
+        net.alpaka.addons.features.dps.DpsHudRenderer.render(graphicsExtractor);
         t = AlpakaPerf.begin(AlpakaPerf.Section.HUD_INVENTORY);
         try {
             InventoryHudRenderer.render(graphicsExtractor, deltaTracker);

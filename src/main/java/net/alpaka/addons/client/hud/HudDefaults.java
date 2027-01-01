@@ -97,4 +97,23 @@ public final class HudDefaults {
     /** The top-right corner, where a minimap is looked for and none of the mod's other HUDs sit. */
     public static final int ISLAND_MINIMAP_X = RIGHT_EDGE_X;
     public static final int ISLAND_MINIMAP_Y = 10;
+
+    /**
+     * An x that stands for "against the right edge", as {@link #CENTERED_X} stands for the center:
+     * the HUD works out each frame the x that keeps it as far from the right edge as the left HUDs
+     * keep from the left. Dragging it in the editor stores a real x again.
+     */
+    public static final int RIGHT_X = Integer.MIN_VALUE + 1;
+
+    /** A y that stands for "against the bottom edge", the way {@link #RIGHT_X} works for x. */
+    public static final int BOTTOM_Y = Integer.MIN_VALUE + 2;
+
+    /**
+     * The bottom-right corner, right of the hotbar. The left edge already holds the session HUD, the
+     * dungeon map and the chat, which are all up in a fight too, and the right edge's middle and top
+     * belong to Hypixel's sidebar, which reaches near the top at larger GUI scales. Notifications
+     * slide in here too, but only for a few seconds. Shown only during a fight and for its summary.
+     */
+    public static final int DPS_METER_X = RIGHT_X;
+    public static final int DPS_METER_Y = BOTTOM_Y;
 }

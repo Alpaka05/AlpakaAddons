@@ -37,12 +37,12 @@ def gitVersion() {
     def tag = match.group(1)
     def commits = match.group(2) as int
     def dirty = match.group(4) != null
-    def build = "${commits}.${match.group(3)}" + (dirty ? ".dirty" : "")
+    // Branch private only: the mark the running mod knows its private build by, see ModVersion.
+    def build = "${commits}.${match.group(3)}" + (dirty ? ".dirty" : "") + ".private"
 
     def line = providers.gradleProperty("version_line").getOrNull()
     if (line != null && compareVersionNumbers(tag, line) < 0) return "${line}-alpha+${build}"
 
-    if (commits == 0 && !dirty) return tag
     return "${tag}+${build}"
 }
 

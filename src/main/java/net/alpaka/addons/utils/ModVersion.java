@@ -29,6 +29,15 @@ public final class ModVersion {
         return modVersion;
     }
 
+    /** Whether this is a build of the branch private, which holds features no release has; build.gradle marks it. */
+    public static boolean isPrivate() {
+        return isPrivate(mod());
+    }
+
+    static boolean isPrivate(String version) {
+        return version.endsWith(".private");
+    }
+
     /** The Minecraft version the game is running, e.g. {@code 26.1.2}. */
     public static String minecraft() {
         if (minecraftVersion == null) {

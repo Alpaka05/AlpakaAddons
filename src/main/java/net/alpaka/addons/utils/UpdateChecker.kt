@@ -145,6 +145,10 @@ object UpdateChecker {
     /** `/alpakaupdate check`: asks GitHub now and answers in chat either way. */
     @JvmStatic
     fun checkNow() {
+        if (ModVersion.isPrivate()) {
+            SlayerDropTracker.sendModMessage("§7This is your private build (§f${ModVersion.mod()}§7). It gets new releases through the branch, not from here.")
+            return
+        }
         if (!AlpakaConfig.instance.allowApiCalls) {
             SlayerDropTracker.sendModMessage("§7Network features are off in §f/aa§7, so the mod can't check for updates.")
             return
@@ -173,6 +177,11 @@ object UpdateChecker {
      * and a short reason when the check failed; it runs on the HTTP client's thread.
      */
     private fun fetch(done: (Release?, String?) -> Unit) {
+        // Installing a release over the private build would take its own features away. It follows main by itself.
+        if (ModVersion.isPrivate()) {
+            done(null, null)
+            return
+        }
         val current = ReleaseVersion.parse(ModVersion.mod())
         if (current == null) { // A build without a version has nothing to compare.
             done(null, "this build has no version to compare")

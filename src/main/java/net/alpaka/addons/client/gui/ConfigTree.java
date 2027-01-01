@@ -120,6 +120,8 @@ public final class ConfigTree {
             "waypoints",
             // Island Minimap, kept apart the same way
             "island_minimap",
+            // Drop Gallery, kept apart the same way
+            "drop_gallery",
             // Visuals
             "fullbright", "clean_blaze", "blaze_fire_pits", "hide_hurt_overlay", "hide_mob_deaths",
             "hide_visual_clutter", "hide_players",
@@ -243,7 +245,7 @@ public final class ConfigTree {
                             "clean_blaze", "blaze_fire_pits"},
                     {"Tools", "etherwarp_overlay", "waypoints", "island_minimap", "only_crit_damage",
                             "ragnarock", "pickaxe_cooldown", "dopamine_mining", "ignore_filler_panes", "item_protection", "cache_resource_pack",
-                            "profile_dashboard"},
+                            "profile_dashboard", "drop_gallery"},
                     {"Markets", "market_price_history", "custom_sign_input", "price_guard", "item_value", "chest_value", "price_tooltip"},
                     {"Social", "player_requests", "npc_prompts", "party_commands", "vanguard_helper", "guild_prefix", "bridge_bot_formatter",
                             "command_wheel_custom_commands", "command_shortcuts", "inventory_buttons"}},

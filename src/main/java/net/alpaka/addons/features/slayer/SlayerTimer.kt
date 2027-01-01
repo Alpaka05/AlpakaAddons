@@ -251,6 +251,10 @@ object SlayerTimer {
             AlpakaStats.markDirty()
         }
         lastResultWasBest = isBest
+        // Only a best that beat an earlier one is a moment: the first kill of a tier is always one.
+        if (isBest && previousBest != null) {
+            net.alpaka.addons.features.gallery.DropGallery.onSlayerBest(type, tier, elapsed, previousBest)
+        }
 
         if (AlpakaConfig.instance.slayerTimerChatEnabled) {
             announce(bossLabel(type, tier), elapsed, previousBest, isBest, notCounted)

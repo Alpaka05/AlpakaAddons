@@ -570,6 +570,16 @@ public class AlpakaConfig {
     public boolean slayerTimerChatEnabled = true;
     /** Show the running time on screen while the boss is up. */
     public boolean slayerTimerHudEnabled = true;
+    /**
+     * Legacy, from Boss Highlight, which Hypixel does itself since SkyBlock 0.28. Read once by
+     * {@link #migrateBossHighlight} and then cleared.
+     */
+    public Boolean slayerBossHighlightEnabled = null;
+    /** Sven Packmaster V: mark the Alpha Chief the boss is possessing (or the boss itself). */
+    public boolean svenAlphaChiefSolver = false;
+    /** Draw a line from the crosshair to that wolf. */
+    public boolean svenAlphaChiefSolverLine = true;
+    public int svenAlphaChiefSolverColor = 0xFF55FF55;
     /** The Ragnarock's cast countdown under the crosshair instead of in the action bar. */
     // Saved as ragAxeCountdownEnabled before the feature was renamed; read that too so the setting carries over.
     @SerializedName(value = "ragnarockEnabled", alternate = "ragAxeCountdownEnabled")
@@ -2127,6 +2137,7 @@ public class AlpakaConfig {
         instance.migrateInventoryHudVisibility();
         instance.migrateWorldAgeHud();
         boolean blazeMuteMoved = instance.migrateBlazeMute();
+        instance.migrateBossHighlight();
         // Inventory buttons laid out for 18 px move to where they belong at 22 px; each button
         // carries the size it was laid out for, so this needs no number either.
         boolean buttonsMoved = net.alpaka.addons.features.inventorybuttons.InventoryButtonLayout.migrate(instance.inventoryButtons);
@@ -2421,6 +2432,17 @@ public class AlpakaConfig {
         worldAgeHudSmoothFont = null;
     }
 
+    /**
+     * Boss Highlight is gone: Hypixel makes your own slayer boss glow since SkyBlock 0.28. The Sven
+     * Alpha Chief Solver was one of its settings and only ran while it was on, so with Boss Highlight
+     * off it goes off too; nothing appears that was not there before.
+     */
+    private void migrateBossHighlight() {
+        if (slayerBossHighlightEnabled == null) return;
+        if (!slayerBossHighlightEnabled) svenAlphaChiefSolver = false;
+        slayerBossHighlightEnabled = null;
+    }
+
     /** The config in {@code file}, or null when it is missing, empty, unreadable or cannot be parsed. */
     private static AlpakaConfig read(File file) {
         try {
@@ -2496,6 +2518,7 @@ public class AlpakaConfig {
         this.hideInventoryEffects = false;
         this.cleanBlazeEnabled = false;
         this.blazeFirePitsEnabled = false;
+        this.svenAlphaChiefSolver = false;
         this.stopBlazeSpinning = false;
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
@@ -2652,6 +2675,7 @@ public class AlpakaConfig {
         this.mentionNotificationEnabled = true;
         this.rareDropAnimationEnabled = true;
         this.slayerTimerEnabled = true;
+        this.svenAlphaChiefSolver = true;
         this.minibossAlertEnabled = true;
         this.dungeonMapEnabled = true;
         this.leapMenuEnabled = true;

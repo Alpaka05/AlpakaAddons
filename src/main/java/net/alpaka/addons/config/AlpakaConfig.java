@@ -1865,10 +1865,10 @@ public class AlpakaConfig {
 
         // Settings that were replaced keep the other pattern: a legacy field, read once and then
         // cleared, so it needs no number.
+        instance.migrateBossHighlight();
         boolean chromaMoved = instance.migrateChroma();
         instance.migrateInventoryHudVisibility();
         instance.migrateWorldAgeHud();
-        instance.migrateBossHighlight();
         // Inventory buttons laid out for 18 px move to where they belong at 22 px; each button
         // carries the size it was laid out for, so this needs no number either.
         boolean buttonsMoved = net.alpaka.addons.features.inventorybuttons.InventoryButtonLayout.migrate(instance.inventoryButtons);

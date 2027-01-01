@@ -95,7 +95,7 @@ object QuickJoin {
         }
         if (now - sidebarSinceMs < SETTLE_MS) return
         joinedAtMs = 0L
-        if (!SkyblockUtils.isOnSkyblock()) Outbound.quickJoinSkyblock()
+        if (!SkyblockUtils.detectsSkyblock()) Outbound.quickJoinSkyblock()
     }
 
     /** Once the first main menu is up, connects to Hypixel if Join Hypixel on Launch is on. */

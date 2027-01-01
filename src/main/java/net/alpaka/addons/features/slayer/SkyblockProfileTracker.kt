@@ -2,6 +2,7 @@ package net.alpaka.addons.features.slayer
 
 import net.alpaka.addons.AlpakaAddons
 import net.alpaka.addons.config.AlpakaConfig
+import net.alpaka.addons.features.resourcepack.ServerPackCache
 import net.alpaka.addons.utils.SkyblockUtils
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 
@@ -44,6 +45,20 @@ object SkyblockProfileTracker {
         RegexOption.IGNORE_CASE,
     )
 
+    /** What a switch starts with, some five seconds before "Your profile was changed to". */
+    private val SWITCHING_PATTERN = Regex("""^Switching to profile (?<profile>.+?)\.{3}$""", RegexOption.IGNORE_CASE)
+
+    /** The tab list's profile line; symbols for the kind of profile can follow the name. */
+    private val TAB_PATTERN = Regex("""^\s*Profile: (?<profile>\w[\w ]*)""")
+
+    /** A switch takes up to eleven seconds in real logs. One not confirmed after this long failed. */
+    private const val SWITCH_TIMEOUT_MS = 20_000L
+
+    /** A switch Hypixel has started but not confirmed yet. */
+    private class PendingSwitch(val account: String, val profile: String, val startedAtMs: Long)
+
+    private var pendingSwitch: PendingSwitch? = null
+
     /** The profile last announced, lowercased, or null before one has been seen this session. */
     var current: String? = null
         private set
@@ -62,12 +77,45 @@ object SkyblockProfileTracker {
     fun currentFor(account: String): String? = if (account == announcedFor) current else null
 
     /**
-     * The profile [account] played last, from an earlier session if none was announced yet. Only a
-     * guess, since the profile can be switched elsewhere: fine for picking what to show, never for
-     * deciding where something is filed.
+     * The profile [account] is most likely on, known sooner than [currentFor]: the one a switch is
+     * under way to, the announced one, the one in the tab list, and last the one played in an earlier
+     * session. Only a guess, since a switch can fail and the profile can be switched elsewhere: fine
+     * for picking what to show, never for deciding where something is filed.
+     *
+     * [tabLines] is only asked while nothing was announced. After a switch the tab list can still
+     * show the old profile, and the chat knows better by then.
      */
-    fun lastPlayedBy(account: String): String? =
-        currentFor(account) ?: AlpakaConfig.instance.lastSkyblockProfiles[account]
+    internal fun likelyFor(
+        account: String,
+        onHypixel: Boolean,
+        tabLines: () -> List<String>,
+        now: Long = System.currentTimeMillis(),
+    ): String? {
+        pendingSwitch?.let { if (it.account == account && now - it.startedAtMs in 0..SWITCH_TIMEOUT_MS) return it.profile }
+        currentFor(account)?.let { return it }
+        if (!onHypixel) return null
+        return fromTabLines(tabLines()) ?: AlpakaConfig.instance.lastSkyblockProfiles[account]
+    }
+
+    internal fun fromTabLines(lines: List<String>): String? =
+        lines.firstNotNullOfOrNull { TAB_PATTERN.find(it)?.groups?.get("profile")?.value?.trim()?.lowercase() }
+
+    /** The profile a chat line says a switch has started to, lowercased, or null for any other line. */
+    internal fun switchingTo(clean: String): String? =
+        SWITCHING_PATTERN.find(clean.trim())?.groups?.get("profile")?.value?.trim()?.lowercase()
+
+    internal fun onSwitchStarted(account: String, profile: String, now: Long = System.currentTimeMillis()) {
+        pendingSwitch = PendingSwitch(account, profile, now)
+    }
+
+    /**
+     * Ends the pending switch when the announcement [clean] of [profile] settles it. Right after a
+     * switch has started, the "You are playing on" line of the world just joined can still come in
+     * with the old profile; that one says nothing about the switch.
+     */
+    internal fun onAnnounced(clean: String, profile: String) {
+        if (profile == pendingSwitch?.profile || clean.startsWith("Your profile was changed", ignoreCase = true)) pendingSwitch = null
+    }
 
     internal fun rememberLastPlayed(account: String, profile: String) {
         if (AlpakaConfig.instance.lastSkyblockProfiles.put(account, profile) != profile) AlpakaConfig.save()
@@ -90,9 +138,15 @@ object SkyblockProfileTracker {
 
     private fun onChat(raw: String) {
         val clean = SkyblockUtils.cleanColor(raw)
+        val target = switchingTo(clean)
+        if (target != null) {
+            net.minecraft.client.Minecraft.getInstance().user?.profileId?.let { onSwitchStarted(it.toString(), target) }
+            return
+        }
         val match = PROFILE_PATTERN.find(clean) ?: return
         val name = match.groups["profile"]?.value?.trim()?.lowercase() ?: return
         if (name.isEmpty()) return
+        onAnnounced(clean, name)
         val account = net.minecraft.client.Minecraft.getInstance().user?.profileId?.toString()
         // What the old profile earned is filed before the new one is known, or it lands there.
         if (current != null && (name != current || account != announcedFor)) SlayerDropTracker.settle()
@@ -107,7 +161,11 @@ object SkyblockProfileTracker {
         }
         current = name
         announcedFor = account
-        if (account != null) rememberLastPlayed(account, name)
+        // Alpha and other Skyblock servers have profiles of their own, which say nothing about the next
+        // join of the real one.
+        if (account != null && ServerPackCache.isMainHypixel(net.minecraft.client.Minecraft.getInstance().currentServer)) {
+            rememberLastPlayed(account, name)
+        }
     }
 
     /** Forgets the profile, for a disconnect. The next join announces it again. */
@@ -115,5 +173,6 @@ object SkyblockProfileTracker {
     fun clear() {
         current = null
         announcedFor = null
+        pendingSwitch = null
     }
 }

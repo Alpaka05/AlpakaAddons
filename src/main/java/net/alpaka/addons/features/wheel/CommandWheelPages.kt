@@ -3,6 +3,7 @@ package net.alpaka.addons.features.wheel
 import net.alpaka.addons.config.AlpakaConfig
 import net.alpaka.addons.features.resourcepack.ServerPackCache
 import net.alpaka.addons.features.slayer.SkyblockProfileTracker
+import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.client.Minecraft
 
 /**
@@ -44,18 +45,23 @@ object CommandWheelPages {
     /**
      * The wheel the key opens right now: the profile's own if it has one, the shared one otherwise.
      *
-     * On Hypixel the profile played last counts until the current one is named. That takes a moment
-     * after joining, and a wheel opened before it showed the shared commands on a profile with its own.
+     * Hypixel names the profile only some seconds after a join or a switch, and a wheel opened before
+     * that showed another profile's commands. Until then the likely one counts: the one being switched
+     * to, the one in the tab list or the one played last ([SkyblockProfileTracker.likelyFor]).
      */
     @JvmStatic
     fun activeWheel(): String? {
         val mc = Minecraft.getInstance()
         val account = mc.user?.profileId?.toString() ?: return null
-        return wheelFor(account, onHypixel = ServerPackCache.isHypixel(mc.currentServer))
+        return wheelFor(account, ServerPackCache.isHypixel(mc.currentServer), SkyblockUtils::getTabListLines)
     }
 
-    internal fun wheelFor(account: String, onHypixel: Boolean): String? {
-        val profile = if (onHypixel) SkyblockProfileTracker.lastPlayedBy(account) else SkyblockProfileTracker.currentFor(account)
+    internal fun wheelFor(
+        account: String,
+        onHypixel: Boolean,
+        tabLines: () -> List<String> = { emptyList() },
+    ): String? {
+        val profile = SkyblockProfileTracker.likelyFor(account, onHypixel, tabLines)
         return profile?.let { profileKey(account, it) }?.takeIf { hasOwnWheel(it) }
     }
 

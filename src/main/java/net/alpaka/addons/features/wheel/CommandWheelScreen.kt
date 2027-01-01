@@ -63,6 +63,8 @@ class CommandWheelScreen(
     private var keyHeld: Boolean = false,
 ) : Screen(GuiFont.text("Command Wheel")) {
 
+    /** The wheel [pages] were read from, a key of [CommandWheelPages]. */
+    private var wheel: String? = null
     private var pages: List<List<String>> = emptyList()
     private var page = 0
     private var commands: List<String> = emptyList()
@@ -123,8 +125,25 @@ class CommandWheelScreen(
     override fun isPauseScreen(): Boolean = false
 
     override fun init() {
-        pages = CommandWheelPages.pages(CommandWheelPages.activeWheel()).map { ArrayList(it) }
+        readWheel(CommandWheelPages.activeWheel())
+    }
+
+    private fun readWheel(key: String?) {
+        wheel = key
+        pages = CommandWheelPages.pages(key).map { ArrayList(it) }
         showPage(lastPage)
+    }
+
+    /**
+     * Opened right after a join, the wheel can show the wrong profile's commands until Hypixel names
+     * the right one. It then changes over by itself, but never under the mouse: while a segment is
+     * aimed at, what the player sees there is what gets sent.
+     */
+    override fun tick() {
+        super.tick()
+        if (selectedIndex >= 0) return
+        val active = CommandWheelPages.activeWheel()
+        if (active != wheel) readWheel(active)
     }
 
     private fun showPage(index: Int) {

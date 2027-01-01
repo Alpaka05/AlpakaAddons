@@ -65,6 +65,8 @@ class ServerPackCacheTest {
         assertTrue(ServerPackCache.isHypixelHost("MC.Hypixel.NET:25565"));
         assertTrue(ServerPackCache.isHypixelHost("alpha.hypixel.net."));
         assertFalse(ServerPackCache.isHypixelHost("hypixel.net.example.com"));
+        assertTrue(ServerPackCache.isAlphaHost("alpha.hypixel.net:25565"));
+        assertFalse(ServerPackCache.isAlphaHost("play.hypixel.net"));
         assertFalse(ServerPackCache.isHypixelHost("fakehypixel.net"));
         assertFalse(ServerPackCache.isHypixelHost("play.example.com"));
     }

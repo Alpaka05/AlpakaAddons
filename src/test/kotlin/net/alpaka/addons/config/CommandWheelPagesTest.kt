@@ -88,6 +88,16 @@ class CommandWheelPagesTest {
     }
 
     @Test
+    fun theTabListBeatsTheProfilePlayedLast() {
+        CommandWheelPages.createProfileWheel(kiwi)
+        SkyblockProfileTracker.rememberLastPlayed("acc", "peach")
+        val tab = { listOf("Area: Hub", "Profile: Kiwi") }
+
+        assertEquals(kiwi, CommandWheelPages.wheelFor("acc", onHypixel = true, tabLines = tab))
+        assertNull(CommandWheelPages.wheelFor("acc", onHypixel = false, tabLines = tab))
+    }
+
+    @Test
     fun theNameIsShownCapitalized() {
         assertEquals("Kiwi", CommandWheelPages.profileName(kiwi))
     }

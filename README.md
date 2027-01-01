@@ -223,10 +223,10 @@ Found a bug or have an idea? Open an [issue](https://github.com/Alpaka05/AlpakaA
 ## Building
 
 ```bash
-./gradlew build -Pdeploy_target=none
+./gradlew build
 ```
 
-The jar ends up in `build/libs`. The AlpakaAddons API behind the Profile Dashboard is a build of its own in `backend/`: `./gradlew -p backend build`. `deploy_target` in `gradle.properties` can also copy it straight into a Modrinth App or OneClient profile.
+The jar ends up in `build/libs`. The AlpakaAddons API behind the Profile Dashboard is a build of its own in `backend/`: `./gradlew -p backend build`. To have every build copied straight into your launcher as well, set `deploy_target` (`modrinth`, `oneclient` or `both`) and, for the Modrinth App, `modrinth_profile` in your own `~/.gradle/gradle.properties`.
 
 ### Versions
 

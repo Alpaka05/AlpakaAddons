@@ -2414,13 +2414,6 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.burningVengeanceEnabled = v; AlpakaConfig.save(); },
                 "burning vengeance timer countdown blaze slayer dagger firedust kindlebane pyrochaos hellion shield attunement inferno demonlord hud"));
 
-        OPTIONS.add(new ConfigOption("burning_vengeance_only_boss", "Only During Boss Fight",
-                "Hides the timer until your Blaze boss has spawned, while you are still clearing mobs.",
-                ConfigCategory.SKYBLOCK,
-                () -> AlpakaConfig.instance.burningVengeanceOnlyBoss,
-                v -> { AlpakaConfig.instance.burningVengeanceOnlyBoss = v; AlpakaConfig.save(); },
-                "burning vengeance timer only boss fight spawned hide irrelevant grind mobs"));
-
         OPTIONS.add(new ConfigOption("slayer_timer", "Slayer Boss Timer",
                 "Times each slayer boss fight, from the boss spawning until it dies.",
                 ConfigCategory.SKYBLOCK,

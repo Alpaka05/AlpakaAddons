@@ -559,7 +559,6 @@ public class AlpakaConfig {
     public float slayerTimerHudScale = 1.0f;
     /** The Burning Vengeance countdown of the Blaze daggers, on a HUD of its own; see BurningVengeanceTimer. */
     public boolean burningVengeanceEnabled = true;
-    public boolean burningVengeanceOnlyBoss = true;
     public int burningVengeanceHudX = net.alpaka.addons.client.hud.HudDefaults.BURNING_VENGEANCE_X;
     public int burningVengeanceHudY = net.alpaka.addons.client.hud.HudDefaults.BURNING_VENGEANCE_Y;
     public float burningVengeanceHudScale = 1.0f;

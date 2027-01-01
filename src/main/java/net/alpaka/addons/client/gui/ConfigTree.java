@@ -164,7 +164,6 @@ public final class ConfigTree {
             Map.entry("slayer_hud_smooth_font", "slayer_hud_enabled"),
             Map.entry("slayer_timer_blur", "slayer_timer"),
             Map.entry("slayer_timer_smooth_font", "slayer_timer"),
-            Map.entry("burning_vengeance_only_boss", "burning_vengeance"),
             Map.entry("burning_vengeance_blur", "burning_vengeance"),
             Map.entry("burning_vengeance_smooth_font", "burning_vengeance"),
             Map.entry("performance_hud_blur", "performance_hud_enabled"),

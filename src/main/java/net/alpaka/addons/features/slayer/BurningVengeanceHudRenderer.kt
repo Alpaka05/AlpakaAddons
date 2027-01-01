@@ -16,8 +16,7 @@ import kotlin.math.ceil
 /**
  * Draws the Burning Vengeance countdown: "Vengeance 3.4s", green once the shield has switched so the
  * damage will repeat, white while it has not, and "Ready" while no countdown runs and the next dagger
- * hit starts one. Shown while a dagger with the ability is in the hotbar during a Blaze slayer quest,
- * and by default only once the boss has spawned.
+ * hit starts one. Shown while a dagger with the ability is in the hotbar during a Blaze boss fight.
  *
  * Like the boss timer it is one short line, so its text is only rebuilt when the shown tenth, the
  * colour or the font changes.
@@ -72,7 +71,7 @@ object BurningVengeanceHudRenderer {
         val cfg = AlpakaConfig.instance
         if (!cfg.burningVengeanceEnabled || !BurningVengeanceTimer.daggerInHotbar) return
         // Before the boss there is no shield to switch, so the countdown has nothing to say.
-        if (cfg.burningVengeanceOnlyBoss && !SlayerQuestDetector.inBossFight) return
+        if (!SlayerQuestDetector.inBossFight) return
         val mc = Minecraft.getInstance()
         if (mc.gui.hud.isHidden() || mc.level == null || mc.player == null) return
         if (mc.gui.screen() != null && mc.gui.screen() !is ChatScreen) return

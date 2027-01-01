@@ -94,9 +94,8 @@ class DisableAllFeaturesTest {
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
             "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags",
-            "cleanBlazeMuteBlazes", "cleanBlazeMuteFireballs", "cleanBlazeMuteVanquishers", "cleanBlazeMuteExplosions", "cleanBlazeMuteFerocity", "cleanBlazeMuteDemons",
-            "cleanBlazeMuteFirePillar", "cleanBlazeMuteFireLava", "cleanBlazeMuteLightning", "cleanBlazeMuteFlares",
-            "cleanBlazeMuteAttacks", "cleanBlazeMutePlayersHurt", "cleanBlazeMuteOtherSounds",
+            "cleanBlazeMuteBlazes", "cleanBlazeMuteFireballs", "cleanBlazeMuteVanquishers", "cleanBlazeMuteExplosions",
+            "cleanBlazeMuteFerocity", "cleanBlazeMuteFireLava", "cleanBlazeMuteOtherSounds",
             "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
             // Viewmodel

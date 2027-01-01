@@ -2,6 +2,7 @@ package net.alpaka.addons.client.gui;
 
 import java.util.Locale;
 import net.alpaka.addons.features.viewmodel.SwingTrailFeature;
+import net.alpaka.addons.utils.ModVersion;
 import net.alpaka.addons.config.AlpakaConfig;
 import net.alpaka.addons.features.inventorybackground.InventoryBackground;
 import net.alpaka.addons.features.chat.ChatTabsFeature;
@@ -34,8 +35,38 @@ public class AlpakaConfigRegistry {
     private static final String[] PLAYER_ICONS = {"Heads", "Upright Heads", "Arrows"};
     private static final String[] MAP_COLORS = {"Alpaka", "Hypixel"};
 
+    /** The version of the build the options were registered by; see {@link #refreshAfterUpdate()}. */
+    private static String registeredBy;
+
     static {
         registerAllOptions();
+        registeredBy = ModVersion.mod();
+    }
+
+    /**
+     * Registers the options anew if another build is running than the one that registered them, which
+     * happens when Hotwire swaps a new jar into the running game. Returns whether it did. Should the
+     * new list not come together - it may need something only a start sets up - the old one stays.
+     */
+    static boolean refreshAfterUpdate() {
+        String running = ModVersion.reread();
+        if (running.equals(registeredBy)) return false;
+        // Noted first, so a build whose list fails is tried once and not on every opening.
+        registeredBy = running;
+        List<ConfigOption> before = List.copyOf(OPTIONS);
+        try {
+            registerAllOptions();
+        } catch (RuntimeException | LinkageError e) {
+            net.alpaka.addons.AlpakaAddons.LOGGER.error("Could not rebuild the settings list for {}; it stays as it was until a restart", running, e);
+            OPTIONS.clear();
+            OPTIONS.addAll(before);
+            buildCategoryCache();
+            return false;
+        } finally {
+            SEARCH_CACHE.clear();
+            searchCacheQuery = null;
+        }
+        return true;
     }
 
     /** The Compact Chat Window value: "Back-to-Back Only", "45 s", "1 min", "2 min 30 s". */
@@ -61,7 +92,7 @@ public class AlpakaConfigRegistry {
         // and whether they replace vanilla's, the one place HUDs are arranged, and the way back out
         // of everything.
         OPTIONS.add(new ConfigOption("allow_api_calls", "Network Features",
-                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history and the Profile Dashboard.",
+                "Lets the mod go online for the mayor's slayer XP buff, the update check, SkyCofl's price history, the Profile Dashboard and the dungeon route download.",
                 ConfigCategory.GENERAL,
                 () -> AlpakaConfig.instance.allowApiCalls,
                 v -> { AlpakaConfig.instance.allowApiCalls = v; AlpakaConfig.save(); },
@@ -237,8 +268,9 @@ public class AlpakaConfigRegistry {
                 },
                 "reset all settings default defaults factory restore clear confirm prompt confirmation")
                 .confirm("Reset All Settings",
-                        "Puts every setting of Alpaka Addons back to its default, HUD positions, keys and Command Wheel commands included. "
-                                + "Slayer stats and saved viewmodel presets are kept. This cannot be undone.",
+                        "Puts every setting of Alpaka Addons back to its default, HUD positions, keys, Command Wheel commands and Inventory Buttons included. "
+                                + "Slayer stats, terminal best times, viewmodel presets, saved colors, chat filters, aliases, key shortcuts "
+                                + "and your SkyKings key are kept. This cannot be undone.",
                         "Reset All", true));
 
         OPTIONS.add(new ConfigOption("disable_all_features", "Disable All Features",
@@ -283,6 +315,9 @@ public class AlpakaConfigRegistry {
                         new ConfigOption.ToggleEntry("Attunement Dust",
                                 () -> AlpakaConfig.instance.cleanBlazeAttunementDust,
                                 v -> { AlpakaConfig.instance.cleanBlazeAttunementDust = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Wisp Pet Pools",
+                                () -> AlpakaConfig.instance.cleanBlazeWispPools,
+                                v -> { AlpakaConfig.instance.cleanBlazeWispPools = v; AlpakaConfig.save(); }),
                         new ConfigOption.ToggleEntry("Fire on Blazes & Demons",
                                 () -> AlpakaConfig.instance.cleanBlazeFire,
                                 v -> { AlpakaConfig.instance.cleanBlazeFire = v; AlpakaConfig.save(); }),
@@ -296,7 +331,7 @@ public class AlpakaConfigRegistry {
                                 () -> AlpakaConfig.instance.cleanBlazeNameTags,
                                 v -> { AlpakaConfig.instance.cleanBlazeNameTags = v; AlpakaConfig.save(); })
                 ),
-                "blaze flame smoke angry villager lava drip particles potion effect swirl enchant enchanting glyph ender portal witch spell attunement dust ashen spirit crystal auric hellion shield fire burning overlay fireball projectile lightning bolt flash thunder nametag name tag health smoldering miniboss demon clean hide"));
+                "blaze flame smoke angry villager lava drip particles potion effect swirl enchant enchanting glyph ender portal witch spell attunement dust ashen spirit crystal auric hellion shield wisp pet pool extinguish water cloud trail heal fire burning overlay fireball projectile lightning bolt flash thunder nametag name tag health smoldering miniboss demon clean hide"));
 
         OPTIONS.add(new ConfigOption("stop_blaze_spinning", "Stop Blaze Spinning",
                 "Stops blaze rods from spinning around blaze mobs.",
@@ -355,11 +390,29 @@ public class AlpakaConfigRegistry {
                 "hide mob death smoke poof particles cloud puff"));
 
         OPTIONS.add(new ConfigOption("hide_visual_clutter", "Hide Visual Clutter",
-                "Hides effects that only cost frames: falling blocks, hit sparks, fireworks, dying dragons and stuck arrows.",
+                "Hides effects that clutter the screen and cost frames. Each one has its own switch.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.hideVisualClutter,
                 v -> { AlpakaConfig.instance.hideVisualClutter = v; AlpakaConfig.save(); },
-                "hide visual clutter performance fps lag particles effects falling blocks fireworks dragon arrows"));
+                "hide visual clutter performance fps lag particles effects explosions falling blocks fireworks experience orbs xp dragon arrows lightning fire burning"));
+        OPTIONS.add(new ConfigOption("hide_clutter_burning_entities", "Burning Entities",
+                "The flames on burning mobs and players, and on yourself in third person.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterBurningEntities,
+                v -> { AlpakaConfig.instance.clutterBurningEntities = v; AlpakaConfig.save(); },
+                "hide burning entities entity mob player fire flame flames burn on fire overlay boss blaze"));
+        OPTIONS.add(new ConfigOption("hide_clutter_explosions", "Explosions",
+                "The flash, smoke and debris of explosions, like Hyperion, Bonzo's Staff, TNT and creepers.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterExplosions,
+                v -> { AlpakaConfig.instance.clutterExplosions = v; AlpakaConfig.save(); },
+                "hide explosion explosions explode tnt creeper hyperion wither impact implosion bonzo particles flash cloud smoke"));
+        OPTIONS.add(new ConfigOption("hide_clutter_lightning", "Lightning",
+                "Lightning bolts and the flash of the sky they cause, everywhere. The thunder stays.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterLightning,
+                v -> { AlpakaConfig.instance.clutterLightning = v; AlpakaConfig.save(); },
+                "hide lightning bolt bolts strike thunder flash sky storm blitz"));
         OPTIONS.add(new ConfigOption("hide_clutter_falling_blocks", "Falling Blocks",
                 "Blocks flying through the air, like the gold of Molten Wave. What they hit is decided by the server either way.",
                 ConfigCategory.VISUALS,
@@ -378,6 +431,12 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.clutterFireworks,
                 v -> { AlpakaConfig.instance.clutterFireworks = v; AlpakaConfig.save(); },
                 "hide fireworks firework rocket burst explosion stars sparkle"));
+        OPTIONS.add(new ConfigOption("hide_clutter_experience_orbs", "Experience Orbs",
+                "Experience orbs on the ground, like the ones from Experience Bottles, and their pickup sound. The experience still counts.",
+                ConfigCategory.VISUALS,
+                () -> AlpakaConfig.instance.clutterExperienceOrbs,
+                v -> { AlpakaConfig.instance.clutterExperienceOrbs = v; AlpakaConfig.save(); },
+                "hide experience orbs xp exp bottle orb green ground"));
         OPTIONS.add(new ConfigOption("hide_clutter_dragon_death", "Dragon Death",
                 "A dying Ender Dragon with its light rays and explosions, in the End and in Master Mode 7.",
                 ConfigCategory.VISUALS,
@@ -851,7 +910,7 @@ public class AlpakaConfigRegistry {
                 "compact chat window time seconds stack repeated between other messages delay gap"));
 
         OPTIONS.add(new ConfigOption("message_filter", "Message Filter",
-                "Hides chat messages that match your own filters.",
+                "Hides Hypixel's chat spam. Pick below which messages, or add filters of your own.",
                 ConfigCategory.VISUALS,
                 () -> AlpakaConfig.instance.messageFilterEnabled,
                 v -> { AlpakaConfig.instance.messageFilterEnabled = v; AlpakaConfig.save(); },
@@ -863,6 +922,123 @@ public class AlpakaConfigRegistry {
                 "Edit Filters",
                 parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.MessageFilterScreen(parent)),
                 "message filter custom own add copied message regex starts with contains equals exact hide block list alert title warning notification notify sound"));
+
+        OPTIONS.add(new ConfigOption("message_filter_types", "Hidden Messages",
+                "Which messages the filter hides.",
+                ConfigCategory.VISUALS,
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("Empty Lines",
+                                () -> AlpakaConfig.instance.messageFilterEmpty,
+                                v -> { AlpakaConfig.instance.messageFilterEmpty = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Welcome To SkyBlock",
+                                () -> AlpakaConfig.instance.messageFilterWelcome,
+                                v -> { AlpakaConfig.instance.messageFilterWelcome = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Guild & Event EXP",
+                                () -> AlpakaConfig.instance.messageFilterGuildExp,
+                                v -> { AlpakaConfig.instance.messageFilterGuildExp = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Kill Combo",
+                                () -> AlpakaConfig.instance.messageFilterKillCombo,
+                                v -> { AlpakaConfig.instance.messageFilterKillCombo = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Profile Join",
+                                () -> AlpakaConfig.instance.messageFilterProfileJoin,
+                                v -> { AlpakaConfig.instance.messageFilterProfileJoin = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Reward Bundles",
+                                () -> AlpakaConfig.instance.messageFilterRewardBundles,
+                                v -> { AlpakaConfig.instance.messageFilterRewardBundles = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Autopet",
+                                () -> AlpakaConfig.instance.messageFilterAutopet,
+                                v -> { AlpakaConfig.instance.messageFilterAutopet = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Fire Sales",
+                                () -> AlpakaConfig.instance.messageFilterFireSale,
+                                v -> { AlpakaConfig.instance.messageFilterFireSale = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Watchdog",
+                                () -> AlpakaConfig.instance.messageFilterWatchdog,
+                                v -> { AlpakaConfig.instance.messageFilterWatchdog = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Stash Reminders",
+                                () -> AlpakaConfig.instance.messageFilterStash,
+                                v -> { AlpakaConfig.instance.messageFilterStash = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Event Rewards",
+                                () -> AlpakaConfig.instance.messageFilterEventRewards,
+                                v -> { AlpakaConfig.instance.messageFilterEventRewards = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Sacks",
+                                () -> AlpakaConfig.instance.messageFilterSacks,
+                                v -> { AlpakaConfig.instance.messageFilterSacks = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Sky Mall",
+                                () -> AlpakaConfig.instance.messageFilterSkyMall,
+                                v -> { AlpakaConfig.instance.messageFilterSkyMall = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Server Switch",
+                                () -> AlpakaConfig.instance.messageFilterServerTransfer,
+                                v -> { AlpakaConfig.instance.messageFilterServerTransfer = v; AlpakaConfig.save(); })
+                ),
+                "message filter hidden empty blank lines welcome guild gexp event exp kill combo grandma wolf profile id join reward bundle seasonal autopet pet rule fire sale community shop watchdog ban announcement stash stashed items materials pick up reminder event rewards unclaimed claim deleted sacks sack items added removed sky mall skymall buff new day hotm mining perk warping warp sending to server switch transfer mini"));
+
+        OPTIONS.add(new ConfigOption("message_filter_dungeon", "Dungeon Messages",
+                "Which dungeon messages the filter hides during a Catacombs run.",
+                ConfigCategory.VISUALS,
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("Preparation",
+                                () -> AlpakaConfig.instance.messageFilterDungeonPrepare,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonPrepare = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Class Buffs & Mort",
+                                () -> AlpakaConfig.instance.messageFilterDungeonStart,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonStart = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Ambience",
+                                () -> AlpakaConfig.instance.messageFilterDungeonAmbience,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonAmbience = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Pickups",
+                                () -> AlpakaConfig.instance.messageFilterDungeonPickup,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonPickup = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Key Reminders",
+                                () -> AlpakaConfig.instance.messageFilterDungeonReminder,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonReminder = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Blessings",
+                                () -> AlpakaConfig.instance.messageFilterDungeonBlessing,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonBlessing = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Not Possible",
+                                () -> AlpakaConfig.instance.messageFilterDungeonNotPossible,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonNotPossible = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Damage Taken",
+                                () -> AlpakaConfig.instance.messageFilterDungeonDamage,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonDamage = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Abilities & Healing",
+                                () -> AlpakaConfig.instance.messageFilterDungeonAbility,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonAbility = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Puzzles & Quiz",
+                                () -> AlpakaConfig.instance.messageFilterDungeonPuzzle,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonPuzzle = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("End Of Run",
+                                () -> AlpakaConfig.instance.messageFilterDungeonEnd,
+                                v -> { AlpakaConfig.instance.messageFilterDungeonEnd = v; AlpakaConfig.save(); })
+                ),
+                "message filter dungeon dungeons catacombs mort ready countdown class buff ambience pickup superboom revive stone wither essence orb fairy key door blessing not possible damage ability abilities heal tether cooldown mana puzzle quiz oruo end run team bonus"));
+
+        OPTIONS.add(new ConfigOption("message_filter_slayer", "Slayer Messages",
+                "Which slayer messages the filter hides. The Blaze ones only in the Blaze slayer's zones.",
+                ConfigCategory.VISUALS,
+                java.util.List.of(
+                        new ConfigOption.ToggleEntry("Quest & Boss Slain",
+                                () -> AlpakaConfig.instance.messageFilterSlayerQuest,
+                                v -> { AlpakaConfig.instance.messageFilterSlayerQuest = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Radio Signal",
+                                () -> AlpakaConfig.instance.messageFilterSlayerRadio,
+                                v -> { AlpakaConfig.instance.messageFilterSlayerRadio = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Level-Ups",
+                                () -> AlpakaConfig.instance.messageFilterSlayerLevelUp,
+                                v -> { AlpakaConfig.instance.messageFilterSlayerLevelUp = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Kill Healing",
+                                () -> AlpakaConfig.instance.messageFilterSlayerHealing,
+                                v -> { AlpakaConfig.instance.messageFilterSlayerHealing = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Sunshade Drop",
+                                () -> AlpakaConfig.instance.messageFilterSlayerSunshade,
+                                v -> { AlpakaConfig.instance.messageFilterSlayerSunshade = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Blaze Wrong Dagger",
+                                () -> AlpakaConfig.instance.messageFilterBlazeWrongDagger,
+                                v -> { AlpakaConfig.instance.messageFilterBlazeWrongDagger = v; AlpakaConfig.save(); }),
+                        new ConfigOption.ToggleEntry("Blaze Damage",
+                                () -> AlpakaConfig.instance.messageFilterBlazeDamage,
+                                v -> { AlpakaConfig.instance.messageFilterBlazeDamage = v; AlpakaConfig.save(); })
+                ),
+                "message filter slayer chat spam quest started complete boss slain slay combat xp radio signal enjoyer level up lvl healing heal hp sunshade netherrack rare drop blaze wrong dagger attunement strike damage true damage beam hellion shield reduced hide"));
 
         OPTIONS.add(new ConfigOption("mention_notification", "Chat Mentions",
                 "Slides in a notification when somebody says your name in chat.",
@@ -1235,6 +1411,150 @@ public class AlpakaConfigRegistry {
                 c -> c.dungeonDoorOpenableColor,
                 v -> { AlpakaConfig.instance.dungeonDoorOpenableColor = v; AlpakaConfig.save(); },
                 "dungeon door highlight color openable key"));
+
+        OPTIONS.add(new ConfigOption("Dungeon Secrets", ConfigCategory.DUNGEON));
+        OPTIONS.add(new ConfigOption("dungeon_secrets", "Dungeon Secrets",
+                "Marks a dungeon room's secrets by kind, or leads you from one to the next along a route. The secrets come from a pack: download routes and the list of all secrets under Secret Packs, or import your own. The marks show through walls.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsEnabled,
+                v -> { AlpakaConfig.instance.dungeonSecretsEnabled = v; AlpakaConfig.save(); },
+                "dungeon secrets secret routes route waypoints chest bat item essence lever superboom etherwarp pearl import json odin dungeon rooms mod"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_packs", "Secret Packs",
+                "The packs your secrets and routes come from: download the FlameOfWar or 3ppopka routes and the list of all secrets, import a pack from the clipboard, switch one on or off, or delete it. If several have a route for a room, the top one counts. Reads the files of Secret Routes Mod, Dungeon Rooms Mod, Skyblocker and Odin.", ConfigCategory.DUNGEON,
+                "Manage Packs",
+                parent -> Minecraft.getInstance().gui.setScreen(new net.alpaka.addons.client.SecretPacksScreen(parent)),
+                "dungeon secrets packs import download flameofwar flame of war fow 3ppopka popka json clipboard file folder routes manage"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_routes", "Follow Routes",
+                "Shows a room's route step by step if a pack has one, and moves on once a secret is found. Secrets the route leaves out follow at its end if a pack lists them. Off shows every secret of the room at once.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsRoutes,
+                v -> { AlpakaConfig.instance.dungeonSecretsRoutes = v; AlpakaConfig.save(); },
+                "dungeon secrets route follow steps"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_after_clear", "Only in Cleared Rooms",
+                "Shows a room's route or secrets only once the room is cleared, which is when the dungeon map gives it a checkmark. Trap rooms show theirs at once.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsAfterClear,
+                v -> { AlpakaConfig.instance.dungeonSecretsAfterClear = v; AlpakaConfig.save(); },
+                "dungeon secrets route after clear cleared room mobs checkmark hide until"));
+
+        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_next_key", "Next Step Key",
+                "Skips to the route's next step. Unbound by default.", ConfigCategory.DUNGEON,
+                () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.NEXT_KEY,
+                "dungeon secrets route skip next step"));
+
+        OPTIONS.add(ConfigOption.keybind("dungeon_secrets_previous_key", "Step Back Key",
+                "Goes back to the route's step before. Unbound by default.", ConfigCategory.DUNGEON,
+                () -> net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.PREVIOUS_KEY,
+                "dungeon secrets route back previous step"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_steps_ahead", "Steps Ahead",
+                "How many of the next secrets a route shows besides the current one, dimmed.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsStepsAhead,
+                v -> { AlpakaConfig.instance.dungeonSecretsStepsAhead = Math.round(v); AlpakaConfig.save(); },
+                0.0f, 3.0f, val -> String.format(Locale.ROOT, "%d", Math.round(val)),
+                "dungeon secrets route steps ahead look ahead"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_path", "Show Path",
+                "Draws the way to a step's secret as a line, with the parts to etherwarp in the Etherwarp Color.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsPath,
+                v -> { AlpakaConfig.instance.dungeonSecretsPath = v; AlpakaConfig.save(); },
+                "dungeon secrets route path line way"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_guide", "Guide Line",
+                "Draws a line from your crosshair to the next point of the route. The path goes on from there.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsGuide,
+                v -> { AlpakaConfig.instance.dungeonSecretsGuide = v; AlpakaConfig.save(); },
+                "dungeon secrets route guide line tracer next where"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_kinds", "Shown Marks",
+                "Which kinds of marks are shown. A route always shows the secret it leads to.", ConfigCategory.DUNGEON,
+                java.util.List.of(
+                        toggle("Chests", c -> c.dungeonSecretsShowChests, (c, v) -> c.dungeonSecretsShowChests = v),
+                        toggle("Items", c -> c.dungeonSecretsShowItems, (c, v) -> c.dungeonSecretsShowItems = v),
+                        toggle("Bats", c -> c.dungeonSecretsShowBats, (c, v) -> c.dungeonSecretsShowBats = v),
+                        toggle("Wither Essence and Keys", c -> c.dungeonSecretsShowEssences, (c, v) -> c.dungeonSecretsShowEssences = v),
+                        toggle("Other Secrets", c -> c.dungeonSecretsShowOthers, (c, v) -> c.dungeonSecretsShowOthers = v),
+                        toggle("Levers", c -> c.dungeonSecretsShowLevers, (c, v) -> c.dungeonSecretsShowLevers = v),
+                        toggle("Entrances", c -> c.dungeonSecretsShowEntrances, (c, v) -> c.dungeonSecretsShowEntrances = v),
+                        toggle("Superbooms", c -> c.dungeonSecretsShowSuperbooms, (c, v) -> c.dungeonSecretsShowSuperbooms = v),
+                        toggle("Blocks to Mine", c -> c.dungeonSecretsShowMines, (c, v) -> c.dungeonSecretsShowMines = v),
+                        toggle("Etherwarps", c -> c.dungeonSecretsShowEtherwarps, (c, v) -> c.dungeonSecretsShowEtherwarps = v),
+                        toggle("Pearls", c -> c.dungeonSecretsShowPearls, (c, v) -> c.dungeonSecretsShowPearls = v),
+                        toggle("Fairy Souls", c -> c.dungeonSecretsShowFairySouls, (c, v) -> c.dungeonSecretsShowFairySouls = v)),
+                "dungeon secrets kinds types show hide"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_labels", "Show Labels",
+                "Writes above a mark what it is.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsLabels,
+                v -> { AlpakaConfig.instance.dungeonSecretsLabels = v; AlpakaConfig.save(); },
+                "dungeon secrets label name text"));
+
+        OPTIONS.add(new ConfigOption("dungeon_secrets_label_scale", "Label Size",
+                "How large the labels are.", ConfigCategory.DUNGEON,
+                () -> AlpakaConfig.instance.dungeonSecretsLabelScale,
+                v -> { AlpakaConfig.instance.dungeonSecretsLabelScale = v; AlpakaConfig.save(); },
+                0.5f, 3.0f, val -> String.format(Locale.ROOT, "%.1fx", val),
+                "dungeon secrets label size scale"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_chest_color", "Chest Color",
+                "Color of chests.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsChestColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsChestColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color chest"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_item_color", "Item Color",
+                "Color of items lying around.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsItemColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsItemColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color item"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_bat_color", "Bat Color",
+                "Color of the places bats come out.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsBatColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsBatColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color bat"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_essence_color", "Essence Color",
+                "Color of wither essences and redstone keys.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsEssenceColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsEssenceColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color essence"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_other_color", "Other Secret Color",
+                "Color of secrets whose kind the pack leaves open.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsOtherColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsOtherColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color other"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_lever_color", "Lever Color",
+                "Color of levers.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsLeverColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsLeverColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color lever"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_superboom_color", "Superboom Color",
+                "Color of walls and crypts to blow up.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsSuperboomColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsSuperboomColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color superboom"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_etherwarp_color", "Etherwarp Color",
+                "Color of the blocks to etherwarp to.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsEtherwarpColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsEtherwarpColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color etherwarp"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_helper_color", "Helper Color",
+                "Color of entrances, blocks to mine, pearl spots and exits.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsHelperColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsHelperColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color helper"));
+
+        OPTIONS.add(ConfigOption.color("dungeon_secrets_path_color", "Path Color",
+                "Color of a route's way.", ConfigCategory.DUNGEON,
+                c -> c.dungeonSecretsPathColor,
+                v -> { AlpakaConfig.instance.dungeonSecretsPathColor = v; AlpakaConfig.save(); },
+                "dungeon secrets color path"));
 
         OPTIONS.add(new ConfigOption("Leap Menu", ConfigCategory.DUNGEON));
         OPTIONS.add(new ConfigOption("leap_menu_enabled", "Enable Leap Menu",
@@ -2171,6 +2491,13 @@ public class AlpakaConfigRegistry {
                 v -> { AlpakaConfig.instance.slayerHudBearBlazeOnly = v; AlpakaConfig.save(); },
                 "slayer hud bear polar gummy smoldering polarization blaze only inferno"));
 
+        OPTIONS.add(new ConfigOption("slayer_hud_bear_messages", "Bear Chat Messages",
+                "Warns in chat before the polar bear effect runs out, reminds you once it has, and says when it can't be told whether it is active.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.slayerHudBearMessages,
+                v -> { AlpakaConfig.instance.slayerHudBearMessages = v; AlpakaConfig.save(); },
+                "slayer hud bear polar gummy smoldering polarization chat message countdown warning reminder ran out expired inactive unclear unknown effect"));
+
 
         OPTIONS.add(new ConfigOption("slayer_hud_only_in_areas", "Only in Slayer Areas",
                 "Shows the HUD only where that slayer is run, like SkyHanni's profit tracker.",
@@ -2381,6 +2708,13 @@ public class AlpakaConfigRegistry {
                 () -> AlpakaConfig.instance.cacheResourcePackEnabled,
                 v -> { AlpakaConfig.instance.cacheResourcePackEnabled = v; AlpakaConfig.save(); },
                 "cache resource pack server pack texture loading screen reload join hypixel skyblock fast"));
+
+        OPTIONS.add(new ConfigOption("original_textures", "Original Textures",
+                "Hides Hypixel's resource pack: items, tooltips and text colors look like vanilla or your own resource pack. Items that never had another look keep Hypixel's. Switching reloads the resources once.",
+                ConfigCategory.SKYBLOCK,
+                () -> AlpakaConfig.instance.originalTextures,
+                v -> { AlpakaConfig.instance.originalTextures = v; AlpakaConfig.save(); },
+                "original vanilla textures disable hide remove turn off hypixel server resource pack texture pack own custom old items legacy skyblock"));
 
         OPTIONS.add(new ConfigOption("Markets", ConfigCategory.SKYBLOCK));
 
@@ -2915,11 +3249,11 @@ public class AlpakaConfigRegistry {
         OPTIONS.add(new ConfigOption("Rare Drop Animation", ConfigCategory.COSMETICS));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation", "Rare Drop Animation",
-                "A rare drop flies onto your screen, tumbling into place and spinning in a golden glow. Only you can see it.",
+                "Shows a rare drop big on your screen, with a white outline, its name and its price. Only you can see it.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationEnabled,
                 v -> { AlpakaConfig.instance.rareDropAnimationEnabled = v; AlpakaConfig.save(); },
-                "rare drop animation rng slayer dye dungeon chest pet archfiend dice warden heart judgement core necron handle gold glow spin pop price value cosmetic"));
+                "rare drop animation rng slayer dye dungeon chest pet archfiend dice warden heart judgement core necron handle white outline name pop price value cosmetic"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_test", "Test Animation",
                 "Plays the animation with a sample drop: a slayer drop, a dye, a dungeon reward and a pet in turn. Nothing is sent to the server.",
@@ -2964,8 +3298,22 @@ public class AlpakaConfigRegistry {
                 0.5f, 100.0f, val -> String.format(Locale.ROOT, "%.1fM", val),
                 "rare drop animation minimum value price worth coins threshold"));
 
+        OPTIONS.add(new ConfigOption("rare_drop_animation_name", "Show Name",
+                "Shows the item's name above it, in the color of its rarity.",
+                ConfigCategory.COSMETICS,
+                () -> AlpakaConfig.instance.rareDropAnimationName,
+                v -> { AlpakaConfig.instance.rareDropAnimationName = v; AlpakaConfig.save(); },
+                "rare drop animation name title text rarity color"));
+
+        OPTIONS.add(new ConfigOption("rare_drop_animation_price", "Show Price",
+                "Counts up below the item to what it sells for on the Bazaar or as the lowest BIN. Needs Network Features for prices.",
+                ConfigCategory.COSMETICS,
+                () -> AlpakaConfig.instance.rareDropAnimationPrice,
+                v -> { AlpakaConfig.instance.rareDropAnimationPrice = v; AlpakaConfig.save(); },
+                "rare drop animation price value worth coins bazaar lowest bin text"));
+
         OPTIONS.add(new ConfigOption("rare_drop_animation_size", "Size",
-                "How big the item and its glow are.",
+                "How big the item and its texts are.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationSize,
                 v -> { AlpakaConfig.instance.rareDropAnimationSize = v; AlpakaConfig.save(); },
@@ -2973,7 +3321,7 @@ public class AlpakaConfigRegistry {
                 "rare drop animation size scale big small"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_duration", "Duration",
-                "How long the item stays before it fades away.",
+                "How long the drop stays before it fades away.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationDuration,
                 v -> { AlpakaConfig.instance.rareDropAnimationDuration = v; AlpakaConfig.save(); },
@@ -2981,18 +3329,18 @@ public class AlpakaConfigRegistry {
                 "rare drop animation duration time long short seconds"));
 
         OPTIONS.add(new ConfigOption("rare_drop_animation_sound", "Sound",
-                "Plays a rising chime as the item lands. Only you hear it.",
+                "Plays a rising chime as the item appears. Only you hear it.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationSound,
                 v -> { AlpakaConfig.instance.rareDropAnimationSound = v; AlpakaConfig.save(); },
                 "rare drop animation sound chime bell ding audio"));
 
-        OPTIONS.add(new ConfigOption("rare_drop_animation_effects", "Special Effects",
-                "The light around the item: glow, rays, sparkles and a flash when it lands. Each kind of drop has its own: gold in the slayer's color for slayer drops, a rainbow for dyes, a beam of light for dungeon rewards, a soft glow for pets and a starburst for other drops. Off shows only the item.",
+        OPTIONS.add(new ConfigOption("rare_drop_animation_effects", "Sparks",
+                "Small pixel sparks fly off the item as it appears.",
                 ConfigCategory.COSMETICS,
                 () -> AlpakaConfig.instance.rareDropAnimationEffects,
                 v -> { AlpakaConfig.instance.rareDropAnimationEffects = v; AlpakaConfig.save(); },
-                "rare drop animation special effects glow rays sparkles light rainbow beam slayer colors off"));
+                "rare drop animation sparks sparkles particles special effects"));
 
         OPTIONS.add(new ConfigOption("Damage Tags", ConfigCategory.COSMETICS));
 
@@ -3788,7 +4136,7 @@ public class AlpakaConfigRegistry {
 
     /**
      * Each HUD's own Blur and Smooth Font switches. Registered last and placed in the
-     * HUD's feature by ConfigTree's PARENTS, so they come after its other settings. Chat and the
+     * HUD's feature by ConfigTree's parents(), so they come after its other settings. Chat and the
      * scoreboard have no feature of their own to go into, so they get one each.
      */
     private static void registerHudStyleToggles() {

@@ -32,14 +32,14 @@ class DisableAllFeaturesTest {
     /**
      * Every feature's own switch, and the lone switches that belong to no feature. A new feature puts
      * its switch both here and in the method. Every custom sound is a feature of its own here, as
-     * ConfigTree.MASTERS has it.
+     * ConfigTree.masters() has it.
      */
     private static final Set<String> SWITCHES = Set.of(
             // General
             "allowApiCalls", "updateNotificationsEnabled",
             // Visuals
             "fullbrightEnabled", "cleanBlazeEnabled", "blazeFirePitsEnabled", "stopBlazeSpinning",
-            "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter",
+            "hideHurtOverlayEnabled", "hideMobDeathsEnabled", "hideVisualClutter", "hidePlayersEnabled",
             "renderHandInThirdPerson",
             "disableFrontPerspective", "zoomEnabled", "containerBgFadeInEnabled", "inventorySnowEnabled",
             "scrollableTooltipsEnabled", "persistentItemNameEnabled", "oldMasterStarsEnabled", "skyblockInventoryEnabled",
@@ -58,7 +58,7 @@ class DisableAllFeaturesTest {
             "marketPriceHistoryEnabled", "customSignInputEnabled", "chestValueEnabled",
             "starredMobsHighlightEnabled", "teammateClassGlowEnabled",
             "dungeonSolversEnabled", "terminalSolversEnabled", "terminalCustomGui", "deviceSolversEnabled",
-            "dungeonDoorHighlight",
+            "dungeonDoorHighlight", "dungeonSecretsEnabled",
             // Cosmetics
             "customNameTagEnabled", "chromaHatEnabled", "playerScaleEnabled", "customDamageTagsEnabled",
             "rareDropAnimationEnabled",
@@ -80,6 +80,10 @@ class DisableAllFeaturesTest {
             "dungeonMapPlayerHeads", "dungeonMapRotateHeads", "dungeonMapSmoothMarkers", "dungeonMapSmoothFont",
             "dungeonMapRoomNames", "dungeonMapRoomSecrets",
             "leapMenuShowMap",
+            "dungeonSecretsRoutes", "dungeonSecretsAfterClear", "dungeonSecretsPath", "dungeonSecretsGuide", "dungeonSecretsLabels",
+            "dungeonSecretsShowChests", "dungeonSecretsShowItems", "dungeonSecretsShowBats", "dungeonSecretsShowEssences",
+            "dungeonSecretsShowOthers", "dungeonSecretsShowLevers", "dungeonSecretsShowEntrances", "dungeonSecretsShowSuperbooms",
+            "dungeonSecretsShowMines", "dungeonSecretsShowEtherwarps", "dungeonSecretsShowPearls", "dungeonSecretsShowFairySouls",
             "starredMobsHideNames", "starredMobsHighlightStyle",
             // Block Overlay
             "blockOutlineEnabled", "blockFillEnabled", "blockFadeInEnabled",
@@ -88,13 +92,14 @@ class DisableAllFeaturesTest {
             "smoothChatEnabled", "chatOpenAnimationEnabled", "chatSmoothScrollEnabled", "chatBlurEnabled",
             "chatScrollbarEnabled", "chatBubblesEnabled", "chatBubbleChannelColors", "chatMovable", "chatPeekInMenus", "chatTabsSendToChannel",
             // Slayer Drop Tracker, Boss Spawn Alert, slayer timer and session HUD
-            "hideHypixelDropMessage", "bossCocoonAlertEnabled",
+            "originalTextures", "hideHypixelDropMessage", "bossCocoonAlertEnabled",
             "slayerTimerChatEnabled", "slayerTimerHudEnabled", "slayerHudOnlyInSlayerAreas",
             "slayerHudPauseOutsideArea", "minibossAlertOthers",
             // Player Model, Clean Blaze, Etherwarp Overlay, Own Name Tag, Player Scale
             "playerModelOnlyActions", "playerModelDisableMovement", "playerModelHideArmor",
             "playerModelShowInGuis", "playerModelShowNameTag", "cleanBlazeNameTags", "etherwarpLineEnabled",
             "nameTagOutlineEnabled", "nameTagShadowEnabled", "nameTagChromaBorderEnabled", "playerScaleOthers",
+            "cleanBlazeWispPools",
             // Viewmodel
             "itemSwayDisabled", "itemLightingDisabled", "itemNoEquipEnabled", "itemIgnoreEmptyHandEnabled",
             "itemSwingTranslationDisabled", "itemSwingAlwaysFinishEnabled",

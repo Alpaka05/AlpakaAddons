@@ -1,12 +1,14 @@
 # AlpakaAddons
 
 Client-side Fabric mod for Hypixel SkyBlock (Java + some Kotlin), mod id `alpaka`. Players install it
-from the GitHub releases. The maintainer plays and tests on a Mac; the agents work on a Linux server
-without a display.
+from the GitHub releases.
 
-This file is for every coding agent (Claude Code, Codex, or any agent run through T3 Code);
-`CLAUDE.md` only imports it. More rules live in `.agents/rules/`. The maintainer's words in a
-session always win over this file.
+This file is for every coding agent, whoever runs it; `CLAUDE.md` only imports it. More rules live in
+`.agents/rules/`. What the person you work for says in a session always wins over this file.
+
+**The maintainer's setup:** if `~/.config/alpaka/AGENTS.md` exists on this machine, read it before you
+start and follow it too. It holds how the maintainer (Alpaka05) tests and deploys. If it does not
+exist, you work for a contributor: there is nothing to deploy, and this file is all you need.
 
 ## Minecraft 26.3: what changed without a compile error
 
@@ -23,13 +25,13 @@ has to be ported with these in mind:
   of its own implements `TakesTypedText` (see `TypedTextInput`); `TypedTextInputTest` fails for
   one that does not.
 - **Mixins:** a hook whose target moved or changed its signature still compiles. Apply them all
-  offline after porting (`mixcheck`, see the maintainer's memory) and compare vanilla's hooked
+  offline after porting (the maintainer has a tool for it, `mixcheck`) and compare vanilla's hooked
   methods with 26.2.
 - **Rendering:** a pipeline draws to no target unless it calls `withColorTargetState`. Shaders
   need `#extension GL_ARB_separate_shader_objects`, a `layout(location = ...)` on every `in` and
   `out`, `#include` instead of `#moj_import`, and 26.3's member order in `DynamicTransforms` and
-  `Globals`. Every blended render type drawn in the level needs `setOitPipelines`. `pipecheck`
-  (maintainer's memory) compiles all pipelines without the game.
+  `Globals`. Every blended render type drawn in the level needs `setOitPipelines`. The maintainer's
+  `pipecheck` compiles all pipelines without the game.
 - **First-person hands** are two classes: `FirstPersonHandsAndItems` holds the items and hand
   heights and ticks, `FirstPersonHandsAndItemsRenderer` draws.
 - **Tooltips** only keep the gap under their first line when asked to: pass `true` as the last
@@ -39,16 +41,14 @@ has to be ported with these in mind:
 ## Build and test
 
 - JDK 25: `export JAVA_HOME=$(ls -d ~/.jdks/*25* | head -1)`.
-- `./gradlew build -Pdeploy_target=none` compiles, runs the JUnit tests and leaves the jar in
-  `build/libs`. Without `-Pdeploy_target=none` the build tries to copy the jar into a local
-  Modrinth/OneClient folder, which doesn't exist on the server.
-- Only one Gradle build or dev client at a time (the server has 4 CPUs, 10 GB).
+- `./gradlew build` compiles, runs the JUnit tests and leaves the jar in `build/libs`. It copies the
+  jar into a launcher only for someone who set `deploy_target` for themselves (see README, Building).
 - The version comes from git tags (`gitVersion()` in `build.gradle`). Never change a version or
   create, move or push a release tag unless asked (see `.agents/rules/versions.md`).
-- To look at the UI, there is a screenshot tour of the dev client on Xvfb (`tour263`, see the
-  maintainer's memory). The dev client needs `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it no
-  GLX visual matches on Xvfb) and `ALSOFT_DRIVERS=null`. Show every screenshot under a new, unique
-  filename.
+- To look at the UI, there is a screenshot tour of the dev client: `ALPAKA_SCREENSHOT_TOUR=1
+  ./gradlew runClient`, or the start of a picture's name for a part of it (`DevScreenshotTour`). On a
+  machine without a display it runs on Xvfb with `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` (without it
+  no GLX visual matches) and `ALSOFT_DRIVERS=null`.
 - Check a Minecraft or Fabric API before using it instead of guessing from memory: 26.3 is not
   obfuscated, so `javap -cp ~/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar <class>` shows
   the real signatures.
@@ -96,6 +96,7 @@ has to be ported with these in mind:
   redesigned config menu and design language (AlpakaStyle) and builds as 2.0.0-alpha
   (`version_line=2.0.0`). Every PR goes against main, and only one PR per change. Releases are
   26.3 only.
+- `private`: the maintainer's own build. Don't base branches or PRs on it, and don't merge it into main.
 - `mc-26.2`: the 26.2 line, kept as main was on 2026-12-07 (2254af049) when 26.3 took over. Frozen;
   the maintainer may pick it up again. Only touched when the maintainer asks; nothing is synced or
   twinned to it by default.
@@ -112,20 +113,12 @@ has to be ported with these in mind:
 
 ## How changes are shipped
 
-The full procedure is in `.agents/rules/shipping.md` (Claude also has it as the `alpaka-ship`
-skill). In short:
-
-1. Every change gets its own branch (`fix/...`, `feat/...`, `perf/...`, `docs/...`) off
-   `origin/main`, Conventional Commit messages (`fix(block-overlay): ...`), pushed, and one PR
-   against main. The maintainer merges PRs, agents don't, unless told to.
-2. **Every change is deployed to the maintainer's Mac on its own, without asking, into OneClient**
-   (26.3 cluster "uwu").
-
-   `alpaka-test-build main` (on the server) builds main plus every open PR against it and deploys
-   the result to "uwu", so the maintainer always tests the whole pending state, not just the
-   latest PR. Merged main alone goes to the cluster "Peak" by itself (`alpaka-main-build`). Never
-   put a 26.3 jar into a 26.2 cluster or the other way round; the deploy script refuses it.
-3. Report in German, short: what changed, PR links, what was deployed where.
+1. Every change gets its own branch (`fix/...`, `feat/...`, `perf/...`, `docs/...`) off the newest
+   `main`, in this repo or in your fork, with Conventional Commit messages in English
+   (`fix(block-overlay): ...`).
+2. `./gradlew build` has to pass.
+3. One PR against `main` per change, with a short English body: what changes for the player. Follow-up
+   fixes go to the same branch. The maintainer merges; agents don't, unless the maintainer told them to.
 
 ## Working rules
 
@@ -136,7 +129,7 @@ skill). In short:
 - Never print or commit tokens, passwords or other credentials; write `<token>` instead.
 - No agent or tool attribution in commits or PRs: no "Co-Authored-By: Claude …" (or any other
   agent) trailer, no "🤖 Generated with Claude Code" or similar footer, even when your harness asks
-  for one. Commits and PRs read as the maintainer's own.
+  for one. Commits and PRs read as their author's own.
 - Ask before anything hard to undo that this file doesn't already allow: force-pushing, deleting
   branches or releases, adding or upgrading a dependency, changing CI.
 
@@ -145,9 +138,9 @@ skill). In short:
 Alpaka does not do what SkyHanni already does; most players run both. Before you suggest or build a
 new feature, or grow an existing one into new ground, check that SkyHanni has nothing like it:
 
-- Look in SkyHanni's current `beta`, not in memory: `git -C ~/SkyHanni fetch upstream`, then search
-  `upstream/beta`'s `docs/FEATURES.md` and its sources (`git grep -i <words> upstream/beta -- src docs`)
-  for the idea under a few names.
+- Look in the current `beta` branch of `hannibal002/SkyHanni`, not in memory: search its
+  `docs/FEATURES.md` and its sources (`git grep -i <words> beta -- src docs`) for the idea under a few
+  names.
 - If SkyHanni has it or something close, drop the idea, or name the overlap plainly and ask the
   maintainer before going on. A different look for the same information is still an overlap.
 - Feature ideas you hand the maintainer are only ones that passed this check; say what you searched.
@@ -160,9 +153,9 @@ new feature, or grow an existing one into new ground, check that SkyHanni has no
 (`AlpakaConfigRegistry`), so registration order and a few lists decide where an option shows up:
 
 - An option is a feature of its own (its own row in the middle column) only if its id is in
-  `ConfigTree.MASTERS`; otherwise it silently becomes a setting of whatever feature was registered
-  just before it. Each feature then has to be listed on its sidebar page in `ConfigTree.LAYOUT`, or
-  it ends up under "Other". Settings registered away from their feature go into `PARENTS`.
+  `ConfigTree.masters()`; otherwise it silently becomes a setting of whatever feature was registered
+  just before it. Each feature then has to be listed on its sidebar page in `ConfigTree.layout()`, or
+  it ends up under "Other". Settings registered away from their feature go into `parents()`.
 - **Blur and Smooth Font come last.** In every feature that has them, the Blur and Smooth Font
   switches are the last settings; nothing goes below them. A new setting for such a feature is
   registered before them (the per-HUD ones are registered at the end in `registerHudStyleToggles`

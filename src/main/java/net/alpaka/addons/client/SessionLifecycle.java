@@ -52,6 +52,7 @@ public final class SessionLifecycle {
 
     private static void onDisconnect() {
         disconnectedAtMs = System.currentTimeMillis();
+        net.alpaka.addons.features.slayer.SmolderingPolarization.save();
         // First, while the profile that earned them is still known.
         SlayerDropTracker.settle();
         AlpakaStats.onLeave();
@@ -67,6 +68,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.reset();
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();
@@ -75,6 +77,7 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.worldage.WorldClockTracker.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
+        net.alpaka.addons.features.sound.LocalAttackTracker.reset();
         AlpakaStats.flushNow();
         net.alpaka.addons.features.slayer.SlayerKillLog.INSTANCE.flushNow();
     }
@@ -86,16 +89,19 @@ public final class SessionLifecycle {
         net.alpaka.addons.features.damagetags.CustomDamageTagFeature.reset();
         net.alpaka.addons.utils.DungeonState.reset();
         net.alpaka.addons.features.dungeonmap.DungeonMapFeature.reset();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.reset();
         net.alpaka.addons.features.dungeonmobs.StarredMobsHighlight.reset();
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.reset();
         net.alpaka.addons.features.dungeon.DungeonSolvers.reset();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.reset();
         net.alpaka.addons.features.slayer.MinibossAlert.reset();
         net.alpaka.addons.features.mobdeath.HideMobDeathsFeature.forgetNames();
+        net.alpaka.addons.features.sound.LocalAttackTracker.reset();
     }
 
     /** Nothing waiting to be written is lost on exit. */
     private static void onStopping() {
+        net.alpaka.addons.features.slayer.SmolderingPolarization.save();
         AlpakaConfig.endDeferredSaves();
         SlayerDropTracker.settle();
         AlpakaStats.flushOnExit();

@@ -1,6 +1,7 @@
 package net.alpaka.addons.features.cosmetics
 
 import net.alpaka.addons.features.cosmetics.RareDrops.Kind
+import net.alpaka.addons.features.slayer.SlayerType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,6 +27,14 @@ class RareDropsTest {
     fun slayerDropWithMagicFindInBrackets() {
         val found = parse("PRAY TO RNGESUS DROP! (Judgement Core) (+412% ✯ Magic Find)")!!
         assertEquals("Judgement Core", found.name)
+    }
+
+    @Test
+    fun wolfHeadlineDrop() {
+        // The name as Hypixel wrote it in December 2026: the headline drop is matched by it.
+        val found = parse("CRAZY RARE DROP!  (Soul of the Omega) (+198 Magic Find)")!!
+        assertEquals(Kind.DROP, found.kind)
+        assertEquals(SlayerType.WOLF.rngDropItem, found.name)
     }
 
     @Test

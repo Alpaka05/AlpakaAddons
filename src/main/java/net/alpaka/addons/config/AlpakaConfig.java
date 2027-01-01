@@ -143,7 +143,7 @@ public class AlpakaConfig {
     /** How strongly the aura glows, in percent. */
     public float auraBrightness = 80.0f;
     /**
-     * A rare drop flies onto the screen as a big spinning item in a golden glow, the item alone.
+     * A rare drop pops up on the screen as a big item with a white outline, its name and its price.
      * Drawn by this client only. Off by default while it is being tried out.
      */
     public boolean rareDropAnimationEnabled = false;
@@ -160,16 +160,17 @@ public class AlpakaConfig {
     public boolean rareDropAnimationValuable = true;
     /** What another drop has to be worth for the animation, in millions of coins. */
     public float rareDropAnimationMinValue = 5.0f;
-    /** How big the item and its glow are, as a factor. */
+    /** How big the item and its texts are, as a factor. */
     public float rareDropAnimationSize = 1.0f;
     /** How long the animation stays, in seconds. */
     public float rareDropAnimationDuration = 6.0f;
-    /** A rising chime as the item lands, heard only by this client. */
+    /** A rising chime as the item comes in, heard only by this client. */
     public boolean rareDropAnimationSound = true;
-    /**
-     * The light around the item (glow, rays, sparkles, the landing's flash), a different effect for
-     * slayer drops, dyes, dungeon rewards, pets and other drops. Off shows the item alone.
-     */
+    /** The item's name over it, in its rarity's color. */
+    public boolean rareDropAnimationName = true;
+    /** What the item sells for, counting up under it. Needs the network features for the price. */
+    public boolean rareDropAnimationPrice = true;
+    /** The small pixel sparks the item throws off as it comes in. */
     public boolean rareDropAnimationEffects = true;
 
     // Player scale. The model is drawn stretched or shrunk per axis, in the world only; the hitbox,
@@ -256,15 +257,30 @@ public class AlpakaConfig {
     public boolean cleanBlazeEffectParticles = true;
     /** The dust in the Hellion Shield attunement's colour around the boss and its demons. */
     public boolean cleanBlazeAttunementDust = true;
+    /** The pools of a Wisp pet's Extinguish and the trail leading to them. Off by default: standing in one heals. */
+    public boolean cleanBlazeWispPools = false;
     public boolean cleanBlazeFire = true;
     public boolean cleanBlazeFireballs = true;
     public boolean cleanBlazeLightning = true;
     /** Off by default: the health on blaze name tags is what a grinder watches. */
     public boolean cleanBlazeNameTags = false;
+    /** Legacy, before the Message Filter took over the Blaze chat lines. Read once by {@link #migrateTo3} and then cleared. */
+    public Boolean cleanBlazeWrongDaggerChat = null;
+    public Boolean cleanBlazeDamageChat = null;
     /** During the player's own Blaze slayer boss, a glowing column over each fire pit block. */
     public boolean blazeFirePitsEnabled = false;
     /** ARGB color of the fire pit column; its alpha scales the column's own fade. Default hot red-orange. */
     public int blazeFirePitColor = 0xFFFF4714;
+    /**
+     * Legacy, from when Hide Slayer Chat Spam was a feature of its own; its groups are the Message
+     * Filter's Slayer Messages now. Read once by {@link #migrateTo3} and then cleared.
+     */
+    public Boolean hideSlayerChatMessages = null;
+    public Boolean hideSlayerChatQuest = null;
+    public Boolean hideSlayerChatRadio = null;
+    public Boolean hideSlayerChatLevelUp = null;
+    public Boolean hideSlayerChatHealing = null;
+    public Boolean hideSlayerChatSunshade = null;
     public boolean stopBlazeSpinning = true;
     /** Hides the red hurt flash on mobs and players. Cosmetic only, the hit itself is untouched. */
     public boolean hideHurtOverlayEnabled = false;
@@ -273,22 +289,30 @@ public class AlpakaConfig {
     /** With Hide Mob Deaths: also no puff of smoke when the server removes the body. */
     public boolean hideMobDeathSmoke = false;
     /**
-     * Hide Visual Clutter, the master switch over the effects below. It was Hide Explosions, whose
-     * effect is gone since, so {@link #migrateTo4} switches an older file's value off again.
+     * Hide Visual Clutter, the master switch over the effects below. It was Hide Explosions, so an
+     * older file's value still turns it on, and {@link #migrateTo4} keeps such a file to explosions.
      * Cosmetic only.
      */
     @SerializedName(value = "hideVisualClutter", alternate = "hideExplosions")
     public boolean hideVisualClutter = false;
+    /** Explosion particles from the server, and the flash and debris of explode packets. */
+    public boolean clutterExplosions = true;
     /** Falling block entities are never added. */
     public boolean clutterFallingBlocks = true;
     /** Critical and enchanted hit sparks, and the crit trail of arrows. */
     public boolean clutterHitParticles = true;
     /** Firework rocket bursts. */
     public boolean clutterFireworks = true;
+    /** Experience orbs are never added. */
+    public boolean clutterExperienceOrbs = true;
     /** A dying Ender Dragon, its light rays and its death explosions. */
     public boolean clutterDragonDeath = true;
     /** Arrows stuck in players and in blocks. */
     public boolean clutterAttachedArrows = true;
+    /** Lightning bolts and the sky flash they cause. */
+    public boolean clutterLightning = true;
+    /** The flames on burning mobs and players, and on yourself in third person. */
+    public boolean clutterBurningEntities = true;
     /** Hide Players: other players within {@link #hidePlayersDistance} blocks are not drawn. */
     public boolean hidePlayersEnabled = false;
     /** How close, in blocks, another player has to be to be hidden. */
@@ -431,6 +455,17 @@ public class AlpakaConfig {
     public boolean slayerHudShowBear = true;
     /** Keeps the "Bear" line to the Blaze HUD, where the effect matters most. */
     public boolean slayerHudBearBlazeOnly = false;
+    /**
+     * Counts the end of the polar bear effect down in chat, reminds of it after, and says when it
+     * can't be told whether the effect is active.
+     */
+    public boolean slayerHudBearMessages = true;
+    /**
+     * Milliseconds left on Smoldering Polarization (Re-heated Gummy Polar Bear), by "account/profile".
+     * Kept across restarts, since the effect only runs down on SkyBlock and the tab list often does
+     * not name it. 0 once it is over, no entry while nothing is known. See SmolderingPolarization.
+     */
+    public Map<String, Long> smolderingPolarizationMs = new HashMap<>();
     /** The "Radio" line on the Blaze HUD: players on the Blazetekk Ham Radio's channel. */
     public boolean slayerHudShowRadio = true;
     /** The "Vengeance" line on the Blaze HUD: time until the daggers' Burning Vengeance goes off. */
@@ -652,6 +687,44 @@ public class AlpakaConfig {
     public boolean dungeonDoorHighlight = false;
     public int dungeonDoorLockedColor = 0x50E04848;
     public int dungeonDoorOpenableColor = 0x5055E68B;
+
+    // Dungeon Secrets; see features/dungeonsecrets. The packs are files in config/alpaka-secret-packs.
+    public boolean dungeonSecretsEnabled = false;
+    /** The packs switched off, by file name; a file the player puts there is on at once. */
+    public java.util.List<String> dungeonSecretsDisabledPacks = new java.util.ArrayList<>();
+    /** A route step by step where a pack has one, rather than every secret of the room at once. */
+    public boolean dungeonSecretsRoutes = true;
+    /** Nothing is shown in a room before the dungeon map has given it a checkmark. */
+    public boolean dungeonSecretsAfterClear = false;
+    public float dungeonSecretsStepsAhead = 1.0f;
+    public boolean dungeonSecretsPath = true;
+    public boolean dungeonSecretsGuide = true;
+    public boolean dungeonSecretsLabels = true;
+    public float dungeonSecretsLabelScale = 1.0f;
+    // Which marks are shown. A route always shows the secret it leads to.
+    public boolean dungeonSecretsShowChests = true;
+    public boolean dungeonSecretsShowItems = true;
+    public boolean dungeonSecretsShowBats = true;
+    public boolean dungeonSecretsShowEssences = true;
+    public boolean dungeonSecretsShowOthers = true;
+    public boolean dungeonSecretsShowLevers = true;
+    public boolean dungeonSecretsShowEntrances = true;
+    public boolean dungeonSecretsShowSuperbooms = true;
+    public boolean dungeonSecretsShowMines = true;
+    public boolean dungeonSecretsShowEtherwarps = true;
+    public boolean dungeonSecretsShowPearls = true;
+    public boolean dungeonSecretsShowFairySouls = false;
+    public int dungeonSecretsChestColor = 0xFFFFB13B;
+    public int dungeonSecretsItemColor = 0xFF55AAFF;
+    public int dungeonSecretsBatColor = 0xFFB57BFF;
+    public int dungeonSecretsEssenceColor = 0xFFFF5C8A;
+    public int dungeonSecretsOtherColor = 0xFF55E68B;
+    public int dungeonSecretsLeverColor = 0xFFFFE45C;
+    public int dungeonSecretsSuperboomColor = 0xFFFF6B4A;
+    public int dungeonSecretsEtherwarpColor = 0xFF5CE8F0;
+    /** Entrances, mined blocks, pearls and whatever else only helps on the way. */
+    public int dungeonSecretsHelperColor = 0xFFD0D4DA;
+    public int dungeonSecretsPathColor = 0xFF55E68B;
 
     // Leap Menu: Hypixel's Spirit Leap chest drawn as one button per teammate.
     public boolean leapMenuEnabled = false;
@@ -896,8 +969,48 @@ public class AlpakaConfig {
     public boolean compactChatEnabled = false;
     /** Seconds since the last identical message within which a repeat still stacks; 0 = back-to-back only. */
     public int compactChatWindowSeconds = 30;
-    /** Hides the chat messages that match the player's own filters below. */
+    /** Hides Hypixel chat spam; which kinds is up to the switches below. */
     public boolean messageFilterEnabled = false;
+    public boolean messageFilterEmpty = true;
+    public boolean messageFilterWelcome = true;
+    public boolean messageFilterGuildExp = true;
+    public boolean messageFilterKillCombo = true;
+    public boolean messageFilterProfileJoin = true;
+    public boolean messageFilterRewardBundles = true;
+    public boolean messageFilterAutopet = true;
+    public boolean messageFilterFireSale = true;
+    public boolean messageFilterWatchdog = true;
+    public boolean messageFilterStash = true;
+    public boolean messageFilterEventRewards = true;
+    public boolean messageFilterSacks = true;
+    public boolean messageFilterSkyMall = true;
+    /** "Warping..." and "Sending to server ..." while changing servers. */
+    public boolean messageFilterServerTransfer = true;
+    /** Dungeon chatter, only hidden inside a Catacombs run; one switch per group. */
+    public boolean messageFilterDungeonPrepare = true;
+    public boolean messageFilterDungeonStart = true;
+    public boolean messageFilterDungeonAmbience = true;
+    public boolean messageFilterDungeonPickup = true;
+    public boolean messageFilterDungeonReminder = true;
+    public boolean messageFilterDungeonBlessing = true;
+    public boolean messageFilterDungeonNotPossible = true;
+    public boolean messageFilterDungeonDamage = true;
+    public boolean messageFilterDungeonAbility = true;
+    public boolean messageFilterDungeonPuzzle = true;
+    public boolean messageFilterDungeonEnd = true;
+    /**
+     * Slayer chatter; one switch per group. Hidden from the chat log only, after every listener has
+     * read it, since the slayer tracking needs the same lines (see SlayerChatFilter).
+     */
+    public boolean messageFilterSlayerQuest = true;
+    public boolean messageFilterSlayerRadio = true;
+    public boolean messageFilterSlayerLevelUp = true;
+    public boolean messageFilterSlayerHealing = true;
+    public boolean messageFilterSlayerSunshade = true;
+    /** "Strike using the ... attunement on your dagger!", only in the Blaze zones. */
+    public boolean messageFilterBlazeWrongDagger = true;
+    /** "Your hit was reduced by Hellion Shield!" and "You took ... damage from ...", only in the Blaze zones. */
+    public boolean messageFilterBlazeDamage = true;
     /** The player's own filters, made in the Message Filter's sub menu. */
     public java.util.List<net.alpaka.addons.features.chat.CustomMessageFilter> messageFilterCustom = new java.util.ArrayList<>();
     /** All / Party / Guild / PMs tabs above the chat input. */
@@ -995,6 +1108,8 @@ public class AlpakaConfig {
 
     /** Keeps Hypixel's server resource pack loaded between joins; see ServerPackCache. */
     public boolean cacheResourcePackEnabled = false;
+    /** Vanilla's or the player's own textures instead of the pack's; see OriginalTextures. */
+    public boolean originalTextures = false;
 
     /** Holds back a typed price that is far off the market until it is confirmed again; see PriceGuard. */
     public boolean priceGuardEnabled = false;
@@ -1683,15 +1798,28 @@ public class AlpakaConfig {
     /**
      * Every setting back to its default, after the player confirmed it in the config.
      *
-     * What is not a setting stays: slayer kills and drops, the saved viewmodel presets, where the
-     * stats record is synced to (a fact about this machine - losing it would look like losing the
-     * stats), and the bookkeeping of which version last ran and which one-off migrations are done.
+     * What is not a setting stays: slayer kills and drops, the best terminal times, how long the
+     * Polar Bear effect still runs, what the player made or typed in themselves and could not get
+     * back (viewmodel presets, saved colors, chat filters, aliases, key shortcuts, the SkyKings
+     * key), where the stats record is synced to (a fact about this machine - losing it would look
+     * like losing the stats), and the bookkeeping of which version last ran and which one-off
+     * migrations are done. Command Wheel commands and Inventory Buttons have defaults to go back
+     * to, so they are reset; the dialog says so.
      */
     public static void resetToDefaults() {
         AlpakaConfig old = instance;
         AlpakaConfig fresh = new AlpakaConfig();
         fresh.slayerBossMap = old.slayerBossMap;
         fresh.itemPresets = old.itemPresets;
+        fresh.terminalPracticeBestMs = old.terminalPracticeBestMs;
+        fresh.smolderingPolarizationMs = old.smolderingPolarizationMs;
+        fresh.customColorPresets = old.customColorPresets;
+        fresh.customGradientPresets = old.customGradientPresets;
+        fresh.customChromaPresets = old.customChromaPresets;
+        fresh.messageFilterCustom = old.messageFilterCustom;
+        fresh.commandAliases = old.commandAliases;
+        fresh.commandKeyShortcuts = old.commandKeyShortcuts;
+        fresh.skykingsApiKey = old.skykingsApiKey;
         fresh.statsDirectory = old.statsDirectory;
         fresh.statsDirectoryHadFile = old.statsDirectoryHadFile;
         fresh.lastSeenVersion = old.lastSeenVersion;
@@ -1830,25 +1958,49 @@ public class AlpakaConfig {
     }
 
     /**
-     * Layout 2 to 3: once moved Hide Slayer Chat Spam and Clean Blaze's chat switches into the
-     * Message Filter. Its built-in filters are gone since, so there is nothing left to carry over;
-     * the step stays so the layout numbers keep their meaning.
+     * Layout 2 to 3: Hide Slayer Chat Spam and Clean Blaze's two chat switches became the Message
+     * Filter's Slayer Messages. A group that was not hidden before stays visible; one that was keeps
+     * its switch on; a field missing next to the others was on by default. A fresh install, or a file from before these fields, has none of them and keeps
+     * the defaults: Clean Blaze being off by default must not switch the Blaze lines off for it.
      */
     private void migrateTo3() {
+        if (hideSlayerChatMessages == null && hideSlayerChatQuest == null && hideSlayerChatRadio == null
+                && hideSlayerChatLevelUp == null && hideSlayerChatHealing == null && hideSlayerChatSunshade == null
+                && cleanBlazeWrongDaggerChat == null && cleanBlazeDamageChat == null) return;
+        boolean slayerOn = !Boolean.FALSE.equals(hideSlayerChatMessages);
+        messageFilterSlayerQuest = slayerOn && !Boolean.FALSE.equals(hideSlayerChatQuest);
+        messageFilterSlayerRadio = slayerOn && !Boolean.FALSE.equals(hideSlayerChatRadio);
+        messageFilterSlayerLevelUp = slayerOn && !Boolean.FALSE.equals(hideSlayerChatLevelUp);
+        messageFilterSlayerHealing = slayerOn && !Boolean.FALSE.equals(hideSlayerChatHealing);
+        messageFilterSlayerSunshade = slayerOn && !Boolean.FALSE.equals(hideSlayerChatSunshade);
+        // Clean Blaze's chat lines only went while Clean Blaze itself was on.
+        messageFilterBlazeWrongDagger = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeWrongDaggerChat);
+        messageFilterBlazeDamage = cleanBlazeEnabled && !Boolean.FALSE.equals(cleanBlazeDamageChat);
+        hideSlayerChatMessages = null;
+        hideSlayerChatQuest = null;
+        hideSlayerChatRadio = null;
+        hideSlayerChatLevelUp = null;
+        hideSlayerChatHealing = null;
+        hideSlayerChatSunshade = null;
+        cleanBlazeWrongDaggerChat = null;
+        cleanBlazeDamageChat = null;
     }
 
     /**
-     * Layout 3 to 4: Hide Explosions became Hide Visual Clutter, with other effects. Explosions are
-     * no longer hidden, so nothing of what Hide Explosions did is left: the switch goes off, and the
-     * effects wait to be switched on, so nothing hides that was not hidden before.
+     * Layout 3 to 4: Hide Explosions became Hide Visual Clutter, with more effects than explosions.
+     * Whoever had Hide Explosions on keeps exactly that; the other effects wait to be switched on.
      */
     private void migrateTo4() {
         if (!hideVisualClutter) return;
-        hideVisualClutter = false;
+        clutterExplosions = true;
         clutterFallingBlocks = false;
         clutterHitParticles = false;
         clutterFireworks = false;
+        clutterExperienceOrbs = false;
         clutterDragonDeath = false;
+        clutterAttachedArrows = false;
+        clutterLightning = false;
+        clutterBurningEntities = false;
     }
 
     /** The keys that had a default before every key of the mod started unbound, with that default. */
@@ -2096,6 +2248,7 @@ public class AlpakaConfig {
         this.hideHurtOverlayEnabled = false;
         this.hideMobDeathsEnabled = false;
         this.hideVisualClutter = false;
+        this.hidePlayersEnabled = false;
         this.wideHealthBarEnabled = false;
         this.disableFrontPerspective = false;
         this.customSoundsEnabled = false;
@@ -2154,6 +2307,7 @@ public class AlpakaConfig {
         this.teammateClassGlowEnabled = false;
         this.leapMenuEnabled = false;
         this.dungeonDoorHighlight = false;
+        this.dungeonSecretsEnabled = false;
         this.bridgeBotFormatterEnabled = false;
         this.guildPrefixEnabled = false;
         this.itemSizeFeatureEnabled = false;

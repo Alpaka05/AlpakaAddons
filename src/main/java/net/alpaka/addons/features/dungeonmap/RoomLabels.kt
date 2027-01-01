@@ -36,15 +36,8 @@ object RoomLabels {
         val half = size / 2f
         for ((room, cells) in byRoom) {
             if (room.plain || cells.size < room.cells) continue
-            // Read just inside a corner: the middle may hold a checkmark or a question mark.
-            val shown = cells.any { cell ->
-                val ink = inkAt(inks, centerX(cell % 6) - half + 1, centerY(cell / 6) - half + 1)
-                ink != null && ink != DungeonMapInk.ORIGINAL && ink != DungeonMapInk.UNKNOWN
-            }
-            if (!shown) continue
+            val state = state(inks, cells, centerX, centerY, size) ?: continue
             val area = area(cells, centerX, centerY, half)
-            var state = RoomState.NONE
-            area.forEachPixel { state = maxOf(state, stateOf(inks[it])) }
             val lines = ArrayList<String>()
             if (names) lines += room.name.split(' ')
             if (secrets && room.secrets > 0) {
@@ -73,6 +66,20 @@ object RoomLabels {
             }
         }
         return Result(labels, cover)
+    }
+
+    /** What the map says about the room over [cells], all of them; null if it does not show the room yet. */
+    fun state(inks: Array<DungeonMapInk>, cells: List<Int>, centerX: (Int) -> Float, centerY: (Int) -> Float, size: Int): RoomState? {
+        val half = size / 2f
+        // Read just inside a corner: the middle may hold a checkmark or a question mark.
+        val shown = cells.any { cell ->
+            val ink = inkAt(inks, centerX(cell % 6) - half + 1, centerY(cell / 6) - half + 1)
+            ink != null && ink != DungeonMapInk.ORIGINAL && ink != DungeonMapInk.UNKNOWN
+        }
+        if (!shown) return null
+        var state = RoomState.NONE
+        area(cells, centerX, centerY, half).forEachPixel { state = maxOf(state, stateOf(inks[it])) }
+        return state
     }
 
     private fun stateOf(ink: DungeonMapInk) = when (ink) {

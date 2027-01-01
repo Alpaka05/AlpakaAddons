@@ -8,6 +8,7 @@ import net.alpaka.addons.utils.SkyblockUtils
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.core.particles.ParticleOptions
+import net.minecraft.core.particles.ParticleType
 import net.minecraft.network.chat.Component
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.world.entity.Entity
@@ -22,7 +23,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball
  * villager and lava drip particles, the potion swirls, enchanting glyphs and ender particles
  * around the boss and its demons (the ones SkyHanni's slayer spawn particle hider lists), the
  * attunement coloured dust around them, the burning overlay, the fireballs they throw and lightning, each with its own toggle, and optionally
- * their name tags.
+ * the healing pools of Wisp pets and the blazes' name tags.
  *
  * Only on SkyBlock, in the Blaze slayer's zones. It used to apply
  * everywhere: every flame and torch particle in every world, the fire on every entity including the
@@ -38,6 +39,9 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball
  * all blazes and so are recognised by the name tag Hypixel stacks above them instead.
  *
  * SkyHanni's Blaze Slayer Clear View does much the same; running both is harmless but redundant.
+ *
+ * The boss fight's chat lines (wrong dagger, damage) are the Message Filter's, in
+ * [net.alpaka.addons.features.slayer.SlayerChatFilter].
  */
 object CleanBlazeFeature {
 
@@ -93,8 +97,22 @@ object CleanBlazeFeature {
         // Hellion Shield wants (white Spirit, dark grey Ashen, cyan Crystal, yellow Auric). The
         // name tag shows the attunement too, so the dust is only noise.
         if (type === ParticleTypes.DUST) return AlpakaConfig.instance.cleanBlazeAttunementDust && active()
+        if (isWispPoolParticle(type)) return AlpakaConfig.instance.cleanBlazeWispPools && active()
         return false
     }
+
+    /**
+     * The pool a Wisp pet's Extinguish puts on the ground every eight seconds of a fight: a ring of
+     * clouds with water dripping inside it, and the splashes the drops make when they land. Before
+     * it appears, a trail of fishing wake particles runs from the mob that set it off to its spot.
+     * There is no water in the Blaze zones, so nothing else there should look like this. Death smoke
+     * has the same texture as the clouds but is POOF, which belongs to Hide Death Smoke.
+     */
+    @JvmStatic
+    fun isWispPoolParticle(type: ParticleType<*>): Boolean =
+        type === ParticleTypes.CLOUD || type === ParticleTypes.DRIPPING_WATER ||
+            type === ParticleTypes.FALLING_WATER || type === ParticleTypes.SPLASH ||
+            type === ParticleTypes.FISHING
 
     /**
      * Only the slayer's mobs lose their fire - blazes, minibosses and demons. The player's own

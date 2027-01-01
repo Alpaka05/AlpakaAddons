@@ -37,6 +37,7 @@
     "ChatScreenMixin",
     "LivingEntityRendererAccessor",
     "RenderPipelinesAccessor",
+    "PictureInPictureRendererAccessor",
     "RenderTypeInvoker",
     "AvatarRenderStateMixin",
     "AbstractSoundInstanceAccessor",

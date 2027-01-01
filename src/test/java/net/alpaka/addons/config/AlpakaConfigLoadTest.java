@@ -150,6 +150,30 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
+    void slayerChatSwitchesMoveToTheMessageFilter() throws IOException {
+        AlpakaConfig off = load("{\"configVersion\": 2, \"hideSlayerChatMessages\": false, \"hideSlayerChatQuest\": true,"
+                + " \"cleanBlazeEnabled\": true, \"cleanBlazeDamageChat\": false}");
+        assertFalse(off.messageFilterSlayerQuest, "Hide Slayer Chat Spam was off");
+        assertFalse(off.messageFilterSlayerRadio, "Hide Slayer Chat Spam was off");
+        assertTrue(off.messageFilterBlazeWrongDagger);
+        assertFalse(off.messageFilterBlazeDamage);
+        assertNull(off.hideSlayerChatMessages, "legacy field cleared");
+        assertNull(off.cleanBlazeDamageChat, "legacy field cleared");
+
+        AlpakaConfig on = load("{\"configVersion\": 2, \"hideSlayerChatRadio\": false, \"cleanBlazeEnabled\": false}");
+        assertTrue(on.messageFilterSlayerQuest, "fields missing next to old ones were on by default");
+        assertFalse(on.messageFilterSlayerRadio);
+        assertFalse(on.messageFilterBlazeWrongDagger, "Clean Blaze was off");
+
+        AlpakaConfig fresh = load("{\"configVersion\": 2, \"cleanBlazeEnabled\": false}");
+        assertTrue(fresh.messageFilterBlazeDamage, "without any old chat field the defaults stay");
+        assertTrue(fresh.messageFilterSlayerQuest);
+
+        assertTrue(load("{\"configVersion\": 3, \"hideSlayerChatQuest\": false}").messageFilterSlayerQuest,
+                "a migrated file is not migrated again");
+    }
+
+    @Test
     void anExistingFileKeepsTheKeysThatUsedToBeDefaults() throws IOException {
         AlpakaConfig had = load("{\"configVersion\": 4, \"keyBindsImported\": true}");
         assertEquals("key.keyboard.c", had.keyBinds.get("key.alpaka.zoom"), "Zoom stays on C");
@@ -172,14 +196,19 @@ class AlpakaConfigLoadTest {
     }
 
     @Test
-    void hideExplosionsIsSwitchedOffAndHidesNothingNew() throws IOException {
+    void hideExplosionsBecomesHideVisualClutterWithOnlyExplosions() throws IOException {
         AlpakaConfig had = load("{\"configVersion\": 3, \"hideExplosions\": true}");
-        assertFalse(had.hideVisualClutter, "explosions are no longer hidden, so the old switch goes off");
+        assertTrue(had.hideVisualClutter, "the old switch turns the new feature on");
+        assertTrue(had.clutterExplosions);
         assertFalse(had.clutterFallingBlocks, "nothing hides that was not hidden before");
         assertFalse(had.clutterHitParticles);
         assertFalse(had.clutterFireworks);
+        assertFalse(had.clutterExperienceOrbs);
         assertFalse(had.clutterDragonDeath);
-        assertTrue(saved().contains("\"hideVisualClutter\": false"));
+        assertFalse(had.clutterAttachedArrows);
+        assertFalse(had.clutterLightning);
+        assertFalse(had.clutterBurningEntities);
+        assertTrue(saved().contains("\"hideVisualClutter\": true"));
 
         AlpakaConfig hadNot = load("{\"configVersion\": 3, \"hideExplosions\": false}");
         assertFalse(hadNot.hideVisualClutter);

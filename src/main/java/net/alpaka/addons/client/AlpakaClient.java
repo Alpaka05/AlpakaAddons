@@ -79,6 +79,8 @@ public class AlpakaClient implements ClientModInitializer {
         // The same tick writes the record once if anything changed it; see AlpakaStats.markDirty.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 client -> net.alpaka.addons.config.AlpakaStats.tick());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                net.alpaka.addons.features.resourcepack.OriginalTextures::tick);
         net.alpaka.addons.features.market.Markets.register();
         net.alpaka.addons.features.market.PriceGuard.register();
         ZoomFeature.register();
@@ -96,6 +98,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.shortcuts.CommandShortcuts.register();
         net.alpaka.addons.features.inventorybuttons.InventoryButtonsFeature.register();
         net.alpaka.addons.features.waypoints.WaypointsFeature.register();
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.registerKeys();
         net.alpaka.addons.features.skyblockinventory.SkyblockInventory.register();
         InventoryHudFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFreeze.register();
@@ -111,6 +114,8 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.teammateglow.TeammateClassGlow.register();
         // After DungeonState, so a chat line that starts the boss room has been seen by it first.
         net.alpaka.addons.features.dungeon.DungeonSolvers.register();
+        // After DungeonMapFeature, which tells the room the player is in.
+        net.alpaka.addons.features.dungeonsecrets.DungeonSecrets.register();
         net.alpaka.addons.features.leapmenu.LeapMenu.register();
         net.alpaka.addons.features.dungeonmap.DoorHighlight.register();
         net.alpaka.addons.features.notification.MentionNotifier.register();
@@ -121,6 +126,7 @@ public class AlpakaClient implements ClientModInitializer {
         net.alpaka.addons.features.party.PartyCommandsFeature.register();
         net.alpaka.addons.features.vanguard.VanguardHelper.register();
         net.alpaka.addons.features.chat.MessageFilterFeature.register();
+        net.alpaka.addons.features.clutter.HideVisualClutterFeature.register();
         net.alpaka.addons.features.tooltip.OldMasterStarsFeature.register();
         net.alpaka.addons.features.storagepreview.StoragePreviewFeature.register();
         net.alpaka.addons.features.ragnarock.RagnarockFeature.register();

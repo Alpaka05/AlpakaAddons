@@ -15,9 +15,19 @@ object CleanBlazeSounds {
 
     /** One line of the Muted Sounds dropdown: its switch and the vanilla sounds it covers. */
     enum class Group(val isMuted: (AlpakaConfig) -> Boolean, vararg val sounds: String) {
+        /**
+         * The blazes, the boss and its demons: Quazii is a wither skeleton and Typhoeus a zombified
+         * piglin. The egg and bat sounds are the plops and flaps while the fire pillar builds up
+         * (1.8's mob.chicken.plop and mob.bat.takeoff).
+         */
         BLAZES(
             { it.cleanBlazeMuteBlazes },
             "entity.blaze.ambient", "entity.blaze.burn", "entity.blaze.hurt", "entity.blaze.shoot", "entity.blaze.death",
+            "entity.wither_skeleton.ambient", "entity.wither_skeleton.hurt", "entity.wither_skeleton.death",
+            "entity.wither_skeleton.step",
+            "entity.zombified_piglin.ambient", "entity.zombified_piglin.angry", "entity.zombified_piglin.hurt",
+            "entity.zombified_piglin.death",
+            "entity.chicken.egg", "entity.bat.takeoff",
         ),
 
         /**
@@ -40,59 +50,35 @@ object CleanBlazeSounds {
             "entity.wither.break_block",
         ),
 
-        /** The boss's pillar when it blows up, and abilities such as Wither Impact. */
+        /**
+         * The boss's pillar when it blows up, abilities such as Wither Impact, and the Warning, Alert
+         * and SOS Flares, which are firework rockets.
+         */
         EXPLOSIONS(
             { it.cleanBlazeMuteExplosions },
             "entity.generic.explode", "entity.dragon_fireball.explode",
-        ),
-
-        /** Ferocity's extra hits sound like a zombie breaking a door, with a flint and steel on top. */
-        FEROCITY(
-            { it.cleanBlazeMuteFerocity },
-            "entity.zombie.break_wooden_door", "item.flintandsteel.use",
-        ),
-
-        /** Quazii is a wither skeleton and Typhoeus a zombified piglin. */
-        DEMONS(
-            { it.cleanBlazeMuteDemons },
-            "entity.wither_skeleton.ambient", "entity.wither_skeleton.hurt", "entity.wither_skeleton.death",
-            "entity.wither_skeleton.step",
-            "entity.zombified_piglin.ambient", "entity.zombified_piglin.angry", "entity.zombified_piglin.hurt",
-            "entity.zombified_piglin.death",
-        ),
-
-        /** The plops and flaps while the fire pillar builds up (1.8's mob.chicken.plop and mob.bat.takeoff). */
-        FIRE_PILLAR(
-            { it.cleanBlazeMuteFirePillar },
-            "entity.chicken.egg", "entity.bat.takeoff",
-        ),
-        FIRE_AND_LAVA(
-            { it.cleanBlazeMuteFireLava },
-            "block.fire.ambient", "block.lava.pop", "block.lava.ambient", "entity.generic.burn",
-        ),
-        LIGHTNING(
-            { it.cleanBlazeMuteLightning },
-            "entity.lightning_bolt.thunder", "entity.lightning_bolt.impact",
-        ),
-
-        /** Warning, Alert and SOS Flares are firework rockets. */
-        FLARES(
-            { it.cleanBlazeMuteFlares },
             "entity.firework_rocket.launch", "entity.firework_rocket.shoot",
             "entity.firework_rocket.blast", "entity.firework_rocket.blast_far",
             "entity.firework_rocket.large_blast", "entity.firework_rocket.large_blast_far",
             "entity.firework_rocket.twinkle", "entity.firework_rocket.twinkle_far",
         ),
-        ATTACKS(
-            { it.cleanBlazeMuteAttacks },
+
+        /**
+         * Ferocity's extra hits sound like a zombie breaking a door, with a flint and steel on top. With
+         * them go the plain hits and the players getting hurt, which the boss's Immolate does every second.
+         */
+        FEROCITY(
+            { it.cleanBlazeMuteFerocity },
+            "entity.zombie.break_wooden_door", "item.flintandsteel.use",
             "entity.player.attack.crit", "entity.player.attack.knockback", "entity.player.attack.nodamage",
             "entity.player.attack.strong", "entity.player.attack.sweep", "entity.player.attack.weak",
+            "entity.player.hurt", "entity.player.hurt_on_fire",
         ),
 
-        /** The boss's Immolate hurts everyone near it once a second. */
-        PLAYERS_HURT(
-            { it.cleanBlazeMutePlayersHurt },
-            "entity.player.hurt", "entity.player.hurt_on_fire",
+        FIRE_LAVA_LIGHTNING(
+            { it.cleanBlazeMuteFireLava },
+            "block.fire.ambient", "block.lava.pop", "block.lava.ambient", "entity.generic.burn",
+            "entity.lightning_bolt.thunder", "entity.lightning_bolt.impact",
         ),
     }
 
